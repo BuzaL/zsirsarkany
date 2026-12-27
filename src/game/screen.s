@@ -1,0 +1,190 @@
+; ---------------------------------------------------------------------------
+; Characters on the screen: texts, clearing, pictures
+; ---------------------------------------------------------------------------
+.segment "RODATA"
+row_lo:  .repeat 25, i
+         .byte <(SCREEN + i*40)
+         .endrepeat
+row_hi:  .repeat 25, i
+         .byte >(SCREEN + i*40)
+         .endrepeat
+; every row of the playfield has one star layer: 0 far, 1 middle, 2 near
+row_layer: .byte 0, 0,1,0,2,0,1,0,0,2,1,0,1,0,2,0,0,1,0,2,0,1,0,1, 0
+layer_colour: .byte 11, 12, 1
+
+.segment "CODE"
+; print text at row, column, colour
+.macro print text, row, column, colour
+        lda #<(text)
+        ldx #>(text)
+        jsr print_from
+        lda #colour
+        ldx #row
+        ldy #column
+        jsr print_at
+.endmacro
+print_from:
+        sta q
+        stx q+1
+        rts
+.proc print_at                          ; A = colour, X = row, Y = column, q = text
+        sta colour+1
+        jsr set_row
+        tya
+        clc
+        adc p
+        sta p
+        bcc :+
+        inc p+1
+:       lda p
+        sta r
+        lda p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        ldy #0
+next:   lda (q),y
+        cmp #255
+        beq done
+        sta (p),y
+colour: lda #0
+        sta (r),y
+        iny
+        bne next
+done:   rts
+.endproc
+
+.proc set_row                           ; p = first character of row X
+        lda row_lo,x
+        sta p
+        lda row_hi,x
+        sta p+1
+        rts
+.endproc
+
+; blank rows 1-23 and give every row the colour of its stars
+.proc clear_field
+        ldx #23
+row:    jsr clear_row
+        dex
+        bne row
+        rts
+.endproc
+.proc clear_row                         ; X = row
+        jsr set_row
+        sta r+1
+        lda p
+        sta r
+        lda r+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        ldy row_layer,x
+        lda layer_colour,y
+        sta tmp
+        ldy #39
+:       lda #0
+        sta (p),y
+        lda tmp
+        sta (r),y
+        dey
+        bpl :-
+        rts
+.endproc
+
+.proc fill_screen                       ; everything blank, A = colour
+        ldx #0
+:       sta COLOURS,x
+        sta COLOURS+$100,x
+        sta COLOURS+$200,x
+        sta COLOURS+$2e8,x
+        inx
+        bne :-
+        txa
+:       sta SCREEN,x
+        sta SCREEN+$100,x
+        sta SCREEN+$200,x
+        sta SCREEN+$2e8,x
+        inx
+        bne :-
+        rts
+.endproc
+
+; Copy X bytes-pages... of character data: q = source, A = number of characters
+.proc load_picture_chars
+        sta count
+        lda #<(CHARSET + DYN*8)
+        sta p
+        lda #>(CHARSET + DYN*8)
+        sta p+1
+next:   ldy #7
+:       lda (q),y
+        sta (p),y
+        dey
+        bpl :-
+        lda p
+        clc
+        adc #8
+        sta p
+        bcc :+
+        inc p+1
+:       lda q
+        clc
+        adc #8
+        sta q
+        bcc :+
+        inc q+1
+:       dec count
+        bne next
+        rts
+.endproc
+
+; Draw a map of characters. q = characters, u = colours, X = row, Y = column,
+; tmp = width, tmp+1 = height; what is right of the screen is cut off
+.proc draw_map
+        sty tmp+2
+        lda #40
+        sec
+        sbc tmp+2
+        cmp tmp
+        bcc :+
+        lda tmp
+:       sta tmp+3                       ; visible width
+        stx save_x
+row:    ldx save_x
+        jsr set_row
+        lda p
+        clc
+        adc tmp+2
+        sta p
+        sta r
+        lda p+1
+        adc #0
+        sta p+1
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        ldy tmp+3
+        dey
+:       lda (q),y
+        sta (p),y
+        lda (u),y
+        sta (r),y
+        dey
+        bpl :-
+        lda q
+        clc
+        adc tmp
+        sta q
+        bcc :+
+        inc q+1
+        clc
+:       lda u
+        adc tmp
+        sta u
+        bcc :+
+        inc u+1
+:       inc save_x
+        dec tmp+1
+        bne row
+        rts
+.endproc

@@ -1,0 +1,305 @@
+; ---------------------------------------------------------------------------
+; Stand-alone music program: RUN it, press 1-7 to jump to a part of the song.
+; Shows how the game will drive the player: two raster interrupts per frame.
+; ---------------------------------------------------------------------------
+.include "config.inc"
+.import music_init, music_play, sfx_play, music_bar, music_section, music_note, bar_section
+
+SCREEN = $0400
+COLORS = $d800
+ZP_ROW = $fd
+
+.segment "LOADADDR"
+        .word $0801
+.segment "EXEHDR"
+        .word nextline, 2026
+        .byte $9e, "2061", 0            ; SYS 2061
+nextline: .word 0
+
+.segment "BSS"
+last_bar:  .res 1
+last_key:  .res 1
+index:     .res 1
+frame:     .res 1
+
+.segment "CODE"
+start:  sei
+        lda #$35                        ; no ROMs: the interrupt vector is ours
+        sta $01
+        lda #$7f
+        sta $dc0d
+        sta $dd0d
+        lda $dc0d
+        lda $dd0d
+        lda #0
+        sta $d015
+        sta $d020
+        sta $d021
+        sta last_key
+        lda #$ff
+        sta last_bar
+        jsr draw_screen
+        lda #0
+        jsr music_init
+        lda #$1b
+        sta $d011
+        lda #PLAY_LINE_A
+        sta $d012
+        lda #<irq
+        sta $fffe
+        lda #>irq
+        sta $ffff
+        lda #<nmi
+        sta $fffa
+        lda #>nmi
+        sta $fffb
+        lda #1
+        sta $d01a
+        sta $d019
+        cli
+
+main:   lda frame
+:       cmp frame
+        beq :-
+        jsr show_bar
+        jsr show_notes
+        jsr read_keys
+        jmp main
+
+irq:    pha
+        txa
+        pha
+        tya
+        pha
+        lda ZP_PTR                      ; the main program may be using it too
+        pha
+        lda ZP_PTR+1
+        pha
+        inc $d019
+        ldx #PLAY_LINE_B                ; next call half a frame from now
+        lda $d012
+        cmp #PLAY_LINE_B
+        bcc :+
+        ldx #PLAY_LINE_A
+        inc frame
+:       stx $d012
+        jsr music_play
+        pla
+        sta ZP_PTR+1
+        pla
+        sta ZP_PTR
+        pla
+        tay
+        pla
+        tax
+        pla
+nmi:    rti
+
+; --- number keys 1-7 restart from a section, SPACE from the beginning ---------
+read_keys:
+        ldx #7
+:       lda key_col,x
+        sta $dc00
+        lda $dc01
+        and key_row,x
+        beq pressed
+        dex
+        bpl :-
+        lda #0
+        sta last_key
+        rts
+pressed:
+        inx
+        cpx last_key
+        beq :+
+        stx last_key
+        dex
+        lda key_bar,x
+        sei
+        jsr music_init
+        cli
+:       rts
+;               1    2    3    4    5    6    7    space
+key_col: .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f
+key_row: .byte $01, $08, $01, $08, $01, $08, $01, $10
+key_bar: .byte 0,   4,   12,  20,  28,  40,  44,  0
+
+; --- texts --------------------------------------------------------------------
+draw_screen:
+        ldx #0
+        lda #$20
+:       sta SCREEN,x
+        sta SCREEN+$100,x
+        sta SCREEN+$200,x
+        sta SCREEN+$2e8,x
+        inx
+        bne :-
+        ldy #0
+line:   ldx lines,y                     ; row, column, colour, text index
+        bmi done
+        lda row_lo,x
+        clc
+        adc lines+1,y
+        sta ZP_ROW
+        sta print+1
+        lda row_hi,x
+        adc #0
+        sta print+2
+        sta paint+2
+        lda print+1
+        sta paint+1
+        lda paint+2
+        clc
+        adc #>(COLORS-SCREEN)
+        sta paint+2
+        lda lines+2,y
+        sta colour+1
+        lda lines+3,y
+        sta text+1
+        lda lines+4,y
+        sta text+2
+        ldx #0
+text:   lda $ffff,x
+        beq :+
+        jsr to_screen
+print:  sta $ffff,x
+colour: lda #0
+paint:  sta $ffff,x
+        inx
+        bne text
+:       tya
+        clc
+        adc #5
+        tay
+        bne line
+done:   rts
+
+to_screen:                              ; capital letters to screen codes
+        cmp #$40
+        bcc :+
+        and #$1f
+:       rts
+
+.macro entry row, col, colour, text
+        .byte row, col, colour
+        .word text
+.endmacro
+.segment "RODATA"
+lines:  entry 2, 14, 13, t_title
+        entry 4, 6, 3, t_sub
+        entry 8, 6, 15, t_bar
+        entry 12, 1, 7, t_v1
+        entry 14, 1, 10, t_v2
+        entry 16, 1, 14, t_v3
+        entry 20, 2, 12, t_keys
+        entry 21, 2, 12, t_keys2
+        entry 22, 2, 12, t_keys3
+        .byte $ff
+t_title: .byte "ZSIRSARKANY", 0
+t_sub:   .byte "HAROM SZOLAM, 6581 SID, PAL", 0
+t_bar:   .byte "UTEM:   /50   ", 0
+t_v1:    .byte "SZOLO", 0
+t_v2:    .byte "ARP.", 0
+t_v3:    .byte "BASSZUS", 0
+t_keys:  .byte "1 RAJT  2 ASZTEROIDAK  3 CIKAZAS", 0
+t_keys2: .byte "4 SURUBB  5 FEKETE LYUK  6 HORIZONT", 0
+t_keys3: .byte "7 JATEK VEGE  SPACE ELOLROL", 0
+; 16 characters each
+names:   .byte "RAJT            ASZTEROIDAMEZO  CIKAZAS         EGYRE SURUBB    "
+         .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           JATEK VEGE      "
+row_lo:  .repeat 25, i
+         .byte <(SCREEN + i*40)
+         .endrepeat
+row_hi:  .repeat 25, i
+         .byte >(SCREEN + i*40)
+         .endrepeat
+bar_colour: .byte 3, 13, 7, 8, 10, 2, 11, 14
+
+.segment "CODE"
+show_bar:
+        lda music_bar
+        cmp last_bar
+        bne :+
+        rts
+:       sta last_bar
+        clc
+        adc #1
+        ldx #$2f                        ; two digits
+        sec
+:       inx
+        sbc #10
+        bcs :-
+        adc #$3a
+        sta SCREEN + 8*40 + 13
+        stx SCREEN + 8*40 + 12
+        lda music_section
+        tax
+        asl
+        asl
+        asl
+        asl
+        tay
+        lda bar_colour,x
+        sta index
+        ldx #0
+:       lda names,y
+        jsr to_screen
+        sta SCREEN + 8*40 + 20,x
+        lda index
+        sta COLORS + 8*40 + 20,x
+        iny
+        inx
+        cpx #16
+        bne :-
+        rts
+
+; --- one dot per voice, higher notes further right -----------------------------
+show_notes:
+        ldx #29
+        lda #$2e
+:       sta SCREEN + 12*40 + 9,x
+        sta SCREEN + 14*40 + 9,x
+        sta SCREEN + 16*40 + 9,x
+        dex
+        bpl :-
+        ldx #29
+:       lda #7
+        sta COLORS + 12*40 + 9,x
+        lda #10
+        sta COLORS + 14*40 + 9,x
+        lda #14
+        sta COLORS + 16*40 + 9,x
+        dex
+        bpl :-
+        ldy #$51                        ; a filled circle
+        lda music_note
+        jsr column
+        bcs :+
+        tya
+        sta SCREEN + 12*40 + 9,x
+:       lda music_note+1
+        jsr column
+        bcs :+
+        tya
+        sta SCREEN + 14*40 + 9,x
+:       lda music_note+2
+        jsr column
+        bcs :+
+        tya
+        sta SCREEN + 16*40 + 9,x
+:       rts
+column: cmp #1                          ; note 9..68 -> column 0..29
+        bcc rest
+        sec
+        sbc #9
+        bcs :+
+        lda #0
+:       lsr
+        cmp #30
+        bcc :+
+        lda #29
+:       tax
+        clc
+        rts
+rest:   sec
+        rts

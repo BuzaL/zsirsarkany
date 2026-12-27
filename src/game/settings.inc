@@ -1,0 +1,41 @@
+; ---------------------------------------------------------------------------
+; The game's tuning knobs. Change a number, run "make", try it.
+; What happens in which part of the song: see level.s
+; Horizontal positions and speeds are in units of 2 pixels, with a fraction byte:
+; a speed of $0080 is 1 pixel per frame, $0100 is 2 pixels per frame (50 frames a second).
+; ---------------------------------------------------------------------------
+START_GREASE    = 3             ; hits the dragon can take; more slips off with more grease
+MAX_GREASE      = 5
+SAFE_FRAMES     = 100           ; blinking after a hit
+SHIP_SPEED_X    = $0140         ; 2.5 pixels per frame
+SHIP_SPEED_Y    = $0240         ; here the unit is 1 pixel: 2.25 pixels per frame
+SHIP_MIN_X      = 20            ; limits of the dragon's place (x in 2-pixel units)
+SHIP_MAX_X      = 146
+SHIP_MIN_Y      = 56
+SHIP_MAX_Y      = 219
+FLAP_FRAMES     = 6             ; wing beat
+BEAM_LENGTH     = 13            ; characters
+BEAM_STEP       = 2             ; characters per frame
+BEAM_PAUSE      = 13            ; frames between two shots while fire is held
+BIG_HP          = 3             ; shots needed for a big rock
+SPLIT_CHANCE    = 110           ; of 256: a medium rock leaves a small one behind
+GREASE_CHANCE   = 14            ; of 256: a new small rock is a drop of grease instead
+NUM_STARS       = 26
+GRAVITY         = 5             ; how fast rocks accelerate towards the hole
+
+; score, as decimal digits (BCD): $0150 = 150 points
+SCORE_SMALL     = $0050
+SCORE_MEDIUM    = $0030
+SCORE_BIG       = $0200
+SCORE_GREASE    = $0100
+SCORE_BEAT      = $0010         ; for every beat survived
+SCORE_BEAT_HOLE = $0050         ; the same near the black hole
+
+; colours
+COL_BORDER      = 0
+COL_SKY         = 0
+COL_SHADE       = 11            ; shared by all sprites
+COL_LIGHT       = 1             ; shared by all sprites
+COL_TAIL        = 5
+COL_HEAD        = 5
+COL_HUD         = 3

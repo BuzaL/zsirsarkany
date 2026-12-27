@@ -1,0 +1,13 @@
+# build results; "make" creates them
+/build/
+/webc64/build/
+__pycache__/
+*.pyc
+*.orig
+*.rej
+# finished tunes as MP3: python3 tools/variants.py
+/out/*.mp3
+/out/*.wav
+*.log
+.DS_Store
+Thumbs.db
