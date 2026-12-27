@@ -35,6 +35,8 @@ OVER_LINES = (* - over_lines) / LINE
 .proc quiet_start                       ; black, one white line like a dying tube
         lda #S_QUIET
         sta state
+        lda #1
+        sta closed
         lda #0
         sta ship_time
         jsr hide_all
@@ -152,18 +154,11 @@ ask:    lda pressed
         lda saved_count
         beq fresh
         inc round                       ; survived: on to a harder round
-        ldx #1
-:       lda grease,x
-        cmp #MAX_GREASE
-        bcs :+
-        inc grease,x
-:       dex
-        bpl :--
-        bmi again
+        bne again
 fresh:  lda #0
         sta round
-        sta grease
-        sta grease+1
+        sta hp
+        sta hp+1
         jsr new_score
 again:  jsr play_start
 out:    jmp frame_done

@@ -110,9 +110,8 @@ step:   lda bm_head,x
         jsr bend
         bcs lost
         lda bm_yh,x
-        cmp #8                          ; rows 1-23
-        bcc lost
-        cmp #188
+        beq lost                        ; 0 means: no beam
+        cmp #196
         bcs lost
         pha
         lda bm_head,x
@@ -183,7 +182,10 @@ next_wipe:
         sta column
         lda bm_dir,x
         sta tmp+2
-        ldx #0
+        ldy hole_shown
+        bpl bent
+        jmp draw_straight
+bent:   ldx #0
 draw:   lda column
         cmp #40
         bcs next_cell
@@ -240,6 +242,88 @@ next_cell:
         inx
         cpx #BEAM_LENGTH
         bne draw
+        ldx save_x
+        rts
+.endproc
+
+; The same for a beam that has one height everywhere: all of it is in one row.
+.proc draw_straight                     ; column = tip, tmp+1 = ripple, tmp+2 = direction, X = beam
+        lda bm_yh,x
+        lsr
+        lsr
+        lsr
+        tay
+        lda row_lo,y
+        sta p
+        sta r
+        lda row_hi,y
+        sta p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        lda bm_yh,x
+        and #7
+        asl
+        sta tmp
+        adc #CH_BEAM                    ; even and odd columns
+        sta even+1
+        adc #1
+        sta odd+1
+        lda tmp+1
+        lsr
+        bcc :+
+        ldy even+1
+        lda odd+1
+        sta even+1
+        sty odd+1
+:       lda even+1
+        clc
+        adc #CH_BEAM_LOW - 10 - CH_BEAM ; the row below
+        sta even_low+1
+        lda odd+1
+        adc #CH_BEAM_LOW - 10 - CH_BEAM
+        sta odd_low+1
+        ldx #0
+next:   ldy column
+        cpy #40
+        bcs skip
+        tya
+        adc path_at
+        tay
+        lda bm_path,y
+        beq skip
+        lda column
+        tay
+        lsr
+even:   lda #0
+        bcc :+
+odd:    lda #0
+:       sta (p),y
+        lda beam_colour,x
+        sta (r),y
+        lda tmp
+        cmp #10
+        bcc skip
+        tya
+        adc #39
+        tay
+        lda column
+        lsr
+even_low:
+        lda #0
+        bcc :+
+odd_low:
+        lda #0
+:       sta (p),y
+        lda beam_colour,x
+        sta (r),y
+skip:   lda column
+        sec
+        sbc tmp+2
+        sta column
+        inx
+        cpx #BEAM_LENGTH
+        bne next
         ldx save_x
         rts
 .endproc

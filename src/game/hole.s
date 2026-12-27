@@ -3,7 +3,7 @@
 ; live in four copies of the character set, so turning costs nothing. A new size is
 ; loaded a little every frame behind the scenes.
 ; ---------------------------------------------------------------------------
-LOAD_BYTES = 100                ; per frame; the last piece must end inside the character set
+LOAD_BYTES = 80                 ; per frame; the last piece must end inside the character set
 .assert DYN*8 + (HOLE3_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES*LOAD_BYTES <= 2048, error, "LOAD_BYTES spills over"
 
 .segment "RODATA"

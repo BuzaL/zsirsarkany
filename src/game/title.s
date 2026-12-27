@@ -2,7 +2,7 @@
 ; Title screen and menu: part of the song goes round until somebody presses fire.
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
-MENU_ROW    = 14                ; first line, the others follow every second row
+MENU_ROW    = 13                ; first line, the others follow every second row
 MENU_COLUMN = 9
 VALUE       = MENU_COLUMN + 13
 COLOUR_COUNT = 12
@@ -14,14 +14,17 @@ name_lo: .lobytes t_colour0, t_colour1, t_colour2, t_colour3, t_colour4, t_colou
          .lobytes t_colour6, t_colour7, t_colour8, t_colour9, t_colour10, t_colour11
 name_hi: .hibytes t_colour0, t_colour1, t_colour2, t_colour3, t_colour4, t_colour5
          .hibytes t_colour6, t_colour7, t_colour8, t_colour9, t_colour10, t_colour11
+mode_lo: .lobytes t_mode0, t_mode1, t_mode2
+mode_hi: .hibytes t_mode0, t_mode1, t_mode2
 shot_lo: .lobytes t_shot0, t_shot1, t_shot2
 shot_hi: .hibytes t_shot0, t_shot1, t_shot2
 ; menu lines
-item_lo: .lobytes t_players, t_dragon1, t_dragon2, t_shot
-item_hi: .hibytes t_players, t_dragon1, t_dragon2, t_shot
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3
-item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_shot - set_players
-ITEMS = 4
+item_lo: .lobytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
+item_hi: .hibytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
+item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3, 3
+item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_level - set_players, set_shot - set_players
+ITEMS = 5
+SHOT_LINE = 4
 
 .segment "CODE"
 .proc title_start
@@ -63,10 +66,17 @@ ITEMS = 4
         jsr draw_map
         print t_author, 8, (40 - LEN_AUTHOR) / 2, 15
         jsr menu_draw
-        lda #0
-        jsr music_init
-        lda #4
-        sta music_loop_end
+        jsr hud_colour_reset
+        lda #<t_toptitle
+        ldx #>t_toptitle
+        jsr print_from
+        ldx #0
+        jsr hud_text
+        lda #<t_lowtitle
+        ldx #>t_lowtitle
+        jsr print_from
+        ldx #24
+        jsr hud_text
         lda #16
         sta until_rock
         rts
@@ -82,7 +92,7 @@ ITEMS = 4
         sta ship_mode,x
 :       lda #0
         sta safe,x
-        lda #128
+        lda #124
         sta ship_y,x
         lda first_slot
         beq :+
@@ -119,8 +129,8 @@ next:   stx count
         bpl next
         lda first_slot                  ; who uses which joystick
         bne :+
-        print t_control1, 24, 1, 14
-        rts
+        ldx #24
+        jmp clear_row
 :       print t_control2, 24, 2, 14
         rts
 .endproc
@@ -147,6 +157,8 @@ next:   stx count
         cpx #0
         beq number
         cpx #3
+        beq mode
+        cpx #4
         beq shot
         lda name_lo,y
         sta q
@@ -159,6 +171,12 @@ next:   stx count
         bne show
         lda #11
         bne show
+mode:   lda mode_lo,y
+        sta q
+        lda mode_hi,y
+        sta q+1
+        jsr line_colour
+        jmp show
 shot:   lda shot_lo,y
         sta q
         lda shot_hi,y
@@ -209,7 +227,7 @@ set:    sta set_players,y
         lda set_shot                    ; the shot is heard at once in the chosen way
         sta shot_mode
         lda #5
-        cpx #3
+        cpx #SHOT_LINE
         bne :+
         lda #3
 :       sta sound
@@ -225,8 +243,12 @@ no_left:
 none:   rts
 skip_line:                              ; wrap around; no second dragon for one player
         lda menu_line
-        and #ITEMS-1
-        sta menu_line
+        bpl :+
+        lda #ITEMS-1
+:       cmp #ITEMS
+        bcc :+
+        lda #0
+:       sta menu_line
         cmp #2
         bne :+
         lda set_players
@@ -250,12 +272,12 @@ skip_line:                              ; wrap around; no second dragon for one 
         sta last_tick
         and #15
         bne :+
-        print t_start, 22, (40 - LEN_START) / 2, 7
+        print t_start, 23, (40 - LEN_START) / 2, 7
 :       lda last_tick
         and #15
         cmp #11
         bne :+
-        ldx #22
+        ldx #23
         jsr clear_row
 :       jsr rocks_spawn
 move:   jsr menu_input
@@ -268,8 +290,8 @@ move:   jsr menu_input
         beq :+
         lda #0
         sta round
-        sta grease
-        sta grease+1
+        sta hp
+        sta hp+1
         jsr new_score
         jsr play_start
 :       jmp frame_done

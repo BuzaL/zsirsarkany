@@ -4,9 +4,13 @@
 ; Horizontal positions and speeds are in units of 2 pixels, with a fraction byte:
 ; a speed of $0080 is 1 pixel per frame, $0100 is 2 pixels per frame (50 frames a second).
 ; ---------------------------------------------------------------------------
-START_GREASE    = 3             ; hits the dragon can take; more slips off with more grease
-MAX_GREASE      = 5
-SAFE_FRAMES     = 100           ; blinking after a hit
+HP_MAX          = 40            ; grease = life; one unit is one pixel of the bar
+DAMAGE_PEBBLE   = 1             ; the same in every mode
+DAMAGE_SMALL    = 4
+DAMAGE_ROCK     = 7             ; medium and big
+HP_NEXT_ROUND   = 20            ; bonus for the next round
+SAFE_FRAMES     = 50            ; blinking after a hit
+SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds
 SHIP_SPEED_X    = $0140         ; 2.5 pixels per frame
 SPEED_HOLE_AHEAD = $0190        ; near the hole: flying the way it looks
 SPEED_HOLE_BACK = $00a0         ; near the hole: flying backwards, not enough at the end
@@ -14,21 +18,19 @@ TURN_FRAMES     = 15            ; turning round (3 pictures)
 SHIP_SPEED_Y    = $0240         ; here the unit is 1 pixel: 2.25 pixels per frame
 SHIP_MIN_X      = 20            ; limits of the dragon's place (x in 2-pixel units)
 SHIP_MAX_X      = 146
-SHIP_MIN_Y      = 56
-SHIP_MAX_Y      = 219
+SHIP_MIN_Y      = 50
+SHIP_MAX_Y      = 230
 FLAP_FRAMES     = 6             ; wing beat
 BEAM_LENGTH     = 13            ; characters
 BEAM_STEP       = 4             ; characters every second frame
 BEAM_PAUSE      = 13            ; frames between two shots while fire is held
 BIG_HP          = 3             ; shots needed for a big rock
 SPLIT_CHANCE    = 110           ; of 256: a medium rock leaves a small one behind
-GREASE_CHANCE   = 14            ; of 256: a new small rock is a drop of grease instead
 FRONT_SPEED     = $58           ; the red front: 2 pixels / 256 per frame
 FRONT_END       = 40            ; it has done 75 % of the screen: survived (2-pixel units from the left)
 SCORE_SAVED     = $1000
 NUM_STARS       = 24
-NUM_PEBBLES     = 16            ; small stones made of characters
-PEBBLE_LINE     = 145           ; a frame still busy at this raster line lets them wait
+NUM_PEBBLES     = 14            ; small stones made of characters
 PEBBLE_HURTS    = 3             ; from this round on they cost grease, before that they only push
 PEBBLE_PUSH     = $0200         ; speed after bumping into one
 GRAVITY         = 5             ; how fast rocks accelerate towards the hole
@@ -38,7 +40,7 @@ SCORE_PEBBLE    = $0020
 SCORE_SMALL     = $0050
 SCORE_MEDIUM    = $0030
 SCORE_BIG       = $0200
-SCORE_GREASE    = $0100
+SCORE_ITEM      = $0100
 SCORE_BEAT      = $0010         ; for every beat survived
 SCORE_BEAT_HOLE = $0050         ; the same near the black hole
 
@@ -47,4 +49,5 @@ COL_BORDER      = 0
 COL_SKY         = 0
 COL_SHADE       = 11            ; shared by all sprites
 COL_LIGHT       = 1             ; shared by all sprites
-COL_HUD         = 3
+COL_HUD         = 3             ; score, time, high score
+COL_HUD2        = 14            ; round and tempo

@@ -36,6 +36,7 @@ DRAGON_DATA:
 .include "rocks.s"
 .include "pebbles.s"
 .include "ship.s"
+.include "picture.s"
 .include "hole.s"
 .include "planet.s"
 .include "front.s"
@@ -47,6 +48,9 @@ S_TITLE = 0
 S_PLAY  = 1
 S_QUIET = 2
 S_OVER  = 3
+S_PICTURE = 4
+TITLE_BARS = 4
+PICTURE_FRAMES = 700            ; the menu comes by itself after that
 
 .segment "BOOTCODE"
 .export start
@@ -78,37 +82,11 @@ start:  sei
         inc p+1
         dex
         bne :-
-        ldx #0                          ; four copies of the fixed characters
-:       lda CHARSET,x
-        sta CHARSET+$800,x
-        sta CHARSET+$1000,x
-        sta CHARSET+$1800,x
-        lda CHARSET+$100,x
-        sta CHARSET+$900,x
-        sta CHARSET+$1100,x
-        sta CHARSET+$1900,x
-        lda CHARSET+$200,x
-        sta CHARSET+$a00,x
-        sta CHARSET+$1200,x
-        sta CHARSET+$1a00,x
-        lda CHARSET+DYN*8-$100,x
-        sta CHARSET+$800+DYN*8-$100,x
-        sta CHARSET+$1000+DYN*8-$100,x
-        sta CHARSET+$1800+DYN*8-$100,x
-        inx
-        bne :-
         lda $dd02                       ; the VIC looks at $4000-$7fff
         ora #3
         sta $dd02
-        lda $dd00
-        and #$fc
-        ora #2
-        sta $dd00
         lda #$ff
         sta sound
-        sta $d015
-        lda #$fe                        ; multicolour sprites, except the flame
-        sta $d01c
         lda #0
         sta $d017
         sta $d01d
@@ -117,8 +95,6 @@ start:  sei
         sta $d025
         lda #COL_LIGHT
         sta $d026
-        lda #$c8
-        sta $d016
         lda #37                         ; any number will do
         sta rnd
         lda $d012
@@ -134,11 +110,16 @@ start:  sei
         bpl :-
         lda #1                          ; the second dragon starts red
         sta set_colour+1
-        jsr hole_reset
-        lda charset_bits
-        sta $d018
-        jsr title_start
-        lda #$1b
+        sta set_level                   ; normal
+        jsr picture_start
+        lda #S_PICTURE
+        sta state
+        lda #0                          ; the first bars go round until the game starts
+        jsr music_init
+        lda #TITLE_BARS
+        sta music_loop_end
+        lda #$3b
+        sta screen_mode
         sta $d011
         lda ev_line
         sta $d012
@@ -170,8 +151,8 @@ main:   lda ready                       ; wait until the last frame is on screen
         lda state_lo,x
         pha
         rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1
 
 frame_done:
         lda $d012                       ; when it was done, for test/load.py
@@ -182,6 +163,60 @@ frame_done:
         jmp main
 
 .segment "CODE"
+.proc picture_frame
+        inc over_time
+        bne :+
+        inc over_time+1
+:       lda over_time
+        cmp #<PICTURE_FRAMES
+        lda over_time+1
+        sbc #>PICTURE_FRAMES
+        bcs over
+        lda pressed
+        ora pressed+1
+        and #16
+        bne over
+        jmp frame_done
+over:   lda #$0b                        ; blank while the memory gets its final order
+        sta screen_mode
+        sta $d011
+        ldx #0                          ; four copies of the fixed characters
+:       lda CHARSET,x
+        sta CHARSET+$800,x
+        sta CHARSET+$1000,x
+        sta CHARSET+$1800,x
+        lda CHARSET+$100,x
+        sta CHARSET+$900,x
+        sta CHARSET+$1100,x
+        sta CHARSET+$1900,x
+        lda CHARSET+$200,x
+        sta CHARSET+$a00,x
+        sta CHARSET+$1200,x
+        sta CHARSET+$1a00,x
+        lda CHARSET+DYN*8-$100,x
+        sta CHARSET+$800+DYN*8-$100,x
+        sta CHARSET+$1000+DYN*8-$100,x
+        sta CHARSET+$1800+DYN*8-$100,x
+        inx
+        bne :-
+        lda #0
+        sta $7fff                       ; what the VIC shows in the opened borders
+        lda #$c8
+        sta $d016
+        lda $dd00                       ; the VIC looks at $4000-$7FFF
+        and #$fc
+        ora #2
+        sta $dd00
+        jsr title_start
+        lda #$ff
+        sta $d015
+        lda #0
+        sta closed
+        lda #$1b
+        sta screen_mode
+        jmp frame_done
+.endproc
+
 .proc play_start
         lda #S_PLAY
         sta state
@@ -189,6 +224,7 @@ frame_done:
         sta $d021
         lda #0
         sta $d01b                       ; rocks in front of everything
+        sta closed
         sta part
         sta bar
         sta eaten_count
@@ -202,15 +238,21 @@ frame_done:
         jsr beams_clear
         jsr ships_reset
         jsr clock_reset
-        ldx #1
-grease_: lda grease,x                   ; grease saved from the last round is kept
-        bmi :+
-        cmp #START_GREASE
-        bcs :++
-:       lda #START_GREASE
-        sta grease,x
-:       dex
-        bpl grease_
+        ldx #1                          ; full after the menu, else a bonus for the new round
+@hp:    lda hp,x
+        beq :+
+        clc
+        adc #HP_NEXT_ROUND
+        cmp #HP_MAX
+        bcc :++
+:       lda #HP_MAX
+:       sta hp,x
+        dex
+        bpl @hp
+        lda set_level
+        sta level
+        lda #60
+        sta hunter_in
         jsr planet_start
         lda #0
         sta front_on
@@ -252,6 +294,7 @@ grease_: lda grease,x                   ; grease saved from the last round is ke
 :       jsr planet_update
         jsr hole_update
         jsr front_update
+        jsr hud_update
         jsr pebbles_update
 out:    jmp frame_done
 .endproc
@@ -278,6 +321,7 @@ same:   lda flying
         beq :+
         jsr pebbles_spawn
         jsr rocks_spawn
+        jsr hunters
 :       rts
 .endproc
 
@@ -324,9 +368,9 @@ no:     rts
         and face+1
 :       tay
         bne off
-        print t_turn, 23, (40 - LEN_TURN) / 2, 7
+        print t_turn, 24, (40 - LEN_TURN) / 2, 7
 no:     rts
-off:    ldx #23
+off:    ldx #24
         jmp clear_row
 .endproc
 

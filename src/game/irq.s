@@ -1,15 +1,22 @@
 ; ---------------------------------------------------------------------------
-; Raster interrupts: six bands of sprites, two music calls, one frame change.
+; Raster interrupts: six bands of sprites, two music calls, one frame change, and the
+; two score lines, which are sprites in the opened upper and lower border.
 ; ---------------------------------------------------------------------------
 .segment "RODATA"
 EV_MUSIC = $80
 EV_FRAME = $c0
-ev_line: .byte PLAY_LINE_A
+EV_TOP   = $a0
+EV_DRAGONS = $e0
+TOP_LINE    = 8                 ; the upper score line is prepared here
+DRAGON_LINE = 45                ; and here the sprites go back to work
+TOP_Y       = 24
+BOTTOM_Y    = 4                 ; = line 260
+ev_line: .byte TOP_LINE, PLAY_LINE_A, DRAGON_LINE
          .repeat 5, i
          .byte BAND_TOP + i * BAND_H
          .endrepeat
          .byte PLAY_LINE_B, BAND_TOP + 5 * BAND_H, FRAME_LINE
-ev_what: .byte EV_MUSIC, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
+ev_what: .byte EV_TOP, EV_MUSIC, EV_DRAGONS, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
 EVENTS = * - ev_what
 .assert BAND_TOP + 4 * BAND_H + 7 < PLAY_LINE_B, error, "band and music interrupts are too close"
 
@@ -61,9 +68,45 @@ bands:  ora front
 nmi:    rti
 
 special:
-        asl                             ; $80 -> 0, $c0 -> $80
-        bmi new_frame
+        cmp #EV_MUSIC
+        beq music
+        cmp #EV_FRAME
+        bne :+
+        jmp new_frame
+:       cmp #EV_TOP
+        bne :+
+        jmp top
+:
+        ; --- the dragons ---
+        ldx #2
+:       lda la_ptr,x
+        sta SPR_PTR,x
+        lda la_col,x
+        sta SPR_COL,x
+        dex
+        bpl :-
+        lda la_y
+        sta SPR_X+1
+        lda la_y+1
+        sta SPR_X+3
+        lda la_y+2
+        sta SPR_X+5
+        lda la_x
+        sta SPR_X
+        lda la_x+1
+        sta SPR_X+2
+        lda la_x+2
+        sta SPR_X+4
+        lda #$fe                        ; the flame is the only sprite with fine pixels
+        ora first_slot
+        sta $d01c
         next_event
+        pla
+        tax
+        pla
+        rti
+
+music:  next_event
         tya
         pha
         cli                             ; bands may interrupt the music
@@ -84,7 +127,49 @@ silent: jsr music_play
         pla
         rti
 
+.macro score_line row, line             ; eight sprites side by side
+        lda #line
+        .repeat 8, i
+        sta SPR_X+1 + i*2
+        .endrepeat
+        ldx #7
+:       lda hud_colour + row*8,x
+        sta SPR_COL,x
+        txa
+        clc
+        adc #SPR_HUD + row*8
+        sta SPR_PTR,x
+        dex
+        bpl :-
+        .repeat 8, i
+        lda #<(HUD_LEFT + i*24)
+        sta SPR_X + i*2
+        .endrepeat
+        lda #HUD_MSB
+        sta SPR_MSB
+        lda #0
+        sta $d01c
+.endmacro
+HUD_LEFT = 24 + (320 - 192) / 2
+HUD_MSB  = %10000000                    ; 88 + 24 * i passes 255 at i = 7
+.assert HUD_LEFT + 6*24 < 256 && HUD_LEFT + 7*24 >= 256, error, "HUD_MSB is wrong"
+
+top:    lda screen_mode                 ; back to 25 rows, for the next opening
+        sta $d011
+        score_line 0, TOP_Y
+        next_event
+        pla
+        tax
+        pla
+        rti
+
 new_frame:
+        lda closed
+        bne :+
+        lda screen_mode                 ; 24 rows now: the VIC misses the line where the border closes
+        eor #8
+        sta $d011
+:       score_line 1, BOTTOM_Y
         lda ready
         beq late
         lda front                       ; show the other half
@@ -92,23 +177,15 @@ new_frame:
         sta front
         ldx #2
 :       lda so_ptr,x
-        sta SPR_PTR,x
+        sta la_ptr,x
         lda so_col,x
-        sta SPR_COL,x
+        sta la_col,x
+        lda so_x,x
+        sta la_x,x
+        lda so_y,x
+        sta la_y,x
         dex
         bpl :-
-        lda so_x
-        sta SPR_X
-        lda so_y
-        sta SPR_X+1
-        lda so_x+1
-        sta SPR_X+2
-        lda so_y+1
-        sta SPR_X+3
-        lda so_x+2
-        sta SPR_X+4
-        lda so_y+2
-        sta SPR_X+5
         lda charset_bits
         sta $d018
         lda border

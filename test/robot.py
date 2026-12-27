@@ -3,12 +3,13 @@ import sys, os, json
 sys.path.insert(0, os.environ.get('VICETOOLS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vicetools')))
 from play import Vice
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
-W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 12]
-PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'grease')
+W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 14, 13]
+PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'hp')
 v_players = lambda v: v.byte('players')
 def start(v, players=1, frame=60):           # from the title screen into the game
-    tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(3))
-    v.run_to(frame - 6 * (players - 1)); [tap(RIGHT) for _ in range(players - 1)]; v.joy(FIRE); v.run_frames(4); v.joy(0)
+    tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(5))
+    v.run_to(20); tap(FIRE); v.run_frames(12)          # past the opening picture
+    [tap(RIGHT) for _ in range(players - 1)]; v.joy(FIRE); v.run_frames(4); v.joy(0)
 class Robot:
     def __init__(self, v, player=0): self.v = v; self.player = player
     def play(self, frames=2):                # both dragons, if there are two
@@ -35,10 +36,10 @@ class Robot:
                     if not W[k]: continue
                     X = rx - rv * t + (0.0024 * t * t if part > 3 else 0); gapx = max(X + 1 - (x + 22), x + 3 - (X + W[k])); gapy = max(ry - (y + 17), y + 4 - (ry + H[k]))
                     gap = max(gapx * 2, gapy)
-                    if k == 10: bad -= 6 if gap < 0 else 0
+                    if k >= 10: bad -= 6 if gap < 0 else 0
                     elif gap < 7: bad += (60 if gap < 1 else 14) * (1 - t / 60)
             x = sx + dx * 16; y = sy + dy * 16; bad += abs(x - homex) * (0.12 if part < 4 else 0.6) + abs(y - homey) * 0.05 + (0.4 if d else 0)
             if best is None or bad < best[0]: best = (bad, d)
         for k, rx, rv, ry in rocks:
-            if W[k] and k != 10 and (rx < sx + 4 if left else 165 > rx > sx + 18) and ry - 5 < sy + 11 < ry + H[k] + 3: shot = True
+            if W[k] and k < 10 and (rx < sx + 4 if left else 165 > rx > sx + 18) and ry - 5 < sy + 11 < ry + H[k] + 3: shot = True
         return best[1] | (FIRE if shot and not best[1] & (RIGHT if left else LEFT) else 0)      # never turn by accident

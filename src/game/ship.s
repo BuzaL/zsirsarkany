@@ -28,6 +28,8 @@ next:   lda #0
         sta turning,x
         lda #SHIP_MIN_X
         sta ship_xh,x
+        lda #0
+        sta shield,x
         lda #SAFE_FRAMES
         sta safe,x
         ldy set_colour,x
@@ -50,10 +52,7 @@ next:   lda #0
         bne :+
         lda #M_HIDDEN                   ; nobody there
         sta ship_mode+1
-:       lda #$fe                        ; the flame is the only sprite with fine pixels
-        ora first_slot
-        sta $d01c
-        rts
+:       rts
 .endproc
 
 ; v += (wanted - v) / 4, both 16 bits signed.  tmp = wanted, X = 0-1: x speeds, 2-3: y speeds
@@ -369,8 +368,29 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         bne :+
         jmp crash
 :       jsr first_sprite
-        lda ship_colour,x
-        sta so_col,y
+        lda shield,x                    ; the shield shimmers
+        beq :+
+        lda frame
+        lsr
+        bcc :+
+        dec shield,x
+:       lda shield,x
+        beq plain
+        cmp #30                         ; and warns before it ends
+        bcs :+
+        and #4
+        beq plain
+:       lda frame
+        lsr
+        lsr
+        and #3
+        sty tmp
+        tay
+        lda shield_colour,y
+        ldy tmp
+        jmp paint
+plain:  lda ship_colour,x
+paint:  sta so_col,y
         sta so_col+1,y
         jsr choose_pictures
         lda tmp
@@ -432,6 +452,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         jmp place_sprite
 done:   rts
 flame_colour: .byte 7, 8, 10, 7
+shield_colour: .byte 1, 3, 14, 3
 flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
 .endproc
 
@@ -650,43 +671,62 @@ target: txa                             ; to = address of sprite SPR_LIVE + 2 * 
 .endproc
 
 ; --- events -------------------------------------------------------------------------
-.proc ship_hit                          ; player = who; keeps X
+.proc ship_hit                          ; A = damage, player = who; keeps X
         ldy player
+        pha
+        lda safe,y
+        ora shield,y
+        beq :+
+        pla                             ; nothing happens
+        rts
+:       pla
+        sta tmp
         lda #SAFE_FRAMES
         sta safe,y
         lda #4
         sta sound
         lda #2
         sta border
-        lda grease,y
+        lda hp,y
         sec
-        sbc #1
-        sta grease,y
-        php
-        jsr draw_grease
-        plp
-        bpl :+
+        sbc tmp
+        beq dead
+        bcs alive
+dead:   lda #0
+        sta hp,y
+        jsr draw_hp
         ldy player
         inc crash_count
         lda #M_CRASH
         jmp ship_end
-:       rts
+alive:  sta hp,y
+        jmp draw_hp
 .endproc
 
-.proc take_grease                       ; X = slot, player = who; keeps X
+.proc take_item                         ; X = slot, player = who; keeps X
         ldy r_kind,x
         jsr add_kind_score
-        lda #K_FREE
-        sta r_kind,x
         lda #5
         sta sound
+        lda #K_FREE
+        sta r_kind,x
+        cpy #K_SHIELD
+        bne heal
         ldy player
-        lda grease,y
-        cmp #MAX_GREASE
-        bcs :+
-        adc #1
-        sta grease,y
-:       lda players
+        lda #SHIELD_TIME
+        sta shield,y
+        rts
+heal:   ldy level
+        lda df_heal,y
+        sta tmp
+        ldy player
+        clc
+        adc hp,y
+        cmp #HP_MAX
+        bcc :+
+        lda #HP_MAX
+:       sta hp,y
+        lda players
         cmp #2
         bne show
         tya                             ; grease brings the other dragon back
@@ -697,15 +737,16 @@ target: txa                             ; to = address of sprite SPR_LIVE + 2 * 
         bne show
         lda #M_FLY
         sta ship_mode,y
-        sta grease,y
         sta speed_lo,y
         sta speed_hi,y
+        lda tmp
+        sta hp,y
         inc flying
         lda #SHIP_MIN_X
         sta ship_xh,y
         lda #SAFE_FRAMES
         sta safe,y
-show:   jmp draw_grease
+show:   jmp draw_hp
 .endproc
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed

@@ -35,6 +35,7 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
         bpl :-
         lda #$ff
         sta big_wanted
+        sta pending
         rts
 .endproc
 
@@ -90,6 +91,10 @@ live:   sec
         lsr
         bcc :+
         jmp same
+:       lda r_dir,x
+        beq :+
+        jsr cross                       ; a rock on its way through the bands
+        jmp spin
 :       lda r_wob,x                     ; float up and down
         clc
         adc r_wobv,x
@@ -105,7 +110,7 @@ live:   sec
         clc
         adc r_y,x
         sta r_cy,x
-        lda r_spin,x                    ; turn
+spin:   lda r_spin,x                    ; turn
         clc
         adc r_spinv,x
         sta r_spin,x
@@ -152,7 +157,8 @@ band_done:
         cpx #ROCKS
         beq :+
         jmp next_band
-:       ldx #2                          ; big rocks stop glowing
+:       jsr join_band
+        ldx #2                          ; big rocks stop glowing
 flash:  lda big_flash,x
         beq :+
         dec big_flash,x
@@ -162,6 +168,163 @@ flash:  lda big_flash,x
 :       dex
         bpl flash
         rts
+.endproc
+
+; --- rocks flying at an angle -------------------------------------------------------
+; While such a rock is between two bands both bands hold it, in the same slot and with
+; the same values (like the quarters of a big one), so the change is not visible.
+; (r_dir must be the 18th field after r_xl)
+.assert r_dir - r_xl = 17 * ROCKS, error, "join_band copies the wrong fields"
+LEAVE_AT = FIRST_Y + 8          ; lowest place inside a band
+.proc cross                             ; one step of rock X; keeps X and Y
+        lda r_wob,x
+        clc
+        adc r_wobv,x                    ; here: vertical speed
+        sta r_wob,x
+        bcs :+
+        rts
+:       lda r_dir,x
+        bmi up
+        lda r_y,x                       ; --- down ---
+        sec
+        sbc slot_top,x
+        ldy r_link,x
+        bne down_linked
+        cmp #LEAVE_AT
+        bcc step
+        cpx #ROCKS - SLOTS
+        bcs turn                        ; the last band
+        lda r_kind+SLOTS,x
+        bne turn                        ; taken: bounce
+        beq ask
+down_linked:
+        cmp #BAND_H + FIRST_Y
+        bcc step
+        lda r_kind,x
+        cmp #K_COPY
+        beq step
+        sta r_kind+SLOTS,x              ; the lower band takes over
+        lda #0
+        sta r_link+SLOTS,x
+        sta r_kind,x
+        beq done
+up:     lda r_y,x                       ; --- up ---
+        sec
+        sbc slot_top,x
+        ldy r_link,x
+        bne up_linked
+        cmp #FIRST_Y + 1
+        bcs step
+        cpx #SLOTS
+        bcc turn
+        lda r_kind-SLOTS,x
+        bne turn
+ask:    lda pending                     ; the copy is made when all rocks have moved
+        bpl done
+        stx pending
+        bmi done
+up_linked:
+        cmp #<(LEAVE_AT - BAND_H + 1)
+        bcs step
+        cmp #$80                        ; still positive: has not crossed the line yet
+        bcc step
+        lda r_kind,x
+        cmp #K_COPY
+        beq step
+        sta r_kind-SLOTS,x
+        lda #0
+        sta r_link-SLOTS,x
+        sta r_kind,x
+        beq done
+turn:   lda #0
+        sec
+        sbc r_dir,x
+        sta r_dir,x
+step:   lda r_y,x
+        clc
+        adc r_dir,x
+        sta r_y,x
+        sta r_cy,x
+done:   tya
+        rts
+.endproc
+
+.proc join_band                         ; make the copy that "cross" has asked for
+        ldx pending
+        bpl :+
+no:     rts
+:
+        lda #$ff
+        sta pending
+        lda r_kind,x
+        beq no
+        ldy #SLOTS
+        lda r_dir,x
+        bpl :+
+        ldy #<-SLOTS
+:       sty tmp
+        txa
+        clc
+        adc tmp
+        tay
+        lda r_kind,y
+        bne no
+        .repeat 18, i                   ; all the fields of a rock from r_xl to r_dir
+        lda r_xl + i*ROCKS,x
+        sta r_xl + i*ROCKS,y
+        .endrepeat
+        lda #1
+        sta r_link,x
+        sta r_link,y
+        lda #K_COPY
+        sta r_kind,y
+        rts
+.endproc
+
+; Rock X has been hit while two bands held it: keep the better one of the two. X = the slot kept
+.proc unlink
+        lda r_link,x
+        beq done
+        lda r_y,x
+        sec
+        sbc slot_top,x
+        bmi upper                       ; it reaches into the band above
+        cmp #LEAVE_AT + 1
+        bcc here
+        txa                             ; more in the band below
+        clc
+        adc #SLOTS
+        jmp other
+upper:  cmp #<-12
+        bcs here
+        txa
+        sec
+        sbc #SLOTS
+other:  tay
+        lda r_kind,x
+        sta r_kind,y
+        lda #K_FREE
+        sta r_kind,x
+        sta r_link,x
+        tya
+        tax
+        bpl clean
+here:   txa                             ; free the copy
+        ldy r_dir,x
+        bmi :+
+        clc
+        adc #SLOTS
+        bne :++
+:       sec
+        sbc #SLOTS
+:       tay
+        lda #K_FREE
+        sta r_kind,y
+        sta r_link,y
+clean:  lda #0
+        sta r_link,x
+        sta r_dir,x
+done:   rts
 .endproc
 
 .proc paint_big                         ; A = colour, X = pair; keeps X
@@ -199,10 +362,12 @@ skip:   iny
 next:   lda r_kind,x
         beq skip
         cmp #K_GREASE
-        beq :+
+        bcs :+
         cmp #K_BIG                      ; the big ones are too heavy
         bcs skip
-:       lda r_vl,x
+:       lda r_dir,x                     ; and copies must stay in step
+        bne skip
+        lda r_vl,x
         sec
         sbc #GRAVITY
         sta r_vl,x
@@ -239,6 +404,9 @@ hole_slot_b: .byte 20, 20, 25, 25
         beq :+
 done:   rts
 :
+        ldy level
+        clc
+        adc df_step,y
         sec
         sbc round                       ; later rounds are denser
         bcc :+
@@ -257,10 +425,6 @@ done:   rts
         beq normal
         sta big_wanted
 normal: jsr random
-        cmp #GREASE_CHANCE
-        lda #K_GREASE
-        bcc kind
-        jsr random
         cmp lv_small,x
         lda #K_SMALL
         bcc kind
@@ -297,9 +461,100 @@ any:    jsr random
 set:    sty band
         jsr free_slot
         bcs :+
-        jmp make_rock
+        jsr make_rock
+        jmp maybe_cross
 :       rts
 .endproc
+
+; Some small rocks fly at an angle.
+.proc maybe_cross                       ; X = slot
+        lda r_kind,x
+        cmp #K_SMALL
+        bne no
+        jsr random
+        ldy level
+        cmp df_cross,y
+        bcs no
+        jsr random
+        and #$7f
+        adc #$40
+        ldy #1
+        bit rnd
+        bpl set_angle
+        ldy #$ff
+        bne set_angle
+no:     rts
+.endproc
+.proc set_angle                         ; rock X: A = vertical speed (128 = 1 pixel in 4 frames), Y = 1 down, $ff up
+        sta r_wobv,x
+        tya
+        sta r_dir,x
+        lda #0
+        sta r_wob,x
+        sta r_amp,x
+        lda slot_top,x
+        clc
+        adc #FIRST_Y + 4
+        sta r_y,x
+        sta r_cy,x
+        rts
+.endproc
+
+; Hard mode: every 1-3 seconds a rock that aims at a dragon.
+.proc hunters                           ; once per 32nd note
+        ldy level
+        lda df_hunter,y
+        beq no
+        lda part
+        cmp #S_VOID
+        bcs no
+        dec hunter_in
+        bpl no
+        jsr random
+        and #47
+        adc #22
+        sta hunter_in
+        lda #K_SMALL
+        sta new_kind
+        ldy #5                          ; start in any band with room, not in the dragon's
+        sty band
+try:    ldy band
+        jsr free_slot
+        bcc found
+        dec band
+        bpl try
+no:     rts
+found:  jsr make_rock
+        lda #0                          ; 2 pixels per frame
+        sta r_vl,x
+        lda #1
+        sta r_vh,x
+        lda part
+        cmp #HOLE_PART
+        bcc :+
+        lda #$ff
+        sta r_vh,x
+:       lda #10                         ; it looks angry
+        sta r_col,x
+        lda frame                       ; which dragon?
+        and first_slot
+        tay
+        lda ship_y,y
+        sec
+        sbc r_y,x
+        ldy #1
+        bcs :+
+        eor #$ff
+        adc #1
+        ldy #$ff
+:       cmp #64                         ; about 65 double frames to the dragon: speed = distance * 4
+        bcc :+
+        lda #63
+:       asl
+        asl
+        jmp set_angle
+.endproc
+S_VOID = 6                      ; the silent part of the song
 
 ; X = a free slot of band Y; carry set if there is none
 .proc free_slot
@@ -362,12 +617,28 @@ found:  clc
         ldy part
         jsr random
         and lv_speed_rand,y
+        sty tmp
+        ldy level
+        and df_speed,y
+        clc
+        adc df_extra,y
+        ldy tmp
         clc
         adc lv_speed_lo,y
         sta r_vl,x
         lda lv_speed_hi,y
         adc #0
         sta r_vh,x
+        jsr random                      ; a few are much faster
+        ldy level
+        cmp df_fast,y
+        bcs :+
+        lda r_vl,x
+        adc #$c0
+        sta r_vl,x
+        bcc :+
+        inc r_vh,x
+:
         lda round                       ; + 1/8 pixel per round
         cmp #9
         bcc :+
@@ -430,9 +701,15 @@ found:  clc
         lda rock_colours,y
         ldy new_kind
         cpy #K_GREASE
-        bne :+
+        bcc :+
         lda #7
+        cpy #K_SHIELD
+        bcc :+
+        lda #3
 :       sta r_col,x
+        lda #0
+        sta r_dir,x
+        sta r_link,x
         rts
 .endproc
 
@@ -470,7 +747,7 @@ no:     rts
         adc first_slot
         tax
         jsr random
-        and #7                          ; it keeps this height
+        and #15                         ; it keeps this height
         clc
         adc slot_top,x
         adc #FIRST_Y
@@ -479,6 +756,17 @@ no:     rts
         and #$3f
         adc #$70
         sta tmp+1                       ; speed: slow
+        jsr random
+        ldx level
+        cmp df_fast,x
+        bcs :+
+        lda #$f0                        ; or not
+        sta tmp+1
+:       ldx pair_slot,y
+        txa
+        clc
+        adc first_slot
+        tax
         jsr random
         and #$3f
         adc #$30
@@ -538,6 +826,8 @@ quarter:                                ; count = 0-3, X = slot
         sta r_frame,x
         sta r_spin,x
         sta r_vh,x
+        sta r_dir,x
+        sta r_link,x
         lda tmp+1
         sta r_vl,x
         lda tmp+2
@@ -610,7 +900,15 @@ solid:  sta tmp+3
 :
         .endrepeat
         jmp no_beam
-shot:   jsr rock_shot
+shot:   txa
+        pha
+        ldy r_kind,x
+        cpy #K_BIG
+        bcs :+
+        jsr unlink
+:       jsr rock_shot
+        pla
+        tax
         jmp skip
 no_beam:
         ldy players
@@ -640,13 +938,21 @@ ship:   dey
         bcs take
         lda safe,y
         bne ship
+        ldy r_kind,x
+        lda k_damage,y
+        ldy player
         jsr ship_hit
         ldy r_kind,x                    ; small ones break on the dragon
         cpy #K_BIG
         bcs :+
+        txa                             ; the loop goes on from here
+        pha
+        jsr unlink
         jsr explode
+        pla
+        tax
 :       jmp skip
-take:   jsr take_grease
+take:   jsr take_item
         jmp skip
 .endproc
 
@@ -657,11 +963,17 @@ take:   jsr take_grease
         jsr add_kind_score
         lda #4
         sta sound
+        jsr maybe_item
+        bcs :+
+        rts
+:       ldy r_kind,x
         cpy #K_SMALL
-        beq explode
+        beq :+
         jsr random
         cmp #SPLIT_CHANCE
-        bcs explode
+        bcc :++
+:       jmp explode
+:
         lda #K_SMALL                    ; the rest flies on, a little faster
         sta new_kind
         lda r_vl,x
@@ -701,6 +1013,48 @@ back_x: pla
         rts
 .endproc
 
+; Does the rock in slot X hold something? Carry clear: it has turned into it.
+.proc maybe_item
+        ldy #ROCKS-1                    ; is there a drop on the screen already?
+:       lda r_kind,y
+        cmp #K_GREASE
+        beq chance
+        dey
+        bpl :-
+        ldy level                       ; none: whoever is nearly out gets one for sure
+        lda hp
+        beq :+
+        cmp df_low,y
+        bcc drop
+        beq drop
+:       lda players
+        lsr
+        bcs chance
+        lda hp+1
+        beq drop                        ; it brings the other dragon back
+        cmp df_low,y
+        bcc drop
+        beq drop
+chance: ldy level
+        jsr random
+        cmp df_drop,y
+        bcc drop
+        jsr random
+        cmp df_shield,y
+        bcs none
+        lda #K_SHIELD
+        bne make
+drop:   lda #K_GREASE
+make:   sta new_kind
+        jsr set_kind
+        lda #$50                        ; it drifts away slowly
+        sta r_vl,x
+        lda #0
+        sta r_vh,x
+        clc
+none:   rts
+.endproc
+
 .proc explode                           ; slot X turns into an explosion, keeps X
         lda r_cy,x                      ; it must end before the band does
         ldy r_kind,x
@@ -730,6 +1084,8 @@ back_x: pla
         sta r_amp,x
         sta r_wob,x
         sta r_wobv,x
+        sta r_dir,x
+        sta r_link,x
         lda #$a0
         sta r_spinv,x
         lda #7

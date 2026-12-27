@@ -2,7 +2,7 @@
 ; Everything worth tweaking lives here or in src/music/instruments.s
 ; ---------------------------------------------------------------------------
 ZP_PTR          = $fb           ; the player's only zero page use (2 bytes)
-PLAY_LINE_A     = 32            ; the player is called twice a frame,
+PLAY_LINE_A     = 36            ; the player is called twice a frame,
 PLAY_LINE_B     = PLAY_LINE_A + 156 ; exactly half a PAL frame (312 lines) apart
 CIA_HALF_FRAME  = 63 * 156 - 1  ; the same rate as a CIA timer value, for the .sid file
 VIB_DELAY       = 16            ; calls (10 ms each) before vibrato starts

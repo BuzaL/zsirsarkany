@@ -6,13 +6,13 @@
         ldx #NUM_STARS-1
         lda #1
         sta tmp
-next:   lda tmp                         ; spread over rows 1-23
+next:   lda tmp                         ; spread over the 25 rows
         sta st_row,x
         clc
         adc #7
-        cmp #24
+        cmp #25
         bcc :+
-        sbc #23
+        sbc #25
 :       sta tmp
         jsr random
         sta st_frac,x

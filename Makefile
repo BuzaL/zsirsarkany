@@ -9,7 +9,7 @@ all: build/zsirsarkany.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkan
 # --- the game ---
 build/song.inc: $(SONG) tools/song2sid.js
 	node tools/song2sid.js --inc $@
-build/gfx.inc: tools/gfx.js $(SONG) src/texts.txt $(wildcard gfx/*.txt)
+build/gfx.inc: tools/gfx.js tools/png.js $(wildcard gfx/sheets/*.png) $(SONG) src/texts.txt $(wildcard gfx/*.txt)
 	node tools/gfx.js
 build/pictures.s: build/gfx.inc
 build/pictures.o: build/pictures.s

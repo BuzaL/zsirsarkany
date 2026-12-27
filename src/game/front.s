@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The point of no return: a red front crosses the screen from right to left. Who is
 ; behind it falls into the hole; who is still flying when it stops has survived.
-; One character is drawn anew for every step, so 24 rows move for the price of one.
+; One character is drawn anew for every step, so 25 rows move for the price of one.
 ; ---------------------------------------------------------------------------
 FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
 
@@ -80,13 +80,13 @@ done:   rts
 .endproc
 
 .proc front_wipe                        ; the still picture back into its column
-        ldx #1
+        ldx #0
 row:    jsr set_row
         jsr other_pointers
         ldy front_col
         jsr restore_cell
         inx
-        cpx #24
+        cpx #25
         bne row
         rts
 .endproc
@@ -118,7 +118,7 @@ row:    jsr set_row
         tax
         lda glow,x
         sta tmp
-        ldx #1
+        ldx #0
 row:    jsr set_row
         ldy front_col
         lda #CH_FRONT
@@ -130,7 +130,7 @@ row:    jsr set_row
         lda tmp
         sta (p),y
         inx
-        cpx #24
+        cpx #25
         bne row
         rts
 bits:   .byte %11000000, %00110000, %00001100, %00000011

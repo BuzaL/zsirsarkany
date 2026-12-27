@@ -15,6 +15,19 @@ lv_pebbles:     .byte 0,     10,    7,     4,     5,    5,      0,      0   ; 32
 lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0   ; star speed
 lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0   ; own time: 51 = normal, 0 = see hole_clock
 
+; The three modes          easy  normal hard
+df_step:        .byte 5,    0,    <-2   ; added to lv_step: more is fewer rocks
+df_pebbles:     .byte 5,    0,    <-1   ; the same for pebbles
+df_speed:       .byte $3f,  $ff,  $ff   ; and-mask on the random part of the speed
+df_extra:       .byte 0,    0,    $20   ; and what is added to it
+df_fast:        .byte 6,    18,   36    ; chance of a very fast rock (of 256)
+df_cross:       .byte 24,   64,   96    ; chance of a small rock flying at an angle
+df_hunter:      .byte 0,    0,    1     ; 1 = every 1-3 seconds one aims at a dragon
+df_heal:        .byte 20,   12,   6     ; what a drop of grease is worth, of HP_MAX
+df_low:         .byte 10,   4,    1     ; below this the next rock you shoot holds a drop, if there is none on screen
+df_drop:        .byte 20,   12,   7     ; chance of a drop in any other rock (of 256)
+df_shield:      .byte 10,   6,    0     ; chance of a shield
+
 ; From this part of the song on, rocks fall towards the hole (left to right).
 HOLE_PART       = 4
 ; These bars come from the song (tools/song/), so it may be made longer or shorter.
@@ -39,19 +52,21 @@ K_BIG    = 4                    ; 4 = upper left, 5 = upper right, 6, 7 = lower 
 K_COPY   = 8                    ; second band's copy of a big rock's quarter
 K_BOOM   = 9
 K_GREASE = 10
+K_SHIELD = 11
 F_HURTS  = $80
 F_SHOT   = $40
-F_GREASE = $01
-;                    -  small med1 med2 big quarters              copy boom grease
-k_flags:        .byte 0, $c0,  $c0, $c0, $c0,$c0,$c0,$c0,          0,   0,   F_GREASE
-k_base:         .byte 0, SPR_SMALL, SPR_MEDIUM1, SPR_MEDIUM2, 0,0,0,0, 0, SPR_EXPLOSION, SPR_GREASE
-k_span:         .byte 1, SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, 0,0,0,0, 0, EXPLOSION_FRAMES, 1
-k_wobble:       .byte 0, 64,   32,  32,  0,0,0,0,                  0,   0,   64
+F_ITEM   = $01
+;                    -  small med1 med2 big quarters              copy boom grease shield
+k_flags:        .byte 0, $c0,  $c0, $c0, $c0,$c0,$c0,$c0,          0,   0,   F_ITEM, F_ITEM
+k_base:         .byte 0, SPR_SMALL, SPR_MEDIUM1, SPR_MEDIUM2, 0,0,0,0, 0, SPR_EXPLOSION, SPR_GREASE, SPR_SHIELD
+k_span:         .byte 1, SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, 0,0,0,0, 0, EXPLOSION_FRAMES, 1, 1
+k_wobble:       .byte 0, 64,   32,  32,  0,0,0,0,                  0,   0,   64, 64
 ; hit boxes: left edge and width in 2-pixel units, top and height in lines
-k_left:         .byte 0, 3,    2,   2,   4, 0, 4, 0,                0,   0,   2
-k_width:        .byte 0, 6,    8,   8,   8, 8, 8, 8,                0,   0,   9
-k_top:          .byte 0, 1,    2,   2,   5, 5, 0, 0,                0,   0,   0
-k_height:       .byte 0, 10,   15,  15,  16,16,16,16,              0,   0,   14
-k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM, 0,0,0,0, 0, 0, <SCORE_GREASE
-k_score_hi:     .byte 0, >SCORE_SMALL, >SCORE_MEDIUM, >SCORE_MEDIUM, 0,0,0,0, 0, 0, >SCORE_GREASE
-rock_colours:   .byte 12, 8, 4, 14, 10, 12, 8, 15
+k_left:         .byte 0, 3,    2,   2,   4, 0, 4, 0,                0,   0,   2, 2
+k_width:        .byte 0, 6,    8,   8,   8, 8, 8, 8,                0,   0,   9, 9
+k_top:          .byte 0, 1,    2,   2,   5, 5, 0, 0,                0,   0,   0, 0
+k_height:       .byte 0, 10,   15,  15,  16,16,16,16,              0,   0,   14, 13
+k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM, 0,0,0,0, 0, 0, <SCORE_ITEM, <SCORE_ITEM
+k_score_hi:     .byte 0, >SCORE_SMALL, >SCORE_MEDIUM, >SCORE_MEDIUM, 0,0,0,0, 0, 0, >SCORE_ITEM, >SCORE_ITEM
+k_damage:       .byte 0, DAMAGE_SMALL, DAMAGE_ROCK, DAMAGE_ROCK, DAMAGE_ROCK,DAMAGE_ROCK,DAMAGE_ROCK,DAMAGE_ROCK, 0, 0, 0, 0
+rock_colours:   .byte 12, 8, 15, 14, 12, 10, 8, 15   ; not 9: darker than the shared grey

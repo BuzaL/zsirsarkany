@@ -9,7 +9,7 @@ row_hi:  .repeat 25, i
          .byte >(SCREEN + i*40)
          .endrepeat
 ; every row of the playfield has one star layer: 0 far, 1 middle, 2 near
-row_layer: .byte 0, 0,1,0,2,0,1,0,0,2,1,0,1,0,2,0,0,1,0,2,0,1,0,1, 0
+row_layer: .byte 1, 0,1,0,2,0,1,0,0,2,1,0,1,0,2,0,0,1,0,2,0,1,0,1,0, 0
 layer_colour: .byte 11, 12, 1
 
 .segment "CODE"
@@ -61,12 +61,12 @@ done:   rts
         rts
 .endproc
 
-; blank rows 1-23 and give every row the colour of its stars
+; blank all rows and give every row the colour of its stars
 .proc clear_field
-        ldx #23
+        ldx #24
 row:    jsr clear_row
         dex
-        bne row
+        bpl row
         rts
 .endproc
 .proc other_pointers                    ; from p: r = colours, bk and bc = the still picture. Keeps X, Y

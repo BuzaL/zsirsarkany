@@ -17,12 +17,12 @@ SPR_PTR  = SCREEN + $3f8
 BANDS    = 6
 SLOTS    = 5
 ROCKS    = BANDS * SLOTS
-BAND_TOP = 55                   ; raster line of the first band
-BAND_H   = 31
+BAND_TOP = 50                   ; raster line of the first band
+BAND_H   = 33
 FIRST_Y  = 6                    ; lines the interrupt needs before a sprite may start
 ; A sprite is 21 lines tall. The next band's data arrives about 4 lines after the band
-; begins, so FIRST_Y + wobble + 21 must stay below BAND_H + 3: wobble is at most 6.
-FRAME_LINE = 245                ; below the playfield: a new frame begins
+; begins, so FIRST_Y + wobble + 21 must stay below BAND_H + 3: wobble is at most 8.
+FRAME_LINE = 249                ; open the lower border, show the lower score line, begin a new frame
 
 .segment "ZEROPAGE": zeropage
 p:            .res 2            ; pointers for the main program
@@ -41,6 +41,9 @@ lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
 charset_bits: .res 1
 border:       .res 1
+screen_mode:  .res 1            ; for $d011: $1b characters, $3b bitmap
+score_new:    .res 1
+closed:       .res 1            ; 1 = leave the borders closed
 input:        .res 2            ; both players: up 1, down 2, left 4, right 8, fire 16; 1 = pressed
 pressed:      .res 2            ; went down in this frame
 old_input:    .res 2
@@ -52,8 +55,9 @@ column:       .res 1
 path_at:      .res 1
 height:       .res 1
 last_row:     .res 1
-pebble_turn:  .res 1            ; which half moves
-pebble_waits: .res 1
+level:        .res 1            ; 0 easy, 1 normal, 2 hard
+hunter_in:    .res 1            ; 32nd notes until the next hunter
+pending:      .res 1            ; slot of a rock that wants to change bands, $ff = none
 rnd:          .res 4
 ; the dragons: two of everything
 ship_xl:      .res 2
@@ -67,7 +71,8 @@ ship_time:    .res 2            ; frames since the mode changed
 safe:         .res 2
 face:         .res 2            ; 0 = looks right, 1 = left
 turning:      .res 2            ; frames left of a turn
-grease:       .res 2
+hp:           .res 2            ; 0 = out of the game
+shield:       .res 2            ; time left, in steps of 2 frames
 beam_pause:   .res 2
 players:      .res 1            ; 1 or 2
 first_slot:   .res 1            ; 0, or 1 when the second dragon needs a slot in every band
@@ -100,6 +105,10 @@ so_msb:       .res 4
 so_y:         .res 4
 so_ptr:       .res 4
 so_col:       .res 4
+la_x:         .res 3            ; the first three as they are shown now
+la_y:         .res 3
+la_ptr:       .res 3
+la_col:       .res 3
 live_shown:   .res 4            ; for both halves of both dragons: which of the two sprites
 live_id:      .res 4            ; and the picture in it
 ; rocks
@@ -121,6 +130,8 @@ r_span:       .res ROCKS
 r_base:       .res ROCKS
 r_ptr:        .res ROCKS
 r_col:        .res ROCKS
+r_dir:        .res ROCKS        ; 0 = stays in its band, 1 = down, $ff = up
+r_link:       .res ROCKS        ; 1 = between two bands, both hold it
 big_hp:       .res 3
 big_flash:    .res 3
 big_col:      .res 3
@@ -142,15 +153,14 @@ st_frac:      .res NUM_STARS
 st_speed:     .res NUM_STARS
 st_char:      .res NUM_STARS
 ; pebbles
-pb_on:        .res NUM_PEBBLES
-pb_x:         .res NUM_PEBBLES  ; 2 pixels
-pb_y:         .res NUM_PEBBLES  ; 4 pixels
-pb_dx:        .res NUM_PEBBLES
-pb_dy:        .res NUM_PEBBLES
-pb_wait:      .res NUM_PEBBLES  ; steps until the next one up or down
+pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right
+pb_at:        .res NUM_PEBBLES  ; column
+pb_frac:      .res NUM_PEBBLES  ; 32 = one pixel
+pb_v:         .res NUM_PEBBLES
+pb_y:         .res NUM_PEBBLES  ; in sprite lines
 pb_col:       .res NUM_PEBBLES
 pb_sky:       .res NUM_PEBBLES  ; colour of the stars in its row
-pb_lo:        .res NUM_PEBBLES  ; its upper left character
+pb_lo:        .res NUM_PEBBLES  ; its row on the screen
 pb_hi:        .res NUM_PEBBLES
 ; score and clock
 score:        .res 3            ; BCD, low byte first
@@ -165,6 +175,7 @@ saved_count:  .res 1
 menu_line:    .res 1
 set_players:  .res 1            ; 0 or 1: one or two
 set_colour:   .res 2            ; numbers in the colour list
+set_level:    .res 1
 set_shot:     .res 1
 ship_colour:  .res 2
 ; hole
@@ -186,4 +197,6 @@ line_no:      .res 1
 line_pos:     .res 1
 over_time:    .res 2
 digits:       .res 7
+hud_shown:    .res 48           ; characters in the score lines, two of 24
+hud_colour:   .res 16           ; of the 16 sprites
 end_of_bss:
