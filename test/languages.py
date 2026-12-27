@@ -12,7 +12,7 @@ for y, l in enumerate(langs):
         r = Robot(v)
         while v.byte('front_on') == 0: v.poke('hp', [40, 40]); r.play(2)
         while v.byte('last_tick') & 8 or any(v.mem('turning', 2)) or not any(v.mem(0x6000 + 24 * 40, 40)): v.poke('hp', [40, 40]); v.joy(0, 2); v.joy(0, 1); v.run_frames(1)
-        v.run_frames(4); shot(); v.poke('hp', [0, 0])
+        v.run_frames(4); shot(); v.joy(0, 1); v.poke('hp', [0, 0])
         while v.byte('state') != 3: v.run_frames(5)
         v.poke('saved_count', 1); v.poke('eaten_count', 1); v.poke('crash_count', 1); v.run_frames(600); shot()
         v.joy(DOWN); v.run_frames(3); v.joy(0); v.run_frames(3); v.joy(FIRE); v.run_frames(3); v.joy(0); v.run_frames(170); shot()

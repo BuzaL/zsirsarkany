@@ -1,11 +1,13 @@
 ; ---------------------------------------------------------------------------
 ; The two score lines: 8 sprites in the upper border, 8 in the lower one, each three
 ; letters wide. Position 0-23 is the upper line, 24-47 the lower one.
-;   upper:  grease of dragon 1, score, clock, grease of dragon 2
+;   upper:  score, grease, clock; with two dragons one bar above the other
 ;   lower:  round, tempo, high score
 ; ---------------------------------------------------------------------------
-HP_SCORE   = 6
-HP_CLOCK   = 13
+HP_SCORE   = 0
+HP_CLOCK   = 20
+TEXT_LINE  = 6                  ; letters begin on this line of an upper sprite
+.assert HP_BAR + BAR_CELLS <= 18, error, "the bar runs into the clock"
 HP_ROUND   = 24 + 2
 HP_TEMPO   = 24 + 11
 HP_HIGH    = 24 + 18
@@ -13,10 +15,10 @@ HUD_DATA   = $4000 + SPR_HUD * 64
 
 .segment "RODATA"
 hud_lo: .repeat 48, i
-        .byte <(HUD_DATA + (i / 3) * 64 + (i .mod 3))
+        .byte <(HUD_DATA + (i / 3) * 64 + (i .mod 3) + (i < 24) * TEXT_LINE * 3)
         .endrepeat
 hud_hi: .repeat 48, i
-        .byte >(HUD_DATA + (i / 3) * 64 + (i .mod 3))
+        .byte >(HUD_DATA + (i / 3) * 64 + (i .mod 3) + (i < 24) * TEXT_LINE * 3)
         .endrepeat
 hud_colours: .byte COL_HUD,COL_HUD,COL_HUD,COL_HUD, 7,7,7,7
              .byte COL_HUD2,COL_HUD2,COL_HUD2,COL_HUD2,COL_HUD2, 15,15,15
@@ -107,14 +109,15 @@ done:   rts
         ldx #24
         jsr hud_text
         lda ship_colour
-        sta hud_colour
-        sta hud_colour+1
+        .repeat ::BAR_SPRITES, i
+        sta hud_colour + BAR_SPRITE + i
+        .endrepeat
+        ldx #$ff
         lda first_slot
         beq :+
-        lda ship_colour+1
-        sta hud_colour+6
-        sta hud_colour+7
-:       lda round
+        ldx ship_colour+1
+:       stx split_colour
+       lda round
         clc
         adc #1
         ldy #$ff
@@ -132,7 +135,7 @@ done:   rts
         jsr hud_put
         jsr draw_high
         jsr draw_score
-        jsr draw_hp
+        jsr draw_bars
         jmp draw_tempo
 .endproc
 
@@ -198,8 +201,26 @@ done:   rts
         beq :+
         lda #0
         sta score_new
-        jmp draw_score
-:       rts
+        jsr draw_score
+:       lda frame                       ; a bar runs after its dragon's grease, 25 units a second
+        and #1
+        cmp first_slot                  ; there may be only one
+        beq :+
+        bcs done
+:       tax
+        lda hp_shown,x
+        cmp hp,x
+        beq done
+        bcc more
+        dec hp_shown,x
+        lda hp_shown,x
+        bcs :+                          ; always
+more:   inc hp_shown,x
+:       lsr
+        lsr
+        tay
+        jmp bar_cell
+done:   rts
 .endproc
 
 .proc check_high
@@ -218,64 +239,81 @@ copy:   lda score,x
 :       rts
 .endproc
 
-; The bars: one pixel per unit of grease, drawn straight into the sprites, over positions
-; 0-4 for the first dragon and 19-23 for the second. Keeps X and Y.
-.proc draw_hp
-        txa
-        pha
-        tya
-        pha
-        ldx #0
-        ldy hp
-        jsr bar_
-        lda first_slot
-        beq done
-        ldx #19
-        ldy hp+1
-        jsr bar_
-done:   pla
-        tay
-        pla
-        tax
+; The bars, drawn straight into the sprites.
+.segment "RODATA"
+;                    alone     two: first, second
+bar_first:      .byte 3 * 3,   0 * 3, 12 * 3     ; upper line of the frame, as a byte in the sprite
+bar_last:       .byte 16 * 3,  7 * 3, 19 * 3     ; lower line
+bar_fill:       .byte 5 * 3,   2 * 3, 14 * 3     ; first line of the grease
+bar_lines:      .byte 10,      4,     4          ; and how many
+filled:         .byte $00, $c0, $f0, $fc, $ff
+.segment "CODE"
+.proc draw_bars                         ; all of them, as they are now
+        ldx first_slot
+next:   lda hp,x
+        sta hp_shown,x
+        ldy #BAR_CELLS-1
+:       jsr bar_cell
+        lda bar_first,x                 ; bar_cell leaves the kind of bar in X
+        jsr line
+        lda bar_last,x
+        jsr line
+        ldx player
+        ldy column
+        dey
+        bpl :-
+        dex
+        bpl next
         rts
-bar_:   lda #5
-        sta tmp+2
-next:   lda hud_lo,x
-        sta q
-        lda hud_hi,x
-        sta q+1
-        tya                             ; filled pixels in these eight
-        cmp #8
-        bcc :+
-        lda #8
-:       sta tmp+1
+line:   tay
+        lda #$ff
+        sta (q),y
+        rts
+.endproc
+
+.proc bar_cell                          ; Y = cell 0-9 of dragon X's bar; q = its sprite column
+        sty column
+        stx player
         tya
+        asl
+        asl
+        sta tmp
         sec
-        sbc tmp+1
-        pha
-        ldy tmp+1
+        lda hp_shown,x
+        sbc tmp                         ; units in this cell: 0-4
+        bcs :+
+        lda #0
+:       cmp #5
+        bcc :+
+        lda #4
+:       pha
+        lda hud_lo + HP_BAR,y
+        sec
+        sbc #TEXT_LINE * 3
+        sta q
+        lda hud_hi + HP_BAR,y
+        sbc #0
+        sta q+1
+        pla
+        tay
         lda filled,y
         sta tmp
-        lda #$ff                        ; frame above and below
-        ldy #0
-        sta (q),y
-        ldy #21
-        sta (q),y
-        lda tmp
-        ldy #3*2
-:       sta (q),y
-        iny
-        iny
-        iny
-        cpy #3*6
-        bne :-
-        pla
-        tay
+        lda first_slot
+        beq :+
         inx
-        dec tmp+2
-        bne next
+        txa
+:       tax
+        lda bar_lines,x
+        sta tmp+1
+        ldy bar_fill,x
+:       lda tmp
+        sta (q),y
+        iny
+        iny
+        iny
+        dec tmp+1
+        bne :-
         rts
-filled: .byte $00, $80, $c0, $e0, $f0, $f8, $fc, $fe, $ff
 .endproc
 
 .proc clock_reset

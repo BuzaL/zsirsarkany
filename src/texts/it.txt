@@ -27,7 +27,7 @@ colour9  = "LIME     "
 colour10 = "CELESTE  "
 colour11 = "ARGENTO  "
 # The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "      000000 0:00       "
+topline  = "000000              0:00"
 lowline  = "G.00 TEMPO 000 HI.000000"
 toptitle = "      BLZ E CLAUDE      "
 lowtitle = "JOY 2 O WASD E SPAZIO   "

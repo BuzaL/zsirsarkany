@@ -1369,6 +1369,8 @@ half:   ldx q
         tax
 piece:  lda r_kind,x
         beq left                        ; that corner has already left
+        jsr maybe_item                  ; big ones hold grease as well, two chances
+        bcc left
         jsr random
         and #1
         clc

@@ -27,7 +27,7 @@ colour9  = "ALMAZÖLD "
 colour10 = "ÉGKÉK    "
 colour11 = "EZÜST    "
 # The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "      000000 0:00       "
+topline  = "000000              0:00"
 lowline  = "K.00 TEMPÓ 000 CS.000000"
 toptitle = "     BLZ ÉS CLAUDE      "
 lowtitle = "JOY 2 VAGY WASD SZÓKÖZ  "

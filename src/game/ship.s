@@ -278,8 +278,11 @@ ahead_hi: .byte >SPEED_HOLE_AHEAD, >SPEED_HOLE_BACK
         lda ship_xh,x
         sec
         sbc #2
-        bcc out
-        sta ship_xh,x
+        cmp #<-12                       ; until its nose has gone as well
+        bcs :+
+        cmp #200
+        bcs out
+:       sta ship_xh,x
         rts
 out:    lda #M_HIDDEN
         sta ship_mode,x
@@ -347,7 +350,10 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         php
         clc
         adc tmp
-        plp
+        cmp #230                        ; it is left of the screen: a line has 504 pixels, not 512
+        bcc :+
+        sbc #4
+:       plp
         rol
         sta so_x,y
         lda #0
@@ -714,13 +720,11 @@ target: txa                             ; to = address of sprite SPR_LIVE + 2 * 
         bcs alive
 dead:   lda #0
         sta hp,y
-        jsr draw_hp
-        ldy player
         inc crash_count
         lda #M_CRASH
         jmp ship_end
 alive:  sta hp,y
-        jmp draw_hp
+        rts
 .endproc
 
 .proc take_item                         ; X = slot, player = who; keeps X
@@ -766,7 +770,7 @@ heal:   ldy level
         sta ship_xh,y
         lda #SAFE_FRAMES
         sta safe,y
-show:   jmp draw_hp
+show:   rts
 .endproc
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed

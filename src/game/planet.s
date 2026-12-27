@@ -3,12 +3,8 @@
 ; the picture in them is shifted a few lines per frame. When it has moved by a whole
 ; character, the ring's window on the screen moves by one column.
 ; ---------------------------------------------------------------------------
-PLANET_ROW   = 3
-PLANET_ROWS  = 5
-PLANET_COLUMNS = 10             ; 9 for the picture, 1 to move into
 PLANET_LINES = 10               ; lines shifted per frame: 40 / 10 = 4 frames per pixel
 PLANET_START = 40               ; just outside
-PLANET_GONE  = $80
 RING = CHARSET + DYN*8
 
 .segment "CODE"

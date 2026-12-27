@@ -18,7 +18,9 @@ Egy játékosnál a 0-2. sprite a láng, a farok és a fej. Két játékosnál a
 
 | Rasztersor | Mi történik |
 |---|---|
-| 8 | felső kijelző (8 sprite), vissza 25 sorra |
+| 8 | felső kijelző helye (8 sprite), vissza 25 sorra |
+| 22 | a felső kijelző képei; addig az alsó sor üres sprite-jai futnak ott |
+| 33 | két játékosnál színváltás a két zsírcsík között |
 | 36 és 192 | zene (`music_play`), a sávok megszakíthatják |
 | 45 | a sárkányok sprite-jai |
 | 50, 83, 116, 149, 182, 215 | sávváltás |
@@ -32,6 +34,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 - Csillagok (`stars.s`): soronként egy sebesség és egy szín, képpontonként mozognak 8 előre rajzolt karakterrel.
 - Lövedék (`beam.s`): 13 karakter hosszú, 8 függőleges helyzetben előre rajzolva. Minden oszlopban külön magassága van (`bm_path`), ezért tudja a lyuk elgörbíteni.
+- A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó megtartja a színeit.
 - Ami a lövés és a vonal mögött van, arról másolat él `$C000`-tól, onnan áll vissza a kép.
 - Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`PEBBLE_LINE`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.

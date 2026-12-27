@@ -24,6 +24,17 @@ FIRST_Y  = 6                    ; lines the interrupt needs before a sprite may 
 ; begins, so FIRST_Y + wobble + 21 must stay below BAND_H + 3: wobble is at most 8.
 FRAME_LINE = 249                ; open the lower border, show the lower score line, begin a new frame
 
+; the planet, see planet.s
+PLANET_ROW   = 3
+PLANET_ROWS  = 5
+PLANET_COLUMNS = 10             ; 9 for the picture, 1 to move into
+PLANET_GONE  = $80
+; the grease bars in the upper score line, see hud.s
+HP_BAR     = 7                  ; ten positions wide: two pixels for one unit of grease
+BAR_CELLS  = HP_MAX / 4
+BAR_SPRITE = HP_BAR / 3         ; the sprites the bars lie in
+BAR_SPRITES = (HP_BAR + BAR_CELLS - 1) / 3 - BAR_SPRITE + 1
+
 .segment "ZEROPAGE": zeropage
 p:            .res 2            ; pointers for the main program
 q:            .res 2
@@ -60,6 +71,12 @@ column:       .res 1
 path_at:      .res 1
 height:       .res 1
 last_row:     .res 1
+mixed:        .res 1            ; beam_on_planet: next character
+offset:       .res 1
+shift:        .res 1
+plain:        .res 1
+along:        .res 1
+seen:         .res 1
 level:        .res 1            ; 0 easy, 1 normal, 2 hard
 pebble_last:  .res 1
 hunter_in:    .res 1            ; 32nd notes until the next hunter
@@ -177,6 +194,7 @@ crash_count:  .res 1
 saved_count:  .res 1
 ; menu
 menu_line:    .res 1
+arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
 set_players:  .res 1            ; 0 or 1: one or two
 set_colour:   .res 2            ; numbers in the colour list
 set_level:    .res 1
@@ -205,6 +223,8 @@ over_pick:    .res 1            ; 0 = one more round, 1 = main menu
 digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 hud_colour:   .res 16           ; of the 16 sprites
+split_colour: .res 1            ; of the second dragon's bar, $ff = none
+hp_shown:     .res 2            ; the bars follow the grease step by step
 
 .segment "TABLES"                       ; made when the opening picture has gone
 left_pictures:  .res 256

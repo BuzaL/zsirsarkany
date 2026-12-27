@@ -396,9 +396,172 @@ back2:  dey
         cpx count
         bne colour2
 done:   ldx save_x
-        rts
+        lda planet_at                   ; rows 3-7 may show the planet
+        cmp #PLANET_GONE
+        beq :+
+        lda height
+        cmp #(PLANET_ROW - 1) * 8 + 5
+        bcc :+
+        cmp #(PLANET_ROW + PLANET_ROWS) * 8
+        bcs :+
+        jmp beam_on_planet
+:       rts
 .endproc
 .assert BEAM_STEP = 4, error, "move_straight multiplies by 4"
+
+; The planet is made of characters itself, so a shot in front of it is drawn into copies of
+; them: every cell where both meet gets its own character with the planet's picture and the
+; beam on top, a dark line around it. There is room for that behind the planet's ring, as
+; long as no hole is loaded.
+MIXED       = DYN + PLANET_COLUMNS * PLANET_ROWS        ; first free character
+MIXED_EACH  = (256 - MIXED) / NUM_BEAMS                 ; for one beam
+.assert MIXED_EACH >= 18, error, "no room to draw shots over the planet"
+.segment "RODATA"
+mixed_first:  .repeat NUM_BEAMS, i
+              .byte MIXED + i * MIXED_EACH
+              .endrepeat
+beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, the beam, dark
+.segment "CODE"
+.proc beam_on_planet                    ; X = save_x = beam; height, path_at are set
+        lda mixed_first,x
+        sta mixed
+        lda height
+        and #7
+        sta offset                      ; the beam's first line in its row
+        clc
+        adc #<CH_BEAM
+        adc offset
+        sta plain
+        lda height
+        lsr
+        lsr
+        lsr
+        tax
+        lda #1                          ; beam_lines + 1 belongs to that line
+        sec
+        sbc offset
+        sta shift
+        jsr row
+        lda offset
+        cmp #4                          ; its dark line is still in this row
+        bcc none
+        cmp #5
+        lda #0                          ; ... or only that one is below
+        bcc :+
+        lda offset
+        asl
+        clc
+        adc #CH_BEAM_LOW - 10
+:       sta plain
+        lda height
+        lsr
+        lsr
+        lsr
+        tax
+        inx
+        lda #9
+        sec
+        sbc offset
+        sta shift
+        jsr row
+none:   ldx save_x
+        rts
+
+row:    jsr set_row                     ; row X: "shift" = what line 0 of its cells is in beam_lines
+        jsr other_pointers
+        ldx save_x
+        lda bm_head,x
+        sta column
+        lda #0
+        sta along
+cell:   ldy column
+        cpy #40
+        bcc :+
+        jmp next
+:        tya
+        clc
+        adc path_at
+        tax
+        lda bm_path,x
+        beq next
+        lda (bk),y
+        bmi mix
+        lda plain                       ; the planet may just have left this cell
+        beq next
+        sta (p),y
+        bne dye
+mix:    sec
+        sbc #DYN
+        ldx #0                          ; q = the planet's character
+        stx q+1
+        asl
+        asl
+        rol q+1
+        asl
+        rol q+1
+        sta q
+        lda q+1
+        clc
+        adc #>(CHARSET + DYN*8)
+        sta q+1
+        lda mixed                       ; u = the copy
+        sta (p),y
+        ldx #0
+        stx u+1
+        asl
+        rol u+1
+        asl
+        rol u+1
+        asl
+        rol u+1
+        sta u
+        lda u+1
+        adc #>CHARSET
+        sta u+1
+        ldy #7
+        ldx shift
+        txa
+        clc
+        adc #7
+        tax                             ; from the last line up
+        lda #0
+        sta seen
+line:   cpx #6                          ; outside of the beam: the planet
+        bcs sky
+        lda beam_lines,x
+        jmp put
+sky:    lda (q),y
+        sta (u),y
+        ora seen
+        sta seen
+        dex
+        dey
+        bpl line
+        bmi mixed_one
+put:    sta (u),y
+        dex
+        dey
+        bpl line
+mixed_one:
+        inc mixed
+        lda seen                        ; the planet keeps its colours, empty corners get the beam's
+        bne next
+        ldy column
+dye:    ldx along
+        lda beam_colour,x
+        sta (r),y
+next:   ldx save_x
+        lda column
+        sec
+        sbc bm_dir,x
+        sta column
+        inc along
+        lda along
+        cmp #BEAM_LENGTH
+        beq :+
+        jmp cell
+:       rts
+.endproc
 
 .proc restore_cell                      ; the still picture back at column Y
         lda (bk),y

@@ -7,16 +7,21 @@ EV_MUSIC = $80
 EV_FRAME = $c0
 EV_TOP   = $a0
 EV_DRAGONS = $e0
+EV_SPLIT = $90
+EV_SHOW  = $98
 TOP_LINE    = 8                 ; the upper score line is prepared here
+SHOW_LINE   = 22                ; and here it gets its pictures: until now the lower line's sprites
+                                ; are still running (they match line 2 as well), but empty
+SPLIT_LINE  = 33                ; between the bars of the two dragons
 DRAGON_LINE = 45                ; and here the sprites go back to work
 TOP_Y       = 24
 BOTTOM_Y    = 2                 ; = line 258. (It also matches line 2; TOP_Y must be 22 lines later)
-ev_line: .byte TOP_LINE, PLAY_LINE_A, DRAGON_LINE
+ev_line: .byte TOP_LINE, SHOW_LINE, SPLIT_LINE, PLAY_LINE_A, DRAGON_LINE
          .repeat 5, i
          .byte BAND_TOP + i * BAND_H
          .endrepeat
          .byte PLAY_LINE_B, BAND_TOP + 5 * BAND_H, FRAME_LINE
-ev_what: .byte EV_TOP, EV_MUSIC, EV_DRAGONS, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
+ev_what: .byte EV_TOP, EV_SHOW, EV_SPLIT, EV_MUSIC, EV_DRAGONS, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
 EVENTS = * - ev_what
 .assert BAND_TOP + 4 * BAND_H + 7 < PLAY_LINE_B, error, "band and music interrupts are too close"
 
@@ -69,14 +74,41 @@ nmi:    rti
 
 special:
         cmp #EV_MUSIC
-        beq music
-        cmp #EV_FRAME
+        bne :+
+        jmp music
+:       cmp #EV_FRAME
         bne :+
         jmp new_frame
 :       cmp #EV_TOP
         bne :+
         jmp top
-:
+:       cmp #EV_SPLIT
+        bne dragons
+        lda split_colour
+        bmi no_split
+        .repeat BAR_SPRITES, i
+        sta SPR_COL + BAR_SPRITE + i
+        .endrepeat
+no_split:
+        next_event
+        pla
+        tax
+        pla
+        rti
+
+dragons:
+        cmp #EV_SHOW
+        bne ships
+        .repeat 8, i
+        lda #SPR_HUD + i
+        sta SPR_PTR + i
+        .endrepeat
+        next_event
+        pla
+        tax
+        pla
+        rti
+ships:
         ; --- the dragons ---
         ldx #2
 :       lda la_ptr,x
@@ -149,10 +181,12 @@ silent: jsr music_play
         ldx #7
 :       lda hud_colour + row*8,x
         sta SPR_COL,x
+        .if row = 1
         txa
         clc
         adc #SPR_HUD + row*8
         sta SPR_PTR,x
+        .endif
         dex
         bpl :-
         .repeat 8, i

@@ -23,7 +23,7 @@ class Robot:
         for i in range(self.v.byte('players')): self.player = i; self.v.joy(self.think(), port=2 - i)
         self.v.run_frames(frames)
     def sees(self):
-        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0x60); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp + (self.player if n in PER_DRAGON else 0)]
+        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0x80); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp + (self.player if n in PER_DRAGON else 0)]
         rocks = [(m[i], m[60 + i] + m[30 + i] / 256, ((m[120 + i] ^ 128) - 128) + m[90 + i] / 256, m[180 + i]) for i in range(30) if m[i]]
         return rocks, g('ship_xh'), g('ship_y'), g('ship_mode'), g('safe'), g
     def think(self):                         # try every direction 28 frames ahead, take the safest

@@ -2,6 +2,7 @@
 ; Title screen and menu: part of the song goes round until somebody presses fire.
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
+ARRIVE_FROM = 114               ; how far left of its place a dragon starts (2-pixel units)
 MENU_ROW    = 12                ; first line, the others follow every second row
 MENU_COLUMN = 9
 VALUE       = MENU_COLUMN + 13
@@ -84,14 +85,21 @@ SHOT_LINE = 4
         sta safe,x
         lda #120
         sta ship_y,x
-        lda first_slot
+        dex
+        bpl :--
+.endproc                                ; falls through
+.proc title_places                      ; where they are now
+        ldx #1
+:       lda first_slot
         beq :+
         lda place,x
         bne :++
 :       lda #74
-:       sta ship_xh,x
+:       sec
+        sbc arrive                      ; below 0: still left of the screen, see place_sprite
+        sta ship_xh,x
         dex
-        bpl :----
+        bpl :---
         rts
 place:  .byte 50, 102
 .endproc
@@ -396,7 +404,20 @@ steady: jsr anybody
         ldx #22
         jsr clear_row
 :       jsr rocks_spawn
-move:   jsr menu_input
+move:   lda arrive                      ; the way still to go: fast at first, then gently
+        beq :+
+        lsr
+        lsr
+        lsr
+        lsr
+        clc
+        adc #1
+        eor #$ff
+        sec
+        adc arrive
+        sta arrive
+        jsr title_places
+:       jsr menu_input
 float:  jsr ships_update
         jsr rocks_update
         jsr stars_update

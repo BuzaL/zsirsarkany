@@ -26,8 +26,8 @@ df_fast:        .byte 6,    18,   36    ; chance of a very fast rock (of 256)
 df_cross:       .byte 24,   64,   96    ; chance of a small rock flying at an angle
 df_hunter:      .byte 0,    0,    1     ; 1 = every 1-3 seconds one aims at a dragon
 df_heal:        .byte 20,   12,   6     ; what a drop of grease is worth, of HP_MAX
-df_low:         .byte 10,   4,    1     ; below this the next rock you shoot holds a drop, if there is none on screen
-df_drop:        .byte 20,   12,   7     ; chance of a drop in any other rock (of 256)
+df_low:         .byte 16,   10,   5     ; below this the next rock you shoot holds a drop, if there is none on screen
+df_drop:        .byte 24,   16,   9     ; chance of a drop in any other rock (of 256)
 df_damage:      .byte DAMAGE_SMALL, DAMAGE_MEDIUM, DAMAGE_BIG
 df_shield:      .byte 10,   6,    0     ; chance of a shield
 

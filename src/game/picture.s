@@ -9,8 +9,8 @@ SHORT_BITS = 3
 .include "../decrunch.inc"
 FIXED_CHARS  = $0400            ; copy of the first DYN characters
 WAIT_FRAMES  = 752              ; 15 seconds: idle menu, picture on show
-CELLS        = 20               ; per frame
-LAG          = 14               ; frames between a cell's dark and its bright step
+CELLS        = 40               ; per frame
+LAG          = 8                ; frames between a cell's dark and its bright step
 FADE_FRAMES  = 1023 / CELLS + 1 + LAG
 .assert FADE_FRAMES < 128, error, "the fade takes too long"
 
@@ -177,6 +177,10 @@ out:    jmp frame_done
         lda #$c8
         sta $d016
         jsr hud_clear
+        lda #ARRIVE_FROM                ; the dragons fly in
+        sta arrive
+        lda #$ff
+        sta split_colour
         jsr title_start
         ldx #0                          ; keep the colours for the fade, show none yet
         txa
