@@ -37,35 +37,45 @@ lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
 charset_bits: .res 1
 border:       .res 1
-input:        .res 1            ; up 1, down 2, left 4, right 8, fire 16; 1 = pressed
-pressed:      .res 1            ; went down in this frame
-old_input:    .res 1
+input:        .res 2            ; both players: up 1, down 2, left 4, right 8, fire 16; 1 = pressed
+pressed:      .res 2            ; went down in this frame
+old_input:    .res 2
 state:        .res 1
 msb:          .res 1
 count:        .res 1
 save_x:       .res 1
+any_beam:     .res 1
+pebble_turn:  .res 1            ; which half moves
+pebble_waits: .res 1
 rnd:          .res 4
-ship_xl:      .res 1
-ship_xh:      .res 1
-ship_yl:      .res 1
-ship_y:       .res 1
-ship_vx:      .res 2
-ship_vy:      .res 2
-ship_mode:    .res 1
+; the dragons: two of everything
+ship_xl:      .res 2
+ship_xh:      .res 2
+ship_yl:      .res 2
+ship_y:       .res 2
+speed_lo:     .res 4            ; x of both, then y of both
+speed_hi:     .res 4
+ship_mode:    .res 2
+ship_time:    .res 2            ; frames since the mode changed
+safe:         .res 2
+grease:       .res 2
+beam_pause:   .res 2
+players:      .res 1            ; 1 or 2
+first_slot:   .res 1            ; 0, or 1 when the second dragon needs a slot in every band
+flying:       .res 1            ; dragons still under control
+player:       .res 1            ; the one being worked on
 ship_msb:     .res 1
-ship_time:    .res 1            ; frames since the mode changed
 flap:         .res 1
 flap_step:    .res 1
-safe:         .res 1
-grease:       .res 1
-beam_pause:   .res 1
 part:         .res 1            ; part of the song, 0-7
 bar:          .res 1
 last_tick:    .res 1
 until_rock:   .res 1
+until_pebble: .res 1
 big_wanted:   .res 1            ; pair of bands waiting for a big rock, $ff = none
 new_kind:     .res 1
 band:         .res 1
+busy:         .res 2            ; raster line on which the last frame was finished
 
 .segment "BSS"
 ; two halves of 32: one shown by the interrupts, one being written
@@ -74,10 +84,13 @@ b_y:          .res 64
 b_ptr:        .res 64
 b_col:        .res 64
 b_msb:        .res 64           ; only every fifth byte is used
-so_x:         .res 3            ; the dragon's three sprites
-so_y:         .res 3
-so_ptr:       .res 3
-so_col:       .res 3
+; The dragons' sprites. One player: flame, tail, head. Two players: tail, head, tail, head;
+; the fourth one is shown by the bands, as if it were a rock in their first slot.
+so_x:         .res 4
+so_msb:       .res 4
+so_y:         .res 4
+so_ptr:       .res 4
+so_col:       .res 4
 ; rocks
 r_kind:       .res ROCKS
 r_xl:         .res ROCKS
@@ -100,30 +113,49 @@ r_col:        .res ROCKS
 big_hp:       .res 3
 big_flash:    .res 3
 big_col:      .res 3
-; beams
-bm_on:        .res 2
-bm_row:       .res 2
-bm_off:       .res 2
-bm_start:     .res 2
-bm_head:      .res 2
-bm_tail:      .res 2
-bm_end:       .res 2
-bm_y:         .res 2
-bm_l:         .res 2
-bm_r:         .res 2
+; beams: two for each player
+NUM_BEAMS = 4
+bm_on:        .res NUM_BEAMS
+bm_row:       .res NUM_BEAMS
+bm_off:       .res NUM_BEAMS
+bm_start:     .res NUM_BEAMS
+bm_head:      .res NUM_BEAMS
+bm_tail:      .res NUM_BEAMS
+bm_end:       .res NUM_BEAMS
+bm_y:         .res NUM_BEAMS
+bm_l:         .res NUM_BEAMS
+bm_r:         .res NUM_BEAMS
 ; stars
 st_row:       .res NUM_STARS
 st_col:       .res NUM_STARS
 st_frac:      .res NUM_STARS
 st_speed:     .res NUM_STARS
 st_char:      .res NUM_STARS
+; pebbles
+pb_on:        .res NUM_PEBBLES
+pb_x:         .res NUM_PEBBLES  ; 2 pixels
+pb_y:         .res NUM_PEBBLES  ; 4 pixels
+pb_dx:        .res NUM_PEBBLES
+pb_dy:        .res NUM_PEBBLES
+pb_wait:      .res NUM_PEBBLES  ; steps until the next one up or down
+pb_col:       .res NUM_PEBBLES
+pb_sky:       .res NUM_PEBBLES  ; colour of the stars in its row
+pb_lo:        .res NUM_PEBBLES  ; its upper left character
+pb_hi:        .res NUM_PEBBLES
 ; score and clock
 score:        .res 3            ; BCD, low byte first
 high:         .res 3
 round:        .res 1
 clock_frac:   .res 1
 clock:        .res 4            ; tenths, seconds, tens of seconds, minutes
-crashed:      .res 1            ; how it ended
+eaten_count:  .res 1            ; how it ended
+crash_count:  .res 1
+; menu
+menu_line:    .res 1
+set_players:  .res 1            ; 0 or 1: one or two
+set_colour:   .res 2            ; numbers in the colour list
+set_shot:     .res 1
+ship_colour:  .res 2
 ; hole
 hole_shown:   .res 1            ; size on screen, $ff = none
 hole_col:     .res 1            ; beams end here, 40 = no hole

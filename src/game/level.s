@@ -4,27 +4,31 @@
 ; ---------------------------------------------------------------------------
 .segment "LEVEL"
 ;                    start  field  dodge  dense  hole  horizon silence end
-lv_step:        .byte 32,    12,    8,     5,     10,   9,      0,      0   ; 32nd notes between new rocks, 0 = none
+lv_step:        .byte 32,    12,    8,     6,     10,   9,      0,      0   ; 32nd notes between new rocks, 0 = none
 lv_big:         .byte 0,     38,    44,    30,    0,    0,      0,      0   ; chance of a big rock (of 256)
 lv_small:       .byte 128,   90,    110,   140,   200,  220,    0,      0   ; chance of a small one, the rest is medium
 lv_aim:         .byte 0,     60,    90,    70,    40,   40,     0,      0   ; chance to come at the dragon's height
 lv_speed_lo:    .byte $b0,   $b0,   $d0,   $e0,   $20,  $30,    0,      0   ; slowest rock (2 pixels / 256)
 lv_speed_hi:    .byte 0,     0,     0,     0,     0,    0,      0,      0
 lv_speed_rand:  .byte $3f,   $7f,   $7f,   $9f,   $3f,  $3f,    0,      0   ; random extra, and-mask
+lv_pebbles:     .byte 0,     10,    7,     4,     5,    5,      0,      0   ; 32nd notes between new pebbles, 0 = none
 lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0   ; star speed
 lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0   ; own time: 51 = normal, 0 = see hole_clock
 
 ; From this part of the song on, rocks fall towards the hole (left to right).
 HOLE_PART       = 4
-HOLE_BAR        = 28            ; first bar of the table below
-SWALLOW_BAR     = 42            ; nobody escapes this one
-SILENT_BAR      = 43
-OVER_BAR        = 44
-; One column per bar, 28..41
+; These bars come from the song (tools/song/), so it may be made longer or shorter.
+HOLE_BAR        = BAR_HOLE      ; first bar of the tables below
+SWALLOW_BAR     = BAR_SWALLOW   ; nobody escapes this one
+SILENT_BAR      = BAR_SILENT
+OVER_BAR        = BAR_OVER
+; One column per bar, from HOLE_BAR to the bar before SWALLOW_BAR
 hole_size:      .byte 0,  0,  1,  1,  2,  2,  2,  3,  3,  3,  3,  3,  3,  3
 hole_column:    .byte 35, 34, 32, 31, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20
 hole_pull:      .byte 0,  $18,$28,$38,$48,$58,$68,$78,$88,$98,$a8,$b8,$d0,$f0 ; pull on the dragon, same unit as SHIP_SPEED_X
 hole_clock:     .byte 44, 38, 33, 28, 24, 20, 17, 14, 11, 9,  7,  5,  3,  2   ; time slows down
+
+.assert hole_column - hole_size = SWALLOW_BAR - HOLE_BAR, error, "the hole tables need one column per bar of the song"
 
 ; Rock kinds. The first three may appear in lv_* choices above.
 K_FREE   = 0

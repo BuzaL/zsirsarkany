@@ -19,10 +19,12 @@ over_lines:
         line t_holes,  8, 2, OV_INK, 90
 eaten_line:
         line t_eaten,  10, 2, OV_INK, 140
-        line t_done,   13, 2, OV_INK, 260
+crash_line:
+        line t_crashed, 12, 2, OV_INK, 180
+        line t_done,   14, 2, OV_INK, 260
 again_line:
-        line t_again,  15, 2, 1, $ffff
-        line t_start,  17, 2, OV_INK, $ffff
+        line t_again,  16, 2, 1, $ffff
+        line t_start,  18, 2, OV_INK, $ffff
 OVER_LINES = (* - over_lines) / LINE
 
 .segment "CODE"
@@ -39,10 +41,14 @@ OVER_LINES = (* - over_lines) / LINE
 .proc hide_all                          ; no sprites in the hidden half
         lda #M_HIDDEN
         sta ship_mode
+        sta ship_mode+1
         jsr rocks_clear
         jsr beams_clear
         jsr hole_reset
-        jsr ship_draw
+        lda #0
+        sta first_slot
+        jsr pebbles_clear
+        jsr ships_update
         jmp rocks_update
 .endproc
 
@@ -76,7 +82,7 @@ OVER_LINES = (* - over_lines) / LINE
         cmp #OVER_BAR
         bne :+
         jsr over_start
-:       jmp show
+:       jmp frame_done
 .endproc
 
 .proc over_start
@@ -136,30 +142,35 @@ OVER_LINES = (* - over_lines) / LINE
         cmp #60                         ; no accidental restart
         bcc out
 ask:    lda pressed
+        ora pressed+1
         and #16
         beq out
-        lda crashed
-        bne fresh
+        lda eaten_count
+        beq fresh
         inc round                       ; the hole spits you out into a harder round
-        inc grease
-        lda grease
-        cmp #MAX_GREASE+1
-        bcc again
-        dec grease
-        bne again
+        ldx #1
+:       lda grease,x
+        cmp #MAX_GREASE
+        bcs :+
+        inc grease,x
+:       dex
+        bpl :--
+        bmi again
 fresh:  lda #0
         sta round
         sta grease
+        sta grease+1
         jsr new_score
 again:  jsr play_start
-out:    jmp show
+out:    jmp frame_done
 .endproc
 
 .proc type                              ; one more letter
         lda line_no
         cmp #OVER_LINES
-        bcs blink
-        asl                             ; * 7
+        bcc :+
+wait:   jmp blink
+:       asl                             ; * 7
         asl
         asl
         sec
@@ -170,32 +181,46 @@ out:    jmp show
         bne :+
         lda music_bar                   ; the song's last beat asks the question
         cmp #OVER_BAR + 5
-        bne blink
+        bne wait
         lda music_tick
         cmp #16
-        bcc blink
+        bcc wait
         bcs go
 :       lda over_time
         cmp over_lines+5,x
         lda over_time+1
         sbc over_lines+6,x
-        bcc blink
+        bcc wait
 go:     lda over_lines,x
         sta q
         lda over_lines+1,x
         sta q+1
-        cpx #eaten_line - over_lines
+        lda #1
+        cpx #eaten_line - over_lines    ; these two lines hold a number
         bne :+
-        lda crashed
-        beq :+
-        lda #<t_crashed
-        sta q
-        lda #>t_crashed
-        sta q+1
+        lda eaten_count
+:       cpx #crash_line - over_lines
+        bne :+
+        lda crash_count
+:       sta tmp+1
+        cmp #0
+        bne :+
+        inc line_no                     ; nobody: leave the line out
+        rts
 :       jsr place
         lda (q),y
         cmp #255
         beq next
+        cmp #CH_0 + 1
+        bne :+
+        cpx #eaten_line - over_lines
+        beq number
+        cpx #crash_line - over_lines
+        bne :+
+number: lda tmp+1
+        clc
+        adc #CH_0
+:
         ldy tmp
         sta (p),y
         lda over_lines+4,x

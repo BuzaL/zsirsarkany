@@ -1,13 +1,18 @@
 ; ---------------------------------------------------------------------------
-; Stand-alone music program: RUN it, press 1-7 to jump to a part of the song.
+; Stand-alone music program. Keys: 1-7 play on from a section, SPACE from the
+; beginning, F1 F3 F5 F7 play one of the four parts in a loop, L fires the laser
+; (hold it for autofire), M changes the way the laser sounds.
 ; Shows how the game will drive the player: two raster interrupts per frame.
 ; ---------------------------------------------------------------------------
 .include "config.inc"
-.import music_init, music_play, sfx_play, music_bar, music_section, music_note, bar_section
+.import music_init, music_play, music_shot, music_part, shot_mode
+.import music_bar, music_section, music_note, section_bar
+.importzp SONG_BARS
 
 SCREEN = $0400
 COLORS = $d800
 ZP_ROW = $fd
+AUTOFIRE = 13                   ; frames between shots while L is held, as in the game
 
 .segment "LOADADDR"
         .word $0801
@@ -20,6 +25,7 @@ nextline: .word 0
 last_bar:  .res 1
 last_key:  .res 1
 index:     .res 1
+reload:    .res 1               ; frames until the next shot
 frame:     .res 1
 
 .segment "CODE"
@@ -36,9 +42,11 @@ start:  sei
         sta $d020
         sta $d021
         sta last_key
+        sta shot_mode                   ; 0 = SHOT_CLASSIC
         lda #$ff
         sta last_bar
         jsr draw_screen
+        jsr show_mode
         lda #0
         jsr music_init
         lda #$1b
@@ -95,9 +103,9 @@ irq:    pha
         pla
 nmi:    rti
 
-; --- number keys 1-7 restart from a section, SPACE from the beginning ---------
+; --- keys -------------------------------------------------------------------
 read_keys:
-        ldx #7
+        ldx #KEYS-1
 :       lda key_col,x
         sta $dc00
         lda $dc01
@@ -111,18 +119,52 @@ read_keys:
 pressed:
         inx
         cpx last_key
-        beq :+
+        beq held
         stx last_key
         dex
-        lda key_bar,x
+        cpx #KEY_MODE
+        beq mode
+        cpx #KEY_SHOT
+        beq shot
         sei
+        cpx #KEY_PART
+        bcs part
+        ldy key_section,x
+        lda section_bar,y
         jsr music_init
         cli
+        rts
+part:   txa                             ; (carry is set)
+        sbc #KEY_PART
+        jsr music_part
+        cli
+        rts
+mode:   ldx shot_mode
+        inx
+        cpx #3
+        bcc :+
+        ldx #0
+:       stx shot_mode
+        jmp show_mode
+held:   cpx #KEY_SHOT+1                 ; only the laser repeats
+        bne :+
+        dec reload
+        beq shot
 :       rts
-;               1    2    3    4    5    6    7    space
-key_col: .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f
-key_row: .byte $01, $08, $01, $08, $01, $08, $01, $10
-key_bar: .byte 0,   4,   12,  20,  28,  40,  44,  0
+shot:   lda #AUTOFIRE
+        sta reload
+        sei
+        jsr music_shot
+        cli
+        rts
+;                   1    2    3    4    5    6    7    space F1   F3   F5   F7   L    M
+key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $df, $ef
+key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $04, $10
+KEYS     = * - key_row
+KEY_PART = 8
+KEY_SHOT = 12
+KEY_MODE = 13
+key_section: .byte 0,   1,   2,   3,   4,   5,   7,   0     ; sections as in level.s
 
 ; --- texts --------------------------------------------------------------------
 draw_screen:
@@ -191,19 +233,28 @@ lines:  entry 2, 14, 13, t_title
         entry 12, 1, 7, t_v1
         entry 14, 1, 10, t_v2
         entry 16, 1, 14, t_v3
+        entry 5, 13, 15, t_author
+        entry 18, 1, 13, t_shot
         entry 20, 2, 12, t_keys
         entry 21, 2, 12, t_keys2
         entry 22, 2, 12, t_keys3
+        entry 23, 2, 12, t_keys4
+        entry 24, 2, 12, t_keys5
         .byte $ff
 t_title: .byte "ZSIRSARKANY", 0
 t_sub:   .byte "HAROM SZOLAM, 6581 SID, PAL", 0
-t_bar:   .byte "UTEM:   /50   ", 0
+t_author: .byte "BLZ ES CLAUDE", 0
+t_bar:   .byte "UTEM:   /", 0
 t_v1:    .byte "SZOLO", 0
 t_v2:    .byte "ARP.", 0
 t_v3:    .byte "BASSZUS", 0
+t_shot:  .byte "LOVES", 0
 t_keys:  .byte "1 RAJT  2 ASZTEROIDAK  3 CIKAZAS", 0
 t_keys2: .byte "4 SURUBB  5 FEKETE LYUK  6 HORIZONT", 0
 t_keys3: .byte "7 JATEK VEGE  SPACE ELOLROL", 0
+t_keys4: .byte "F1 LASSU  F3 GYORS  F5 LYUK  F7 VEGE", 0
+t_keys5: .byte "L LOVES  M LOVESHANG", 0
+t_modes: .byte "CLASSIC PREMIX  INMIX   "    ; 8 characters each
 ; 16 characters each
 names:   .byte "RAJT            ASZTEROIDAMEZO  CIKAZAS         EGYRE SURUBB    "
          .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           JATEK VEGE      "
@@ -224,14 +275,13 @@ show_bar:
 :       sta last_bar
         clc
         adc #1
-        ldx #$2f                        ; two digits
-        sec
-:       inx
-        sbc #10
-        bcs :-
-        adc #$3a
+        jsr two_digits
         sta SCREEN + 8*40 + 13
         stx SCREEN + 8*40 + 12
+        lda #<SONG_BARS
+        jsr two_digits
+        sta SCREEN + 8*40 + 16
+        stx SCREEN + 8*40 + 15
         lda music_section
         tax
         asl
@@ -250,6 +300,33 @@ show_bar:
         iny
         inx
         cpx #16
+        bne :-
+        rts
+
+two_digits:                             ; A -> X, A as screen codes
+        ldx #$2f
+        sec
+:       inx
+        sbc #10
+        bcs :-
+        adc #$3a
+        rts
+
+show_mode:
+        lda shot_mode
+        asl
+        asl
+        asl
+        tax
+        ldy #0
+:       lda t_modes,x
+        jsr to_screen
+        sta SCREEN + 18*40 + 9,y
+        lda #13
+        sta COLORS + 18*40 + 9,y
+        inx
+        iny
+        cpy #8
         bne :-
         rts
 

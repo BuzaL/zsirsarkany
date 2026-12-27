@@ -68,11 +68,15 @@ special:
         pha
         cli                             ; bands may interrupt the music
         lda sound
-        bmi :+
-        jsr sfx_play
-        lda #$ff
+        bmi silent
+        cmp #3                          ; a shot has its own ways of getting into the music
+        bne :+
+        jsr music_shot
+        jmp :++
+:       jsr sfx_play
+:       lda #$ff
         sta sound
-:       jsr music_play
+silent: jsr music_play
         pla
         tay
         pla

@@ -1,5 +1,5 @@
 ; ---------------------------------------------------------------------------
-; Joystick in port 2, or W A S D and SPACE
+; Player 1: joystick in port 2, or W A S D and SPACE.  Player 2: joystick in port 1.
 ; ---------------------------------------------------------------------------
 .segment "CODE"
 .proc read_input
@@ -8,7 +8,16 @@
         lda $dc00
         eor #$ff
         and #$1f
-        bne got
+        sta input
+        lda $dc01
+        eor #$ff
+        tax
+        and #$1f
+        sta input+1
+        txa                             ; whatever is in port 1 looks like keys, so no keyboard now
+        bne done
+        lda input
+        bne done
         ldx #4                          ; keyboard
         lda #0
         sta tmp
@@ -24,13 +33,16 @@
         sta $dc00
         lda tmp
         eor #$1f
-got:    sta input
-        lda old_input
+        sta input
+done:   ldx #1
+:       lda old_input,x
         eor #$ff
-        and input
-        sta pressed
-        lda input
-        sta old_input
+        and input,x
+        sta pressed,x
+        lda input,x
+        sta old_input,x
+        dex
+        bpl :-
         rts
 key_col: .byte $fd, $fd, $fd, $fb, $7f   ; W S A D SPACE
 key_row: .byte $02, $20, $04, $04, $10

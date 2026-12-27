@@ -2,11 +2,14 @@
 # make test       play the music on an emulated 6581 and measure everything
 # make run        start the game in VICE (needs the C64 ROMs)
 MUSIC = build/player.o build/instruments.o build/data.o
-GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc build/gfx.inc
+GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc build/gfx.inc build/song.inc
+SONG  = tools/song.js $(wildcard tools/song/*.js)
 all: build/zsirsarkany.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64
 
 # --- the game ---
-build/gfx.inc: tools/gfx.js tools/song.js src/texts.txt $(wildcard gfx/*.txt)
+build/song.inc: $(SONG) tools/song2sid.js
+	node tools/song2sid.js --inc $@
+build/gfx.inc: tools/gfx.js $(SONG) src/texts.txt $(wildcard gfx/*.txt)
 	node tools/gfx.js
 build/pictures.s: build/gfx.inc
 build/pictures.o: build/pictures.s
@@ -20,7 +23,7 @@ build/zsirsarkany.prg: build/game-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 
 # --- the music ---
-src/music/data.s: tools/song.js tools/song2sid.js
+src/music/data.s: $(SONG) tools/song2sid.js
 	node tools/song2sid.js > $@
 build/%.o: src/music/%.s src/config.inc
 	ca65 -g -I src -o $@ $<

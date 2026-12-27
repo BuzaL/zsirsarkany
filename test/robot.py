@@ -4,17 +4,25 @@ sys.path.insert(0, os.environ.get('VICETOOLS', os.path.join(os.path.dirname(os.p
 from play import Vice
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
 W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 12]
+PER_DRAGON = ('ship_xh', 'ship_y', 'ship_mode', 'safe', 'grease')
+v_players = lambda v: v.byte('players')
+def start(v, players=1, frame=60):           # from the title screen into the game
+    tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(3))
+    v.run_to(frame - 6 * (players - 1)); [tap(RIGHT) for _ in range(players - 1)]; v.joy(FIRE); v.run_frames(4); v.joy(0)
 class Robot:
-    def __init__(self, v, skill=1.0): self.v = v; self.skill = skill; self.base = v.sym('b_x'); self.n = 0
+    def __init__(self, v, player=0): self.v = v; self.player = player
+    def play(self, frames=2):                # both dragons, if there are two
+        for i in range(self.v.byte('players')): self.player = i; self.v.joy(self.think(), port=2 - i)
+        self.v.run_frames(frames)
     def sees(self):
-        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0x40); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp]
+        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0x60); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp + (self.player if n in PER_DRAGON else 0)]
         rocks = [(m[i], m[60 + i] + m[30 + i] / 256, ((m[120 + i] ^ 128) - 128) + m[90 + i] / 256, m[180 + i]) for i in range(30) if m[i]]
         return rocks, g('ship_xh'), g('ship_y'), g('ship_mode'), g('safe'), g
     def think(self):                         # try every direction 28 frames ahead, take the safest
-        rocks, sx, sy, mode, safe, g = self.sees(); part, bar = g('part'), g('bar')
+        rocks, sx, sy, mode, safe, g = self.sees(); rocks = [r for r in rocks]; part, bar = g('part'), g('bar')
         if mode: return 0
         hx = self.v.byte('hole_x'); best = None; shot = False
-        homex, homey = (34 if part < 4 else 26), 140
+        homex, homey = (34 if part < 4 else 26), 140 if v_players(self.v) == 1 else (105, 175)[self.player]
         for d in (0, UP, DOWN, LEFT, RIGHT, UP | LEFT, DOWN | LEFT, UP | RIGHT, DOWN | RIGHT):
             dx = ((d & 8) // 8 - (d & 4) // 4) * 1.25; dy = ((d & 2) // 2 - (d & 1)) * 2.25; push = self.v.byte(self.v.sym('hole_pull') + bar - 28) / 256 if 28 <= bar < 42 else 0; bad = 0
             for t in range(2, 44, 3):

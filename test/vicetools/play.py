@@ -156,6 +156,8 @@ class Vice:
             self._dir = tempfile.mkdtemp(prefix="vicetools-")
             try:
                 self._start(sound or raw_audio, warp, sid, extra)
+                self.joy(0, 1)              # without this the ports read as all pressed
+                self.joy(0, 2)
                 break
             except BaseException as e:
                 self.close()
@@ -201,7 +203,7 @@ class Vice:
                "-raminitstartrandom", "0",
                "+autostart-delay-random", "-autostartprgmode", "1",
                "-VICIIfilter", "0", "-VICIIborders", "0", "-jamaction", "2",
-               "-controlport%ddevice" % self.joyport, "37",
+               "-controlport1device", "37", "-controlport2device", "37",
                "-sidenginemodel", str(sid), "-residsamp", "1" if self.raw_audio else "0",
                # not "dummy": with it VICE 3.7.1 never clocks the SID. In warp
                # mode only the header of this file is written.
@@ -543,9 +545,9 @@ class Script:
         self.port, self.frames = src.get("port", 2), src.get("frames")
         self.labels = src.get("labels")
         self.actions = {}                               # frame -> list of calls
-        for f, v in src.get("joy", []):
+        for f, v, *port in src.get("joy", []):              # third value: the other port
             bits = joy_bits(v)
-            self._add(f, lambda vc, bits=bits: vc.joy(bits))
+            self._add(f, lambda vc, bits=bits, port=port[0] if port else None: vc.joy(bits, port))
         for f, name, *hold in src.get("keys", []):
             f = self.time(f)
             self._add(f, lambda vc, name=name: vc.key(name, True))

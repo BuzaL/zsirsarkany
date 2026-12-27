@@ -45,6 +45,22 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 next_band:
         lda #SLOTS
         sta count
+        lda first_slot
+        beq slot
+        lda so_y+3                      ; two players: the second dragon's head
+        sta b_y,y
+        lda so_x+3
+        sta b_x,y
+        lda so_ptr+3
+        sta b_ptr,y
+        lda so_col+3
+        sta b_col,y
+        lda so_msb+3
+        lsr
+        ror msb
+        inx
+        iny
+        dec count
 slot:   lda r_kind,x
         bne live
 empty:  sta b_y,y                       ; line 0 is never visible
@@ -69,7 +85,12 @@ live:   sec
         cmp #X_GONE
         bcs far_gone
         sta r_xh,x
-        lda r_wob,x                     ; float up and down
+        lda count                       ; floating and turning: every second frame is enough
+        eor frame                       ; (by place in the band: copies must stay in step)
+        lsr
+        bcc :+
+        jmp same
+:       lda r_wob,x                     ; float up and down
         clc
         adc r_wobv,x
         sta r_wob,x
@@ -84,7 +105,6 @@ live:   sec
         clc
         adc r_y,x
         sta r_cy,x
-        sta b_y,y
         lda r_spin,x                    ; turn
         clc
         adc r_spinv,x
@@ -107,7 +127,9 @@ turning:
 :       sta r_frame,x
         adc r_base,x
         sta r_ptr,x
-same:   lda r_ptr,x
+same:   lda r_cy,x
+        sta b_y,y
+        lda r_ptr,x
         sta b_ptr,y
         lda r_col,x
         sta b_col,y
@@ -144,7 +166,10 @@ flash:  lda big_flash,x
 
 .proc paint_big                         ; A = colour, X = pair; keeps X
         sta tmp
-        ldy pair_slot,x
+        lda pair_slot,x
+        clc
+        adc first_slot
+        tay
         jsr four
         iny
         jsr four
@@ -166,15 +191,18 @@ skip:   iny
 
 ; Near the hole everything falls to the right, faster and faster.
 .proc rocks_gravity
-        lda frame
+        lda frame                       ; a quarter of them in every frame
         and #3
-        bne done
-        ldx #ROCKS-1
+        clc
+        adc #ROCKS-4
+        tax
 next:   lda r_kind,x
         beq skip
-        cmp #K_BOOM
-        beq skip
-        lda r_vl,x
+        cmp #K_GREASE
+        beq :+
+        cmp #K_BIG                      ; the big ones are too heavy
+        bcs skip
+:       lda r_vl,x
         sec
         sbc #GRAVITY
         sta r_vl,x
@@ -183,9 +211,6 @@ next:   lda r_kind,x
 :       lda r_xh,x                      ; swallowed at the middle of the hole
         cmp hole_x
         bcc skip
-        lda r_kind,x                    ; a big one is too big to swallow
-        cmp #K_BIG
-        bcs skip
         ldy hole_shown                  ; only in the bands it covers
         txa
         cmp hole_slot_a,y
@@ -195,8 +220,11 @@ next:   lda r_kind,x
         lda #K_FREE
         sta r_kind,x
 skip:   dex
+        dex
+        dex
+        dex
         bpl next
-done:   rts
+        rts
 .endproc
 
 hole_slot_a: .byte 10, 10, 5, 5
@@ -208,7 +236,9 @@ hole_slot_b: .byte 20, 20, 25, 25
         lda lv_step,x
         beq done
         dec until_rock
-        bne done
+        beq :+
+done:   rts
+:
         sec
         sbc round                       ; later rounds are denser
         bcc :+
@@ -244,7 +274,10 @@ kind:   sta new_kind
         jsr random
         cmp lv_aim,x
         bcs any
-        lda ship_y                      ; the dragon's band
+        lda frame                       ; the band of one of the dragons
+        and first_slot
+        tay
+        lda ship_y,y
         sec
         sbc #BAND_TOP - 8
         ldy #$ff
@@ -263,9 +296,9 @@ any:    jsr random
         tay
 set:    sty band
         jsr free_slot
-        bcs done
+        bcs :+
         jmp make_rock
-done:   rts
+:       rts
 .endproc
 
 ; X = a free slot of band Y; carry set if there is none
@@ -279,7 +312,10 @@ done:   rts
         inx
         inx
         inx
-        ldy #SLOTS
+        lda #SLOTS
+        sec
+        sbc first_slot
+        tay
 :       lda r_kind,x
         beq found
         dex
@@ -288,6 +324,8 @@ done:   rts
 none:   sec
         rts
 last_only:
+        lda first_slot
+        bne none
         lda band_slot,y
         clc
         adc #4
@@ -369,13 +407,13 @@ found:  clc
         jsr random
         sta r_wob,x
         jsr random
-        and #3
+        and #6
         clc
-        adc #1
+        adc #2
         sta r_wobv,x
         jsr random
-        and #$3f
-        adc #$20
+        and #$7f
+        adc #$40
         sta r_spinv,x
         lda #1                          ; which way it turns
         sta r_step,x
@@ -405,8 +443,12 @@ found:  clc
 no:     rts
 :       lda part
         cmp #HOLE_PART
-        bcs cancel
-        ldx pair_slot,y
+        bcc :+
+        jmp cancel
+:        lda pair_slot,y
+        clc
+        adc first_slot
+        tax
         ldy #4
 :       lda r_kind,x
         ora r_kind+SLOTS,x
@@ -423,7 +465,10 @@ no:     rts
         lda rock_colours,x
         sta big_col,y
         sta tmp+3
-        ldx pair_slot,y
+        lda pair_slot,y
+        clc
+        adc first_slot
+        tax
         jsr random
         and #7                          ; it keeps this height
         clc
@@ -435,8 +480,8 @@ no:     rts
         adc #$70
         sta tmp+1                       ; speed: slow
         jsr random
-        and #$1f
-        adc #$18
+        and #$3f
+        adc #$30
         sta tmp+2                       ; turning speed
         jsr random
         sta band                        ; which way (borrowed variable)
@@ -513,17 +558,20 @@ quarter_y: .byte 0, 0, 21, 21
 .endproc
 
 ; --- hits ---------------------------------------------------------------------------
-; Who touches whom: every rock against the dragon and both beams
+; Who touches whom: rocks against dragons and beams, half of the rocks in every frame
 .proc rocks_hits
-        ldx #ROCKS-1
+        lda frame
+        and #1
+        clc
+        adc #ROCKS-2
+        tax
 next:   ldy r_kind,x
         lda k_flags,y
         bne solid
 skip:   dex
+        dex
         bpl next
         rts
-far_skip:
-        jmp skip
 solid:  sta tmp+3
         lda r_cy,x                      ; tmp = top, tmp+1 = bottom
         clc
@@ -540,7 +588,12 @@ solid:  sta tmp+3
         sta r+1
         bit tmp+3
         bvc no_beam
-        ldy #1
+        ldy players                     ; two beams each
+        dey
+        beq :+
+        iny
+        iny
+:       iny
 beam:   lda bm_on,y
         beq miss
         lda bm_y,y
@@ -560,34 +613,39 @@ beam:   lda bm_on,y
 miss:   dey
         bpl beam
 no_beam:
-        lda ship_mode
-        bne far_skip
-        lda ship_y
+        ldy players
+ship:   dey
+        bpl :+
+        jmp skip
+:       lda ship_mode,y
+        bne ship
+        lda ship_y,y
         clc
         adc #5
         cmp tmp+1
-        bcs skip
+        bcs ship
         adc #11
         cmp tmp
-        bcc skip
-        lda ship_xh
+        bcc ship
+        lda ship_xh,y
         adc #2                          ; carry is set: + 3
         cmp r+1
-        bcs skip
+        bcs ship
         adc #19
         cmp r
-        bcc skip
+        bcc ship
+        sty player
         lda tmp+3
         lsr
         bcs take
-        lda safe
-        bne no_hit
+        lda safe,y
+        bne ship
         jsr ship_hit
         ldy r_kind,x                    ; small ones break on the dragon
         cpy #K_BIG
-        bcs no_hit
+        bcs :+
         jsr explode
-no_hit: jmp skip
+:       jmp skip
 take:   jsr take_grease
         jmp skip
 .endproc
@@ -672,7 +730,7 @@ back_x: pla
         sta r_amp,x
         sta r_wob,x
         sta r_wobv,x
-        lda #$50
+        lda #$a0
         sta r_spinv,x
         lda #7
         sta r_col,x
@@ -688,8 +746,10 @@ back_x: pla
         jsr add_score
         lda #4
         sta sound
-        ldy pair_slot,x
-        sty q
+        lda pair_slot,x
+        clc
+        adc first_slot
+        sta q
         lda #2
         sta q+1
 half:   ldx q

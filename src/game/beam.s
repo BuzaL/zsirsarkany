@@ -7,20 +7,23 @@ beam_colour: .byte 1,1,1,7,7,7,7,8,8,10,8,2,2,2,9,9,9,9,9,9,9,9,9,9
 .assert BEAM_LENGTH + BEAM_STEP < 24, error, "beam_colour is too short"
 
 .segment "CODE"
-.proc fire_beam
-        ldx #1
-:       lda bm_on,x
+.proc fire_beam                         ; Y = player; keeps Y
+        tya
+        asl
+        tax
+        lda bm_on,x
         beq free
-        dex
-        bpl :-
+        inx
+        lda bm_on,x
+        beq free
         rts
 free:   lda #BEAM_PAUSE
-        sta beam_pause
-        lda ship_y                      ; the mouth is 11 lines below the sprite's top
+        sta beam_pause,y
+        lda ship_y,y                    ; the mouth is 11 lines below the sprite's top
         clc
         adc #11
         sta bm_y,x
-        lda ship_y
+        lda ship_y,y
         sec
         sbc #39
         pha
@@ -34,7 +37,7 @@ free:   lda #BEAM_PAUSE
         beq no                          ; not into the score line
         cmp #24
         bcs no
-        lda ship_xh
+        lda ship_xh,y
         clc
         adc #10
         lsr
@@ -52,12 +55,19 @@ no:     rts
 .endproc
 
 .proc beams_update
-        lda beam_pause
+        ldx #1
+:       lda beam_pause,x
         beq :+
-        dec beam_pause
-:       ldx #1
+        dec beam_pause,x
+:       dex
+        bpl :--
+        ldx #NUM_BEAMS-1
 next:   lda bm_on,x
         beq :+
+        txa                             ; every second frame
+        eor frame
+        lsr
+        bcs :+
         jsr move_beam
 :       dex
         bpl next
@@ -179,8 +189,10 @@ draw:   cpy tmp+1
         ldx tmp
         lda beam_colour,x
         sta tmp+3
-        tya                             ; the edge ripples
-        eor frame
+        lda frame                       ; the edge ripples
+        lsr
+        sty count
+        eor count
         and #1
         sta count
         lda tmp+2
@@ -214,8 +226,11 @@ done:   ldx save_x
 
 .proc beams_clear
         lda #0
-        sta bm_on
-        sta bm_on+1
         sta beam_pause
+        sta beam_pause+1
+        ldx #NUM_BEAMS-1
+:       sta bm_on,x
+        dex
+        bpl :-
         rts
 .endproc

@@ -65,16 +65,25 @@ layer_speed: .byte 10, 24, 56           ; 32 = 1 pixel per frame
 
 .proc stars_update
         ldx #NUM_STARS-1
-next:   ldy st_row,x
+next:   lda st_frac,x
+        sta tmp
+        sec
+        sbc st_speed,x
+        sta st_frac,x
+        bcc cell
+        eor tmp
+        and #$e0
+        bne moved
+        dex                             ; still the same pixel
+        bpl next
+        rts
+moved:  sec
+cell:   ldy st_row,x
         lda row_lo,y
         sta p
         lda row_hi,y
         sta p+1
         ldy st_col,x
-        lda st_frac,x
-        sec
-        sbc st_speed,x
-        sta st_frac,x
         bcs same
         lda (p),y                       ; leave the old cell
         cmp #CH_STAR_END

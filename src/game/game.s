@@ -5,7 +5,8 @@
 .include "../config.inc"
 .include "gfx.inc"
 .include "settings.inc"
-.import music_init, music_play, sfx_play
+.import music_init, music_play, sfx_play, music_shot, shot_mode
+.include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
 .import __BSS_RUN__, __BSS_SIZE__
 .include "vars.s"
@@ -30,6 +31,7 @@
 .include "stars.s"
 .include "beam.s"
 .include "rocks.s"
+.include "pebbles.s"
 .include "ship.s"
 .include "hole.s"
 .include "hud.s"
@@ -120,6 +122,8 @@ start:  sei
         sta high+1                      ; 500 points to beat
         lda #32
         sta back
+        lda #1                          ; the second dragon starts red
+        sta set_colour+1
         jsr hole_reset
         lda charset_bits
         sta $d018
@@ -159,7 +163,12 @@ main:   lda ready                       ; wait until the last frame is on screen
 state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1
 state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1
 
-show:   inc ready                       ; the frame is complete
+frame_done:
+        lda $d012                       ; when it was done, for test/load.py
+        sta busy
+        lda $d011
+        sta busy+1
+        inc ready                       ; the frame is complete
         jmp main
 
 .segment "CODE"
@@ -172,19 +181,26 @@ show:   inc ready                       ; the frame is complete
         sta $d01b                       ; rocks in front of everything
         sta part
         sta bar
-        sta crashed
+        sta eaten_count
+        sta crash_count
         jsr fill_screen
         jsr clear_field
         jsr hole_reset
         jsr rocks_clear
+        jsr pebbles_clear
         jsr beams_clear
-        jsr ship_reset
+        jsr ships_reset
         jsr clock_reset
-        lda #START_GREASE
-        cmp grease                      ; grease saved from the last round is kept
-        bcc :+
-        sta grease
-:       lda #<planet_data
+        ldx #1
+grease_: lda grease,x                   ; grease saved from the last round is kept
+        bmi :+
+        cmp #START_GREASE
+        bcs :++
+:       lda #START_GREASE
+        sta grease,x
+:       dex
+        bpl grease_
+        lda #<planet_data
         ldx #>planet_data
         jsr print_from
         lda #PLANET_CHARS
@@ -202,6 +218,8 @@ show:   inc ready                       ; the frame is complete
         sta until_rock
         lda #1
         jsr stars_speed
+        lda set_shot
+        sta shot_mode
         jsr hud_draw
         print t_ready, 11, 16, 13
         rts
@@ -230,7 +248,7 @@ show:   inc ready                       ; the frame is complete
         lda state
         cmp #S_PLAY
         bne out
-        jsr ship_update
+        jsr ships_update
         jsr beams_update
         jsr big_spawn
         lda part
@@ -240,11 +258,12 @@ show:   inc ready                       ; the frame is complete
 :       jsr rocks_update
         jsr rocks_hits
         jsr stars_update
-        lda ship_mode
-        bne :+
+        lda flying
+        beq :+
         jsr clock_update
 :       jsr hole_update
-out:    jmp show
+        jsr pebbles_update
+out:    jmp frame_done
 .endproc
 
 ; What the music does decides what the game does.
@@ -265,15 +284,16 @@ no_beat:
         beq same
         sta bar
         jsr new_bar
-same:   lda ship_mode
-        bne :+
+same:   lda flying
+        beq :+
+        jsr pebbles_spawn
         jsr rocks_spawn
 :       rts
 .endproc
 
 .proc beat
-        lda ship_mode
-        bne no
+        lda flying
+        beq no
         ldx part
         cpx #HOLE_PART
         lda #<SCORE_BEAT

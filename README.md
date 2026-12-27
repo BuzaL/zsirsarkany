@@ -1,6 +1,8 @@
 # Zsírsárkány: C64-játék és zene
 
-PAL Commodore 64, régi SID (6581). Joystick a 2-es portban, vagy W A S D és szóköz.
+Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
+
+Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. A menüben fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
 | Fájl | Mi ez |
 |---|---|
@@ -19,7 +21,8 @@ PAL Commodore 64, régi SID (6581). Joystick a 2-es portban, vagy W A S D és sz
 | Szövegek (ékezettel) | `src/texts.txt` |
 | A sárkány, a zsírcsepp és a betűk rajza | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
 | Sziklák, robbanás, bolygó, lyuk, felirat (számított rajz) | `tools/gfx.js`, a tetején a számokkal |
-| Hangok, akkordok, dobminta, tempó | `tools/song.js` |
+| Hangok, akkordok, dobminta, tempó | `tools/song/1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js` |
+| Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a `src/texts.txt`-ben |
 | Hangszínek, szűrő, vibrato, hangeffektek | `src/music/instruments.s` |
 | Memóriatérkép | `cfg/game.cfg` |
 
@@ -35,8 +38,9 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 
 ## Próbák (Python, numpy, VICE)
 
-    python3 test/load.py 0 god       # robot játszik valódi joystick-jelekkel; hány képkocka késett
-    python3 test/sprites.py 0        # minden sprite-képpont összevetése azzal, amit a játék kért
+    python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
+    python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért
+    python3 test/profile.py 0 2 16   # mennyi idő jut a képkocka egyes részeire (kör, játékosok, ütem)
     python3 test/record.py ki.json 277                                        # robotmenet felvétele
     python3 test/vicetools/film.py build/game-raw.prg ki.json ki.mp4 74 f150  # film hanggal
 

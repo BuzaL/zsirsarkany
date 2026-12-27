@@ -7,7 +7,7 @@
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
 .export inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
-.export filt_base, filt_env, prog_lo, prog_hi
+.export filt_base, filt_env, prog_lo, prog_hi, shot_mask, slice_lo, slice_hi
 .segment "MUSIC"
 
 ; Tables are laid out as voice 1 (lead) row, voice 2 (arpeggio) row, voice 3 (bass) row.
@@ -52,3 +52,18 @@ zap:    .byte $40,$b9, $40,$96, $40,$7a, $40,$64, $40,$53, $40,$45, $40,$39, $40
 ; For the game, not used by the song:
 boom:   .byte $80,$40, $80,$30, $80,$28, $80,$22, $80,$1c, $80,$18, $80,$14, $80,$11, $80,$0f, $80,$0d, $80,$0b, $80,$09, $80,$08, $80,$07, $80,$06, 0
 blip:   .byte $40,$30, $40,$30, $40,$48, $40,$48, 0
+
+; ---------------------------------------------------------------------------
+; PREMIX shots: what each tick (32nd note) after the trigger plays: a slice of the
+; shot, or 0 = the music. $ff ends; after that the next shot may start.
+; An arpeggio note is two ticks long.
+; ---------------------------------------------------------------------------
+shot_mask: .byte 1, 2, 0, 3, $ff
+
+; Slices, one line per 10 ms: waveform, semitones above the arpeggio note of that
+; moment. 0 ends, the last line is held. Ending on 0, 12, 24 keeps it in tune.
+slice_lo: .lobytes slice1, slice2, slice3
+slice_hi: .hibytes slice1, slice2, slice3
+slice1: .byte $40,31, $40,27, $40,24, 0
+slice2: .byte $40,19, $40,15, $40,12, 0
+slice3: .byte $40,12, $40,7,  $40,0, 0

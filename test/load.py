@@ -1,18 +1,18 @@
-# How many frames the game misses in every part of the song: load.py ROUND [god]
-import sys; import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+# How many frames the game misses in every part of the song, and how full the others are:
+# load.py ROUND PLAYERS [god]
+import os, sys, collections; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from robot import *
-import collections
-rd=int(sys.argv[1]); god=len(sys.argv)>2
-v=Vice(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/build/game-raw.prg',labels=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/build/game.lbl',sound=False)
-v.run_frames(60); v.joy(16); v.run_frames(4); v.joy(0); v.poke('round',rd)
-r=Robot(v); f=0; mx=0; hits=[]; prev=0; lost=collections.Counter(); og=3; prog=[]
-while f<2900:
-    v.joy(r.think()); v.run_frames(2); f+=2
-    _,_,_,mode,_,g=r.sees(); l=g('lost'); b=v.byte('music_bar'); lost[g('part')]+=(l-prev)&255; prev=l
-    n=sum(1 for q in v.mem('r_kind',30) if q); mx=max(mx,n)
-    gr=g('grease')
-    if gr<og: hits.append(b)
-    og=gr
-    if god and gr<3: v.poke('grease',3); og=3
-    if mode and not prog: prog=[f,b,mode]
-print('round',rd,'lost per part',dict(lost),'most rocks',mx,'hits in bars',hits,'end',prog,'score',v.mem('score',3)[::-1].hex()); v.close()
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rd, players, god = int(sys.argv[1]), int(sys.argv[2]), len(sys.argv) > 3
+v = Vice(root + '/build/game-raw.prg', labels=root + '/build/game.lbl', sound=False)
+start(v, players); v.poke('round', rd); r = Robot(v); f = most = prev = pebbles = 0; lost = collections.Counter(); waits = pw = 0; full = collections.defaultdict(list); hits = []; og = v.mem('grease', 2); end = None
+while v.byte('state') == 1 and f < 4000:
+    r.play(2); f += 2; r.player = 0; g = r.sees()[5]; n = g('lost'); lost[g('part')] += (n - prev) & 255; prev = n; w = g('pebble_waits'); waits += (w - pw) & 255; pw = w
+    d = v.mem('busy', 2); line = d[0] + ((d[1] & 128) << 1); full[g('part')].append(((line - 245) % 312) / 312)
+    most = max(most, sum(1 for q in v.mem('r_kind', 30) if q)); pebbles = max(pebbles, sum(v.mem('pb_on', 16)))
+    gr = v.mem('grease', 2)
+    if any(a < b for a, b in zip(gr, og)): hits.append(v.byte('music_bar'))
+    og = gr
+    if god: v.poke('grease', [3, 3]); og = bytes([3, 3])
+    if v.byte('flying') == 0 and not end: end = (f, v.byte('music_bar'))
+print('round', rd, 'players', players, '| lost frames per part', dict(lost), '| frame used, average %', {k: round(100 * sum(a) / len(a)) for k, a in full.items()}, '| pebbles waited', waits, '| most rocks', most, 'pebbles', pebbles, '| hits in bars', hits, 'end', end, 'score', v.mem('score', 3)[::-1].hex()); v.close()

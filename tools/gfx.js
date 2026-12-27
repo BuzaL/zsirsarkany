@@ -11,13 +11,13 @@ const ROCKS = {               // r = radius in pixels, sym = the outline repeats
 };
 const HOLES = [5, 8, 11, 14]; // sizes of the black hole in characters
 const LOGO = 'ZSÍRSÁRKÁNY';
-const DYN = 104;              // characters from here on are loaded when needed (logo, planet, hole)
+const DYN = 116;              // characters from here on are loaded when needed (logo, planet, hole)
 const SPRITE_BASE = 144;      // sprite pointer of the first sprite ($6400)
 // -----------------------------------------------------------------------------
 const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
-const consts = [], tables = [], globals = ['bar_tempo, wobble, orbit_x, orbit_y']; const def = (n, v) => consts.push(`${n} = ${v}`);
+const consts = [], tables = [], low = [], globals = ['bar_tempo, wobble, orbit_x, orbit_y']; const def = (n, v) => consts.push(`${n} = ${v}`);
 const bytes = (a) => { let s = ''; for (let i = 0; i < a.length; i += 24) s += '        .byte ' + a.slice(i, i + 24).join(',') + '\n'; return s; };
 
 // ---- sprites ------------------------------------------------------------------
@@ -60,13 +60,21 @@ const chars = [new Array(8).fill(0)]; const put = (c) => chars.push(c) - 1; cons
 def('CH_STAR', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 3 && x === p));
 def('CH_STREAK', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 4 && (x === p || x === p + 1 || (p === 7 && x === 6))));
 def('CH_STAR_END', chars.length);
+{ // pebbles: 6 x 6 pixels, moved in steps of 2 across and 4 down; every place has its own turn
+  const peb = (x, y, a) => { const dx = x - 2.5, dy = y - 2.5, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx) - a; if (d > 2.75 + 0.55 * Math.sin(an * 3 + 0.5)) return false; const px = dx * Math.cos(a) + dy * Math.sin(a), py = -dx * Math.sin(a) + dy * Math.cos(a); return !(Math.abs(px - 0.9) < 0.75 && Math.abs(py + 0.4) < 0.75) && !(dx + dy > 2.2 && (x + y) % 2); };
+  def('CH_PEBBLE', chars.length); const cells = [];
+  for (let half = 0; half < 2; half++) for (let odd = 0; odd < 2; odd++) for (let ph = 0; ph < 4; ph++) { if (half && odd) { cells.push(...cells.slice(-16, -12)); continue; }
+    const a = (odd * 4 + ph) * Math.PI / 12, f = (cx, cy) => rows((x, y) => { const X = cx * 8 + x - ph * 2, Y = cy * 8 + y - 1 - half * 4; return X >= 0 && X < 6 && Y >= 0 && Y < 6 && peb(X, Y, a); });
+    for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const c = f(cx, cy); cells.push(c.some((v) => v) ? put(c) : 0); } }
+  def('CH_PEBBLE_END', chars.length); tables.push(`.export pebble_cells\npebble_cells:\n${bytes(cells)}`); globals.push('pebble_cells'); }
 const beam = (x, y, w) => y >= 0 && y < 4 && (y === 1 || y === 2 || (((x >> 1) + w + (y === 3 ? 1 : 0)) & 1) === 0);
 def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y - o, w)));
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));
 const drop = ['...#....', '...#....', '..###...', '.#####..', '.#.###..', '.#.###..', '..###...', '........'], dry = ['........', '........', '........', '...#....', '..#.#...', '..###...', '........', '........'];
 def('CH_DROP', chars.length); put(rows((x, y) => drop[y][x] === '#')); def('CH_DRY', chars.length); put(rows((x, y) => dry[y][x] === '#'));
 def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4));
-const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
+const used = new Set([...'0123456789:.', ...fs.readFileSync('src/texts.txt', 'utf8').split('\n').map((l) => (l.match(/^\w+\s*=\s"(.*)"/) || ['', ''])[1]).join('')]); // only the letters we need
+const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); if (used.has(n)) font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
 def('CH_0', font['0']); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
 def('CH_COLON', font[':']); def('CH_DOT', font['.']);
 if (chars.length > DYN) throw new Error('too many fixed characters: ' + chars.length); while (chars.length < DYN) chars.push(new Array(8).fill(0));
@@ -78,7 +86,7 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) { const cells = data.map((_, k) => rows((x, y) => f(cx * 8 + x, cy * 8 + y, k))); col.push(colour(cx, cy)); const key = cells.flat().join();
     if (cells.flat().every((v) => !v)) { map.push(0); continue; } if (!seen.has(key)) { seen.set(key, DYN + data[0].length); cells.forEach((c, k) => data[k].push(c)); } map.push(seen.get(key)); }
   const n = data[0].length; if (n > 256 - DYN) throw new Error(`${name}: ${n} characters do not fit`);
-  globals.push(`${name}_data, ${name}_map, ${name}_col`); tables.push(`.export ${name}_data, ${name}_map, ${name}_col\n${name}_data:\n${bytes(data.flat(2))}${name}_map:\n${bytes(map)}${name}_col:\n${bytes(col)}`);
+  globals.push(`${name}_data, ${name}_map, ${name}_col`); (name === 'hole3' || name === 'logo' ? low : tables).push(`.export ${name}_data, ${name}_map, ${name}_col\n${name}_data:\n${bytes(data.flat(2))}${name}_map:\n${bytes(map)}${name}_col:\n${bytes(col)}`);
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
 { const S = 3, letters = [...LOGO], lit = (x, y) => { const c = Math.floor(x / 8), g = glyph[letters[c]]; return y >= 0 && y < 8 && x >= 0 && !!g && g[y][x - c * 8] === '#'; };
   const drip = {}; for (let c = 0; c < letters.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }
@@ -87,7 +95,7 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
 picture('planet', 9, 5, 1, (x, y) => { const dx = x - 36, dy = y - 20, d = Math.hypot(dx, dy), ry = dy + dx * 0.18, ring = Math.hypot(dx, ry * 4.2); const l = (-dx * 0.7 - dy * 0.7) / 17 + 0.55;
   if (ring > 25 && ring < 35 && (ry > 0 || d > 17)) return ring < 29 || ring > 31; if (ring > 22 && ring < 37 && ry > 0) return false; return d < 17 && l + Math.sin(dy * 0.7 + dx * 0.1) * 0.12 > bayer(x, y); }, (cx, cy) => (cy === 2 || cx < 2 || cx > 6 ? 10 : 4));
 HOLES.forEach((n, i) => { const R = n * 4, r = R / 2.55;
-  picture('hole' + i, n, n, 4, (x, y, f) => { const dx = x + 0.5 - R, dy = (y + 0.5 - R) * 1.08, d = Math.hypot(dx, dy); if (d < r) return false; const q = d / r; if (q < 1.09) return true; if (q > 2.5) return false;
+  picture('hole' + i, n, n, 4, (x, y, f) => { const dx = x + 0.5 - R, dy = (y + 0.5 - R) * 1.08, d = Math.hypot(dx, dy); if (d < r) return false; const q = d / r; if (q < 1.09) return true; if (q > 2.44) return false;
     const s = 0.55 + 0.5 * Math.sin(2 * Math.atan2(dy, dx) - 7 * Math.log(q) - f * Math.PI / 2), fade = (2.55 - q) / 1.45; return s * fade ** 0.8 * 1.25 > bayer(x, y); },
   (cx, cy) => { const q = Math.hypot(cx + 0.5 - n / 2, cy + 0.5 - n / 2) * 8 / r; return q < 1.2 ? 1 : q < 1.45 ? 7 : q < 1.75 ? 8 : q < 2.05 ? 2 : q < 2.3 ? 4 : 6; }); });
 
@@ -102,4 +110,4 @@ tables.push(`.export bar_tempo\nbar_tempo:\n${bytes(tempo)}`);
 const wob = [0, 5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
 tables.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);
 fs.writeFileSync(OUT + 'gfx.inc', '; generated by tools/gfx.js\n' + consts.join('\n') + '\n' + globals.map((s) => '.import ' + s + '\n').join(''));
-fs.writeFileSync(OUT + 'pictures.s', '; generated by tools/gfx.js\n.segment "PICTURES"\n' + tables.join('\n') + texts);
+fs.writeFileSync(OUT + 'pictures.s', '; generated by tools/gfx.js\n.segment "PICTURES"\n' + low.join('\n') + '.segment "PICTURE2"\n' + tables.join('\n') + texts);

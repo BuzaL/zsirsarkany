@@ -4,7 +4,10 @@
 .segment "CODE"
 .proc hud_draw
         print t_score, 0, 0, COL_HUD
+        lda first_slot
+        bne :+
         print t_grease, 0, 14, 13
+:
         print t_clock, 0, 30, 7
         print t_tempo, 24, 0, 14
         print t_round, 24, 16, 14
@@ -109,35 +112,53 @@ copy:   lda score,x
 :       rts
 .endproc
 
-.proc draw_grease                       ; keeps X and Y
+.proc draw_grease                       ; everybody's drops, in the dragon's colour; keeps X and Y
         txa
         pha
-        ldx #0
-next:   lda #CH_DROP
-        cpx grease
-        bcc full
-        lda #CH_DRY
-        cpx #START_GREASE
-        bcc full
+        tya
+        pha
+        ldx players
+        dex
+player_:
+        ldy drops_place,x               ; alone behind the word, together side by side
+        lda first_slot
+        bne :+
+        ldy #19
+:       sty tmp+1
         lda #0
-full:   ldy grease
+        sta tmp
+next:   ldy tmp
+        lda grease,x
         bpl :+
-        cpx #START_GREASE
-        lda #0
-        bcs :+
+        lda #0                          ; -1 = out of the game
+:       sta tmp+2
+        cpy tmp+2
+        lda #CH_DROP
+        bcc full
         lda #CH_DRY
-:       sta SCREEN + 19,x
-        lda #7
-        cpx grease
+        cpy #START_GREASE
+        bcc full
+        lda #0
+full:   cpy tmp+2
+        ldy tmp+1
+        sta SCREEN,y
+        lda ship_colour,x
         bcc :+
         lda #11
-:       sta COLOURS + 19,x
-        inx
-        cpx #MAX_GREASE
+:       sta COLOURS,y
+        inc tmp+1
+        inc tmp
+        lda tmp
+        cmp #MAX_GREASE
         bne next
+        dex
+        bpl player_
+        pla
+        tay
         pla
         tax
         rts
+drops_place: .byte 14, 21
 .endproc
 
 .proc clock_reset
