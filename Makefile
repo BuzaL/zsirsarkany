@@ -3,7 +3,7 @@
 # make run        start the game in VICE (needs the C64 ROMs)
 MUSIC = build/player.o build/instruments.o build/data.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc
-SONG  = tools/song.js $(wildcard tools/song/*.js)
+SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
@@ -28,15 +28,15 @@ build/game.prg: build/game-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
 	node tools/pack.js $< $@ 080d
 
 # --- the loader: choose a language ---
-build/loader.prg: src/loader.s tools/loaderfont.js gfx/font.txt
+build/loader.prg: src/loader.s src/fastload.s src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
 	node tools/loaderfont.js
-	ca65 -I build --bin-include-dir build -o build/loader.o src/loader.s
-	ld65 -C cfg/loader.cfg -o $@ build/loader.o
+	ca65 -g -I src -I build --bin-include-dir build -o build/loader.o src/loader.s
+	ld65 -C cfg/loader.cfg -o $@ -m build/loader.map -Ln build/loader.lbl build/loader.o
 
 # --- the tape version: one language, one program ---
-build/tape.prg: src/tape.s build/loader.prg cfg/loader.cfg
+build/tape.prg: src/tape.s build/loader.prg cfg/tape.cfg
 	ca65 -I build --bin-include-dir build -o build/tape.o src/tape.s
-	ld65 -C cfg/loader.cfg -o $@ build/tape.o
+	ld65 -C cfg/tape.cfg -o $@ build/tape.o
 build/zsirsarkany.tap: build/tape.prg build/game.prg tools/tap.js
 	node tools/tap.js build/tape.prg build/game.prg $@
 

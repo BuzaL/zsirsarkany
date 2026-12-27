@@ -10,7 +10,6 @@ SETNAM  = $ffbd
 SETLFS  = $ffba
 LOAD    = $ffd5
 GETIN   = $ffe4
-STAGE2  = $0340                 ; the part that survives the loading
 ENTRY   = $080d                 ; where every game program starts
 FIRST_ROW = 9
 p       = $fb
@@ -197,9 +196,9 @@ load_it:
         asl
         tax
         lda codes,x
-        sta lang_name + 5
+        sta names_c64 + 5
         lda codes+1,x
-        sta lang_name + 6
+        sta names_c64 + 6
         lda #<t_wait
         ldy #>t_wait
         ldx #22
@@ -207,49 +206,12 @@ load_it:
         ldy #18
         lda #7
         jsr print
-        ldx #0
-:       lda stage2,x
-        sta STAGE2,x
-        inx
-        cpx #stage2_end - stage2
-        bne :-
-        lda #7                          ; the texts go to $0400, out of everybody's way
-        ldx #<lang_name
-        ldy #>lang_name
-        jsr load
-        bcs :+
-        jmp STAGE2
-:       jmp failed
-
-stage2: .org STAGE2
-        lda #4
-        ldx #<name_there
-        ldy #>name_there
-        jsr load
-        bcs failed
-        jmp ENTRY                       ; the unpacker darkens the picture
-load:   jsr SETNAM
-        lda #1
-        ldx $ba                         ; the drive this program came from
-        bne :+
-        ldx #8
-:       ldy #1                          ; to the address in the file
-        jsr SETLFS
-        lda #0
-        jmp LOAD
-failed: lda #2                          ; red border: the file is missing
-        sta $d020
-        jmp *
-name_there:
-        .reloc
-name:   .byte "GAME"
-stage2_end:
-lang_name: .byte "LANG.HU"
+        jmp fast_start                  ; fastload.s: LANG.xx, GAME, then the game
 
 line:   .byte $ff
 last:   .byte 0
 this:   .byte 0
 shown:  .byte 0                         ; $ff = draw it as not chosen
         loader_texts
-font:   .incbin "loaderfont.bin"
-        .res 512 - (* - font), 0
+font:   .incbin "loaderfont.bin"          ; (512 bytes are copied: what follows it is never shown)
+        .include "fastload.s"

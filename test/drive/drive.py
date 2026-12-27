@@ -1,0 +1,134 @@
+"""VICE with a true 1541 (our stand-in ROM), the language menu and the loading: helpers for run.py."""
+import math, os, subprocess, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'test', 'vicetools'))
+from play import Vice, ViceError, CPU_HZ, load_labels
+BUILD = os.path.join(ROOT, 'build'); WORK = os.environ.get('WORK', '/tmp/drivetest'); os.makedirs(WORK, exist_ok=True)
+DISK = os.path.join(BUILD, 'zsirsarkany.d64'); LANGS = 'hu en de fr es it'.split(); ENTRY = 0x80d
+PER = lambda t: 21 if t < 18 else 19 if t < 25 else 18 if t < 31 else 17
+AT = lambda t, s: (sum(PER(k) for k in range(1, t)) + s) * 256
+
+
+def stub(d1571=False):
+    out = os.path.join(WORK, 'stub.bin')
+    subprocess.check_call(['ca65'] + ['-DD1571'] * d1571 + ['-o', WORK + '/stub.o', HERE + '/stubrom.s'])
+    subprocess.check_call(['ld65', '-C', HERE + '/stubrom.cfg', '-o', out, WORK + '/stub.o'])
+    if d1571: b = open(out, 'rb').read(); out = WORK + '/stub1571.bin'; open(out, 'wb').write(b'\xea' * 16384 + b)
+    return out
+
+
+def kernal():
+    """open-roms with two of its serial calls corrected in a copy: CIOUT sent the wrong byte ($A4 instead of the
+    buffer $95), TKSA mangled the channel (ORA #$90). Real KERNALs have neither fault; without this no program
+    can talk to a drive's command channel here. Unpatched open-roms: the loader must fall back (see run.py)."""
+    import play
+    r = bytearray(open(play.ROMS + '/kernal_generic.rom', 'rb').read()); at = lambda a: a - 0xe000
+    ciout, tksa = r[at(0xffa9)] | r[at(0xffaa)] << 8, r[at(0xff97)] | r[at(0xff98)] << 8
+    assert r[at(tksa):at(tksa) + 2] == b'\x09\x90'; r[at(tksa) + 1] = 0x60
+    j = r.index(b'\x48\xa5\x94\xf0')                    # the same for the last byte, sent before UNLISTEN
+    free = r.index(bytes(32)) + 8
+    for call in (r.index(b'\x18\x20', at(ciout)) + 1, r.index(b'\x38\x20', j) + 1):
+        r[free:free + 7] = b'\xa5\x95\x85\xa4\x4c' + r[call + 1:call + 3]
+        r[call + 1:call + 3] = (free + 0xe000).to_bytes(2, 'little'); free += 7
+    out = WORK + '/kernal.rom'; open(out, 'wb').write(r); return out
+
+
+def files(disk):
+    """name -> (list of (track, sector), contents) from a .d64"""
+    d, out, t, s = open(disk, 'rb').read(), {}, 18, 1
+    while t:
+        o = AT(t, s)
+        for e in range(o, o + 256, 32):
+            if d[e + 2] & 7 == 2:
+                a, b, chain, data = d[e + 3], d[e + 4], [], b''
+                while a:
+                    q = AT(a, b); chain.append((a, b)); a, b = d[q], d[q + 1]
+                    data += d[q + 2:q + 256] if a else d[q + 2:q + b + 1]
+                out[d[e + 5:e + 21].split(b'\xa0')[0].decode()] = chain, data
+        t, s = d[o], d[o + 1]
+    return out
+
+
+GCR = (10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21)
+def gcr(data):
+    n = 0
+    for b in data: n = n << 10 | GCR[b >> 4] << 5 | GCR[b & 15]
+    return n.to_bytes(len(data) * 10 // 8, 'big')
+
+def g64(disk, out):
+    """The same disk as raw track data. Only for these does VICE imitate the read electronics and the uneven motor.
+    Each track begins at another angle, as on a disk formatted by a real drive."""
+    d = open(disk, 'rb').read(); ids = d[AT(18, 0) + 162:AT(18, 0) + 164]; offsets, speeds, body, at = [], [], b'', 12 + 84 * 8
+    for t in range(1, 43):
+        zone = 3 if t < 18 else 2 if t < 25 else 1 if t < 31 else 0; size = (6250, 6666, 7142, 7692)[zone]; track = b''
+        for s in range(PER(t) if t < 36 else 0):
+            head = bytes([s, t, ids[1], ids[0]]); data = d[AT(t, s):AT(t, s) + 256]; x = lambda b: __import__('functools').reduce(lambda p, q: p ^ q, b)
+            track += b'\xff' * 5 + gcr(bytes([8, x(head)]) + head + b'\x0f\x0f') + b'\x55' * 9 + b'\xff' * 5 + gcr(b'\x07' + data + bytes([x(data), 0, 0]))
+            track += b'\x55' * ((size - PER(t) * 354) // PER(t) - 5)
+        track = track.ljust(size, b'\x55'); k = t * 1237 % size; track = track[k:] + track[:k]
+        offsets += [at, 0]; speeds += [zone, 0]; body += len(track).to_bytes(2, 'little') + track.ljust(7928, b'\xff'); at += 7930
+    word = lambda v: b''.join(x.to_bytes(4, 'little') for x in v)
+    open(out, 'wb').write(b'GCR-1541\0' + bytes([84]) + (7928).to_bytes(2, 'little') + word(offsets) + word(speeds) + body); return out
+
+
+class Load:
+    """One start of the loader. wait: frames in the menu before the choice; line: language 0-5"""
+
+    def __init__(self, disk=DISK, line=0, wait=30, dev=8, extra=(), rpm=30000, wobble=0, idle9=False, true=True, stubrom=None, prg=None, rom=None, turn=0, raw=False):
+        u = str(dev); image = g64(disk, WORK + '/raw.g64') if raw else disk
+        o = ['-attach%sro' % u, '-' + u, image, '-drive%stype' % u, '1541', '-drive%sidle' % u, '0', '-drive%srpm' % u, str(rpm)]
+        o += ['-drive%struedrive' % u, '-dos1541', stubrom or stub()] if true else []
+        if idle9: o += ['-drive9type', '1541', '-drive9idle', '0', '-drive9truedrive']
+        if dev == 9: o += ['-drive8type', '1541', '-drive8idle', '0', '-drive8truedrive']
+        self.v = Vice(prg or BUILD + '/loader.prg', extra=o + ['-kernal', rom or kernal()] + list(extra), labels=BUILD + '/loader.lbl')
+        self.v.poke(0xba, dev); self.disk, self.line, self.wait, self.turn = disk, line, wait, turn; self.rpm, self.wobble, self.unit = rpm, wobble, dev
+        self.lbl = load_labels(BUILD + '/loader.lbl')
+
+    def choose(self):
+        """fire is seen at once: the clock runs from here"""
+        v = self.v; v.run_frames(self.wait + 20)
+        if self.turn:                   # the disk stands still in VICE while the motor is off: turn it by some
+            io = drive_mem(v, 0x1c00)[0]; drive_poke(v, 0x1c00, io | 4)       # frames and raster lines
+            v.run_frames(self.turn // 312 + 1)
+            v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff); drive_poke(v, 0x1c00, io & ~4)
+        for _ in range(self.line):
+            v.joy('down', 2); v.run_frames(3); v.joy(0, 2); v.run_frames(3)
+        v.joy('fire', 2); v.run_until(self.lbl['fast_start']); self.t0 = v.clock(); v.joy(0, 2)
+
+    def finish(self, seconds=30, addr=ENTRY):
+        """seconds from the choice to the start of the game, None if it is not reached in time"""
+        v = self.v; cp = v._checkpoint(addr, addr)
+        try:
+            for k in range(int(seconds * 50.12) + 1):
+                if self.wobble: set_rpm(v, self.unit, self.rpm + round(self.wobble * math.sin(k * .9)))   # 7 Hz
+                for lo, hi in ((100, 200), (288, 311)):
+                    v._advance_to(lo, hi)
+                    if v.pc == addr: return (v.clock() - self.t0) / CPU_HZ
+        finally: v._cmd(0x13, cp.to_bytes(4, 'little'))
+
+    def compare(self):
+        """[(file, first wrong address or None)]"""
+        out = []
+        f = files(self.disk)
+        for n in ('LANG.' + LANGS[self.line].upper(), 'GAME'):
+            data = f[n][1]; a = data[0] | data[1] << 8; got = self.v.mem(a, len(data) - 2, 'ram')
+            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y), None); out.append((n, bad))
+        return out
+
+    def close(self): self.v.close()
+
+
+def set_rpm(v, unit, rpm):
+    """in 1/100 rpm. (VICE's own wobble settings turned out to have next to no effect.)"""
+    n = b'Drive%dRPM' % unit; v._cmd(0x52, bytes([1, len(n)]) + n + b'\4' + rpm.to_bytes(4, 'little'))
+
+
+def drive_poke(v, a, x, unit=8):
+    import struct
+    v._cmd(2, struct.pack('<BHHBH', 1, a, a, unit - 7, 0) + bytes([x]))
+
+
+def drive_mem(v, a, n=1, unit=8):
+    """memory as the drive's CPU sees it"""
+    import struct
+    d = v._cmd(1, struct.pack('<BHHBH', 0, a, a + n - 1, unit - 7, 0)); return d[2:2 + n]

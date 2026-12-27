@@ -6,7 +6,7 @@ from py65.devices.mpu6502 import MPU
 CALL_MS = 63 * 156 / 985.248; AUTOFIRE = 26; STEP = 11; MODES = ('classic', 'premix')
 INIT, PLAY, SFX, SHOT, PART = 0x1000, 0x1003, 0x1006, 0x1009, 0x100c
 LAB = {l.split()[2][1:]: int(l.split()[1], 16) for l in open('build/sid.lbl')}
-SONG = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');console.log(JSON.stringify({sec:S.SONG.sections,bars:S.SONG.bars.length,parts:S.PARTS.map(p=>p.from)}))"], capture_output=True, text=True, check=True).stdout)
+SONG = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');console.log(JSON.stringify({sec:S.SONG.sections.filter(s=>s.from<S.MAIN_BARS),bars:S.MAIN_BARS,parts:S.PARTS}))"], capture_output=True, text=True, check=True).stdout)
 failures = []
 def check(ok, text):
     print(('ok    ' if ok else 'WRONG ') + text)
@@ -109,12 +109,12 @@ for n, name in enumerate(MODES):
     check(not bad, f'{name}: irregular fire of two players leaves the other voices and the pauses intact {bad[:5]}')
 
 # --- looping parts --------------------------------------------------------------------------
-print(); ends = SONG['parts'][1:] + [SONG['bars']]
-for k, (a, b) in enumerate(zip(SONG['parts'], ends)):
-    p.mode(0); p.call(PART, k); seq = []; length = sum(a <= x < b for x in bar)
-    for i in range(int(length * 2.2)):
-        p.play(); x = p.var('music_bar')
+print()
+for k, part in enumerate(SONG['parts']):
+    a, loop, b = part['from'], part['loop'], part['end']; p.mode(0); p.call(PART, k); seq = []; calls = 0
+    while len(seq) < (b - a) + (b - loop) + 2:
+        p.play(); calls += 1; x = p.var('music_bar')
         if not seq or seq[-1] != x: seq.append(x)
-    want = (list(range(a, b)) * 3)[:len(seq)]
-    check(seq == want and len(seq) > b - a, f'part {k + 1} loops bars {a}-{b - 1} ({length * CALL_MS / 1000:.1f} s)')
+    want = (list(range(a, b)) + list(range(loop, b)) * 2)[:len(seq)]
+    check(seq == want, f"part {k + 1} ({part['id']}) plays bars {a}-{b - 1}" + (f', then goes round from {loop}' if loop > a else ' in a loop'))
 print('\nALL OK' if not failures else f'\n{len(failures)} PROBLEMS'); sys.exit(bool(failures))

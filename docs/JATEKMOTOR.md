@@ -40,7 +40,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 ## A dal vezérli
 
-`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (42), utána csend (43), majd a kék képernyő (44).
+`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (`BAR_SWALLOW`), utána csend (`BAR_SILENT`), majd a kék képernyő (`BAR_OVER`). Az ütemszámok a `build/song.inc`-ben vannak, a felvezető hosszától függnek. A győzelem és a menü zenéje a dal vége után áll, a `music_part` indítja.
 
 ## Nyitókép és menü
 
@@ -68,3 +68,14 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$E300`, `$F200` | bolygó és a nagyobb lyukak képei (a KERNAL mögötti RAM) |
 
 A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+
+## Gyorstöltő
+
+`src/fastload.s` a C64-en, `src/drive1541.s` az 1541-ben fut. A loader sima KERNAL-hívásokkal megnézi, 1541-es-e a meghajtó (`$1802` = `$1A`, `$1C02` = `$6F`), és ha igen, `M-W` és `M-E` paranccsal elindít benne egy 81 bájtos darabot, az veszi át a többit.
+
+- **Sorrend:** a C64 megmondja, melyik sáv és melyik szektor kell, a meghajtó azt adja, vagy a sáv bármelyik másikát, amelyik előbb ér a fej alá. Egy sáv így kb. három fordulat, a lemez szektorkiosztásától függetlenül. A C64 rakja sorba a szektorokat (`$A000-$B4FF`).
+- **Olvasás:** a meghajtó olvasás közben szétszedi a GCR-bájtokat nyolc táblaindexre, küldés közben alakítja bitpárokká. Külön dekódolás nincs.
+- **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
+- **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
+- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0400-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet.
+- A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.

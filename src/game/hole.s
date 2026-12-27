@@ -203,7 +203,7 @@ done:   rts
 turn:   lda hole_shown
         bmi done
         lda bar                         ; faster and faster
-        cmp #40
+        cmp #BAR_HORIZON
         lda #$38
         bcc :+
         lda #$60

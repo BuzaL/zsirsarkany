@@ -40,6 +40,8 @@ frame:        .res 1
 lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
 shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
+booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big
+won:          .res 1            ; 1 = somebody has got away, the victory tune plays
 charset_bits: .res 1
 border:       .res 1
 screen_mode:  .res 1            ; for $d011: $1b characters, $3b bitmap

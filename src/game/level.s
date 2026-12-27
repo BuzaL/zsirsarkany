@@ -1,19 +1,21 @@
 ; ---------------------------------------------------------------------------
-; What comes when. The song has 8 parts; the game follows it, so one column here
-; is one part of the song.
+; What comes when. The game follows the song, so one column here is one kind of section
+; of the song (FEELS in tools/song.js); the last two, victory and menu, are not played in.
 ; ---------------------------------------------------------------------------
 .segment "LEVEL"
-;                    start  field  dodge  dense  hole  horizon silence end
-lv_step:        .byte 32,    12,    8,     6,     10,   9,      0,      0   ; 32nd notes between new rocks, 0 = none
-lv_big:         .byte 0,     38,    44,    30,    0,    0,      0,      0   ; chance of a big rock (of 256)
-lv_small:       .byte 128,   90,    110,   140,   200,  220,    0,      0   ; chance of a small one, the rest is medium
-lv_aim:         .byte 0,     60,    90,    70,    40,   40,     0,      0   ; chance to come at the dragon's height
-lv_speed_lo:    .byte $b0,   $b0,   $d0,   $e0,   $20,  $30,    0,      0   ; slowest rock (2 pixels / 256)
-lv_speed_hi:    .byte 0,     0,     0,     0,     0,    0,      0,      0
-lv_speed_rand:  .byte $3f,   $7f,   $7f,   $9f,   $3f,  $3f,    0,      0   ; random extra, and-mask
-lv_pebbles:     .byte 0,     10,    7,     4,     5,    5,      0,      0   ; 32nd notes between new pebbles, 0 = none
-lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0   ; star speed
-lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0   ; own time: 51 = normal, 0 = see hole_clock
+;                    start  field  dodge  dense  hole  horizon silence end     victory menu
+lv_step:        .byte 24,    12,    8,     6,     10,   9,      0,      0,      0,      0   ; 32nd notes between new rocks, 0 = none
+lv_big:         .byte 0,     38,    44,    30,    0,    0,      0,      0,      0,      0   ; chance of a big rock (of 256)
+lv_small:       .byte 128,   90,    110,   140,   200,  220,    0,      0,      0,      0   ; chance of a small one, the rest is medium
+lv_aim:         .byte 0,     60,    90,    70,    40,   40,     0,      0,      0,      0   ; chance to come at the dragon's height
+lv_speed_lo:    .byte $b0,   $b0,   $d0,   $e0,   $20,  $30,    0,      0,      0,      0   ; slowest rock (2 pixels / 256)
+lv_speed_hi:    .byte 0,     0,     0,     0,     0,    0,      0,      0,      0,      0
+lv_speed_rand:  .byte $3f,   $7f,   $7f,   $9f,   $3f,  $3f,    0,      0,      0,      0   ; random extra, and-mask
+lv_pebbles:     .byte 18,    10,    7,     4,     5,    5,      0,      0,      0,      0   ; 32nd notes between new pebbles, 0 = none
+lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0,      3,      0   ; star speed
+lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0,      0,      0   ; own time: 51 = normal, 0 = see hole_clock
+
+.assert lv_big - lv_step = SECTION_KINDS, error, "one column per kind of section, please"
 
 ; The three modes          easy  normal hard
 df_step:        .byte 5,    0,    <-2   ; added to lv_step: more is fewer rocks
@@ -26,6 +28,7 @@ df_hunter:      .byte 0,    0,    1     ; 1 = every 1-3 seconds one aims at a dr
 df_heal:        .byte 20,   12,   6     ; what a drop of grease is worth, of HP_MAX
 df_low:         .byte 10,   4,    1     ; below this the next rock you shoot holds a drop, if there is none on screen
 df_drop:        .byte 20,   12,   7     ; chance of a drop in any other rock (of 256)
+df_damage:      .byte DAMAGE_SMALL, DAMAGE_MEDIUM, DAMAGE_BIG
 df_shield:      .byte 10,   6,    0     ; chance of a shield
 
 ; From this part of the song on, rocks fall towards the hole (left to right).
@@ -68,5 +71,5 @@ k_top:          .byte 0, 1,    2,   2,   5, 5, 0, 0,                0,   0,   0,
 k_height:       .byte 0, 10,   15,  15,  16,16,16,16,              0,   0,   14, 13
 k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM, 0,0,0,0, 0, 0, <SCORE_ITEM, <SCORE_ITEM
 k_score_hi:     .byte 0, >SCORE_SMALL, >SCORE_MEDIUM, >SCORE_MEDIUM, 0,0,0,0, 0, 0, >SCORE_ITEM, >SCORE_ITEM
-k_damage:       .byte 0, DAMAGE_SMALL, DAMAGE_ROCK, DAMAGE_ROCK, DAMAGE_ROCK,DAMAGE_ROCK,DAMAGE_ROCK,DAMAGE_ROCK, 0, 0, 0, 0
+k_damage:       .byte 0, 0,    3,   3,   6, 6, 6, 6,                0,   0,   0, 0   ; row of df_damage
 rock_colours:   .byte 12, 8, 15, 14, 12, 10, 8, 15   ; not 9: darker than the shared grey

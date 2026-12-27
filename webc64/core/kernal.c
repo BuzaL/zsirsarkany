@@ -139,6 +139,8 @@ static int kernal_trap(u16 a) {
     case 0xffba: ram[0xb8] = A; ram[0xba] = X; ram[0xb9] = Y; return 1;     /* SETLFS */
     case 0xffbd: ram[0xb7] = A; ram[0xbb] = X; ram[0xbc] = Y; return 1;     /* SETNAM */
     case 0xffd5: do_load(); return 1;
+    case 0xffb1: case 0xffb4: ram[0x90] |= 0x80; fC = 1; return 1;          /* LISTEN, TALK: no drive processor here, */
+    case 0xffa5: ram[0x90] |= 0x42; A = 0; NZ(0); fC = 0; return 1;         /* "device not present"; ACPTR: nothing comes */
     case 0xffd2: chrout(A); fC = 0; return 1;
     case 0xffe4: case 0xffcf:                    /* GETIN; CHRIN does not wait either */
       A = 0; if (ram[KEYS_N]) { A = ram[KEY_BUF]; for (int i = 0; i < 9; i++) ram[KEY_BUF + i] = ram[KEY_BUF + 1 + i]; ram[KEYS_N]--; }

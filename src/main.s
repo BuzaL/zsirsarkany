@@ -1,11 +1,12 @@
 ; ---------------------------------------------------------------------------
 ; Stand-alone music program. Keys: 1-7 play on from a section, SPACE from the
-; beginning, F1 F3 F5 F7 play one of the four parts in a loop, L fires the laser
-; and K that of the second player (hold for autofire), M changes the way the laser sounds.
+; beginning, F1 F3 F5 F7 play one of the four parts in a loop, 8 the tune of victory, 9 that of
+; the menu, L fires the laser and K that of the second player (hold for autofire), M changes the
+; way the laser sounds, A S D blow up a small, a medium and a big rock.
 ; Shows how the game will drive the player: two raster interrupts per frame.
 ; ---------------------------------------------------------------------------
 .include "config.inc"
-.import music_init, music_play, music_shot, music_part, shot_mode
+.import music_init, music_play, music_shot, music_part, sfx_play, shot_mode
 .import music_bar, music_section, music_note, section_bar
 .importzp SONG_BARS
 
@@ -124,6 +125,8 @@ pressed:
         dex
         cpx #KEY_MODE
         beq mode
+        cpx #KEY_BOOM
+        bcs boom
         cpx #KEY_SHOT
         bcs shot
         sei
@@ -137,6 +140,12 @@ pressed:
 part:   txa                             ; (carry is set)
         sbc #KEY_PART
         jsr music_part
+        cli
+        rts
+boom:   txa                             ; (carry is set)
+        adc #<(16 - KEY_BOOM - 1)       ; effects 16, 17, 18
+        sei
+        jsr sfx_play
         cli
         rts
 mode:   ldx shot_mode
@@ -162,13 +171,14 @@ shot:   lda #AUTOFIRE
         jsr music_shot
         cli
         rts
-;                   1    2    3    4    5    6    7    space F1   F3   F5   F7   L    K    M
-key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $df, $ef, $ef
-key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $04, $20, $10
+;                   1    2    3    4    5    6    7    space F1   F3   F5   F7   8    9    L    K    M    A    S    D
+key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $f7, $ef, $df, $ef, $ef, $fd, $fd, $fb
+key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $08, $01, $04, $20, $10, $04, $20, $04
 KEYS     = * - key_row
 KEY_PART = 8
-KEY_SHOT = 12
-KEY_MODE = 14
+KEY_SHOT = 14
+KEY_MODE = 16
+KEY_BOOM = 17
 key_section: .byte 0,   1,   2,   3,   4,   5,   7,   0     ; sections as in level.s
 
 ; --- texts --------------------------------------------------------------------
@@ -256,20 +266,21 @@ t_v3:    .byte "BASSZUS", 0
 t_shot:  .byte "LOVES", 0
 t_keys:  .byte "1 RAJT  2 ASZTEROIDAK  3 CIKAZAS", 0
 t_keys2: .byte "4 SURUBB  5 FEKETE LYUK  6 HORIZONT", 0
-t_keys3: .byte "7 JATEK VEGE  SPACE ELOLROL", 0
+t_keys3: .byte "7 VEGE 8 GYOZELEM 9 MENU SPACE ELOLROL", 0
 t_keys4: .byte "F1 LASSU  F3 GYORS  F5 LYUK  F7 VEGE", 0
-t_keys5: .byte "L K LOVES  M LOVESHANG", 0
+t_keys5: .byte "L K LOVES M LOVESHANG A S D ROBBANAS", 0
 t_modes: .byte "CLASSIC PREMIX  "    ; 8 characters each
 ; 16 characters each
 names:   .byte "RAJT            ASZTEROIDAMEZO  CIKAZAS         EGYRE SURUBB    "
          .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           JATEK VEGE      "
+         .byte "GYOZELEM!       MENU            "
 row_lo:  .repeat 25, i
          .byte <(SCREEN + i*40)
          .endrepeat
 row_hi:  .repeat 25, i
          .byte >(SCREEN + i*40)
          .endrepeat
-bar_colour: .byte 3, 13, 7, 8, 10, 2, 11, 14
+bar_colour: .byte 3, 13, 7, 8, 10, 2, 11, 14, 7, 3
 
 .segment "CODE"
 show_bar:
@@ -308,7 +319,7 @@ show_bar:
         bne :-
         rts
 
-two_digits:                             ; A -> X, A as screen codes
+two_digits:                             ; A < 110 -> X, A as screen codes
         ldx #$2f
         sec
 :       inx

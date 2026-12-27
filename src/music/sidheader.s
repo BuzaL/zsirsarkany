@@ -1,11 +1,12 @@
 ; PSID v2 header (big-endian words)
 .include "../config.inc"
+; Songs: 1 the whole piece, 2-5 its four parts looped, 6 victory, 7 menu
 .import music_init, music_play, music_part
 .segment "HEADER"
         .byte "PSID"
         .dbyt 2, $7c, 0
         .dbyt sid_init, music_play
-        .dbyt 5, 1              ; 5 songs: the whole piece, then its four parts looped
+        .dbyt 7, 1              ; 7 songs
         .dbyt 0, $1f            ; speed: CIA timer for all of them
 .macro field s
         .byte s

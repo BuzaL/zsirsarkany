@@ -106,9 +106,11 @@ pick_text: .byte t_yes, t_mainmenu
         lda #OV_INK
         sta border
         jsr fill_screen
+        lda won                         ; the victory tune goes round by itself
+        bne :+
         lda #OVER_BAR                   ; the gloating tune goes on
         sta music_loop_to
-        ldx #0                          ; survivors go on unless they say no, all others to the menu
+:        ldx #0                          ; survivors go on unless they say no, all others to the menu
         lda saved_count
         bne :+
         inx

@@ -6,35 +6,44 @@
 ;   sfx_play    A = program number  sound effect on the arpeggio voice, at once
 ;   music_shot  A = player 0/1      the laser; how it sounds depends on shot_mode. Call it just
 ;                                   before music_play, player 0 first; changes A, X, Y
-;   music_part  A = 0..3            play one part of the song in a loop
+;   music_part  A = MUSIC_...       play one part of the song in a loop: 0..3 the piece, 4 victory, 5 menu
+;                                   (victory: its first bars only once). Numbers in build/song.inc
+;   music_boom  A = 1 small + 2 medium + 4 big    rocks explode, several at once if need be. Call it
+;                                   just before music_play; changes A, X, Y. See "The explosions"
 ;   music_loop_end / music_loop_to  bars; on reaching the end, jump back
 ;   shot_mode                       SHOT_CLASSIC or SHOT_PREMIX. Set it once at
 ;                                   the start: it is not cleared here, not even by music_init
 ;   music_bar, music_tick, music_section, music_note   read these to sync the game
 ;
+; sfx_play numbers: 0-3 the song's drums, 4 boom, 5 blip, 6-8 lasers (better: music_shot),
+; 16 small, 17 medium, 18 big rock (the same as music_boom)
+;
 ; Tempo is a 16-bit fraction added on every call; each overflow is one tick (a
 ; 32nd note). So any speed works, and it may change on every beat.
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
-.export music_init, music_play, sfx_play, music_shot, music_part, shot_mode
+.export music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .export music_bar, music_tick, music_section, music_note, music_loop_end, music_loop_to, music_busy
 .import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
 .import filt_base, filt_env, prog_lo, prog_hi
 .import premix_mask
-.import freq_lo, freq_hi, speeds, bar_section, bar_fall, order_v1, order_v2, order_v3, pattern_lo, pattern_hi, part_bar
-.importzp SONG_BARS
-.import PREMIX_LEN, PREMIX_LEN
+.import freq_lo, freq_hi, speeds, bar_speed, bar_section, order_v1, order_v2, order_v3, shift_v1, shift_v2, shift_v3
+.import pattern_lo, pattern_hi, part_bar, part_loop, part_end
+.import fx_data
+.import FX_MEDIUM, FX_BIG
+.importzp SONG_BARS, SECTION_KINDS
+.import PREMIX_LEN
 
 SID = $d400
 
 .segment "MUSICVAR"
 music_bar:      .res 1          ; bar being played
 music_tick:     .res 1          ; 0..31 inside the bar (next tick)
-music_section:  .res 1          ; 0..7
+music_section:  .res 1          ; 0..SECTION_KINDS-1
 music_note:     .res 3          ; note number of each voice, 0 = rest
 music_loop_end: .res 1
 music_loop_to:  .res 1
-music_busy:     .res 1
+music_busy:     .res 1          ; 0 = music_play does nothing
 next_bar:       .res 1
 fall:           .res 1
 acc:            .res 2
@@ -42,6 +51,7 @@ speed:          .res 2
 ins:            .res 3          ; index into the instrument tables
 pat_lo:         .res 3
 pat_hi:         .res 3
+shift:          .res 3          ; transposition of this bar
 count:          .res 3          ; ticks left of the current event
 cur_lo:         .res 3          ; current pitch
 cur_hi:         .res 3
@@ -61,14 +71,22 @@ env:            .res 1          ; filter envelope
 shot_mode:      .res 1
 shot_mix:       .res 1          ; premix: 1 + place in premix_mask while a shot sounds, else 0
 tmp:            .res 2
+; explosions: [0] a small or medium one, [1] a big one
+fx_pos:         .res 2          ; place in fx_data, 0 = none
+fx_turn:        .res 2          ; second half of a line that lasts two calls
+fx_music:       .res 2          ; <> 0: this call belongs to the music
+fx_line:        .res 2          ; the line of this call
+fx_strike:      .res 1          ; <> 0: start the envelope again
+fx_flip:        .res 1          ; whose turn it is when two explode
 
 .segment "MUSIC"
-; Fixed entry points at $1000, $1003, $1006, $1009, $100c
+; Fixed entry points at $1000, $1003, $1006, $1009, $100c, $100f
         jmp music_init
         jmp music_play
         jmp sfx_play
         jmp music_shot
         jmp music_part
+        jmp music_boom
 
 sid_ofs: .byte 0, 7, 14
 
@@ -96,6 +114,10 @@ sid_ofs: .byte 0, 7, 14
         sta music_loop_to
         sta env
         sta shot_mix
+        sta fx_pos
+        sta fx_pos+1
+        sta fx_strike
+        sta fx_flip
         lda #<SONG_BARS
         sta music_loop_end
         lda #$ff                ; the first call is a tick
@@ -118,15 +140,20 @@ sid_ofs: .byte 0, 7, 14
         jsr music_init
         pla
         tax
-        lda part_bar,x
+        lda part_loop,x
         sta music_loop_to
-        lda part_bar+1,x
+        lda part_end,x
         sta music_loop_end
         rts
 .endproc
 
 .proc sfx_play
-        ldx #1
+        cmp #SFX_ROCKS
+        bcc :+
+        tax                             ; 16, 17, 18 -> 1, 2, 4
+        lda rock_bit-SFX_ROCKS,x
+        jmp music_boom
+:       ldx #1
         jmp start_prog
 .endproc
 
@@ -145,7 +172,16 @@ sid_ofs: .byte 0, 7, 14
 ; --- the sound of one voice, every call --------------------------------------
 ; Written out for each voice, because it takes most of the player's time.
 .macro voice v
-        .local mine, tone, fixed, close, control, done
+        .local mine, tone, fixed, close, open, control, done
+        .if v = ::FX_VOICE
+        lda fx_pos              ; is something exploding?
+        ora fx_pos+1
+        beq :+
+        jsr explosions
+        bcc :+                  ; the music's turn
+        jmp done
+:
+        .endif
         lda prog + v
         beq tone
         .if v = 1
@@ -161,6 +197,7 @@ sid_ofs: .byte 0, 7, 14
 :       stx shot_mix
         tya
         bne :+
+        ldx #v
         jsr unheard             ; the arpeggio's turn
         jmp tone
 :       lda prog + v
@@ -234,10 +271,16 @@ fixed:  clc
         bcs close
 :
         .endif
-        lda inst_wave,y
+open:   lda inst_wave,y
         ora gate + v
         bne control             ; always
-close:  lda inst_wave,y
+close:
+        .if v = ::FX_VOICE
+        lda fx_pos              ; between the slices of an explosion the gate stays on
+        ora fx_pos+1
+        bne open
+        .endif
+        lda inst_wave,y
         ora gate + v
         and #$fe
 control:
@@ -293,6 +336,7 @@ done:
 P_ZAP  = 6                      ; effect numbers in instruments.s
 P_ZAP2 = 7
 P_BOTH = 8
+P_CRASH = 9                     ; second voice of a big rock
 
 .proc music_shot
         tax
@@ -328,18 +372,20 @@ P_BOTH = 8
         iny
         sty next_bar
         dey
-        lda bar_fall,y
-        sta fall
         lda bar_section,y
+        and #$80
+        sta fall
+        eor bar_section,y
         sta music_section
         sta ins
         clc
-        adc #8
+        adc #<SECTION_KINDS
         sta ins+1
-        adc #8
+        adc #<SECTION_KINDS
         sta ins+2
         .repeat 3, i            ; the pattern of every voice
-        ldy music_bar
+        lda .ident(.sprintf("shift_v%d", i+1)),y
+        sta shift+i
         ldx .ident(.sprintf("order_v%d", i+1)),y
         lda pattern_lo,x
         sta pat_lo+i
@@ -354,27 +400,16 @@ same_bar:
         lda music_tick
         and #7
         bne no_beat
-        lda #0                  ; a new beat: look up its speed, 2 bytes a beat, 8 a bar
-        sta ZP_PTR+1
-        lda music_bar
-        .repeat 3
-        asl
-        rol ZP_PTR+1
-        .endrepeat
-        clc
-        adc #<speeds
-        sta ZP_PTR
-        lda ZP_PTR+1
-        adc #>speeds
-        sta ZP_PTR+1
+        ldx music_bar           ; a new beat: look up its speed
         lda music_tick
         lsr
         lsr
-        tay
-        lda (ZP_PTR),y
+        clc
+        adc bar_speed,x
+        tax
+        lda speeds,x
         sta speed
-        iny
-        lda (ZP_PTR),y
+        lda speeds+1,x
         sta speed+1
 no_beat:
         ldx #2
@@ -425,7 +460,10 @@ no_drum:
         bvs done                ; tie: the old note goes on under the drum
         lda tmp
         and #$7f
-        tay
+        beq :+
+        clc
+        adc shift,x
+:       tay
         lda music_note,x
         sta tmp                 ; the note before
         tya
@@ -572,20 +610,165 @@ pitch:  pla
 
 .endproc
 
-.proc unheard                   ; premix: the shot goes on, but this line of it is not played
-        ldy prog+1
+.proc unheard                   ; the effect of voice X goes on, but this line of it is not played
+        ldy prog,x
+        beq out
         cpy #P_BOTH+1           ; two shots in turns: skipping would always hit the same one
         beq out
         lda prog_lo-1,y
         sta ZP_PTR
         lda prog_hi-1,y
         sta ZP_PTR+1
-        ldy prog_pos+1
+        ldy prog_pos,x
         lda (ZP_PTR),y
         beq out                 ; its end: the next turn finds it
-        inc prog_pos+1
-        inc prog_pos+1
+        inc prog_pos,x
+        inc prog_pos,x
 out:    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; The explosions of rocks borrow the bass's voice (FX_VOICE), because the lasers use the
+; arpeggio's. They are written line by line in fx_data (instruments.s); a line may share its
+; time with the music, 10 ms each in turns. The music goes on counting underneath, drums too,
+; so everything is in its place afterwards.
+; Who gives way: a big one is never cut short by anything but the next big one; while it lasts, a
+; medium or small one gets every other call. A small one never cuts a medium one (it is left
+; out then). Lasers never touch any of them, nor do they touch the lasers: the crash with which a
+; big one begins also uses the arpeggio's voice, but only until a laser wants it.
+; ---------------------------------------------------------------------------
+SFX_ROCKS = 16
+rock_bit: .byte 1, 2, 4
+
+.proc music_boom
+        lsr
+        bcc no_small
+        ldx fx_pos
+        cpx #<FX_MEDIUM         ; (the small one comes first in fx_data)
+        bcs no_small
+        ldx #1
+        stx fx_pos
+        ldx gate+FX_VOICE       ; in a pause of the bass it needs a push of its own
+        bne :+
+        inc fx_strike
+:       ldx #0
+        stx fx_turn
+no_small:
+        lsr
+        bcc no_medium
+        ldx #<FX_MEDIUM
+        stx fx_pos
+        ldx #0
+        stx fx_turn
+        inc fx_strike
+no_medium:
+        lsr
+        bcc out
+        ldx #<FX_BIG
+        stx fx_pos+1
+        ldx #0
+        stx fx_turn+1
+        inc fx_strike
+        lda prog+1              ; the crash itself on the arpeggio's voice too, if no laser is using it
+        beq :+
+        cmp #P_CRASH+1
+        bne out
+:       lda #P_CRASH
+        jmp sfx_play
+out:    rts
+.endproc
+
+.proc explosions                ; carry set: this call was theirs
+        ldx #1
+next:   lda #0
+        sta fx_music,x
+        ldy fx_pos,x            ; first find the line of each of the two
+        beq store
+        lda fx_turn,x
+        bne second
+        lda fx_data,y
+        bne :+
+        sta fx_pos,x            ; it is over
+        tay
+        beq store
+:       and #FX_SHARE + FX_HOLD
+        sta fx_turn,x
+        bne store               ; one more call for this line
+        beq advance
+second: and #FX_SHARE
+        sta fx_music,x
+        lda #0
+        sta fx_turn,x
+advance:
+        inc fx_pos,x
+        inc fx_pos,x
+        inc fx_pos,x
+store:  tya
+        sta fx_line,x
+        dex
+        bpl next
+        inx                     ; then choose: X = 0
+        lda fx_line+1
+        beq small
+        lda fx_line
+        beq big
+        lda fx_flip             ; both: in turns, the music waits
+        eor #1
+        sta fx_flip
+        tax
+        bpl sound
+big:    inx
+        bne :+
+small:  lda fx_line
+        beq over
+:       lda fx_music,x
+        beq sound
+        lda gate+FX_VOICE       ; the music's turn, if it has something to play
+        ora prog+FX_VOICE
+        beq sound
+        clc
+        rts
+over:   sta fx_strike
+        ldy ins+FX_VOICE        ; give the envelope back
+        lda inst_sr,y
+        sta SID+7*FX_VOICE+6
+        clc
+        rts
+sound:  ldy fx_line,x
+        lda fx_strike
+        beq :+
+        lda #0
+        sta fx_strike
+        lda #$f0 + FX_RELEASE
+        sta SID+7*FX_VOICE+6
+        lda #FX_RELEASE * $11
+        sta SID+7*FX_VOICE+5
+        lda fx_data,y
+        and #$f0                ; gate off, and on again below
+        sta SID+7*FX_VOICE+4
+:       lda #0
+        sta SID+7*FX_VOICE
+        sta SID+7*FX_VOICE+2
+        lda #8
+        sta SID+7*FX_VOICE+3
+        lda fx_data+1,y
+        sta SID+7*FX_VOICE+1
+        lda fx_data+2,y         ; filter: 0 = past it
+        .if ::FX_VOICE = 2
+        beq :+
+        sta SID+$16
+        lda #$04
+:       ora #$f0
+        sta SID+$17
+        .endif
+        lda fx_data,y
+        and #$f0
+        ora #1
+        sta SID+7*FX_VOICE+4
+        ldx #FX_VOICE
+        jsr unheard             ; a drum underneath goes on
+        sec
+        rts
 .endproc
 
 .proc sliding

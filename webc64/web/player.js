@@ -150,6 +150,7 @@ async function go() {
 function stop() { if (!started) return; run(false); cover('Folytatás'); }
 $('go').onclick = go;
 $('pause').onclick = () => { if (running) stop(); else if (started) go(); };
+$('menu').onclick = () => { if (!started) return; if (!running) go(); core.set_key(7, 7, 1); setTimeout(() => core.set_key(7, 7, 0), 150); };   // the RUN/STOP key
 $('again').onclick = () => { if (!started) return; sound.send({ clear: 1 }); restore(); draw(); if (!running) go(); };
 $('sound').onclick = (e) => { const m = sound.muted = !sound.muted; if (sound.volume) sound.volume.gain.value = m ? 0 : LOUD; const b = $('sound'); b.setAttribute('aria-pressed', m); b.querySelector('span').textContent = m ? 'Hang be' : 'Hang ki'; b.setAttribute('aria-label', m ? 'Hang bekapcsolása' : 'Hang kikapcsolása'); };
 { const d = document, el = d.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -195,19 +196,23 @@ function input() {
 }
 let touched = false;
 const stick = {
-  id: 0, at: null, home: null, R: 46,
+  id: 0, at: null, home: null, R: 46, way: -1,      // way: direction 0-7 now, -1 = none
   show(c, dx, dy) { const b = $('base'), k = $('knob'); b.hidden = k.hidden = false; b.style.left = c.x + 'px'; b.style.top = c.y + 'px'; k.style.left = c.x + dx + 'px'; k.style.top = c.y + dy + 'px'; b.style.opacity = k.style.opacity = this.id ? 1 : .55; },
   move(x, y) {
     let dx = x - this.at.x, dy = y - this.at.y, r = Math.hypot(dx, dy);
     if (r > this.R) { const f = (r - this.R) / r; this.at.x += dx * f; this.at.y += dy * f; dx -= dx * f; dy -= dy * f; r = this.R; }   // the base comes along, so turning back is quick
-    let bits = 0;
-    if (r > 13) { const s = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7; bits = [RIGHT, RIGHT | DOWN, DOWN, DOWN | LEFT, LEFT, LEFT | UP, UP, UP | RIGHT][s]; }
+    // A calm stick: straight directions are wider (54 degrees) than diagonal ones (36), a new direction needs 7 degrees
+    // more than the old one, and it lets go later than it takes hold.
+    if (r < (this.way < 0 ? 17 : 12)) this.way = -1;
+    else { const a = Math.atan2(dy, dx) * 180 / Math.PI, off = (w) => { const d = Math.abs(((a - w * 45) % 360 + 540) % 360 - 180); return d - (w % 2 ? 18 : 27); };
+      if (this.way < 0 || off(this.way) > 7) this.way = [0, 1, 2, 3, 4, 5, 6, 7].reduce((b, w) => off(w) < off(b) ? w : b); }
+    const bits = [0, RIGHT, RIGHT | DOWN, DOWN, DOWN | LEFT, LEFT, LEFT | UP, UP, UP | RIGHT][this.way + 1];
     pads.touch = pads.touch & FIRE | bits; this.show(this.at, dx, dy); },
 };
 { const z = $('stickzone'), f = $('firezone'), fires = new Set();
   z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (stick.id || !running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } stick.id = e.pointerId + 1; stick.at = { x: e.clientX, y: e.clientY }; stick.move(e.clientX, e.clientY); });
   z.addEventListener('pointermove', (e) => { if (e.pointerId + 1 === stick.id) stick.move(e.clientX, e.clientY); });
-  const up = (e) => { if (e.pointerId + 1 !== stick.id) return; stick.id = 0; pads.touch &= FIRE; stick.show(stick.home, 0, 0); };
+  const up = (e) => { if (e.pointerId + 1 !== stick.id) return; stick.id = 0; stick.way = -1; pads.touch &= FIRE; stick.show(stick.home, 0, 0); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(n, up);
   const fire = () => { pads.touch = pads.touch & ~FIRE | (fires.size ? FIRE : 0); $('fire').classList.toggle('on', fires.size > 0); };
   f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { f.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } fires.add(e.pointerId); fire(); });

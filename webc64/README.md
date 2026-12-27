@@ -50,5 +50,5 @@ A felvételek a `work/` mappába kerülnek, törölhetők (egy perc játék kb. 
 
 ## Amit nem tud
 
-- Csak PAL C64, régi SID. Nincs lemezmeghajtó-processzor: gyorstöltők, saját lemezrutinok nem mennek, a KERNAL LOAD igen. BASIC-program nem fut, csak ami egy SYS-szel indul.
+- Csak PAL C64, régi SID. Nincs lemezmeghajtó-processzor: gyorstöltők, saját lemezrutinok nem mennek, a KERNAL LOAD igen. A `LISTEN` és a `TALK` ezért „nincs ilyen eszköz” választ ad: a mi betöltőnk ebből látja, hogy a sima LOAD-ot kell használnia, és nem vár. BASIC-program nem fut, csak ami egy SYS-szel indul.
 - Sor közben átírt `$d011` függőleges görgetés (FLI, VSP), `$d017` és a sprite-ok sor közbeni áthelyezése nem képpontpontos. A kevert SID-hullámformák csak közelítések. Fényceruza, CIA TOD óra nincs.

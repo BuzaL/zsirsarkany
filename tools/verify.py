@@ -1,7 +1,7 @@
 # Plays the .sid on an emulated 6581 and checks it against song.js: pitch, timing, balance, CPU time.
 import subprocess, json, sys, numpy as np, soundfile as sf
 from scipy import signal
-ev = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');const f=v=>S.songEvents(v).filter(e=>e.midi.length).map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi[0],e.bar]);console.log(JSON.stringify({v1:f(0),v3:f(1),v2:S.arps().map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi,e.bar]),drums:S.drumHits().map(h=>[S.secAt(h[0]),h[1]]),sec:S.SONG.sections.map(s=>[s.feel,S.GRID[s.from*4]]),end:S.GRID.at(-1),fall:S.SWALLOW,hor:S.SONG.sections.find(s=>s.feel==='horizon').from}))"], capture_output=True, text=True, check=True).stdout)
+ev = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');const M=S.MAIN_BARS,f=v=>S.songEvents(v).filter(e=>e.midi.length&&e.bar<M).map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi[0],e.bar]);console.log(JSON.stringify({v1:f(0),v3:f(1),v2:S.arps().filter(e=>e.midi!==null&&e.bar<M).map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi,e.bar]),drums:S.drumHits().filter(h=>h[0]<M*4).map(h=>[S.secAt(h[0]),h[1]]),sec:S.SONG.sections.filter(s=>s.from<S.MAIN_BARS).map(s=>[s.feel,S.GRID[s.from*4]]),end:S.GRID[S.MAIN_BARS*4],fall:S.SWALLOW,hor:S.SONG.sections.find(s=>s.feel==='horizon').from}))"], capture_output=True, text=True, check=True).stdout)
 L = int(ev['end']) + 5; FALL = ev['fall']  # seconds to record; the bar in which everything falls
 for name, mute in (('mix', []), ('v1', ['-u2', '-u3']), ('v2', ['-u1', '-u3']), ('v3', ['-u1', '-u2'])):
     subprocess.run(['sidplayfp', '-q', '-os', f'-t{L}', '-mof', '-vpf', '-f44100', *mute, f'-wout/{name}.wav', 'build/zsirsarkany.sid'], check=True, capture_output=True)

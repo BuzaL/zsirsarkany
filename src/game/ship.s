@@ -794,6 +794,8 @@ eat:    inc eaten_count
         sta ship_time,y
         dec flying
         bne :+                          ; the other one flies on
+        lda saved_count
+        bne victory
         lda bar
         cmp #SWALLOW_BAR
         beq :+
@@ -806,5 +808,18 @@ eat:    inc eaten_count
         pla
         tax
 :       rts
+victory:
+        inc won
+        txa
+        pha
+        lda #MUSIC_WIN
+        sei
+        jsr music_part
+        lda #BAR_WIN
+        sta music_bar
+        cli
+        pla
+        tax
+        rts
 .endproc
 hole_reach: .byte 2, 4, 7, 9            ; black radius of the four sizes, 2-pixel units

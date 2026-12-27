@@ -123,7 +123,12 @@ music:  next_event
 :       lda #0
         sta shots
 no_shot:
-        lda sound
+        lda booms
+        beq :+
+        jsr music_boom
+        lda #0
+        sta booms
+:       lda sound
         bmi silent
         jsr sfx_play
         lda #$ff

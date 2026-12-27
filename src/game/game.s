@@ -5,7 +5,7 @@
 .include "../config.inc"
 .include "gfx.inc"
 .include "settings.inc"
-.import music_init, music_play, sfx_play, music_shot, shot_mode
+.import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__
@@ -53,7 +53,6 @@ S_PLAY  = 1
 S_QUIET = 2
 S_OVER  = 3
 S_PICTURE = 4
-TITLE_BARS = 4
 
 .segment "BOOTCODE"
 .export start
@@ -166,11 +165,9 @@ frame_done:
 
 .segment "CODE"
 .proc menu_music                        ; goes round until the game starts
-        lda #0
+        lda #MUSIC_MENU
         sei
-        jsr music_init
-        lda #TITLE_BARS
-        sta music_loop_end
+        jsr music_part
         cli
         rts
 .endproc
@@ -223,9 +220,12 @@ frame_done:
         jsr planet_start
         lda #0
         sta front_on
-        lda #0
+        sta won
+        lda #BAR_START
         sei
         jsr music_init
+        lda #BAR_START                  ; until the first music_play it would say the old bar
+        sta music_bar
         cli
         lda #$ff
         sta last_tick
@@ -370,6 +370,17 @@ off:    ldx #24
 .endproc
 
 .proc new_bar
+        lda won
+        beq playing
+        lda bar                         ; the first bars of the victory tune are for watching the
+        cmp #BAR_WIN_LOOP               ; dragons leave, then comes the result
+        bcc :+
+        jsr hide_all
+        lda #1
+        sta closed
+        jmp over_start
+:       rts
+playing:
         ldx music_section
         cpx part
         beq :+

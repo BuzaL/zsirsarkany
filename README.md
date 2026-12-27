@@ -4,6 +4,8 @@
 
 **Menü:** fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Játék közben a RUN/STOP visz vissza ide. 15 másodperc tétlenség után megjelenik a nyitókép, aztán újra a menü.
 
+**Gyorstöltő:** a nyelv kiválasztása után a loader saját programot küld az 1541-es meghajtóba, és kb. 5 másodperc alatt tölti be a nyelvi fájlt és a játékot (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja. Az első programot (13 blokk) még a gép rendes, lassú töltője hozza be.
+
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
 **Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: húzd a botot az orrával ellentétes irányba, és közben nyomd meg a tüzet. Ha előbb tartod a tüzet, és utána mozogsz, nem fordul meg.
@@ -15,7 +17,9 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül, például kazettáról indítva magyarul szól |
 | `build/lang-hu.prg`, `-en`, `-de`, `-fr`, `-es`, `-it` | a szövegek nyelvenként, kb. 0,6 KB; a loader a `$0400` címre tölti a játék előtt |
-| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész |
+| `build/zsirsarkany.tap` | kazettakép: kis indító a szokásos formában, utána a játék gyorsítva; az egész szalag kb. 1 perc 45 másodperc |
+| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész, 6 = győzelem, 7 = menü |
+| `out/*.sid`, `out/*.mp3` | az összes zenei változat és robbanás (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 
 ## Mit hol lehet átírni?
 
@@ -30,13 +34,15 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
 | Nyitókép | `gfx/title/`, csere: `tools/title.js` |
 | Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a szövegfájlokban |
-| Hangok, akkordok, tempó | `tools/song/1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js`; dobminta: `tools/song.js` |
-| Hangszínek, szűrő, vibrato, lövéshang | `src/music/instruments.s` |
+| **Melyik felvezető, győzelmi zene, menüzene, robbanás szól** | `src/config.inc` eleje: `LEAD_IN`, `WIN_TUNE`, `MENU_TUNE`, `EXPLOSIONS`, mindegyik 1, 2 vagy 3 |
+| Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js`, `5-win.js`, `6-menu.js`; dobminta: `tools/song.js` |
+| Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
+| Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
 | Memóriatérkép | `cfg/game.cfg` |
 
 Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatához is kell egy-egy oszlop. Ha elfelejted, a fordítás szól.
 
-Források és szerzők: [`CREDITS.md`](CREDITS.md).
+Források és szerzők: [`CREDITS.md`](CREDITS.md), a gyorstöltőé: [`CREDITS-loader.md`](CREDITS-loader.md).
 
 A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
 
@@ -45,6 +51,10 @@ A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: 
     make          # minden: játék, zeneprogram, .sid, .d64
     make run      # indítás VICE-ban
     make test     # a zene lemérése emulált 6581-en
+    python3 tools/variants.py        # minden változat: out/*.sid és .mp3
+    python3 tools/verify_tunes.py    # az új zenék ellenőrzése hangról hangra
+    python3 tools/verify_booms.py    # a robbanások: külön, zenében, egymás ellen
+    node tools/lint_tunes.js         # az új dallamok összhangja
 
 Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VICE `c1541` programja (GPL). A játékban idegen kód nincs.
 
@@ -53,6 +63,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért
     python3 test/languages.py ki     # kép a menüről, a játékról és a játék végéről mind a hat nyelven
+    python3 test/drive/run.py        # gyorstöltő valódi lemezforgással, saját pót-ROM-mal (kb. 15 perc); egy része: run.py languages
     python3 test/profile.py 0 2 16   # mennyi idő jut a képkocka egyes részeire (kör, játékosok, ütem)
     python3 test/record.py ki.json 277                                        # robotmenet felvétele
     python3 test/vicetools/film.py build/game-raw.prg ki.json ki.mp4 74 f150  # film hanggal

@@ -6,8 +6,10 @@
 ; ---------------------------------------------------------------------------
 HP_MAX          = 40            ; grease = life; one unit is one pixel of the bar
 DAMAGE_PEBBLE   = 1             ; the same in every mode
-DAMAGE_SMALL    = 4
-DAMAGE_ROCK     = 7             ; medium and big
+; what a rock costs, of HP_MAX: easy, normal, hard
+.define DAMAGE_SMALL   4, 6, 8
+.define DAMAGE_MEDIUM  6, 9, 12
+.define DAMAGE_BIG     9, 13, 18
 HP_NEXT_ROUND   = 20            ; bonus for the next round
 SAFE_FRAMES     = 50            ; blinking after a hit
 SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds
@@ -35,7 +37,7 @@ NUM_PEBBLES     = 13            ; nine of them with two players
 PEBBLES_TWO     = 9
 PEBBLE_LINE     = 185           ; behind this raster line there is no time left for them in a frame
 LOAD_LINE       = 205           ; the same for loading the next size of the hole
-PEBBLE_HURTS    = 3             ; from this round on they cost grease, before that they only push
+PEBBLE_HURTS    = 2             ; from this round on they cost grease, before that they only push
 PEBBLE_PUSH     = $0200         ; speed after bumping into one
 GRAVITY         = 5             ; how fast rocks accelerate towards the hole
 

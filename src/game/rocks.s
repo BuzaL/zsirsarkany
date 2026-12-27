@@ -1148,6 +1148,10 @@ touches:
         lsr
         bcs take
         lda k_damage,y
+        clc
+        adc level
+        tay
+        lda df_damage,y
         ldy player
         pha
         lda safe,y
@@ -1162,6 +1166,8 @@ touches:
         txa
         pha
         jsr unlink
+        lda #1
+        jsr boom
         jsr explode
         pla
         tax
@@ -1177,13 +1183,22 @@ no:     lda #0
         rts
 .endproc
 
+.proc boom                              ; A = 1, 2, 4: a small, medium, big rock breaks
+        ora booms
+        sta booms
+        rts
+.endproc
+
 .proc rock_shot                         ; X = slot, keeps X
         ldy r_kind,x
         cpy #K_BIG
         bcs big
         jsr add_kind_score
-        lda #4
-        sta sound
+        lda #1                          ; small and medium ones sound different
+        cpy #K_SMALL
+        beq :+
+        asl
+:       jsr boom
         jsr maybe_item
         bcs :+
         rts
@@ -1322,7 +1337,7 @@ none:   rts
         lda #>SCORE_BIG
         jsr add_score
         lda #4
-        sta sound
+        jsr boom
         lda pair_slot,x
         clc
         adc first_slot
