@@ -338,6 +338,7 @@ same:   lda flying
 :       sta tmp
         lda #0
         jsr add_score
+        jsr brave
         jsr turn_warning
         lda bar                         ; the warning blinks for two bars
         sec
@@ -354,9 +355,44 @@ off:    ldx #4
 no:     rts
 .endproc
 
+.segment "RODATA"
+brave_lo: .lobytes SCORE_BRAVE
+brave_hi: .hibytes SCORE_BRAVE
+BRAVE_STEPS = * - brave_hi
+.segment "CODE"
+.proc brave                             ; extra points on every beat for staying close to the hole
+        lda hole_shown
+        bmi done
+        ldx players
+next:   dex
+        bmi done
+        lda ship_mode,x
+        bne next
+        lda hole_x
+        sec
+        sbc #24                         ; the nose
+        sbc ship_xh,x
+        bcc close
+        lsr
+        lsr
+        lsr
+        lsr
+        cmp #BRAVE_STEPS
+        bcs next
+        tay
+        bcc :+
+close:  ldy #0
+:       lda brave_lo,y
+        sta tmp
+        lda brave_hi,y
+        jsr add_score
+        jmp next
+done:   rts
+.endproc
+
 .proc turn_warning                      ; blinks while the front moves and somebody looks the wrong way
         lda bar
-        cmp #FRONT_BAR - 1
+        cmp #HOLE_BAR + 2               ; as soon as "black hole!" has gone
         bcc no
         cmp #SWALLOW_BAR
         bcs no

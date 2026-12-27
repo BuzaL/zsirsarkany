@@ -31,7 +31,7 @@ class Robot:
         if mode: return 0
         if g('turning'): return 0
         if part >= 4 and bar >= HOLE + 1 and not g('face'):        # turn round in time: stick back, then fire
-            self.t = getattr(self, 't', 0) + 1; return LEFT | (FIRE if self.t % 8 > 4 else 0)
+            self.t = getattr(self, 't', 0) + 1; q = self.t % 12; return FIRE | (LEFT if q < 3 else RIGHT if q < 6 else 0)
         left = g('face')
         hx = self.v.byte('hole_x'); best = None; shot = False
         homex, homey = (34 if part < 4 else 60 if bar < HOLE + 8 else 24), 140 if v_players(self.v) == 1 else (105, 175)[self.player]

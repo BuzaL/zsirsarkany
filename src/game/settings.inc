@@ -17,6 +17,8 @@ SHIP_SPEED_X    = $0140         ; 2.5 pixels per frame
 SPEED_HOLE_AHEAD = $0190        ; near the hole: flying the way it looks
 SPEED_HOLE_BACK = $00a0         ; near the hole: flying backwards, not enough at the end
 TURN_FRAMES     = 15            ; turning round (3 pictures)
+TURN_WINDOW     = 35            ; left and right must follow each other within this many frames (50 = 1 second)
+TURN_FIRE       = 20            ; and fire after that, unless it is held already
 SHIP_SPEED_Y    = $0240         ; here the unit is 1 pixel: 2.25 pixels per frame
 SHIP_MIN_X      = 20            ; limits of the dragon's place (x in 2-pixel units)
 SHIP_MAX_X      = 146
@@ -49,6 +51,8 @@ SCORE_BIG       = $0200
 SCORE_ITEM      = $0100
 SCORE_BEAT      = $0010         ; for every beat survived
 SCORE_BEAT_HOLE = $0050         ; the same near the black hole
+.define SCORE_BRAVE $0200, $0100, $0050 ; and more, the closer the nose is to it: 32 pixels for each step
+.define SCORE_FACTOR 1, 2, 4    ; easy, normal, hard: all points count that many times
 
 ; colours
 COL_BORDER      = 0

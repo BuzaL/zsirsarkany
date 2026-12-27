@@ -26,6 +26,8 @@ next:   lda #0
         sta ship_time,x
         sta face,x
         sta turning,x
+        sta flicked,x
+        sta flick_time,x
         lda #SHIP_MIN_X
         sta ship_xh,x
         lda #0
@@ -217,26 +219,57 @@ speed_set:
         jmp ship_draw
 .endproc
 
-; Stick away from the nose and THEN fire: turn round. Holding fire first keeps shooting.
+; Turning round: a quick left-right or right-left with the stick, and fire. Fire may be held
+; all the time or follow a moment later.
 .proc turn_round                        ; keeps X
         lda turning,x
         beq :+
         dec turning,x
         rts
+:       lda flick_time,x
+        beq :+
+        dec flick_time,x
+:       lda flicked,x
+        beq :+
+        dec flicked,x
 :       lda pressed,x
+        and #12
+        beq no_flick
+        sta tmp
+        lda input,x                     ; straight to the side, not at an angle
+        and #15
+        cmp tmp
+        bne no_flick
+        ldy flick_time,x                ; how long ago was the last push to the side?
+        beq first
+        cmp flick_way,x
+        beq first                       ; the same side again
+        ldy #TURN_FIRE
+        sty flicked,x
+first:  sta flick_way,x
+        lda #TURN_WINDOW
+        sta flick_time,x
+no_flick:
+        lda flicked,x
+        beq no
+        lda input,x
         and #16
         beq no
-        ldy face,x
-        lda input,x
-        and away,y
-        beq no
-        tya
+        lda part                        ; near the hole only away from it: turning back by
+        cmp #HOLE_PART                  ; accident would be the end
+        lda #0
+        sta flicked,x
+        bcc :+
+        lda face,x
+        bne no
+:       lda #0
+        sta flick_time,x
+        lda face,x
         eor #1
         sta face,x
         lda #TURN_FRAMES
         sta turning,x
 no:     rts
-away:   .byte 4, 8                      ; looks right: stick left; looks left: stick right
 .endproc
 
 .proc hole_speed                        ; tmp = wanted x speed of dragon X near the hole
@@ -709,7 +742,7 @@ target: txa                             ; to = address of sprite SPR_LIVE + 2 * 
         sta tmp
         lda #SAFE_FRAMES
         sta safe,y
-        lda #4
+        lda #SFX_HURT
         sta sound
         lda #2
         sta border
@@ -730,8 +763,11 @@ alive:  sta hp,y
 .proc take_item                         ; X = slot, player = who; keeps X
         ldy r_kind,x
         jsr add_kind_score
-        lda #5
-        sta sound
+        lda #SFX_GREASE
+        cpy #K_SHIELD
+        bne :+
+        lda #SFX_SHIELD
+:       sta sound
         lda #K_FREE
         sta r_kind,x
         cpy #K_SHIELD

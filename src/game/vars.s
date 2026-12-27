@@ -24,6 +24,14 @@ FIRST_Y  = 6                    ; lines the interrupt needs before a sprite may 
 ; begins, so FIRST_Y + wobble + 21 must stay below BAND_H + 3: wobble is at most 8.
 FRAME_LINE = 249                ; open the lower border, show the lower score line, begin a new frame
 
+; sound effects, numbers of programs in music/instruments.s
+SFX_HURT   = 4
+SFX_MENU   = 5
+SFX_GREASE = 10
+SFX_SHIELD = 11
+SFX_THUD   = 12
+SFX_CLANK  = 13
+
 ; the planet, see planet.s
 PLANET_ROW   = 3
 PLANET_ROWS  = 5
@@ -94,6 +102,9 @@ ship_time:    .res 2            ; frames since the mode changed
 safe:         .res 2
 face:         .res 2            ; 0 = looks right, 1 = left
 turning:      .res 2            ; frames left of a turn
+flick_way:    .res 2            ; the last push to the side: 4 left, 8 right
+flick_time:   .res 2            ; frames left for the push to the other side
+flicked:      .res 2            ; both done: frames left to press fire
 hp:           .res 2            ; 0 = out of the game
 shield:       .res 2            ; time left, in steps of 2 frames
 beam_pause:   .res 2
@@ -218,6 +229,7 @@ front_col:    .res 1
 line_no:      .res 1
 line_pos:     .res 1
 over_time:    .res 2
+new_high:     .res 1
 over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
 over_pick:    .res 1            ; 0 = one more round, 1 = main menu
 digits:       .res 7

@@ -18,6 +18,8 @@ head_line:
         line t_yours,  6, 2, OV_INK, 40
 digits_line:
         line SCORE,    6, 2, 1, 40     ; its column is set in over_start
+high_line:
+        line t_newhigh, 6, 0, 7, 70     ; left out if it is none; column see over_start
         line t_holes,  8, 2, OV_INK, 90
 ; these three hold a number, and are left out if it is 0
 saved_line:
@@ -108,6 +110,9 @@ not_yet:
         lda #S_OVER
         sta state
         jsr check_high
+        lda #0
+        rol
+        sta new_high
         lda #OV_BACK
         sta $d021
         lda #OV_INK
@@ -132,6 +137,10 @@ not_yet:
         iny
         iny
         sty digits_line+2
+        tya                             ; and the new high score follows the number
+        clc
+        adc #8
+        sta high_line+2
         lda #0
         sta line_no
         sta line_pos
@@ -255,6 +264,9 @@ go:     jsr line_text
         cpx #saved_line - over_lines
         bne :+
         lda saved_count
+:       cpx #high_line - over_lines
+        bne :+
+        lda new_high
 :       cpx #eaten_line - over_lines
         bne :+
         lda eaten_count

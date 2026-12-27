@@ -1240,7 +1240,7 @@ big:    ldy slot_pair,x
         beq :+
         lda #1
         jsr paint_big
-        lda #5
+        lda #SFX_CLANK
         sta sound
         jmp back_x
 :       jsr big_break

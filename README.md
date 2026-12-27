@@ -8,7 +8,9 @@
 
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
-**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: húzd a botot az orrával ellentétes irányba, és közben nyomd meg a tüzet. Ha előbb tartod a tüzet, és utána mozogsz, nem fordul meg.
+**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (0,7 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
+
+**Pontok:** könnyűn egyszeres, normálon kétszeres, nehézen négyszeres. A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
 
 **A vége:** a fekete lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 75%-át, a pálya kész, és jön a következő, nehezebb kör.
 

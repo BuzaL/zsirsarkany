@@ -338,10 +338,16 @@ P_ZAP  = 6
 P_ZAP2 = 7
 P_BOTH = 8
 P_CRASH = 9                     ; second voice of a big rock
+P_GREASE = 10                   ; for the game: 10 grease, 11 shield, 12 pebble, 13 big rock hit
+P_SHIELD = 11
 
 .proc music_shot
-        ldx prog+1              ; "ouch" is more important
+        ldx prog+1              ; "ouch" and good news are more important
         cpx #P_HURT+1
+        beq out
+        cpx #P_GREASE+1
+        beq out
+        cpx #P_SHIELD+1
         beq out
         tax
         lda #P_ZAP

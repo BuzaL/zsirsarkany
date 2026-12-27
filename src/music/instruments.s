@@ -84,8 +84,8 @@ filt_env:     .byte $48,$50,$50,$58,$68,$60,$00,$40, win_fenv, menu_fenv
 ; Drums and effects: one line per 10 ms: waveform, pitch (high byte). 0 ends.
 ; They borrow a voice: drums from the bass, effects from the arpeggio.
 ; ---------------------------------------------------------------------------
-prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash
-prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash
+prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank
+prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank
 
 kick:   .byte $80,$50, $40,$10, $40,$0c, $40,$09, $40,$06, $10,$05, $10,$04, 0
 snare:  .byte $40,$12, $80,$58, $80,$50, $80,$48, $80,$40, $80,$38, $80,$30, $80,$2a, 0
@@ -94,7 +94,13 @@ zap:    .byte $40,$b9, $40,$96, $40,$7a, $40,$64, $40,$53, $40,$45, $40,$39, $40
 ; For the game, not used by the song:
 ; the dragon is hurt: a crack, then a falling, trembling cry (loud, see P_HURT in player.s)
 boom:   .byte $80,$60, $40,$50, $40,$48, $40,$50, $40,$40, $40,$38, $40,$40, $40,$30, $40,$2a, $40,$30, $40,$24, $40,$1e, $40,$24, $40,$1a, $40,$16, 0
-blip:   .byte $40,$30, $40,$30, $40,$48, $40,$48, 0
+blip:   .byte $40,$30, $40,$30, $40,$48, $40,$48, 0         ; a setting in the menu
+; good news go up: D, A, D for a drop of grease, a glittering run for the shield
+grease: .byte $40,$27, $40,$27, $40,$27, $40,$3a, $40,$3a, $40,$3a, $40,$4e, $40,$4e, $40,$4e, $40,$4e, $40,$4e, 0
+shield: .byte $10,$4e, $10,$75, $10,$58, $10,$84, $10,$62, $10,$94, $10,$75, $10,$b0, $10,$84, $10,$c5, $10,$94, $10,$eb, $10,$b0, $10,$eb, $10,$eb, $10,$eb, 0
+; bad news are short: a pebble's dull knock, a hard clank from a big rock that still holds
+thud:   .byte $80,$10, $40,$0a, $40,$08, $40,$06, $40,$05, 0
+clank:  .byte $80,$90, $40,$a0, $40,$62, $40,$a0, $40,$62, $40,$9c, $40,$60, 0
 
 ; The laser. CLASSIC: zap = player 1, zap2 = player 2, zap12 = both at the same moment.
 zap2:   .byte $40,$5c, $40,$4b, $40,$3d, $40,$32, $40,$29, $40,$22, $40,$1c, $40,$18, $40,$14, $40,$11, $40,$0f, $40,$0d, $40,$0c, $40,$0b, 0

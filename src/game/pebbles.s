@@ -310,7 +310,7 @@ push:   lda #<PEBBLE_PUSH               ; it only pushes
         lda #0
         sbc speed_hi,y
         sta speed_hi,y
-:       lda #5
+:       lda #SFX_THUD
         sta sound
         sec
         rts

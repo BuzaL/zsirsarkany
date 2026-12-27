@@ -178,9 +178,13 @@ done:   rts
 .endproc
 .proc add_score                         ; A = high, tmp = low byte, BCD; keeps X and Y
         sta tmp+1
+        sty keep+1
+        ldy level
+        lda factor,y
+        tay
         sei                             ; interrupts do not expect decimal mode
         sed
-        clc
+again:  clc
         lda score
         adc tmp
         sta score
@@ -190,10 +194,14 @@ done:   rts
         lda score+2
         adc #0
         sta score+2
+        dey
+        bne again
         cld
         cli
         inc score_new                   ; drawn once per frame
+keep:   ldy #0
         rts
+factor: .byte SCORE_FACTOR
 .endproc
 
 .proc hud_update                        ; every frame
@@ -223,7 +231,7 @@ more:   inc hp_shown,x
 done:   rts
 .endproc
 
-.proc check_high
+.proc check_high                        ; carry set: a new high score
         lda score
         cmp high
         lda score+1
@@ -236,6 +244,7 @@ copy:   lda score,x
         sta high,x
         dex
         bpl copy
+        sec
 :       rts
 .endproc
 

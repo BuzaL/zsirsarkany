@@ -286,7 +286,7 @@ set:    sta set_players,y
 :
         lda set_shot                    ; the shot is heard at once in the chosen way
         sta shot_mode
-        lda #5
+        lda #SFX_MENU
         cpx #SHOT_LINE
         bne :+
         lda #1
@@ -346,6 +346,8 @@ skip_line:                              ; wrap around; no second dragon for one 
         bcs :++
 :       lda menu_line
 :       sta menu_line
+        lda #SFX_THUD                   ; a soft tick for every step
+        sta sound
         jmp menu_draw
 .endproc
 
