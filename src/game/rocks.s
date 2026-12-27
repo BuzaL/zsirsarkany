@@ -588,30 +588,30 @@ solid:  sta tmp+3
         sta r+1
         bit tmp+3
         bvc no_beam
-        ldy players                     ; two beams each
-        dey
+        lda r                           ; the column of its middle
+        sec
+        sbc #8
+        bcc no_beam
+        lsr
+        lsr
+        cmp #40
+        bcs no_beam
+        tay
+        .repeat ::NUM_BEAMS, i            ; is a beam as high as the rock there?
+        lda bm_path + i*40,y
         beq :+
-        iny
-        iny
-:       iny
-beam:   lda bm_on,y
-        beq miss
-        lda bm_y,y
+        clc
+        adc #50
         cmp tmp+1
-        bcs miss
-        adc #4                          ; carry is clear
+        bcs :+
+        adc #4
         cmp tmp
-        bcc miss
-        lda bm_l,y
-        cmp r+1
-        bcs miss
-        lda bm_r,y
-        cmp r
-        bcc miss
-        jsr rock_shot
+        bcs shot
+:
+        .endrepeat
+        jmp no_beam
+shot:   jsr rock_shot
         jmp skip
-miss:   dey
-        bpl beam
 no_beam:
         ldy players
 ship:   dey

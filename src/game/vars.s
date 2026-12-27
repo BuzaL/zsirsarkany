@@ -2,6 +2,8 @@
 ; Memory: hardware names, zero page, arrays
 ; ---------------------------------------------------------------------------
 SCREEN   = $6000
+STILL    = $c000                ; what is behind beams and the front: characters
+STILL_COLOURS = $c400           ; and colours
 COLOURS  = $d800
 CHARSET  = $4000
 SPR_X    = $d000
@@ -27,6 +29,8 @@ p:            .res 2            ; pointers for the main program
 q:            .res 2
 r:            .res 2
 u:            .res 2
+bk:           .res 2            ; the still picture behind p
+bc:           .res 2            ; and its colours
 tmp:          .res 4
 event:        .res 1            ; interrupts: next raster event
 front:        .res 1            ; which half of the sprite buffers is on screen, 0 or 32
@@ -44,7 +48,10 @@ state:        .res 1
 msb:          .res 1
 count:        .res 1
 save_x:       .res 1
-any_beam:     .res 1
+column:       .res 1
+path_at:      .res 1
+height:       .res 1
+last_row:     .res 1
 pebble_turn:  .res 1            ; which half moves
 pebble_waits: .res 1
 rnd:          .res 4
@@ -58,6 +65,8 @@ speed_hi:     .res 4
 ship_mode:    .res 2
 ship_time:    .res 2            ; frames since the mode changed
 safe:         .res 2
+face:         .res 2            ; 0 = looks right, 1 = left
+turning:      .res 2            ; frames left of a turn
 grease:       .res 2
 beam_pause:   .res 2
 players:      .res 1            ; 1 or 2
@@ -91,6 +100,8 @@ so_msb:       .res 4
 so_y:         .res 4
 so_ptr:       .res 4
 so_col:       .res 4
+live_shown:   .res 4            ; for both halves of both dragons: which of the two sprites
+live_id:      .res 4            ; and the picture in it
 ; rocks
 r_kind:       .res ROCKS
 r_xl:         .res ROCKS
@@ -115,16 +126,15 @@ big_flash:    .res 3
 big_col:      .res 3
 ; beams: two for each player
 NUM_BEAMS = 4
-bm_on:        .res NUM_BEAMS
-bm_row:       .res NUM_BEAMS
-bm_off:       .res NUM_BEAMS
-bm_start:     .res NUM_BEAMS
-bm_head:      .res NUM_BEAMS
-bm_tail:      .res NUM_BEAMS
-bm_end:       .res NUM_BEAMS
-bm_y:         .res NUM_BEAMS
-bm_l:         .res NUM_BEAMS
-bm_r:         .res NUM_BEAMS
+bm_on:        .res NUM_BEAMS    ; steps left, 0 = free
+bm_dir:       .res NUM_BEAMS    ; 1 or $ff
+bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
+bm_tip:       .res NUM_BEAMS    ; 0 = the tip has gone, the rest follows
+bm_yl:        .res NUM_BEAMS    ; height of the tip in pixels from the top of the picture
+bm_yh:        .res NUM_BEAMS
+bm_vl:        .res NUM_BEAMS    ; pixels per column, up is negative
+bm_vh:        .res NUM_BEAMS
+bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 ; stars
 st_row:       .res NUM_STARS
 st_col:       .res NUM_STARS
@@ -150,6 +160,7 @@ clock_frac:   .res 1
 clock:        .res 4            ; tenths, seconds, tens of seconds, minutes
 eaten_count:  .res 1            ; how it ended
 crash_count:  .res 1
+saved_count:  .res 1
 ; menu
 menu_line:    .res 1
 set_players:  .res 1            ; 0 or 1: one or two
@@ -158,12 +169,18 @@ set_shot:     .res 1
 ship_colour:  .res 2
 ; hole
 hole_shown:   .res 1            ; size on screen, $ff = none
-hole_col:     .res 1            ; beams end here, 40 = no hole
 hole_next:    .res 1
 hole_to:      .res 1
 load_step:    .res 1            ; 0 = idle, 1.. = charsets being filled
 load_pages:   .res 1
-planet_at:    .res 1
+hole_mid:     .res 1            ; column of its middle
+planet_at:    .res 1            ; first of its ten columns, signed; $80 = gone
+planet_line:  .res 1
+planet_step:  .res 1
+front_on:     .res 1
+front_x:      .res 1            ; 2-pixel units
+front_xl:     .res 1
+front_col:    .res 1
 ; game over screen
 line_no:      .res 1
 line_pos:     .res 1

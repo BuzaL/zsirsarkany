@@ -1,0 +1,10 @@
+# Options of tools/title.js for the opening picture.
+# only=colours@x0,y0,x1,y1 : colours allowed in the 8x8 cells of that rectangle; ! = no dithering
+avoid=3,4,6
+only=!0,1,5,13,11@0,0,319,39             # logo: pure greens and one shadow
+only=!0,5,13,11@0,40,319,55              # its drips
+only=!0,5,13,8,9@195,40,250,55           # drips in front of the disk
+only=0,1,5,7,11,12,13,15@56,64,135,186   # dragon: no brown specks
+only=0,1,5,11,12,13,15@80,140,143,186    # belly: white and greys
+only=0,1,8,9,11,12,15@248,140,319,199    # big asteroid
+only=0,5,13,7,8,10@40,64,95,104          # wing

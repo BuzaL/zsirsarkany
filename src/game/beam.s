@@ -1,10 +1,27 @@
 ; ---------------------------------------------------------------------------
-; The dragon's breath: long beams made of characters
+; The dragons' breath: long beams made of characters. A beam has its own height in
+; every column (bm_path), so the black hole can bend it. It moves every second frame.
 ; ---------------------------------------------------------------------------
+BEAM_LIFE = (40 + BEAM_LENGTH) / BEAM_STEP + 2
+HOLE_Y    = 98                  ; the hole's middle, pixels from the top of the picture
+BEND      = 9000                ; strength of the hole's pull on beams
+
 .segment "RODATA"
 ; colours from the tip backwards
 beam_colour: .byte 1,1,1,7,7,7,7,8,8,10,8,2,2,2,9,9,9,9,9,9,9,9,9,9
 .assert BEAM_LENGTH + BEAM_STEP < 24, error, "beam_colour is too short"
+beam_base:  .repeat NUM_BEAMS, i
+            .byte i * 40
+            .endrepeat
+; how much the slope changes per column, by the distance from the hole's middle in columns
+bend_lo:    .repeat 40, i
+            .byte <(BEND / (i*i + 10))
+            .endrepeat
+bend_hi:    .repeat 40, i
+            .byte >(BEND / (i*i + 10))
+            .endrepeat
+swallow_columns: .byte 1, 1, 2, 3       ; black radius of the four sizes
+swallow_lines:   .byte 7, 12, 17, 22
 
 .segment "CODE"
 .proc fire_beam                         ; Y = player; keeps Y
@@ -20,38 +37,38 @@ beam_colour: .byte 1,1,1,7,7,7,7,8,8,10,8,2,2,2,9,9,9,9,9,9,9,9,9,9
 free:   lda #BEAM_PAUSE
         sta beam_pause,y
         lda ship_y,y                    ; the mouth is 11 lines below the sprite's top
-        clc
-        adc #11
-        sta bm_y,x
-        lda ship_y,y
         sec
         sbc #39
-        pha
-        and #7
-        sta bm_off,x
-        pla
-        lsr
-        lsr
-        lsr
-        sta bm_row,x
-        beq no                          ; not into the score line
-        cmp #24
-        bcs no
+        sta bm_yh,x
+        lda #0
+        sta bm_yl,x
+        sta bm_vl,x
+        sta bm_vh,x
+        lda #1
+        sta bm_tip,x
+        lda face,y
+        bne left
         lda ship_xh,y
         clc
-        adc #10
+        adc #6
         lsr
         lsr
-        sta bm_start,x
         sta bm_head,x
-        sta bm_tail,x
-        sta bm_end,x
-        cmp hole_col
-        bcs no
-        inc bm_on,x
+        lda #1
+        bne go
+left:   lda ship_xh,y
+        sec
+        sbc #8
+        lsr
+        lsr
+        sta bm_head,x
+        lda #$ff
+go:     sta bm_dir,x
+        lda #BEAM_LIFE
+        sta bm_on,x
         lda #3
         sta sound
-no:     rts
+        rts
 .endproc
 
 .proc beams_update
@@ -76,7 +93,112 @@ next:   lda bm_on,x
 
 .proc move_beam
         stx save_x
-        ldy bm_row,x
+        lda beam_base,x
+        sta path_at
+        dec bm_on,x
+        ; --- the tip flies on ---
+        lda #BEAM_STEP
+        sta count
+step:   lda bm_head,x
+        clc
+        adc bm_dir,x
+        sta bm_head,x
+        cmp #40
+        bcs next_step
+        lda bm_tip,x
+        beq next_step
+        jsr bend
+        bcs lost
+        lda bm_yh,x
+        cmp #8                          ; rows 1-23
+        bcc lost
+        cmp #188
+        bcs lost
+        pha
+        lda bm_head,x
+        adc path_at
+        tay
+        pla
+        sta bm_path,y
+        bne next_step
+lost:   lda #0
+        sta bm_tip,x
+next_step:
+        dec count
+        bne step
+        ; --- wipe what is behind the tail ---
+        lda bm_head,x
+        ldy bm_dir,x
+        bmi :+
+        sec
+        sbc #BEAM_LENGTH
+        jmp :++
+:       clc
+        adc #BEAM_LENGTH
+:       sta column
+        lda #BEAM_STEP
+        sta count
+wipe:   lda column
+        cmp #40
+        bcs next_wipe
+        adc path_at
+        tay
+        lda bm_path,y
+        beq next_wipe
+        sta height
+        lda #0
+        sta bm_path,y
+        lda height
+        lsr
+        lsr
+        lsr
+        tax
+        jsr set_row
+        jsr other_pointers
+        ldy column
+        jsr restore_cell
+        lda height
+        and #7
+        cmp #5
+        bcc :+
+        tya
+        adc #39                         ; carry is set: the row below
+        tay
+        jsr restore_cell
+:       ldx save_x
+next_wipe:
+        lda column
+        sec
+        sbc bm_dir,x
+        sta column
+        dec count
+        bne wipe
+        ; --- draw from the tip backwards ---
+        lda #$ff
+        sta last_row
+        lda frame                       ; the edge ripples
+        lsr
+        sta tmp+1
+        lda bm_head,x
+        sta column
+        lda bm_dir,x
+        sta tmp+2
+        ldx #0
+draw:   lda column
+        cmp #40
+        bcs next_cell
+        adc path_at
+        tay
+        lda bm_path,y
+        beq next_cell
+        sta height
+        lsr
+        lsr
+        lsr
+        cmp last_row
+        beq :+
+        sta last_row
+        tay
         lda row_lo,y
         sta p
         sta r
@@ -85,142 +207,102 @@ next:   lda bm_on,x
         clc
         adc #>(COLOURS - SCREEN)
         sta r+1
-        lda p                           ; second row
+:       lda column
+        eor tmp+1
+        lsr                             ; carry = which of the two pictures
+        lda height
+        and #7
+        rol
+        sta tmp
+        ldy column
         clc
-        adc #40
-        sta q
-        sta u
-        lda p+1
-        adc #0
-        sta q+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta u+1
-        ; --- new ends ---
-        lda bm_tail,x
-        sta tmp                         ; first column to wipe
-        lda bm_head,x
-        clc
-        adc #BEAM_STEP
-        sta bm_head,x
-        cmp hole_col
-        bcc :+
-        lda hole_col
-:       sta bm_end,x
-        lda bm_head,x
-        sec
-        sbc #BEAM_LENGTH
-        bcc keep
-        cmp bm_start,x
-        bcc keep
-        cmp hole_col
-        bcc :+
-        lda #0
-        sta bm_on,x
-        lda hole_col
-:       sta bm_tail,x
-keep:   lda bm_tail,x
-        sta tmp+1
-        lda bm_off,x
-        sta tmp+2
-        ; --- wipe behind the tail ---
-        lda bm_row,x
-        tax
-        ldy tmp
-wipe:   cpy tmp+1
-        bcs wiped
-        lda (p),y
-        cmp #CH_BEAM
-        bcc :+
-        cmp #CH_DROP
-        bcs :+
-        lda #0
-        sta (p),y
-        stx count
-        lda row_layer,x
-        tax
-        lda layer_colour,x
-        sta (r),y
-        ldx count
-:       lda tmp+2
-        cmp #5
-        bcc :+
-        lda (q),y
-        cmp #CH_BEAM
-        bcc :+
-        cmp #CH_DROP
-        bcs :+
-        lda #0
-        sta (q),y
-        stx count
-        lda row_layer+1,x
-        tax
-        lda layer_colour,x
-        sta (u),y
-        ldx count
-:       iny
-        bne wipe
-wiped:  ; --- draw ---
-        ldx save_x
-        lda bm_tail,x                   ; hit box, in the rocks' units
-        asl
-        asl
-        clc
-        adc #12
-        sta bm_l,x
-        lda bm_end,x
-        asl
-        asl
-        clc
-        adc #12
-        sta bm_r,x
-        lda bm_on,x
-        beq done
-        lda bm_end,x
-        sta tmp+1
-        lda bm_head,x
-        sec
-        sbc bm_tail,x
-        sta tmp                         ; distance from the tip
-        ldy bm_tail,x
-draw:   cpy tmp+1
-        bcs done
-        dec tmp
-        ldx tmp
-        lda beam_colour,x
-        sta tmp+3
-        lda frame                       ; the edge ripples
-        lsr
-        sty count
-        eor count
-        and #1
-        sta count
-        lda tmp+2
-        asl
-        ora count
-        tax
-        lda (p),y
-        cmp #CH_DROP                    ; never over letters or pictures
-        bcs :+
-        txa
         adc #CH_BEAM
         sta (p),y
-        lda tmp+3
+        lda beam_colour,x
         sta (r),y
-:       lda tmp+2
-        cmp #5
-        bcc :+
-        lda (q),y
-        cmp #CH_DROP
-        bcs :+
-        txa
+        lda tmp
+        cmp #10
+        bcc next_cell
+        tya                             ; it reaches into the row below
+        adc #39
+        tay
+        lda tmp
+        clc
         adc #CH_BEAM_LOW - 10
-        sta (q),y
-        lda tmp+3
-        sta (u),y
-:       iny
+        sta (p),y
+        lda beam_colour,x
+        sta (r),y
+next_cell:
+        lda column
+        sec
+        sbc tmp+2
+        sta column
+        inx
+        cpx #BEAM_LENGTH
         bne draw
-done:   ldx save_x
+        ldx save_x
+        rts
+.endproc
+
+.proc restore_cell                      ; the still picture back at column Y
+        lda (bk),y
+        sta (p),y
+        lda (bc),y
+        sta (r),y
+        rts
+.endproc
+
+; One column further: the hole bends beam X. Carry set = it has been swallowed.
+.proc bend
+        lda hole_shown
+        bpl :+
+        clc
+        rts
+:       lda hole_mid
+        sec
+        sbc bm_head,x
+        bcs :+
+        eor #$ff
+        adc #1
+:       tay                             ; distance in columns
+        lda bm_yh,x
+        cmp #HOLE_Y
+        bcs up
+        lda bm_vl,x                     ; above the hole: bend down
+        adc bend_lo,y
+        sta bm_vl,x
+        lda bm_vh,x
+        adc bend_hi,y
+        sta bm_vh,x
+        jmp move
+up:     lda bm_vl,x
+        sbc bend_lo,y
+        sta bm_vl,x
+        lda bm_vh,x
+        sbc bend_hi,y
+        sta bm_vh,x
+move:   lda bm_yl,x
+        clc
+        adc bm_vl,x
+        sta bm_yl,x
+        lda bm_yh,x
+        adc bm_vh,x
+        sta bm_yh,x
+        tya
+        ldy hole_shown
+        cmp swallow_columns,y
+        bcs free
+        lda bm_yh,x
+        sec
+        sbc #HOLE_Y
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp swallow_lines,y
+        bcs free
+        sec
+        rts
+free:   clc
         rts
 .endproc
 
@@ -232,5 +314,9 @@ done:   ldx save_x
 :       sta bm_on,x
         dex
         bpl :-
+        ldx #NUM_BEAMS*40
+:       sta bm_path-1,x
+        dex
+        bne :-
         rts
 .endproc

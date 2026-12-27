@@ -4,7 +4,7 @@ sys.path.insert(0, os.environ.get('VICETOOLS', os.path.join(os.path.dirname(os.p
 from play import Vice
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
 W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 12]
-PER_DRAGON = ('ship_xh', 'ship_y', 'ship_mode', 'safe', 'grease')
+PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'grease')
 v_players = lambda v: v.byte('players')
 def start(v, players=1, frame=60):           # from the title screen into the game
     tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(3))
@@ -21,10 +21,14 @@ class Robot:
     def think(self):                         # try every direction 28 frames ahead, take the safest
         rocks, sx, sy, mode, safe, g = self.sees(); rocks = [r for r in rocks]; part, bar = g('part'), g('bar')
         if mode: return 0
+        if g('turning'): return 0
+        if part >= 4 and bar >= 29 and not g('face'):        # turn round in time: stick back, then fire
+            self.t = getattr(self, 't', 0) + 1; return LEFT | (FIRE if self.t % 8 > 4 else 0)
+        left = g('face')
         hx = self.v.byte('hole_x'); best = None; shot = False
-        homex, homey = (34 if part < 4 else 26), 140 if v_players(self.v) == 1 else (105, 175)[self.player]
+        homex, homey = (34 if part < 4 else 60 if bar < 36 else 24), 140 if v_players(self.v) == 1 else (105, 175)[self.player]
         for d in (0, UP, DOWN, LEFT, RIGHT, UP | LEFT, DOWN | LEFT, UP | RIGHT, DOWN | RIGHT):
-            dx = ((d & 8) // 8 - (d & 4) // 4) * 1.25; dy = ((d & 2) // 2 - (d & 1)) * 2.25; push = self.v.byte(self.v.sym('hole_pull') + bar - 28) / 256 if 28 <= bar < 42 else 0; bad = 0
+            dx = ((d & 8) // 8 * (0.62 if left else 1.56) - (d & 4) // 4 * (1.56 if left else 0.62)) if part >= 4 else ((d & 8) // 8 - (d & 4) // 4) * 1.25; dy = ((d & 2) // 2 - (d & 1)) * 2.25; ahead = part >= 4; push = self.v.byte(self.v.sym('hole_pull') + bar - 28) / 256 if 28 <= bar < 42 else 0; bad = 0
             for t in range(2, 44, 3):
                 x = min(146, max(20, sx + dx * min(t, 16) + push * t)); y = min(219, max(56, sy + dy * min(t, 16)))
                 for k, rx, rv, ry in rocks:
@@ -36,5 +40,5 @@ class Robot:
             x = sx + dx * 16; y = sy + dy * 16; bad += abs(x - homex) * (0.12 if part < 4 else 0.6) + abs(y - homey) * 0.05 + (0.4 if d else 0)
             if best is None or bad < best[0]: best = (bad, d)
         for k, rx, rv, ry in rocks:
-            if W[k] and k != 10 and rx > sx + 18 and rx < 165 and ry - 5 < sy + 11 < ry + H[k] + 3: shot = True
-        return best[1] | (FIRE if shot else 0)
+            if W[k] and k != 10 and (rx < sx + 4 if left else 165 > rx > sx + 18) and ry - 5 < sy + 11 < ry + H[k] + 3: shot = True
+        return best[1] | (FIRE if shot and not best[1] & (RIGHT if left else LEFT) else 0)      # never turn by accident

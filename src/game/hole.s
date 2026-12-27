@@ -3,7 +3,7 @@
 ; live in four copies of the character set, so turning costs nothing. A new size is
 ; loaded a little every frame behind the scenes.
 ; ---------------------------------------------------------------------------
-LOAD_BYTES = 80                 ; per frame; the last piece must end inside the character set
+LOAD_BYTES = 100                ; per frame; the last piece must end inside the character set
 .assert DYN*8 + (HOLE3_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES*LOAD_BYTES <= 2048, error, "LOAD_BYTES spills over"
 
 .segment "RODATA"
@@ -33,8 +33,6 @@ hole_turn: .res 1
         lda #$ff
         sta hole_shown
         sta hole_x
-        lda #40
-        sta hole_col
         lda #0
         sta load_step
         sta hole_turn
@@ -102,9 +100,12 @@ no:     rts
         sta tmp+1
         asl                             ; middle = 12 + 4 * column + 2 * size
         sta hole_x
-        jsr cut_beams
+        lda h_size,x                    ; its middle column
+        lsr
+        clc
+        adc hole_to
+        sta hole_mid
         lda hole_to
-        sta hole_col
         asl
         asl
         clc
@@ -142,33 +143,14 @@ no:     rts
         adc #12
         tax
 wipe:   jsr set_row
+        jsr other_pointers
         lda #0
         sta (p),y
+        sta (bk),y
         inx
         dec tmp+1
         bne wipe
 :       rts
-.endproc
-
-.proc cut_beams                         ; the hole came closer: no beam may stay behind its edge
-        ldx #23
-row:    jsr set_row
-        ldy hole_to
-        bne check
-next:   lda (p),y
-        cmp #CH_BEAM
-        bcc :+
-        cmp #CH_DROP
-        bcs :+
-        lda #0
-        sta (p),y
-:       iny
-check:  cpy hole_col
-        bcc next
-        dex
-        bne row
-        ldx hole_next
-        rts
 .endproc
 
 .proc hole_update                       ; every frame

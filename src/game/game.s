@@ -23,6 +23,9 @@
         .incbin "chars.bin"
 .segment "SPRITES"
         .incbin "sprites.bin"
+.segment "DRAGONS"
+DRAGON_DATA:
+        .incbin "dragons.bin"
 
 .include "level.s"
 .include "irq.s"
@@ -34,6 +37,8 @@
 .include "pebbles.s"
 .include "ship.s"
 .include "hole.s"
+.include "planet.s"
+.include "front.s"
 .include "hud.s"
 .include "title.s"
 .include "over.s"
@@ -122,6 +127,11 @@ start:  sei
         sta high+1                      ; 500 points to beat
         lda #32
         sta back
+        lda #$ff
+        ldx #3
+:       sta live_id,x
+        dex
+        bpl :-
         lda #1                          ; the second dragon starts red
         sta set_colour+1
         jsr hole_reset
@@ -183,6 +193,7 @@ frame_done:
         sta bar
         sta eaten_count
         sta crash_count
+        sta saved_count
         jsr fill_screen
         jsr clear_field
         jsr hole_reset
@@ -200,14 +211,9 @@ grease_: lda grease,x                   ; grease saved from the last round is ke
         sta grease,x
 :       dex
         bpl grease_
-        lda #<planet_data
-        ldx #>planet_data
-        jsr print_from
-        lda #PLANET_CHARS
-        jsr load_picture_chars
-        lda #33
-        sta planet_at
-        jsr draw_planet
+        jsr planet_start
+        lda #0
+        sta front_on
         lda #0
         sei
         jsr music_init
@@ -223,24 +229,6 @@ grease_: lda grease,x                   ; grease saved from the last round is ke
         jsr hud_draw
         print t_ready, 11, 16, 13
         rts
-.endproc
-
-.proc draw_planet
-        lda #<planet_map
-        sta q
-        lda #>planet_map
-        sta q+1
-        lda #<planet_col
-        sta u
-        lda #>planet_col
-        sta u+1
-        lda #PLANET_W
-        sta tmp
-        lda #PLANET_H
-        sta tmp+1
-        ldx #3
-        ldy planet_at
-        jmp draw_map
 .endproc
 
 .proc play_frame
@@ -261,7 +249,9 @@ grease_: lda grease,x                   ; grease saved from the last round is ke
         lda flying
         beq :+
         jsr clock_update
-:       jsr hole_update
+:       jsr planet_update
+        jsr hole_update
+        jsr front_update
         jsr pebbles_update
 out:    jmp frame_done
 .endproc
@@ -302,6 +292,7 @@ same:   lda flying
 :       sta tmp
         lda #0
         jsr add_score
+        jsr turn_warning
         lda bar                         ; the warning blinks for two bars
         sec
         sbc #HOLE_BAR
@@ -315,6 +306,28 @@ same:   lda flying
 off:    ldx #4
         jmp clear_row
 no:     rts
+.endproc
+
+.proc turn_warning                      ; blinks while the front moves and somebody looks the wrong way
+        lda bar
+        cmp #FRONT_BAR - 1
+        bcc no
+        cmp #SWALLOW_BAR
+        bcs no
+        lda last_tick
+        and #8
+        beq off
+        lda face
+        ldy players
+        dey
+        beq :+
+        and face+1
+:       tay
+        bne off
+        print t_turn, 23, (40 - LEN_TURN) / 2, 7
+no:     rts
+off:    ldx #23
+        jmp clear_row
 .endproc
 
 .proc new_bar
@@ -332,35 +345,20 @@ no:     rts
         bne :+
         ldx #11
         jsr clear_row
-:       lda bar                         ; the planet falls behind
-        cmp #HOLE_BAR
-        bcs :+
-        lda planet_at
-        beq wipe
-        dec planet_at
-        jsr draw_planet
-        lda planet_at
-        clc
-        adc #PLANET_W
-        bne column
-wipe:   lda planet_at
-column: cmp #40
-        bcs :+
-        jsr wipe_planet
-:       lda bar
-        cmp #HOLE_BAR
-        bcc done
-        bne :+
-        ldx #7                          ; make room: planet and rows 3-7
-rows:   jsr clear_row
-        dex
-        cpx #2
-        bne rows
 :       lda bar
         cmp #HOLE_BAR + 2
         bne :+
-        ldx #4
+        ldx #4                          ; the warning has gone
         jsr clear_row
+:       lda bar
+        cmp #FRONT_BAR
+        bne :+
+        jsr front_start
+:       cmp #SWALLOW_BAR                ; the song is over before the front: lucky
+        bne :+
+        lda front_on
+        beq :+
+        jsr survived
 :       jsr hole_bar
         lda bar
         cmp #SILENT_BAR
@@ -369,26 +367,3 @@ rows:   jsr clear_row
 done:   rts
 .endproc
 
-.proc wipe_planet                       ; A = column
-        tay
-        ldx #3
-:       jsr set_row
-        lda p
-        sta r
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta r+1
-        lda #0
-        sta (p),y
-        stx save_x
-        lda row_layer,x
-        tax
-        lda layer_colour,x
-        sta (r),y
-        ldx save_x
-        inx
-        cpx #3 + PLANET_H
-        bne :-
-        rts
-.endproc

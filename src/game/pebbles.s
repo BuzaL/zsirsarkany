@@ -96,11 +96,6 @@ pebble_colours: .byte 15, 12, 8, 10
         inc pebble_waits
         rts
 :
-        lda bm_on
-        ora bm_on+1
-        ora bm_on+2
-        ora bm_on+3
-        sta any_beam
         lda pebble_turn
         eor #1
         sta pebble_turn
@@ -265,33 +260,32 @@ done:   rts
 .endproc
 
 .proc pebble_hits                       ; X = save_x = pebble
-        lda any_beam
-        beq no_beam
-        ldy #NUM_BEAMS-1
-beam:   lda bm_on,y
-        beq miss
-        lda bm_row,y                    ; heights in steps of 4 pixels
+        lda pb_y,x                      ; its height in pixels
         asl
-        sbc pb_y,x                      ; carry is clear: one less
-        cmp #<-2                        ; beam 1 above ... 1 below
-        bcs :+
-        cmp #1
-        bcs miss
-:       lda pb_x,x
+        asl
+        sta tmp
+        lda pb_x,x
         lsr
         lsr
-        cmp bm_tail,y
-        bcc miss
-        cmp bm_end,y
-        bcs miss
-        lda #0
+        tay
+        .repeat ::NUM_BEAMS, i
+        lda bm_path + i*40,y
+        beq :+
+        sec
+        sbc tmp                         ; beam 3 above to 6 below its top
+        clc
+        adc #3
+        cmp #10
+        bcc shot
+:
+        .endrepeat
+        jmp no_beam
+shot:   lda #0
         sta pb_on,x
         lda #SCORE_PEBBLE
         sta tmp
         lda #0
         jmp add_score
-miss:   dey
-        bpl beam
 no_beam:
         lda pb_x,x                      ; in the units of the sprites
         clc

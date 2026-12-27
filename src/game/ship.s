@@ -7,6 +7,8 @@ M_EATEN  = 1                    ; falling into the hole
 M_CRASH  = 2
 M_HIDDEN = 3
 M_DEMO   = 4                    ; hovering on the title screen
+M_ESCAPE = 5                    ; survived, flies away
+TURN_STEP = TURN_FRAMES / 3
 HOLE_MIDDLE = 141               ; ship_y at the height of the hole
 FLAME_BACK = 10                 ; the flame starts this far behind (2-pixel units)
 
@@ -22,6 +24,8 @@ next:   lda #0
         sta speed_hi+2,x
         sta ship_mode,x
         sta ship_time,x
+        sta face,x
+        sta turning,x
         lda #SHIP_MIN_X
         sta ship_xh,x
         lda #SAFE_FRAMES
@@ -147,12 +151,24 @@ done:   ldx #3                          ; ninth bits of the x places
         dec safe,x
 :       lda ship_mode,x
         beq flying_one
-        cmp #M_EATEN
+        cmp #M_ESCAPE
+        bne :+
+        jsr fly_away
+        jmp ship_draw
+:       cmp #M_EATEN
         bne :+
         jsr fall_in
 :       jmp ship_draw
 flying_one:
+        jsr turn_round
+        lda part
+        cmp #HOLE_PART
+        bcs near_hole
         wanted SHIP_SPEED_X, 4, 8
+        jmp speed_set
+near_hole:                              ; only the way it looks it is strong enough
+        jsr hole_speed
+speed_set:
         jsr chase
         wanted SHIP_SPEED_Y, 1, 2
         inx
@@ -192,6 +208,7 @@ flying_one:
         and #16
         beq :+
         lda beam_pause,x
+        ora turning,x
         bne :+
         txa
         tay
@@ -199,6 +216,75 @@ flying_one:
         ldx player
 :       jsr check_hole
         jmp ship_draw
+.endproc
+
+; Stick away from the nose and THEN fire: turn round. Holding fire first keeps shooting.
+.proc turn_round                        ; keeps X
+        lda turning,x
+        beq :+
+        dec turning,x
+        rts
+:       lda pressed,x
+        and #16
+        beq no
+        ldy face,x
+        lda input,x
+        and away,y
+        beq no
+        tya
+        eor #1
+        sta face,x
+        lda #TURN_FRAMES
+        sta turning,x
+no:     rts
+away:   .byte 4, 8                      ; looks right: stick left; looks left: stick right
+.endproc
+
+.proc hole_speed                        ; tmp = wanted x speed of dragon X near the hole
+        lda #0
+        sta tmp
+        sta tmp+1
+        lda input,x
+        and #12
+        beq done
+        lsr
+        lsr
+        lsr                             ; carry = left
+        lda #0
+        rol
+        eor face,x                      ; 0 = the way it looks
+        tay
+        lda ahead_lo,y
+        sta tmp
+        lda ahead_hi,y
+        sta tmp+1
+        lda input,x
+        and #4
+        beq done
+        sec                             ; to the left
+        lda #0
+        sbc tmp
+        sta tmp
+        lda #0
+        sbc tmp+1
+        sta tmp+1
+done:   rts
+ahead_lo: .byte <SPEED_HOLE_AHEAD, <SPEED_HOLE_BACK
+ahead_hi: .byte >SPEED_HOLE_AHEAD, >SPEED_HOLE_BACK
+.endproc
+
+.proc fly_away                          ; to the left and out; keeps X
+        lda #1
+        sta face,x
+        lda ship_xh,x
+        sec
+        sbc #2
+        bcc out
+        sta ship_xh,x
+        rts
+out:    lda #M_HIDDEN
+        sta ship_mode,x
+        rts
 .endproc
 
 .proc pull                              ; the hole's pull, one table entry per bar; keeps X
@@ -286,24 +372,19 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         lda ship_colour,x
         sta so_col,y
         sta so_col+1,y
-        txa                             ; the two do not flap in step
-        asl
-        adc flap_step
-        and #3
-        tax
-        lda wing,x
-        sta so_ptr,y
-        ldx player
-        lda beam_pause,x
-        cmp #BEAM_PAUSE - 9
-        lda #SPR_SHIP_HEAD
-        adc #0                          ; + 1: open mouth
-        sta so_ptr+1,y
+        jsr choose_pictures
+        lda tmp
+        jsr show_picture                ; left half
+        iny
+        lda tmp+1
+        jsr show_picture                ; right half
+        dey
         lda safe,x                      ; blink after a hit
         and #4
         bne done
         lda ship_mode,x
-        beq :+
+        cmp #M_DEMO
+        bne :+
         lda frame                       ; title screen: float
         lsr
         lsr
@@ -312,6 +393,9 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         tax
         lda wobble+32,x
         ldx player
+        bne :++                         ; X = 1: always taken, X = 0 falls through with the same value
+        beq :++
+:       lda #0
 :       clc
         adc ship_y,x
         sta so_y,y
@@ -322,24 +406,166 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         lda #12
         jsr place_sprite
         lda first_slot
+        ora turning,x
         bne done
         lda so_y,y                      ; the flame
         sta so_y
+        lda face,x
+        asl
+        sta tmp+1
+        lda frame
+        lsr
+        and #1
+        ora tmp+1
+        clc
+        adc #SPR_FLAME
+        sta so_ptr
         lda frame
         lsr
         and #3
         tay
-        clc
-        adc #SPR_FLAME
-        sta so_ptr
         lda flame_colour,y
         sta so_col
+        ldy face,x
+        lda flame_x,y
         ldy #0
-        lda #<-FLAME_BACK
         jmp place_sprite
 done:   rts
-wing:   .byte SPR_SHIP_TAIL, SPR_SHIP_TAIL+1, SPR_SHIP_TAIL+2, SPR_SHIP_TAIL+1
 flame_colour: .byte 7, 8, 10, 7
+flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
+.endproc
+
+; tmp, tmp+1 = pictures of the left and right half of dragon X; keeps X and Y
+.proc choose_pictures
+        lda turning,x
+        beq straight
+        sty tmp+2
+        ldy #2 * 2                      ; three steps, the other way round when turning right
+:       sec
+        sbc #TURN_STEP
+        beq :+
+        bcc :+
+        dey
+        dey
+        bne :-
+:       lda face,x
+        bne :+
+        tya
+        eor #4
+        and #4
+        cpy #2
+        bne mid
+        lda #2
+mid:    tay
+:       tya
+        clc
+        adc #DR_TURN
+        sta tmp
+        adc #1
+        sta tmp+1
+        ldy tmp+2
+        rts
+straight:
+        stx tmp+2                       ; the two do not flap in step
+        txa
+        asl
+        adc flap_step
+        and #3
+        tax
+        lda wing,x
+        ldx tmp+2
+        sta tmp
+        lda beam_pause,x
+        cmp #BEAM_PAUSE - 9
+        lda #DR_HEAD_R
+        adc #0                          ; + 1: open mouth
+        sta tmp+1
+        lda face,x
+        beq :+
+        lda tmp                         ; looks left: the head is the left half
+        pha
+        lda tmp+1
+        clc
+        adc #DR_HEAD_L - DR_HEAD_R
+        sta tmp
+        pla
+        clc
+        adc #DR_TAIL_L - DR_TAIL_R
+        sta tmp+1
+:       rts
+wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
+.endproc
+
+; Picture A into sprite Y. Every half of every dragon has two sprites: one on screen, and
+; one to copy the next picture into. Keeps X and Y.
+.proc show_picture
+        sta tmp+3
+        stx tmp+2
+        tya                             ; which half: player * 2 + (right half)
+        clc
+        adc first_slot
+        sec
+        sbc #1                          ; alone: sprites 1, 2 -> 0, 1; together: 0-3
+        tax
+        lda tmp+3
+        cmp live_id,x
+        beq ready_
+        sta live_id,x
+        lda live_shown,x
+        eor #1
+        sta live_shown,x
+        lda tmp+3                       ; from = DRAGONS + 64 * picture
+        lsr
+        lsr
+        clc
+        adc #>DRAGON_DATA
+        sta from+2
+        lda tmp+3
+        ror
+        ror
+        ror
+        and #$c0
+        clc
+        adc #<DRAGON_DATA
+        sta from+1
+        bcc :+
+        inc from+2
+:       jsr target
+        tya
+        pha
+        ldy #62
+from:   lda $ffff,y
+to:     sta $ffff,y
+        dey
+        bpl from
+        pla
+        tay
+ready_: txa
+        asl
+        ora live_shown,x
+        clc
+        adc #SPR_LIVE
+        sta so_ptr,y
+        ldx tmp+2
+        rts
+target: txa                             ; to = address of sprite SPR_LIVE + 2 * X + shown
+        asl
+        ora live_shown,x
+        clc
+        adc #SPR_LIVE
+        sta to+1
+        lda #0
+        lsr to+1
+        ror
+        lsr to+1
+        ror
+        pha
+        lda to+1
+        ora #$40                        ; the VIC's bank begins at $4000
+        sta to+2
+        pla
+        sta to+1
+        rts
 .endproc
 
 .proc first_sprite                      ; Y = tail sprite of player X
@@ -398,14 +624,14 @@ flame_colour: .byte 7, 8, 10, 7
         lda ship_colour,x
         sta so_col,y
         lda ship_time,x
-        lsr                             ; 64 frames, 12 pictures
+        lsr                             ; 64 frames, 10 pictures
         lsr
-        cmp #12
+        cmp #SWALLOW_FRAMES
         bcc :+
-        lda #11
+        lda #SWALLOW_FRAMES-1
 :       clc
-        adc #SPR_SWALLOW
-        sta so_ptr,y
+        adc #DR_SWALLOW
+        jsr show_picture
         lda ship_time,x
         tax
         lda orbit_x,x
@@ -485,9 +711,6 @@ show:   jmp draw_grease
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed
         lda hole_shown
         bmi no
-        lda bar
-        cmp #SWALLOW_BAR
-        bcs eat
         ldy hole_shown
         lda ship_xh,x
         clc

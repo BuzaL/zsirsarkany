@@ -38,17 +38,16 @@ print_from:
         inc p+1
 :       lda p
         sta r
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta r+1
+        jsr other_pointers
         ldy #0
 next:   lda (q),y
         cmp #255
         beq done
         sta (p),y
+        sta (bk),y
 colour: lda #0
         sta (r),y
+        sta (bc),y
         iny
         bne next
 done:   rts
@@ -70,23 +69,37 @@ row:    jsr clear_row
         bne row
         rts
 .endproc
-.proc clear_row                         ; X = row
-        jsr set_row
-        sta r+1
+.proc other_pointers                    ; from p: r = colours, bk and bc = the still picture. Keeps X, Y
         lda p
         sta r
-        lda r+1
+        sta bk
+        sta bc
+        lda p+1
         clc
         adc #>(COLOURS - SCREEN)
         sta r+1
+        lda p+1
+        clc
+        adc #>(STILL - SCREEN)
+        sta bk+1
+        adc #>(STILL_COLOURS - STILL)
+        sta bc+1
+        rts
+.endproc
+
+.proc clear_row                         ; X = row
+        jsr set_row
+        jsr other_pointers
         ldy row_layer,x
         lda layer_colour,y
         sta tmp
         ldy #39
 :       lda #0
         sta (p),y
+        sta (bk),y
         lda tmp
         sta (r),y
+        sta (bc),y
         dey
         bpl :-
         rts
@@ -157,18 +170,17 @@ row:    ldx save_x
         clc
         adc tmp+2
         sta p
-        sta r
-        lda p+1
-        adc #0
-        sta p+1
-        adc #>(COLOURS - SCREEN)
-        sta r+1
+        bcc :+
+        inc p+1
+:       jsr other_pointers
         ldy tmp+3
         dey
 :       lda (q),y
         sta (p),y
+        sta (bk),y
         lda (u),y
         sta (r),y
+        sta (bc),y
         dey
         bpl :-
         lda q

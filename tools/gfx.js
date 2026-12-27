@@ -11,7 +11,7 @@ const ROCKS = {               // r = radius in pixels, sym = the outline repeats
 };
 const HOLES = [5, 8, 11, 14]; // sizes of the black hole in characters
 const LOGO = 'ZSÍRSÁRKÁNY';
-const DYN = 116;              // characters from here on are loaded when needed (logo, planet, hole)
+const DYN = 118;              // characters from here on are loaded when needed (logo, planet, hole)
 const SPRITE_BASE = 144;      // sprite pointer of the first sprite ($6400)
 // -----------------------------------------------------------------------------
 const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -28,9 +28,19 @@ const here = (name) => def('SPR_' + name, SPRITE_BASE + sprites.length);
 const blocks = (file) => { const o = {}; let cur; for (const l of fs.readFileSync(file, 'utf8').split('\n')) { if (l.startsWith('#')) continue; if (l[0] === '@') cur = o[l.slice(1).trim()] = []; else if (l.trim()) cur.push([...l.trim()].map((c) => BITS[c])); } return o; };
 const ship = blocks('gfx/ship.txt'), small = blocks('gfx/small.txt');
 for (const [n, b] of Object.entries({ ...ship, ...small })) if (b.length !== 21 || b.some((r) => r.length !== 12)) throw new Error('sprite ' + n + ' is not 12 x 21');
-here('SHIP_TAIL'); for (const n of ['TAIL0', 'TAIL1', 'TAIL2']) addSprite(ship[n]);
-here('SHIP_HEAD'); for (const n of ['HEAD0', 'HEAD1']) addSprite(ship[n]);
-here('FLAME'); for (let f = 0; f < 4; f++) addHires((x, y) => { const len = 9 + [2, 9, 5, 12][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); });
+// The dragon's pictures live in normal memory and are copied to live sprites when needed.
+const dragons = []; const mirror = (r) => [...r].reverse(); const dragon = (name, list) => { def('DR_' + name, dragons.length); const keep = sprites.length; list.forEach(addSprite); dragons.push(...sprites.splice(keep)); };
+dragon('TAIL_R', ['TAIL0', 'TAIL1', 'TAIL2'].map((n) => ship[n])); dragon('HEAD_R', ['HEAD0', 'HEAD1'].map((n) => ship[n]));
+dragon('TAIL_L', ['TAIL0', 'TAIL1', 'TAIL2'].map((n) => ship[n].map(mirror))); dragon('HEAD_L', ['HEAD0', 'HEAD1'].map((n) => ship[n].map(mirror)));
+{ const whole = ship.TAIL1.map((r, j) => [...r, ...ship.HEAD0[j]]), squash = (w, f) => w.map((r) => r.map((_, i) => { const k = Math.round((i - 11.5) / f + 11.5); return k < 0 || k > 23 ? 0 : r[k]; })), halves = (w) => [w.map((r) => r.slice(0, 12)), w.map((r) => r.slice(12))];
+  const p0 = squash(whole, 0.62); dragon('TURN', [...halves(p0), ...halves(squash(whole, 0.28)), ...halves(p0.map(mirror))]); }
+{ // the dragon spins and shrinks: one sprite per step
+  const N = 10, pix = (x, y) => { const i = Math.floor(x / 2 + 12), j = Math.floor(y + 11); if (i < 0 || i > 23 || j < 0 || j > 20) return 0; return i < 12 ? ship.TAIL1[j][i] : ship.HEAD1[j][i - 12]; }, list = [];
+  for (let f = 0; f < N; f++) { const a = f * 0.7, s = 1 / (0.62 * (1 - f / (N + 1))), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } list.push(px); }
+  dragon('SWALLOW', list); def('SWALLOW_FRAMES', N); }
+def('DRAGON_FRAMES', dragons.length); fs.writeFileSync(OUT + 'dragons.bin', Buffer.from(dragons.flat()));
+const flame = (left) => (X, y) => { const f = X >> 8, x = left ? 23 - (X & 255) : X & 255, len = 9 + [3, 11][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); };
+here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); addSprite(small.GREASE);
 here('EXPLOSION'); def('EXPLOSION_FRAMES', 6);
 for (let f = 0; f < 6; f++) { const px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) {
@@ -49,9 +59,7 @@ for (const [name, o] of Object.entries(ROCKS)) {
     for (let sy = 0; sy < o.h; sy++) for (let sx = 0; sx < o.w; sx++) { const px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) {
       const l = rockPixel(o, sx * 24 + i * 2 + 1 - o.cx, sy * 21 + y + 0.5 - o.cy, spin), t = (((i + y) & 1) - 0.5) * 0.16;
       row.push(l < -0.5 && l === -1 ? 0 : l + t > (o.w > 1 ? 1.0 : 0.88) ? 3 : l + t > 0.22 ? 2 : 1); } px.push(row); } addSprite(px); } } }
-here('SWALLOW'); def('SWALLOW_FRAMES', 12); { // the dragon spins and shrinks: one sprite per step
-  const pix = (x, y) => { const i = Math.floor(x / 2 + 12), j = Math.floor(y + 11); if (i < 0 || i > 23 || j < 0 || j > 20) return 0; return i < 12 ? ship.TAIL1[j][i] : ship.HEAD1[j][i - 12]; };
-  for (let f = 0; f < 12; f++) { const a = f * 0.62, s = 1 / (0.62 * (1 - f / 13)), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } addSprite(px); } }
+here('LIVE'); for (let i = 0; i < 8; i++) addHires(() => 0); // the dragons: 2 players x 2 halves x 2 (one shown, one being filled)
 def('SPRITE_COUNT', sprites.length); if (sprites.length > 112) throw new Error('too many sprites: ' + sprites.length);
 fs.writeFileSync(OUT + 'sprites.bin', Buffer.from(sprites.flat()));
 
@@ -72,7 +80,7 @@ def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2;
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));
 const drop = ['...#....', '...#....', '..###...', '.#####..', '.#.###..', '.#.###..', '..###...', '........'], dry = ['........', '........', '........', '...#....', '..#.#...', '..###...', '........', '........'];
 def('CH_DROP', chars.length); put(rows((x, y) => drop[y][x] === '#')); def('CH_DRY', chars.length); put(rows((x, y) => dry[y][x] === '#'));
-def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4));
+def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4)); def('CH_FRONT', chars.length); put(rows((x) => x < 2)); // the red front, redrawn as it moves
 const used = new Set([...'0123456789:.', ...fs.readFileSync('src/texts.txt', 'utf8').split('\n').map((l) => (l.match(/^\w+\s*=\s"(.*)"/) || ['', ''])[1]).join('')]); // only the letters we need
 const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); if (used.has(n)) font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
 def('CH_0', font['0']); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
@@ -92,8 +100,11 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   const drip = {}; for (let c = 0; c < letters.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }
   picture('logo', letters.length * S, 4, 1, (px, py) => { const x = Math.floor(px / S), y = Math.floor(py / S); if (lit(x, y)) return !(py % S === 0 && !lit(x, y - 1) && ((px % S === 0 && !lit(x - 1, y)) || (px % S === 2 && !lit(x + 1, y)))); // rounded corners
     const [low, d] = drip[x] || [0, 0]; return d > 0 && py >= low && py < low + d && (px % S === 1 || py < low + d - 2 || (py >= low + d - 3 && d > 6)); }, (cx, cy) => [13, 5, 13, 5][cy]); }
-picture('planet', 9, 5, 1, (x, y) => { const dx = x - 36, dy = y - 20, d = Math.hypot(dx, dy), ry = dy + dx * 0.18, ring = Math.hypot(dx, ry * 4.2); const l = (-dx * 0.7 - dy * 0.7) / 17 + 0.55;
-  if (ring > 25 && ring < 35 && (ry > 0 || d > 17)) return ring < 29 || ring > 31; if (ring > 22 && ring < 37 && ry > 0) return false; return d < 17 && l + Math.sin(dy * 0.7 + dx * 0.1) * 0.12 > bayer(x, y); }, (cx, cy) => (cy === 2 || cx < 2 || cx > 6 ? 10 : 4));
+{ // the planet: 72 x 40 pixels, stored in columns because it is moved by single pixels; one colour per row of characters
+  const lit = (x, y) => { const dx = x - 36, dy = y - 20, d = Math.hypot(dx, dy), ry = dy + dx * 0.18, ring = Math.hypot(dx, ry * 4.2), l = (-dx * 0.7 - dy * 0.7) / 17 + 0.55;
+    if (ring > 25 && ring < 35 && (ry > 0 || d > 17)) return ring < 29 || ring > 31; if (ring > 22 && ring < 37 && ry > 0) return false; return d < 17 && l + Math.sin(dy * 0.7 + dx * 0.1) * 0.12 > bayer(x, y); };
+  const col = []; for (let c = 0; c < 9; c++) for (let y = 0; y < 40; y++) { let v = 0; for (let i = 0; i < 8; i++) v = v * 2 + (lit(c * 8 + i, y) ? 1 : 0); col.push(v); }
+  tables.push(`.export planet_data, planet_colours\nplanet_data:\n${bytes(col)}planet_colours: .byte 4, 4, 10, 4, 4\n`); globals.push('planet_data, planet_colours'); }
 HOLES.forEach((n, i) => { const R = n * 4, r = R / 2.55;
   picture('hole' + i, n, n, 4, (x, y, f) => { const dx = x + 0.5 - R, dy = (y + 0.5 - R) * 1.08, d = Math.hypot(dx, dy); if (d < r) return false; const q = d / r; if (q < 1.09) return true; if (q > 2.44) return false;
     const s = 0.55 + 0.5 * Math.sin(2 * Math.atan2(dy, dx) - 7 * Math.log(q) - f * Math.PI / 2), fade = (2.55 - q) / 1.45; return s * fade ** 0.8 * 1.25 > bayer(x, y); },

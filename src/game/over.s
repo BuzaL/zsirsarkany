@@ -13,18 +13,22 @@ OV_BACK = 6
 .endmacro
 LINE = 7
 over_lines:
+head_line:
         line t_over,   2, (40 - LEN_OVER) / 2, OV_INK, 0
         line t_yours,  6, 2, OV_INK, 40
         line digits,   6, 2 + LEN_YOURS, 1, 40
         line t_holes,  8, 2, OV_INK, 90
+; these three hold a number, and are left out if it is 0
+saved_line:
+        line t_saved,   10, 2, 13, 140
 eaten_line:
-        line t_eaten,  10, 2, OV_INK, 140
+        line t_eaten,   11 + 1, 2, OV_INK, 170
 crash_line:
-        line t_crashed, 12, 2, OV_INK, 180
-        line t_done,   14, 2, OV_INK, 260
+        line t_crashed, 14, 2, OV_INK, 200
+        line t_done,   16, 2, OV_INK, 260
 again_line:
-        line t_again,  16, 2, 1, $ffff
-        line t_start,  18, 2, OV_INK, $ffff
+        line t_again,  18, 2, 1, $ffff
+        line t_start,  20, 2, OV_INK, $ffff
 OVER_LINES = (* - over_lines) / LINE
 
 .segment "CODE"
@@ -145,9 +149,9 @@ ask:    lda pressed
         ora pressed+1
         and #16
         beq out
-        lda eaten_count
+        lda saved_count
         beq fresh
-        inc round                       ; the hole spits you out into a harder round
+        inc round                       ; survived: on to a harder round
         ldx #1
 :       lda grease,x
         cmp #MAX_GREASE
@@ -195,8 +199,19 @@ go:     lda over_lines,x
         sta q
         lda over_lines+1,x
         sta q+1
-        lda #1
-        cpx #eaten_line - over_lines    ; these two lines hold a number
+        cpx #head_line - over_lines     ; a better headline for survivors
+        bne :+
+        lda saved_count
+        beq :+
+        lda #<t_survived
+        sta q
+        lda #>t_survived
+        sta q+1
+:       lda #1
+        cpx #saved_line - over_lines
+        bne :+
+        lda saved_count
+:       cpx #eaten_line - over_lines
         bne :+
         lda eaten_count
 :       cpx #crash_line - over_lines
@@ -213,6 +228,8 @@ go:     lda over_lines,x
         beq next
         cmp #CH_0 + 1
         bne :+
+        cpx #saved_line - over_lines
+        beq number
         cpx #eaten_line - over_lines
         beq number
         cpx #crash_line - over_lines
