@@ -7,7 +7,9 @@ M_EATEN  = 1                    ; falling into the hole
 M_CRASH  = 2
 M_HIDDEN = 3
 M_DEMO   = 4                    ; hovering on the title screen
-M_ESCAPE = 5                    ; survived, flies away
+M_ESCAPE = 5                    ; flies away
+M_WIN    = 6                    ; survived: turns to us and dances, then flies away
+WIN_X    = 40                   ; where it does that
 TURN_STEP = TURN_FRAMES / 3
 HOLE_MIDDLE = 141               ; ship_y at the height of the hole
 FLAME_BACK = 10                 ; the flame starts this far behind (2-pixel units)
@@ -156,6 +158,10 @@ done:   ldx #3                          ; ninth bits of the x places
         bne :+
         jsr fly_away
         jmp ship_draw
+:       cmp #M_WIN
+        bne :+
+        jsr win_dance
+        jmp ship_draw
 :       cmp #M_EATEN
         bne :+
         jsr fall_in
@@ -210,6 +216,7 @@ speed_set:
         beq :+
         lda beam_pause,x
         ora turning,x
+        ora blast_step                  ; nothing flies through a vacuum
         bne :+
         txa
         tay
@@ -373,6 +380,52 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         rts
 .endproc
 
+.proc win_dance                         ; keeps X
+        lda bar
+        cmp #BAR_WIN_LOOP + 1
+        bcc :+
+        lda #0                          ; enough: away
+        sta turning,x
+        jmp fly_away
+:       lda #WIN_X                      ; gently to its place
+        sec
+        sbc ship_xh,x
+        jsr fall_in::eighth
+        adc ship_xh,x
+        sta ship_xh,x
+        lda first_slot
+        beq :+
+        txa
+        eor #1
+        tay
+        lda ship_mode,y                 ; both of them: one above the other
+        cmp #M_WIN
+        bne :+
+        lda win_y,x
+        bne :++
+:       lda #130
+:       sec
+        sbc ship_y,x
+        jsr fall_in::eighth
+        adc ship_y,x
+        sta ship_y,x
+        lda ship_time,x                 ; looks to us and from side to side
+        cmp #24
+        bcc :+
+        lda frame
+        lsr
+        lsr
+        lsr
+        and #7
+        tay
+        lda dance,y
+        sta turning,x
+:       rts
+win_y:  .byte 90, 170
+dance:  .byte 10, 10, 10, 5, 10, 10, 10, 15     ; steps of a turn: 10 = from the front
+.endproc
+.assert TURN_FRAMES = 15, error, "the dance is made of the three pictures of a turn"
+
 ; --- sprites ------------------------------------------------------------------------
 ; X = player, Y = sprite (0-3), A = distance from the dragon's x in 2-pixel units
 .proc place_sprite
@@ -444,8 +497,8 @@ paint:  sta so_col,y
         and #4
         bne done
         lda ship_mode,x
-        cmp #M_DEMO
-        bne :+
+        cmp #M_DEMO                     ; and M_ESCAPE, M_WIN
+        bcc :+
         lda frame                       ; title screen: float
         lsr
         lsr
@@ -765,19 +818,33 @@ alive:  sta hp,y
         jsr add_kind_score
         lda #SFX_GREASE
         cpy #K_SHIELD
-        bne :+
+        bcc :+
         lda #SFX_SHIELD
 :       sta sound
         lda #K_FREE
         sta r_kind,x
         cpy #K_SHIELD
-        bne heal
+        bcc heal
+        beq protect
+        ldy player                      ; a vacuum bomb
+        lda bombs,y
+        cmp #BOMBS_MAX
+        bcs :+
+        adc #1
+        sta bombs,y
+        txa
+        pha
+        ldx player
+        jsr draw_bombs
+        pla
+        tax
+:       rts
+protect:
         ldy player
         lda #SHIELD_TIME
         sta shield,y
         rts
-heal:   ldy level
-        lda df_heal,y
+heal:   lda m_heal
         sta tmp
         ldy player
         clc

@@ -136,6 +136,10 @@ done:   rts
         jsr draw_high
         jsr draw_score
         jsr draw_bars
+        ldx first_slot
+:       jsr draw_bombs
+        dex
+        bpl :-
         jmp draw_tempo
 .endproc
 
@@ -179,9 +183,7 @@ done:   rts
 .proc add_score                         ; A = high, tmp = low byte, BCD; keeps X and Y
         sta tmp+1
         sty keep+1
-        ldy level
-        lda factor,y
-        tay
+        ldy m_factor
         sei                             ; interrupts do not expect decimal mode
         sed
 again:  clc
@@ -201,7 +203,6 @@ again:  clc
         inc score_new                   ; drawn once per frame
 keep:   ldy #0
         rts
-factor: .byte SCORE_FACTOR
 .endproc
 
 .proc hud_update                        ; every frame
@@ -323,6 +324,54 @@ line:   tay
         dec tmp+1
         bne :-
         rts
+.endproc
+
+; The bombs of dragon X: one at each end of its bar, in the same colour. Keeps X.
+.segment "RODATA"
+bomb_line:      .byte 6 * 3,   0 * 3, 12 * 3    ; alone, two: first, second
+bomb_place:     .byte HP_BAR + BAR_CELLS, HP_BAR - 1
+.assert HP_BAR + BAR_CELLS < (BAR_SPRITE + BAR_SPRITES) * 3 && HP_BAR - 1 >= BAR_SPRITE * 3, error, "the bombs need sprites of the bar"
+.segment "CODE"
+.proc draw_bombs
+        stx keep_x+1
+        lda bombs,x
+        sta tmp
+        lda first_slot
+        beq :+
+        inx
+        txa
+:       tax
+        lda bomb_line,x
+        sta tmp+1
+        ldx #1
+next:   ldy bomb_place,x
+        lda hud_lo,y
+        sec
+        sbc #TEXT_LINE * 3
+        clc
+        adc tmp+1
+        sta q
+        lda hud_hi,y
+        sta q+1
+        lda #0                          ; is there a bomb for this place?
+        cpx tmp
+        bcs :+
+        lda #$ff
+:       sta tmp+2
+        stx tmp+3
+        ldx #7
+line:   ldy times3,x
+        lda CHARSET + CH_BOMB*8,x
+        and tmp+2
+        sta (q),y
+        dex
+        bpl line
+        ldx tmp+3
+        dex
+        bpl next
+keep_x: ldx #0
+        rts
+times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
 .endproc
 
 .proc clock_reset

@@ -10,7 +10,7 @@
 .export inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
 .export filt_base, filt_env, prog_lo, prog_hi
 .export premix_mask, fx_data
-.export FX_MEDIUM, FX_BIG
+.export FX_MEDIUM, FX_BIG, FX_VACUUM
 .importzp SECTION_KINDS
 .segment "MUSIC"
 
@@ -84,8 +84,8 @@ filt_env:     .byte $48,$50,$50,$58,$68,$60,$00,$40, win_fenv, menu_fenv
 ; Drums and effects: one line per 10 ms: waveform, pitch (high byte). 0 ends.
 ; They borrow a voice: drums from the bass, effects from the arpeggio.
 ; ---------------------------------------------------------------------------
-prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank
-prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank
+prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum
+prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum
 
 kick:   .byte $80,$50, $40,$10, $40,$0c, $40,$09, $40,$06, $10,$05, $10,$04, 0
 snare:  .byte $40,$12, $80,$58, $80,$50, $80,$48, $80,$40, $80,$38, $80,$30, $80,$2a, 0
@@ -138,6 +138,11 @@ PREMIX_LEN = * - premix_mask
         .endif
         .endrepeat
 .endmacro
+.macro vacuum_first                     ; it runs on into the big one, which follows it
+        ramp $80+FX_HOLD, $08,$70, 8, $30,$e0
+        ramp $10+FX_HOLD, $01,$01, 1, 0,0
+        ramp $10, $14,$05, 5, 0,0
+.endmacro
 fx_data: .byte 0                ; (place 0 means: nothing explodes)
 fx_small:
 .if EXPLOSIONS = 1              ; --- rumble: noise, from a crumb to a landslide
@@ -147,6 +152,8 @@ fx_medium:
         ramp $80, $58,$24, 10, 0,0
         ramp $80+FX_SHARE, $20,$14, 6, 0,0
         .byte 0
+fx_vacuum:
+        vacuum_first
 fx_big:
         ramp $80, $28,$10, 4, 0,0
         .repeat 9, i            ; a deep blow under the noise
@@ -165,6 +172,8 @@ fx_medium:
         ramp $40, $20,$0e, 7, 0,0
         ramp $40+FX_SHARE, $0d,$09, 6, 0,0
         .byte 0
+fx_vacuum:
+        vacuum_first
 fx_big:
         ramp $80, $28,$14, 5, 0,0
         .repeat 9, i
@@ -185,6 +194,8 @@ fx_medium:
         ramp $40+FX_SHARE, $18 - i*3, 0, 1, 0,0
         .endrepeat
         .byte 0
+fx_vacuum:
+        vacuum_first
 fx_big:
         ramp $80, $1c,$0a, 5, 0,0
         ramp $40+FX_SHARE, $08,$05, 4, 0,0
@@ -197,6 +208,13 @@ fx_big:
         .byte 0
 crash:  .byte $10,$60, $10,$48, $10,$30, $10,$70, $10,$54, $10,$38, $10,$24, $10,$58, $10,$40, $10,$2c, $10,$1c, $10,$44, $10,$30, $10,$20, $10,$14, 0
 .endif
+FX_VACUUM = fx_vacuum - fx_data
 FX_MEDIUM = fx_medium - fx_data
 FX_BIG    = fx_big - fx_data
-.assert * - fx_data < 256 + 32, error, "fx_data is too long"
+.assert crash - fx_data <= 256, error, "fx_data is too long"
+; The vacuum bomb: everything is sucked in, a moment of silence, then it goes on with the big one above it.
+; Second voice: a whistle that rises and breaks off, then a falling roar.
+vacuum: .byte $40,$08, $40,$0a, $40,$0c, $40,$0f, $40,$12, $40,$16, $40,$1b, $40,$21, $40,$28, $40,$31, $40,$3c, $40,$4a, $40,$5a, $40,$6e, $40,$86, $40,$a4
+        .byte $10,$01, $10,$01, $10,$01
+        .byte $80,$50, $80,$38, $80,$2a, $80,$20, $80,$1a, $80,$16, $80,$13, $80,$11, $80,$10, $80,$0f, $80,$0e, $80,$0d, $80,$0c, $80,$0b, $80,$0a, $80,$0a, $80,$09, $80,$09, $80,$08, $80,$08
+        .byte $80,$07, $80,$07, $80,$06, $80,$06, $80,$05, $80,$05, $80,$04, $80,$04, $80,$03, $80,$03, 0

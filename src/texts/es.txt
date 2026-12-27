@@ -1,7 +1,8 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
 author   = "POR BLZ Y CLAUDE"
 start    = "BOTÓN DE FUEGO: JUGAR"
-control2 = "DRAGÓN 1: JOY 2   DRAGÓN 2: JOY 1"
+control1 = "BOMBA: Q, CON JOYSTICK TAMBIÉN ESPACIO"
+control2 = "1: JOY 2, BOMBA: Q   2: JOY 1, BOMBA: K"
 players  = "JUGADORES"
 dragon1  = "DRAGÓN 1"
 dragon2  = "DRAGÓN 2"

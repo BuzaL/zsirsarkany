@@ -1,7 +1,8 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
 author   = "ÍRTA: BLZ ÉS CLAUDE"
 start    = "TŰZGOMB: INDULÁS"
-control2 = "1. SÁRKÁNY: JOY 2   2. SÁRKÁNY: JOY 1"
+control1 = "BOMBA: Q, BOTKORMÁNYNÁL SZÓKÖZ IS"
+control2 = "1: JOY 2, BOMBA: Q   2: JOY 1, BOMBA: K"
 players  = "JÁTÉKOSOK"
 dragon1  = "1. SÁRKÁNY"
 dragon2  = "2. SÁRKÁNY"

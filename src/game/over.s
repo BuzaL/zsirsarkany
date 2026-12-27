@@ -61,6 +61,7 @@ pick_text: .byte t_yes, t_mainmenu
         jsr hole_reset
         lda #0
         sta first_slot
+        sta blast_step
         jsr pebbles_clear
         jsr ships_update
         jmp rocks_update
@@ -233,6 +234,8 @@ fresh:  lda #0
         sta round
         sta hp
         sta hp+1
+        sta bombs
+        sta bombs+1
         jsr new_score
 again:  jsr play_start
 out:    jmp frame_done

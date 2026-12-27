@@ -460,9 +460,8 @@ hole_slot_b: .byte 20, 20, 25, 25
         beq :+
 done:   rts
 :
-        ldy level
         clc
-        adc df_step,y
+        adc m_step
         sec
         sbc round                       ; later rounds are denser
         bcc :+
@@ -528,8 +527,7 @@ set:    sty band
         cmp #K_SMALL
         bne no
         jsr random
-        ldy level
-        cmp df_cross,y
+        cmp m_cross
         bcs no
         jsr random
         and #$7f
@@ -558,8 +556,7 @@ no:     rts
 
 ; Hard mode: every 1-3 seconds a rock that aims at a dragon.
 .proc hunters                           ; once per 32nd note
-        ldy level
-        lda df_hunter,y
+        lda m_hunter
         beq no
         lda part
         cmp #S_VOID
@@ -673,12 +670,9 @@ found:  clc
         ldy part
         jsr random
         and lv_speed_rand,y
-        sty tmp
-        ldy level
-        and df_speed,y
+        and m_speed
         clc
-        adc df_extra,y
-        ldy tmp
+        adc m_extra
         clc
         adc lv_speed_lo,y
         sta r_vl,x
@@ -686,16 +680,20 @@ found:  clc
         adc #0
         sta r_vh,x
         jsr random                      ; a few are much faster
-        ldy level
-        cmp df_fast,y
+        cmp m_fast
         bcs :+
         lda r_vl,x
         adc #$c0
         sta r_vl,x
         bcc :+
         inc r_vh,x
-:
-        lda round                       ; + 1/8 pixel per round
+:       lda r_vl,x                      ; as much faster as the song
+        clc
+        adc tempo_push
+        sta r_vl,x
+        bcc :+
+        inc r_vh,x
+:       lda round                       ; + 1/8 pixel per round
         cmp #9
         bcc :+
         lda #8
@@ -762,6 +760,9 @@ found:  clc
         cpy #K_SHIELD
         bcc :+
         lda #3
+        cpy #K_BOMB
+        bcc :+
+        lda #10
 :       sta r_col,x
         lda #0
         sta r_dir,x
@@ -811,10 +812,13 @@ no:     rts
         jsr random
         and #$3f
         adc #$70
-        sta tmp+1                       ; speed: slow
+        clc
+        adc tempo_push
+        bcc :+
+        lda #$ff
+:       sta tmp+1                       ; speed: slow
         jsr random
-        ldx level
-        cmp df_fast,x
+        cmp m_fast
         bcs :+
         lda #$f0                        ; or not
         sta tmp+1
@@ -1148,10 +1152,8 @@ touches:
         lsr
         bcs take
         lda k_damage,y
-        clc
-        adc level
         tay
-        lda df_damage,y
+        lda m_damage,y
         ldy player
         pha
         lda safe,y
@@ -1257,10 +1259,9 @@ back_x: pla
         beq chance
         dey
         bpl :-
-        ldy level                       ; none: whoever is nearly out gets one for sure
-        lda hp
+        lda hp                          ; none: whoever is nearly out gets one for sure
         beq :+
-        cmp df_low,y
+        cmp m_low
         bcc drop
         beq drop
 :       lda players
@@ -1268,17 +1269,29 @@ back_x: pla
         bcs chance
         lda hp+1
         beq drop                        ; it brings the other dragon back
-        cmp df_low,y
+        cmp m_low
         bcc drop
         beq drop
-chance: ldy level
-        jsr random
-        cmp df_drop,y
+chance: jsr random
+        cmp m_drop
         bcc drop
         jsr random
-        cmp df_shield,y
-        bcs none
+        cmp m_shield
         lda #K_SHIELD
+        bcc make
+        jsr random
+        cmp m_bomb
+        bcs none
+        ldy players                     ; a bomb: only for a dragon that is well and has room for it
+:       dey
+        bmi none                        ; (carry is set)
+        lda bombs,y
+        cmp #BOMBS_MAX
+        bcs :-
+        lda #BOMB_HP
+        cmp hp,y
+        bcs :-
+        lda #K_BOMB
         bne make
 drop:   lda #K_GREASE
 make:   sta new_kind
@@ -1322,7 +1335,7 @@ none:   rts
         sta r_wobv,x
         sta r_dir,x
         sta r_link,x
-        lda #$a0
+        lda #$88
         sta r_spinv,x
         lda #7
         sta r_col,x

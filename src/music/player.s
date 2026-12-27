@@ -8,7 +8,7 @@
 ;                                   before music_play, player 0 first; changes A, X, Y
 ;   music_part  A = MUSIC_...       play one part of the song in a loop: 0..3 the piece, 4 victory, 5 menu
 ;                                   (victory: its first bars only once). Numbers in build/song.inc
-;   music_boom  A = 1 small + 2 medium + 4 big    rocks explode, several at once if need be. Call it
+;   music_boom  A = 1 small + 2 medium + 4 big + 8 vacuum bomb    rocks explode, several at once if need be. Call it
 ;                                   just before music_play; changes A, X, Y. See "The explosions"
 ;   music_loop_end / music_loop_to  bars; on reaching the end, jump back
 ;   shot_mode                       SHOT_CLASSIC or SHOT_PREMIX. Set it once at
@@ -30,7 +30,7 @@
 .import freq_lo, freq_hi, speeds, bar_speed, bar_section, order_v1, order_v2, order_v3, shift_v1, shift_v2, shift_v3
 .import pattern_lo, pattern_hi, part_bar, part_loop, part_end
 .import fx_data
-.import FX_MEDIUM, FX_BIG
+.import FX_MEDIUM, FX_BIG, FX_VACUUM
 .importzp SONG_BARS, SECTION_KINDS
 .import PREMIX_LEN
 
@@ -338,6 +338,7 @@ P_ZAP  = 6
 P_ZAP2 = 7
 P_BOTH = 8
 P_CRASH = 9                     ; second voice of a big rock
+P_VACUUM = 14                   ; the vacuum bomb: the same for the bomb
 P_GREASE = 10                   ; for the game: 10 grease, 11 shield, 12 pebble, 13 big rock hit
 P_SHIELD = 11
 
@@ -675,18 +676,30 @@ no_small:
         stx fx_turn
         inc fx_strike
 no_medium:
+        tax                     ; 1 = big, 2 or 3 = the bomb
+        beq out
         lsr
+        beq big
+        ldy #P_VACUUM
+        ldx #<FX_VACUUM
+        bne start
+big:    ldy fx_pos+1            ; a big rock does not cut the bomb short
+        beq :+
+        cpy #<FX_BIG
         bcc out
+:       ldy #P_CRASH
         ldx #<FX_BIG
-        stx fx_pos+1
+start:  stx fx_pos+1
         ldx #0
         stx fx_turn+1
         inc fx_strike
         lda prog+1              ; the crash itself on the arpeggio's voice too, if no laser is using it
         beq :+
+        cpy #P_VACUUM           ; (the bomb silences lasers too)
+        beq :+
         cmp #P_CRASH+1
         bne out
-:       lda #P_CRASH
+:       tya
         jmp sfx_play
 out:    rts
 .endproc

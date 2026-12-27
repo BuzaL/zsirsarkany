@@ -6,7 +6,7 @@ UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SONG = {l.split()[0]: int(l.split()[2]) for l in open(ROOT + '/build/song.inc') if ' = ' in l and l.split()[2].isdigit()}
 HOLE, SWALLOW = SONG['BAR_HOLE'], SONG['BAR_SWALLOW']   # bars
-W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 14, 13]
+W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10, 10, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 14, 13, 14]
 PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'hp')
 v_players = lambda v: v.byte('players')
 def start(v, players=1, play=True):           # from the title screen into the game
@@ -23,7 +23,7 @@ class Robot:
         for i in range(self.v.byte('players')): self.player = i; self.v.joy(self.think(), port=2 - i)
         self.v.run_frames(frames)
     def sees(self):
-        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0x80); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp + (self.player if n in PER_DRAGON else 0)]
+        v = self.v; a = v.sym('r_kind'); m = v.mem(a, 30 * 7); z = v.mem('p', 0xc0); zp = v.sym('p'); g = lambda n: z[v.sym(n) - zp + (self.player if n in PER_DRAGON else 0)]
         rocks = [(m[i], m[60 + i] + m[30 + i] / 256, ((m[120 + i] ^ 128) - 128) + m[90 + i] / 256, m[180 + i]) for i in range(30) if m[i]]
         return rocks, g('ship_xh'), g('ship_y'), g('ship_mode'), g('safe'), g
     def think(self):                         # try every direction 28 frames ahead, take the safest

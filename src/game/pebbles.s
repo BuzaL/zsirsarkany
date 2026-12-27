@@ -25,9 +25,8 @@
         beq done
         dec until_pebble
         bne done
-        ldy level
         clc
-        adc df_pebbles,y
+        adc m_pebbles
         sta until_pebble
         ldx pebble_last
 :       lda pb_on,x
@@ -58,9 +57,14 @@ free:   jsr random
         and #$1f                        ; half a pixel to one and a half per frame
         adc #$10
         sta pb_v,x
+        lda tempo_push                  ; and faster with the song
+        lsr
+        lsr
+        clc
+        adc pb_v,x
+        sta pb_v,x
         jsr random
-        ldy level
-        cmp df_fast,y                   ; a few are much faster
+        cmp m_fast                      ; a few are much faster
         bcs :+
         lda #$50
         sta pb_v,x

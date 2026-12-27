@@ -30,7 +30,7 @@ FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
         dec front_x
         jsr front_draw
         lda front_x
-        cmp #FRONT_END
+        cmp m_front
         bne same
         jmp survived
 same:   ldx players                     ; who is behind it?
@@ -64,7 +64,12 @@ next:   dex
         jsr add_score
         txa
         tay
-        lda #M_ESCAPE
+        lda #0
+        sta safe,x
+        sta turning,x
+        lda #1                          ; its face to the left, so the pictures are in order
+        sta face,x
+        lda #M_WIN
         jsr ship_end
         jmp next
 done:   rts

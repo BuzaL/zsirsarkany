@@ -8,7 +8,8 @@ SHORT_BITS = 3
 .include "title.inc"
 .include "../decrunch.inc"
 FIXED_CHARS  = $0400            ; copy of the first DYN characters
-WAIT_FRAMES  = 752              ; 15 seconds: idle menu, picture on show
+MENU_FRAMES  = 752              ; 15 seconds without anybody: from the menu back to the picture
+SHOW_FRAMES  = 251              ; 5 seconds for the picture
 CELLS        = 40               ; per frame
 LAG          = 8                ; frames between a cell's dark and its bright step
 FADE_FRAMES  = 1023 / CELLS + 1 + LAG
@@ -226,14 +227,20 @@ out:    jmp frame_done
 :       rts
 .endproc
 
-.proc idle_long                         ; carry set after WAIT_FRAMES calls
+.proc idle_long                         ; carry set when the time is up
         inc idle
         bne :+
         inc idle+1
 :       lda idle
-        cmp #<WAIT_FRAMES
+        ldx fade_picture
+        bne :+
+        cmp #<MENU_FRAMES
         lda idle+1
-        sbc #>WAIT_FRAMES
+        sbc #>MENU_FRAMES
+        rts
+:       cmp #<SHOW_FRAMES
+        lda idle+1
+        sbc #>SHOW_FRAMES
         rts
 .endproc
 

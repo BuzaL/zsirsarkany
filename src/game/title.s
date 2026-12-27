@@ -21,6 +21,7 @@ SHOT_LINE = 4
 
 .segment "CODE"
 .proc title_start
+        jsr mode_settings
         lda #0
         sta state
         sta part
@@ -124,11 +125,13 @@ next:   stx count
         ldx count
         dex
         bpl next
-        lda first_slot                  ; who uses which joystick
-        bne :+
         ldx #24
-        jmp clear_row
-:       print t_control2, 24, 2, 14
+        jsr clear_row
+        lda first_slot                  ; who uses which joystick and which key for bombs
+        bne two
+        print t_control1, 24, 0, 14
+        rts
+two:    print t_control2, 24, 0, 14
         rts
 .endproc
 
@@ -433,6 +436,8 @@ float:  jsr ships_update
         sta round
         sta hp
         sta hp+1
+        sta bombs
+        sta bombs+1
         jsr new_score
         jsr play_start
 :       jmp frame_done

@@ -41,8 +41,10 @@ def('DRAGON_FRAMES', dragons.length);
 const flame = (left) => (X, y) => { const f = X >> 8, x = left ? 23 - (X & 255) : X & 255, len = 9 + [3, 11][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); };
 here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); png.sprites(SHEETS + 'grease.png', 1).forEach(addSprite); here('SHIELD'); addSprite(small.SHIELD);
-here('EXPLOSION'); def('EXPLOSION_FRAMES', 6);
-png.sprites(SHEETS + 'explosion.png', 6).forEach(addSprite);
+here('BOMB'); addSprite(small.BOMB);
+const BANG = [0, 1, 3, 4, 5]; // which pictures of the sheet: there is no room for the sixth
+here('EXPLOSION'); def('EXPLOSION_FRAMES', BANG.length);
+{ const all = png.sprites(SHEETS + 'explosion.png', 6); BANG.forEach((n) => addSprite(all[n])); }
 for (const [name, o] of Object.entries(ROCKS)) { here(name); def(name + '_FRAMES', o.frames); png.sprites(SHEETS + o.sheet, o.frames, o.w, o.h).forEach(addSprite); }
 here('LIVE'); for (let i = 0; i < 8; i++) addHires(() => 0); // the dragons: 2 players x 2 halves x 2 (one shown, one being filled)
 here('HUD'); for (let i = 0; i < 16; i++) addHires(() => 0); // two score lines of 24 characters
@@ -73,8 +75,10 @@ def('CH_STAR_END', chars.length);
 const beam = (x, y, w) => y >= 0 && y < 4 && (y === 1 || y === 2 || (((x >> 1) + w + (y === 3 ? 1 : 0)) & 1) === 0);
 def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y - o, w)));
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));
-const drop = ['...#....', '...#....', '..###...', '.#####..', '.#.###..', '.#.###..', '..###...', '........'], dry = ['........', '........', '........', '...#....', '..#.#...', '..###...', '........', '........'];
-def('CH_DROP', chars.length); put(rows((x, y) => drop[y][x] === '#')); def('CH_DRY', chars.length); put(rows((x, y) => dry[y][x] === '#'));
+const bomb = ['.....#..', '....#...', '..###...', '.##.##..', '.#.###..', '.#####..', '..###...', '........']; // in the score line
+def('CH_BOMB', chars.length); put(rows((x, y) => bomb[y][x] === '#'));
+// the ring of the vacuum bomb: two pictures each of its dense front, the thinner glow and the last embers
+def('CH_SPARKS', chars.length); [0.62, 0.3, 0.1].forEach((full, i) => { for (let k = 0; k < 2; k++) { const order = Array.from({ length: 64 }, (_, n) => n).sort((a, b) => rnd(a + 90 * i + 777 * k + 3) - rnd(b + 90 * i + 777 * k + 3)), on = new Set(order.slice(0, Math.round(64 * full))); put(rows((x, y) => on.has(y * 8 + x))); } });
 def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4)); def('CH_FRONT', chars.length); put(rows((x) => x < 2)); // the red front, redrawn as it moves
 const used = new Set(['0123456789:.*', ...Object.values(TEXTS).flat().map((t) => t[1])].join('')); // only the letters that some language needs
 const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); if (used.has(n)) font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
@@ -108,7 +112,7 @@ HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4)
 // knows only their numbers: when it starts it copies one block into place and looks up where every text
 // begins (take_texts in src/game/texts.s). The first language travels inside the game as the reserve, all
 // of them are written to build/lang-xx.prg, which the loader puts at $0400.
-const CENTRED = ['author', 'start', 'turn', 'over', 'survived'];       // these start with the spaces they need
+const CENTRED = ['author', 'start', 'control1', 'control2', 'turn', 'over', 'survived'];       // these start with the spaces they need
 const names = TEXTS[LANGS[0]].map((t) => t[0]), sizes = [];
 const mark = [...names.join() + chars.length].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffff, 7); // language file and game must belong together
 for (const l of LANGS) {

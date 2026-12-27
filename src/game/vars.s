@@ -31,6 +31,8 @@ SFX_GREASE = 10
 SFX_SHIELD = 11
 SFX_THUD   = 12
 SFX_CLANK  = 13
+; bits of "booms"
+BOOM_VACUUM = 8
 
 ; the planet, see planet.s
 PLANET_ROW   = 3
@@ -59,7 +61,7 @@ frame:        .res 1
 lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
 shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
-booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big
+booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big, 8 = a vacuum bomb
 won:          .res 1            ; 1 = somebody has got away, the victory tune plays
 charset_bits: .res 1
 border:       .res 1
@@ -79,13 +81,31 @@ column:       .res 1
 path_at:      .res 1
 height:       .res 1
 last_row:     .res 1
-mixed:        .res 1            ; beam_on_planet: next character
+mixed:        .res 1            ; beam_on_planet: its characters
 offset:       .res 1
 shift:        .res 1
 plain:        .res 1
 along:        .res 1
-seen:         .res 1
-level:        .res 1            ; 0 easy, 1 normal, 2 hard
+; the settings of the chosen mode, see level.s (same order there)
+m_step:       .res 1
+m_pebbles:    .res 1
+m_speed:      .res 1
+m_extra:      .res 1
+m_fast:       .res 1
+m_cross:      .res 1
+m_hunter:     .res 1
+m_heal:       .res 1
+m_low:        .res 1
+m_drop:       .res 1
+m_shield:     .res 1
+m_bomb:       .res 1
+m_factor:     .res 1
+m_damage:     .res 3            ; small, medium, big
+m_front:      .res 1
+tempo_push:   .res 1            ; rocks are that much faster now, because the song is
+bomb_key:     .res 2            ; 1 = down, for both players
+bomb_hit:     .res 2            ; went down in this frame
+by_stick:     .res 1            ; 1 = the first player uses the joystick: the space bar is free
 pebble_last:  .res 1
 hunter_in:    .res 1            ; 32nd notes until the next hunter
 pending:      .res 1            ; slot of a rock that wants to change bands, $ff = none

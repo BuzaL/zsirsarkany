@@ -1,7 +1,8 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
 author   = "DI BLZ E CLAUDE"
 start    = "TASTO FUOCO: GIOCA"
-control2 = "DRAGO 1: JOY 2   DRAGO 2: JOY 1"
+control1 = "BOMBA: Q, COL JOYSTICK ANCHE SPAZIO"
+control2 = "1: JOY 2, BOMBA: Q   2: JOY 1, BOMBA: K"
 players  = "GIOCATORI"
 dragon1  = "DRAGO 1"
 dragon2  = "DRAGO 2"

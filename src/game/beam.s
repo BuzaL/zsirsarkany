@@ -290,7 +290,9 @@ tip:    lda bm_head,x
         lda height
         sta bm_path,x
         ldx save_x
-        lda (bk),y                      ; the planet is in front of it
+        lda beam_colour                 ; colour first: the raster beam may be just here
+        sta (r),y
+        lda (bk),y                      ; the planet needs more work, see below
         bmi :+
         lda tmp
         adc #CH_BEAM                    ; carry is clear
@@ -302,6 +304,8 @@ tip:    lda bm_head,x
         tya
         adc #39
         tay
+        lda beam_colour
+        sta (r),y
         lda (bk),y
         bmi next_tip
         lda tmp
@@ -311,6 +315,25 @@ tip:    lda bm_head,x
 next_tip:
         dec count
         bne tip
+        ; --- in front of the planet ---
+        lda planet_at                   ; rows 3-7 may show it
+        cmp #PLANET_GONE
+        beq :+
+        lda height
+        cmp #(PLANET_ROW - 1) * 8 + 5
+        bcc :+
+        cmp #(PLANET_ROW + PLANET_ROWS) * 8
+        bcs :+
+        jsr beam_on_planet
+        lda height
+        lsr
+        lsr
+        lsr
+        tax
+        jsr set_row
+        jsr other_pointers
+        ldx save_x
+:
         ; --- the tail leaves ---
         lda bm_head,x
         ldy bm_dir,x
@@ -350,7 +373,7 @@ next_tail:
         sta column
         dec count
         bne tail
-        ; --- colours ---
+        ; --- colours, all in one go: the planet's cells too ---
         lda #BEAM_LIFE                  ; how much of it has left the mouth
         sec
         sbc bm_on,x
@@ -364,8 +387,6 @@ next_tail:
         ldx #0
 colour: cpy #40
         bcs back1
-        lda (bk),y
-        bmi back1
         lda beam_colour,x
         sta (r),y
 back1:  dey
@@ -387,8 +408,6 @@ back1:  dey
         ldx #0
 colour2: cpy #40
         bcs back2
-        lda (bk),y
-        bmi back2
         lda beam_colour,x
         sta (r),y
 back2:  dey
@@ -396,26 +415,18 @@ back2:  dey
         cpx count
         bne colour2
 done:   ldx save_x
-        lda planet_at                   ; rows 3-7 may show the planet
-        cmp #PLANET_GONE
-        beq :+
-        lda height
-        cmp #(PLANET_ROW - 1) * 8 + 5
-        bcc :+
-        cmp #(PLANET_ROW + PLANET_ROWS) * 8
-        bcs :+
-        jmp beam_on_planet
-:       rts
+        rts
 .endproc
 .assert BEAM_STEP = 4, error, "move_straight multiplies by 4"
 
 ; The planet is made of characters itself, so a shot in front of it is drawn into copies of
 ; them: every cell where both meet gets its own character with the planet's picture and the
-; beam on top, a dark line around it. There is room for that behind the planet's ring, as
-; long as no hole is loaded.
+; beam on top, a dark line around it. They get the beam's colours, so the planet glows in its light.
+; A cell of the planet always has the same copy, so nothing jumps while the shot flies on.
+; There is room for that behind the planet's ring, as long as no hole is loaded.
 MIXED       = DYN + PLANET_COLUMNS * PLANET_ROWS        ; first free character
 MIXED_EACH  = (256 - MIXED) / NUM_BEAMS                 ; for one beam
-.assert MIXED_EACH >= 18, error, "no room to draw shots over the planet"
+.assert MIXED_EACH >= PLANET_COLUMNS * 2 - 1, error, "no room to draw shots over the planet"
 .segment "RODATA"
 mixed_first:  .repeat NUM_BEAMS, i
               .byte MIXED + i * MIXED_EACH
@@ -423,7 +434,11 @@ mixed_first:  .repeat NUM_BEAMS, i
 beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, the beam, dark
 .segment "CODE"
 .proc beam_on_planet                    ; X = save_x = beam; height, path_at are set
-        lda mixed_first,x
+        lda planet_at                   ; the copy of column c is the first one + 2 * (c - planet_at),
+        asl                             ; and one more for the lower row
+        eor #$ff
+        sec
+        adc mixed_first,x
         sta mixed
         lda height
         and #7
@@ -443,16 +458,13 @@ beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, 
         sta shift
         jsr row
         lda offset
-        cmp #4                          ; its dark line is still in this row
+        cmp #5                          ; does it reach into the row below?
         bcc none
-        cmp #5
-        lda #0                          ; ... or only that one is below
-        bcc :+
-        lda offset
+        inc mixed
         asl
         clc
         adc #CH_BEAM_LOW - 10
-:       sta plain
+        sta plain
         lda height
         lsr
         lsr
@@ -476,20 +488,18 @@ row:    jsr set_row                     ; row X: "shift" = what line 0 of its ce
         sta along
 cell:   ldy column
         cpy #40
-        bcc :+
-        jmp next
-:        tya
+        bcs skip
+        tya
         clc
         adc path_at
         tax
         lda bm_path,x
-        beq next
+        beq skip
         lda (bk),y
         bmi mix
         lda plain                       ; the planet may just have left this cell
-        beq next
-        sta (p),y
-        bne dye
+        bne show                        ; always
+skip:   jmp next
 mix:    sec
         sbc #DYN
         ldx #0                          ; q = the planet's character
@@ -504,8 +514,14 @@ mix:    sec
         clc
         adc #>(CHARSET + DYN*8)
         sta q+1
-        lda mixed                       ; u = the copy
-        sta (p),y
+        tya                             ; u = the copy
+        asl
+        adc mixed                       ; (carry: planet_at may be negative, it all goes round at 256)
+        cmp #MIXED                      ; the very last corner has none
+        bcs :+
+        lda plain
+        bne show
+:       sta tmp+3
         ldx #0
         stx u+1
         asl
@@ -519,37 +535,22 @@ mix:    sec
         adc #>CHARSET
         sta u+1
         ldy #7
-        ldx shift
-        txa
+        lda shift
         clc
         adc #7
         tax                             ; from the last line up
-        lda #0
-        sta seen
 line:   cpx #6                          ; outside of the beam: the planet
         bcs sky
         lda beam_lines,x
         jmp put
 sky:    lda (q),y
-        sta (u),y
-        ora seen
-        sta seen
-        dex
-        dey
-        bpl line
-        bmi mixed_one
 put:    sta (u),y
         dex
         dey
         bpl line
-mixed_one:
-        inc mixed
-        lda seen                        ; the planet keeps its colours, empty corners get the beam's
-        bne next
         ldy column
-dye:    ldx along
-        lda beam_colour,x
-        sta (r),y
+        lda tmp+3
+show:   sta (p),y
 next:   ldx save_x
         lda column
         sec

@@ -44,6 +44,7 @@ DRAGON_DATA:
 .include "hole.s"
 .include "planet.s"
 .include "front.s"
+.include "blast.s"
 .include "hud.s"
 .include "title.s"
 .include "over.s"
@@ -219,10 +220,11 @@ frame_done:
 :       sta hp,x
         dex
         bpl @hp
-        lda set_level
-        sta level
+        jsr mode_settings
         lda #60
         sta hunter_in
+        lda #0
+        sta blast_step
         jsr planet_start
         lda #0
         sta front_on
@@ -245,6 +247,73 @@ frame_done:
         print t_ready, 11, 16, 13
         rts
 .endproc
+
+.proc mode_settings                     ; the column of the chosen mode, see level.s
+        ldy set_level
+        ldx #0
+        stx tempo_push
+:       lda modes,y
+        sta m_step,x
+        iny
+        iny
+        iny
+        inx
+        cpx #MODE_SETTINGS
+        bne :-
+        rts
+.endproc
+.assert m_front - m_step = MODE_SETTINGS - 1, error, "level.s and vars.s must have the same settings"
+
+.proc bomb_keys
+        ldx players
+next:   dex
+        bmi done
+        lda bomb_hit,x
+        beq next
+        lda ship_mode,x
+        bne next
+        jsr bomb_fire
+        jmp next
+done:   lda won
+        beq :+
+        jmp fireworks
+:       rts
+.endproc
+
+.proc push_rocks                        ; a new bar: when the song gets faster, so does every rock
+        ldx bar
+        lda #0
+        cpx #HOLE_BAR                   ; near the hole gravity does that
+        bcs :+
+        lda bar_tempo,x
+        sec
+        sbc bar_tempo
+        bcs :+
+        lda #0
+:       asl                             ; TEMPO_PUSH
+        asl
+        ldy set_level                   ; half as much in the easy mode
+        bne :+
+        lsr
+:       tay
+        sec
+        sbc tempo_push
+        sty tempo_push
+        bcc done
+        beq done
+        sta tmp
+        ldx #ROCKS-1
+:       clc                             ; all four parts of a big one alike; free places do not matter
+        lda r_vl,x
+        adc tmp
+        sta r_vl,x
+        bcc :+
+        inc r_vh,x
+:       dex
+        bpl :--
+done:   rts
+.endproc
+.assert TEMPO_PUSH = 4, error, "push_rocks shifts twice"
 
 .proc too_late                          ; carry set: the raster beam is already behind line A
         sta tmp
@@ -278,7 +347,12 @@ early:  clc
         jsr rocks_gravity
 :       jsr rocks_update
         jsr rocks_hits
+        jsr bomb_keys
+        jsr blast_update
+        jsr background_waits
+        bcs :+
         jsr stars_update
+:
         lda flying
         beq :+
         jsr clock_update
@@ -296,6 +370,8 @@ early:  clc
         jsr hole_update
         lda #PEBBLE_LINE
         jsr too_late
+        bcs out
+        jsr background_waits
         bcs out
         jsr pebbles_update
 out:    jmp frame_done
@@ -414,8 +490,8 @@ off:    ldx #24
 .proc new_bar
         lda won
         beq playing
-        lda bar                         ; the first bars of the victory tune are for watching the
-        cmp #BAR_WIN_LOOP               ; dragons leave, then comes the result
+        lda bar                         ; the first bars of the victory tune are for the dance of the
+        cmp #BAR_WIN_LOOP + 2           ; dragons, then comes the result
         bcc :+
         jmp quiet_start
 :       rts
@@ -429,6 +505,7 @@ playing:
         lda #1
         sta until_rock
 :       jsr draw_tempo
+        jsr push_rocks
         lda bar
         cmp #1
         bne :+
