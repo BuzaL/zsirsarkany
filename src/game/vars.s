@@ -200,6 +200,7 @@ front_col:    .res 1
 line_no:      .res 1
 line_pos:     .res 1
 over_time:    .res 2
+over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
 over_pick:    .res 1            ; 0 = one more round, 1 = main menu
 digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24

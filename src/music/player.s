@@ -333,12 +333,16 @@ done:
 ;            arpeggio goes on counting underneath, so it comes back in place.
 ; Two shots at the same moment become one effect that plays both.
 ; ---------------------------------------------------------------------------
-P_ZAP  = 6                      ; effect numbers in instruments.s
+P_HURT = 4                      ; effect numbers in instruments.s
+P_ZAP  = 6
 P_ZAP2 = 7
 P_BOTH = 8
 P_CRASH = 9                     ; second voice of a big rock
 
 .proc music_shot
+        ldx prog+1              ; "ouch" is more important
+        cpx #P_HURT+1
+        beq out
         tax
         lda #P_ZAP
         dex
@@ -355,7 +359,8 @@ P_CRASH = 9                     ; second voice of a big rock
         beq :+
         lda #1
         sta shot_mix
-:       rts
+:
+out:    rts
 .endproc
 
 ; --- one 32nd note forward -------------------------------------------------
@@ -581,8 +586,10 @@ running:
         ldx tmp+1
         pha
         lda prog,x
+        cmp #P_HURT+1           ; loud as well: the dragon is hurt
+        beq :+
         cmp #P_ZAP+1
-        pla
+:       pla
         bcc :+                  ; one of the song's own sounds
         and #$0f
         ora #SHOT_LOUD

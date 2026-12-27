@@ -174,6 +174,7 @@ frame_done:
 
 .proc to_menu                           ; from the game or the end screen
         jsr hide_all
+        jsr check_high
         jsr menu_music
         jsr menu_open
         jmp frame_done
@@ -184,6 +185,8 @@ frame_done:
         sta state
         lda #0
         sta fade
+        sta border
+        sta $d020
         lda #COL_SKY
         sta $d021
         lda #0
@@ -204,8 +207,11 @@ frame_done:
         jsr clock_reset
         ldx #1                          ; full after the menu, else a bonus for the new round
 @hp:    lda hp,x
+        bne @more
+        lda round                       ; who fell in the last round comes back with a little
         beq :+
-        clc
+        lda #0
+@more:  clc
         adc #HP_NEXT_ROUND
         cmp #HP_MAX
         bcc :++
@@ -257,7 +263,9 @@ early:  clc
         lda stop_key
         beq :+
         jmp to_menu
-:       jsr follow_song
+        ; first, while the beam is in the border: the red front must not tear
+:       jsr front_update
+        jsr follow_song
         lda state
         cmp #S_PLAY
         bne out
@@ -275,7 +283,6 @@ early:  clc
         beq :+
         jsr clock_update
 :       jsr planet_update
-        jsr front_update
         jsr hud_update
         lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
         jsr too_late                    ; that is less visible than a frame that comes late
@@ -356,13 +363,12 @@ no:     rts
         lda last_tick
         and #8
         beq off
-        lda face
-        ldy players
-        dey
-        beq :+
-        and face+1
-:       tay
-        bne off
+        ldx players                     ; does anybody still flying look the wrong way?
+@who:   dex
+        bmi off
+        lda ship_mode,x
+        ora face,x
+        bne @who
         print t_turn, 24, 0, 7
 no:     rts
 off:    ldx #24
@@ -375,10 +381,7 @@ off:    ldx #24
         lda bar                         ; the first bars of the victory tune are for watching the
         cmp #BAR_WIN_LOOP               ; dragons leave, then comes the result
         bcc :+
-        jsr hide_all
-        lda #1
-        sta closed
-        jmp over_start
+        jmp quiet_start
 :       rts
 playing:
         ldx music_section

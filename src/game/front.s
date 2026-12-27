@@ -111,9 +111,11 @@ done:   rts
         jsr front_wipe
         pla
         sta front_col
-:       lda frame                       ; it glows
+:       lda last_tick                   ; it glows slowly with the beat
+        and #8
         lsr
-        and #3
+        lsr
+        lsr
         tax
         lda glow,x
         ldy front_col
@@ -126,5 +128,5 @@ done:   rts
         .endrepeat
         rts
 bits:   .byte %11000000, %00110000, %00001100, %00000011
-glow:   .byte 2, 10, 2, 8
+glow:   .byte 10, 2
 .endproc

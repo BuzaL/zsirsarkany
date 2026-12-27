@@ -113,18 +113,20 @@ row:    jsr clear_row
 .endproc
 
 .proc fill_screen                       ; everything blank, A = colour
+        pha                             ; characters first: nothing old in the new colour
         ldx #0
-:       sta COLOURS,x
-        sta COLOURS+$100,x
-        sta COLOURS+$200,x
-        sta COLOURS+$2e8,x
-        inx
-        bne :-
         txa
 :       sta SCREEN,x
         sta SCREEN+$100,x
         sta SCREEN+$200,x
         sta SCREEN+$2e8,x
+        inx
+        bne :-
+        pla
+:       sta COLOURS,x
+        sta COLOURS+$100,x
+        sta COLOURS+$200,x
+        sta COLOURS+$2e8,x
         inx
         bne :-
         rts

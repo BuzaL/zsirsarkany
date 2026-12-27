@@ -44,7 +44,7 @@ pick_text: .byte t_yes, t_mainmenu
         lda #1
         sta closed
         lda #0
-        sta ship_time
+        sta over_time
         jsr hide_all
         lda #1
         jmp fill_screen
@@ -66,8 +66,8 @@ pick_text: .byte t_yes, t_mainmenu
 
 .proc quiet_frame
         jsr hide_all
-        inc ship_time
-        lda ship_time                   ; the line gets shorter from both ends
+        inc over_time
+        lda over_time                   ; the line gets shorter from both ends
         cmp #20
         bcs :+
         tax
@@ -90,11 +90,18 @@ pick_text: .byte t_yes, t_mainmenu
 @w:     sta SCREEN + 12*40,x
         dex
         bne @w
+:       ldx won                         ; victory: soon, its tune is already playing
+        beq :+
+        lda over_time
+        cmp #24
+        bcs show
+        bcc not_yet
 :       lda music_bar
         cmp #OVER_BAR
-        bne :+
-        jsr over_start
-:       jmp frame_done
+        bne not_yet
+show:   jsr over_start
+not_yet:
+        jmp frame_done
 .endproc
 
 .proc over_start
@@ -130,6 +137,7 @@ pick_text: .byte t_yes, t_mainmenu
         sta line_pos
         sta over_time
         sta over_time+1
+        sta over_fast
         ldx #2                          ; the score as text
         ldy #0
 :       lda score,x
@@ -165,7 +173,15 @@ pick_text: .byte t_yes, t_mainmenu
 :       lda stop_key
         beq :+
         jmp to_menu
-:       lda over_time
+:       lda over_fast                   ; fire has been pressed: everything at once
+        beq normal
+        lda #8
+        sta count
+:       jsr type
+        dec count
+        bne :-
+        beq :+
+normal: lda over_time
         and #TYPE_FRAMES-1
         bne :+
         jsr type
@@ -191,7 +207,13 @@ other:  lda line_no                     ; the mark can move when it is there
         ora pressed+1
         and #16
         beq out
-        lda over_pick
+        lda line_no                     ; the first press only completes the page, so nobody
+        cmp #OVER_LINES                 ; chooses something that is not there yet
+        bcs :+
+        lda #1
+        sta over_fast
+        bne out
+:       lda over_pick
         beq :+
         jmp to_menu
 :       lda saved_count
@@ -213,12 +235,14 @@ out:    jmp frame_done
         bcc :+
 wait:   jmp blink
 :       jsr times_line
+        lda over_fast
+        bne go
         lda over_time
         cmp over_lines+4,x
         lda over_time+1
         sbc over_lines+5,x
         bcc wait
-        jsr line_text
+go:     jsr line_text
         cpx #head_line - over_lines     ; a better headline for survivors
         bne :+
         lda saved_count

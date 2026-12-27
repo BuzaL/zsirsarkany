@@ -269,6 +269,13 @@ no_down:
         lda item_count,x
         sbc #0                          ; carry is clear: - 1
 set:    sta set_players,y
+        lda set_players                 ; two dragons of the same colour: one further
+        beq :+
+        lda set_colour
+        cmp set_colour+1
+        bne :+
+        jsr next_colour
+:
         lda set_shot                    ; the shot is heard at once in the chosen way
         sta shot_mode
         lda #5
@@ -287,6 +294,30 @@ right:  lda set_players,y
         lda #0
         beq set
 none:   rts
+next_colour:                            ; the line that was changed goes on in the same direction;
+        ldx menu_line                   ; after a change in another line the second dragon gives way
+        cpx #1
+        beq :+
+        ldx #2
+:       ldy item_value,x
+        lda moved
+        and #4
+        beq up
+        lda set_players,y
+        bne :+
+        lda #COLOUR_COUNT
+:       sec
+        sbc #1
+        jmp store
+up:     lda set_players,y
+        clc
+        adc #1
+        cmp #COLOUR_COUNT
+        bcc store
+        lda #0
+store:  sta set_players,y
+        ldx menu_line
+        rts
 skip_line:                              ; wrap around; no second dragon for one player
         lda menu_line
         bpl :+
@@ -369,6 +400,8 @@ move:   jsr menu_input
 float:  jsr ships_update
         jsr rocks_update
         jsr stars_update
+        lda fade                        ; the menu must have been seen
+        bne :+
         lda pressed
         ora pressed+1
         and #16

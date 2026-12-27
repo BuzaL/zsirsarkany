@@ -380,10 +380,12 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         bcs :+
         and #4
         beq plain
-:       lda frame
+:       lda frame                       ; slowly: no flicker
         lsr
         lsr
-        and #3
+        lsr
+        lsr
+        and #1
         sty tmp
         tay
         lda shield_colour,y
@@ -452,7 +454,7 @@ paint:  sta so_col,y
         jmp place_sprite
 done:   rts
 flame_colour: .byte 7, 8, 10, 7
-shield_colour: .byte 1, 3, 14, 3
+shield_colour: .byte 3, 14
 flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
 .endproc
 
