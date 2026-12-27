@@ -290,15 +290,20 @@ tip:    lda bm_head,x
         lda height
         sta bm_path,x
         ldx save_x
+        lda (bk),y                      ; the planet is in front of it
+        bmi :+
         lda tmp
         adc #CH_BEAM                    ; carry is clear
         sta (p),y
+:
         lda tmp
         cmp #10
         bcc next_tip
         tya
         adc #39
         tay
+        lda (bk),y
+        bmi next_tip
         lda tmp
         clc
         adc #CH_BEAM_LOW - 10
@@ -359,6 +364,8 @@ next_tail:
         ldx #0
 colour: cpy #40
         bcs back1
+        lda (bk),y
+        bmi back1
         lda beam_colour,x
         sta (r),y
 back1:  dey
@@ -371,13 +378,17 @@ back1:  dey
         lda r                           ; the same one row further down
         adc #39
         sta r
+        sta bk
         bcc :+
         inc r+1
+        inc bk+1
 :       ldx save_x
         ldy bm_head,x
         ldx #0
 colour2: cpy #40
         bcs back2
+        lda (bk),y
+        bmi back2
         lda beam_colour,x
         sta (r),y
 back2:  dey

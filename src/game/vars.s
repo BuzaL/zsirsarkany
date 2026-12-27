@@ -2,8 +2,8 @@
 ; Memory: hardware names, zero page, arrays
 ; ---------------------------------------------------------------------------
 SCREEN   = $6000
-STILL    = $c000                ; what is behind beams and the front: characters
-STILL_COLOURS = $c400           ; and colours
+STILL    = $c800                ; what is behind beams and the front: characters
+STILL_COLOURS = $cc00           ; and colours
 COLOURS  = $d800
 CHARSET  = $4000
 SPR_X    = $d000
@@ -49,6 +49,7 @@ closed:       .res 1            ; 1 = leave the borders closed
 input:        .res 2            ; both players: up 1, down 2, left 4, right 8, fire 16; 1 = pressed
 pressed:      .res 2            ; went down in this frame
 old_input:    .res 2
+stop_key:     .res 1            ; not 0: RUN/STOP is down
 state:        .res 1
 msb:          .res 1
 count:        .res 1
@@ -197,10 +198,10 @@ front_col:    .res 1
 line_no:      .res 1
 line_pos:     .res 1
 over_time:    .res 2
+over_pick:    .res 1            ; 0 = one more round, 1 = main menu
 digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 hud_colour:   .res 16           ; of the 16 sprites
-end_of_bss:
 
 .segment "TABLES"                       ; made when the opening picture has gone
 left_pictures:  .res 256

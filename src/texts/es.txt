@@ -43,3 +43,6 @@ saved    = "DRAGONES A SALVO: 1"
 crashed  = "DRAGONES ESTRELLADOS: 1"
 done     = "LISTO."
 again    = "¿OTRA RONDA?"
+# The two answers to that question
+yes      = "SÍ"
+mainmenu = "MENÚ PRINCIPAL"

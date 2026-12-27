@@ -43,3 +43,6 @@ saved    = "DRAGHI IN SALVO: 1"
 crashed  = "DRAGHI SCHIANTATI: 1"
 done     = "PRONTO."
 again    = "ANCORA UN GIRO?"
+# The two answers to that question
+yes      = "SÌ"
+mainmenu = "MENU PRINCIPALE"

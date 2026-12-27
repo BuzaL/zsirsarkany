@@ -197,9 +197,9 @@ load_it:
         asl
         tax
         lda codes,x
-        sta name + 5
+        sta lang_name + 5
         lda codes+1,x
-        sta name + 6
+        sta lang_name + 6
         lda #<t_wait
         ldy #>t_wait
         ldx #22
@@ -213,13 +213,22 @@ load_it:
         inx
         cpx #stage2_end - stage2
         bne :-
+        lda #7                          ; the texts go to $0400, out of everybody's way
+        ldx #<lang_name
+        ldy #>lang_name
+        jsr load
+        bcs :+
         jmp STAGE2
+:       jmp failed
 
 stage2: .org STAGE2
-        lda #7
+        lda #4
         ldx #<name_there
         ldy #>name_there
-        jsr SETNAM
+        jsr load
+        bcs failed
+        jmp ENTRY                       ; the unpacker darkens the picture
+load:   jsr SETNAM
         lda #1
         ldx $ba                         ; the drive this program came from
         bne :+
@@ -227,15 +236,15 @@ stage2: .org STAGE2
 :       ldy #1                          ; to the address in the file
         jsr SETLFS
         lda #0
-        jsr LOAD
-        bcs failed
-        jmp ENTRY                       ; the unpacker darkens the picture
-failed: inc $d020                       ; red-hot border: the file is missing
-        jmp failed
+        jmp LOAD
+failed: lda #2                          ; red border: the file is missing
+        sta $d020
+        jmp *
 name_there:
         .reloc
-name:   .byte "GAME.HU"
+name:   .byte "GAME"
 stage2_end:
+lang_name: .byte "LANG.HU"
 
 line:   .byte $ff
 last:   .byte 0

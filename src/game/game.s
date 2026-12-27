@@ -8,9 +8,7 @@
 .import music_init, music_play, sfx_play, music_shot, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
-.import __BSS_RUN__, __BSS_SIZE__, __LATE_LOAD__, __LATE_RUN__
-LATE_PAGES = 7
-LATE_WAITS = $d000               ; in the RAM behind the I/O chips while the picture is shown
+.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -35,6 +33,7 @@ DRAGON_DATA:
 .include "irq.s"
 .include "input.s"
 .include "screen.s"
+.include "texts.s"
 .include "stars.s"
 .include "beam.s"
 .include "rocks.s"
@@ -55,7 +54,6 @@ S_QUIET = 2
 S_OVER  = 3
 S_PICTURE = 4
 TITLE_BARS = 4
-PICTURE_FRAMES = 700            ; the menu comes by itself after that
 
 .segment "BOOTCODE"
 .export start
@@ -69,20 +67,7 @@ start:  sei
         sta $dd0d
         lda $dc0d
         lda $dd0d
-        lda #$34                        ; save what lies where the variables will be
-        sta $01
-        ldx #0
-        ldy #LATE_PAGES
-@from:  lda __LATE_LOAD__,x
-@to:    sta LATE_WAITS,x
-        inx
-        bne @from
-        inc @from+2
-        inc @to+2
-        dey
-        bne @from
-        lda #$35
-        sta $01
+        jsr arrange_memory
         lda #0
         ldx #2                          ; clear the variables
 :       sta 0,x
@@ -130,17 +115,13 @@ start:  sei
         lda #1                          ; the second dragon starts red
         sta set_colour+1
         sta set_level                   ; normal
-        jsr unfold_sprites
-        jsr picture_start
-        lda #S_PICTURE
-        sta state
-        lda #0                          ; the first bars go round until the game starts
-        jsr music_init
-        lda #TITLE_BARS
-        sta music_loop_end
-        lda #$3b
-        sta screen_mode
-        sta $d011
+        jsr pebble_tables
+        lda $dd00                       ; the VIC looks at $4000-$7FFF
+        and #$fc
+        ora #2
+        sta $dd00
+        jsr menu_music
+        jsr blank
         lda ev_line
         sta $d012
         lda #<irq
@@ -155,6 +136,7 @@ start:  sei
         sta $d01a
         sta $d019
         cli
+        jsr picture_open
 
 ; --- one turn per frame ----------------------------------------------------------------
 main:   lda ready                       ; wait until the last frame is on screen
@@ -183,80 +165,28 @@ frame_done:
         jmp main
 
 .segment "CODE"
-.proc picture_frame
-        inc over_time
-        bne :+
-        inc over_time+1
-:       lda over_time
-        cmp #<PICTURE_FRAMES
-        lda over_time+1
-        sbc #>PICTURE_FRAMES
-        bcs over
-        lda pressed
-        ora pressed+1
-        and #16
-        bne over
-        jmp frame_done
-over:   lda #$0b                        ; blank while the memory gets its final order
-        sta screen_mode
-        sta $d011
-        ldx #0                          ; four copies of the fixed characters
-:       lda CHARSET,x
-        sta CHARSET+$800,x
-        sta CHARSET+$1000,x
-        sta CHARSET+$1800,x
-        lda CHARSET+$100,x
-        sta CHARSET+$900,x
-        sta CHARSET+$1100,x
-        sta CHARSET+$1900,x
-        lda CHARSET+$200,x
-        sta CHARSET+$a00,x
-        sta CHARSET+$1200,x
-        sta CHARSET+$1a00,x
-        lda CHARSET+DYN*8-$100,x
-        sta CHARSET+$800+DYN*8-$100,x
-        sta CHARSET+$1000+DYN*8-$100,x
-        sta CHARSET+$1800+DYN*8-$100,x
-        inx
-        bne :-
-        ldy #LATE_PAGES                 ; the last pictures to their final place
-        ldx #0
-page:   sei
-        lda #$34
-        sta $01
-from:   lda LATE_WAITS,x
-to:     sta __LATE_RUN__,x
-        inx
-        bne from
-        lda #$35
-        sta $01
+.proc menu_music                        ; goes round until the game starts
+        lda #0
+        sei
+        jsr music_init
+        lda #TITLE_BARS
+        sta music_loop_end
         cli
-        inc from+2
-        inc to+2
-        dey
-        bne page
-        jsr pebble_tables
-        lda #0
-        sta $7fff                       ; what the VIC shows in the opened borders
-        lda #$c8
-        sta $d016
-        lda $dd00                       ; the VIC looks at $4000-$7FFF
-        and #$fc
-        ora #2
-        sta $dd00
-        jsr title_start
-        lda #$ff
-        sta $d015
-        lda #0
-        sta closed
-        lda #$1b
-        sta screen_mode
+        rts
+.endproc
+
+.proc to_menu                           ; from the game or the end screen
+        jsr hide_all
+        jsr menu_music
+        jsr menu_open
         jmp frame_done
 .endproc
 
 .proc play_start
         lda #S_PLAY
         sta state
+        lda #0
+        sta fade
         lda #COL_SKY
         sta $d021
         lda #0
@@ -324,7 +254,10 @@ early:  clc
 .endproc
 
 .proc play_frame
-        jsr follow_song
+        lda stop_key
+        beq :+
+        jmp to_menu
+:       jsr follow_song
         lda state
         cmp #S_PLAY
         bne out
@@ -430,7 +363,7 @@ no:     rts
         and face+1
 :       tay
         bne off
-        print t_turn, 24, (40 - LEN_TURN) / 2, 7
+        print t_turn, 24, 0, 7
 no:     rts
 off:    ldx #24
         jmp clear_row

@@ -58,12 +58,29 @@ keep_y: ldy #0
         rts
 .endproc
 
+; Empties all 16 sprites of the score lines, the grease bars too.
+.proc hud_clear
+        lda #0
+        tax
+:       .repeat 4, i
+        sta HUD_DATA + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        ldx #47
+:       sta hud_shown,x
+        dex
+        bpl :-
+        rts
+.endproc
+
 .proc hud_text                          ; the text at q from position X on
         ldy #0
 :       lda (q),y
-        cmp #255
-        beq done
+        and #$7f
         jsr hud_put
+        lda (q),y
+        bmi done
         inx
         iny
         bne :-
@@ -81,14 +98,12 @@ done:   rts
 
 .proc hud_draw
         jsr hud_colour_reset
-        lda #<t_topline
-        ldx #>t_topline
-        jsr print_from
+        ldx #t_topline
+        jsr text_from
         ldx #0
         jsr hud_text
-        lda #<t_lowline
-        ldx #>t_lowline
-        jsr print_from
+        ldx #t_lowline
+        jsr text_from
         ldx #24
         jsr hud_text
         lda ship_colour

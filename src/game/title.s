@@ -10,17 +10,9 @@ COLOUR_COUNT = 12
 .segment "RODATA"
 ; the dragons' colours, in the order of colour0, colour1... in texts.txt; any of the 16 will do
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
-name_lo: .lobytes t_colour0, t_colour1, t_colour2, t_colour3, t_colour4, t_colour5
-         .lobytes t_colour6, t_colour7, t_colour8, t_colour9, t_colour10, t_colour11
-name_hi: .hibytes t_colour0, t_colour1, t_colour2, t_colour3, t_colour4, t_colour5
-         .hibytes t_colour6, t_colour7, t_colour8, t_colour9, t_colour10, t_colour11
-mode_lo: .lobytes t_mode0, t_mode1, t_mode2
-mode_hi: .hibytes t_mode0, t_mode1, t_mode2
-shot_lo: .lobytes t_shot0, t_shot1
-shot_hi: .hibytes t_shot0, t_shot1
 ; menu lines
-item_lo: .lobytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
-item_hi: .hibytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
+item_text:  .byte t_players, t_dragon1, t_dragon2, t_mode, t_shot
+value_text: .byte 0, t_colour0, t_colour0, t_mode0, t_shot0        ; + value
 item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3, 2
 item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_level - set_players, set_shot - set_players
 ITEMS = 5
@@ -64,17 +56,15 @@ SHOT_LINE = 4
         ldx #3
         ldy #(40 - LOGO_W) / 2
         jsr draw_map
-        print t_author, 8, (40 - LEN_AUTHOR) / 2, 15
+        print t_author, 8, 0, 15
         jsr menu_draw
         jsr hud_colour_reset
-        lda #<t_toptitle
-        ldx #>t_toptitle
-        jsr print_from
+        ldx #t_toptitle
+        jsr text_from
         ldx #0
         jsr hud_text
-        lda #<t_lowtitle
-        ldx #>t_lowtitle
-        jsr print_from
+        ldx #t_lowtitle
+        jsr text_from
         ldx #24
         jsr hud_text
         lda #16
@@ -92,7 +82,7 @@ SHOT_LINE = 4
         sta ship_mode,x
 :       lda #0
         sta safe,x
-        lda #118
+        lda #120
         sta ship_y,x
         lda first_slot
         beq :+
@@ -110,10 +100,9 @@ place:  .byte 50, 102
         jsr title_ships
         ldx #ITEMS-1
 next:   stx count
-        lda item_lo,x
-        sta q
-        lda item_hi,x
-        sta q+1
+        lda item_text,x
+        tax
+        jsr text_from
         jsr line_colour
         pha
         lda count
@@ -156,32 +145,21 @@ next:   stx count
         tay
         cpx #0
         beq number
-        cpx #3
-        beq mode
-        cpx #4
-        beq shot
-        lda name_lo,y
-        sta q
-        lda name_hi,y
-        sta q+1
-        lda dragon_colours,y
+        sty tmp                         ; the value's text
+        clc
+        adc value_text,x
+        tax
+        jsr text_from
+        jsr line_colour
+        ldx count
+        cpx #1
+        beq dye
         cpx #2
         bne show
-        ldx set_players
-        bne show
-        lda #11
-        bne show
-mode:   lda mode_lo,y
-        sta q
-        lda mode_hi,y
-        sta q+1
-        jsr line_colour
-        jmp show
-shot:   lda shot_lo,y
-        sta q
-        lda shot_hi,y
-        sta q+1
-        jsr line_colour
+        ldy set_players
+        beq show                        ; no second dragon: grey like its line
+dye:    ldy tmp
+        lda dragon_colours,y
 show:   pha
         lda count
         asl
@@ -196,28 +174,95 @@ number: tya
         sta SCREEN + MENU_ROW*40 + VALUE
         jsr line_colour
         sta COLOURS + MENU_ROW*40 + VALUE
+        sta STILL_COLOURS + MENU_ROW*40 + VALUE
+        rts
+.endproc
+
+; A touch stick is never quite straight, so in the menu one direction counts at a time: up and
+; down win over left and right, which must be held a little (a short tap counts when it ends),
+; and after up or down the stick has to go back to the middle before left or right works.
+.segment "RODATA"
+HOLD_LINE  = 2                  ; frames
+HOLD_VALUE = 7
+REPEAT     = 28                 ; held longer: again and again
+REPEAT_GAP = 9
+.segment "ZEROPAGE"
+stick:        .res 1            ; direction being held
+stick_time:   .res 1
+stick_line:   .res 1            ; it has gone up or down
+moved:        .res 1            ; the direction menu_input is working on
+.segment "CODE"
+.proc menu_stick                        ; A = the direction that counts now, or 0
+        lda input
+        ora input+1
+        and #15
+        bne :+
+        sta stick_line
+:       tax
+        and #3
+        beq :+
+        sta stick_line
+        bne now
+:       ldy stick_line
+        bne now                         ; A = 0
+        txa
+now:    cmp stick
+        beq held
+        ldx stick                       ; a new direction; was there a short tap to the side?
+        ldy stick_time
+        sta stick
+        cmp #0
+        bne no
+        cpx #4
+        bcc no
+        cpy #HOLD_VALUE
+        bcs no
+        txa
+        ldy #0
+        sty stick_time
+        rts
+no:     lda #0
+        sta stick_time
+        rts
+held:   tax
+        beq no
+        inc stick_time
+        ldy #HOLD_LINE
+        cmp #4
+        bcc :+
+        ldy #HOLD_VALUE
+:       cpy stick_time
+        beq yes
+        ldy stick_time
+        cpy #REPEAT
+        bne none
+        ldy #REPEAT - REPEAT_GAP
+        sty stick_time
+yes:    txa
+        rts
+none:   lda #0
         rts
 .endproc
 
 .proc menu_input
-        lda pressed
-        ora pressed+1
-        sta tmp
+        jsr menu_stick
+        sta moved
         lsr
         bcc no_up
         dec menu_line
-        jsr skip_line
-no_up:  lsr tmp
-        lsr tmp
+        jmp skip_line
+no_up:  lsr
         bcc no_down
         inc menu_line
-        jsr skip_line
+        jmp skip_line
 no_down:
+        beq none
         ldx menu_line
         ldy item_value,x
+        lda moved
+        and #8
+        bne right
         lda set_players,y
-        lsr tmp
-        bcc no_left
         sec
         sbc #1
         bcs set
@@ -234,10 +279,9 @@ set:    sta set_players,y
         lda #$ff
 :       sta sound
         jmp menu_draw
-no_left:
-        lsr tmp
-        bcc none
-        adc #0                          ; carry is set: + 1
+right:  lda set_players,y
+        clc
+        adc #1
         cmp item_count,x
         bcc set
         lda #0
@@ -255,8 +299,7 @@ skip_line:                              ; wrap around; no second dragon for one 
         bne :+
         lda set_players
         bne :+
-        lda pressed
-        ora pressed+1
+        lda moved
         lsr
         lda #3
         bcc :++
@@ -268,13 +311,53 @@ skip_line:                              ; wrap around; no second dragon for one 
 .endproc
 
 .proc title_frame
-        lda music_tick
+        lda fade
+        beq steady
+        jsr fade_step
+        lda fade_out
+        bne leaving
+        lda fade                        ; the score lines get their light in the middle
+        cmp #FADE_FRAMES / 2
+        bne move
+        jsr hud_colour_reset
+        jmp move
+leaving:
+        jsr anybody
+        beq :+
+        jsr menu_open                   ; somebody is back
+        jmp frame_done
+:       lda fade
+        bne :+
+        jsr picture_open
+        jmp frame_done
+:       and #15
+        bne :+
+        jsr hud_darken
+:       jmp float
+steady: jsr anybody
+        bne :+
+        jsr idle_long
+        bcc :+
+        ldx #1                          ; nobody there: the picture again
+        jsr fade_start
+        ldx #1                          ; the dragons fly away
+@away:  lda ship_mode,x
+        cmp #M_DEMO
+        bne @next
+        lda #M_ESCAPE
+        sta ship_mode,x
+        lda #0
+        sta ship_time,x
+@next:  dex
+        bpl @away
+        jmp float
+:       lda music_tick
         cmp last_tick
         beq move
         sta last_tick
         and #15
         bne :+
-        print t_start, 22, (40 - LEN_START) / 2, 7
+        print t_start, 22, 0, 7
 :       lda last_tick
         and #15
         cmp #11
@@ -283,7 +366,7 @@ skip_line:                              ; wrap around; no second dragon for one 
         jsr clear_row
 :       jsr rocks_spawn
 move:   jsr menu_input
-        jsr ships_update
+float:  jsr ships_update
         jsr rocks_update
         jsr stars_update
         lda pressed

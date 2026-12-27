@@ -1,85 +1,361 @@
 ; ---------------------------------------------------------------------------
-; The opening picture (gfx/title/, prepared by tools/titlepic.js): a multicolour bitmap
-; at $E000, in the RAM behind the KERNAL. In the program file it waits where the character sets will be later.
+; The opening picture (gfx/title/, packed by tools/titlepic.js) and the way between it and the
+; menu: cell by cell, in an order that looks random. The picture is a multicolour bitmap at
+; $4000, where the characters are otherwise; the menu's characters are restored afterwards.
 ; ---------------------------------------------------------------------------
-.segment "BITMAP"
-picture_bitmap: .incbin "title-bitmap.bin"
-.segment "PICCOL"
-picture_colours: .incbin "title-colour.bin"
-.segment "PICSCR"
-picture_screen: .incbin "title-screen.bin"
-PICTURE_SCREEN = $c400
-.assert picture_screen = PICTURE_SCREEN, error, "PICTURE_SCREEN is wrong"
+LONG_BITS  = 3                  ; the packer's settings, see src/unpack.s
+SHORT_BITS = 3
+.include "title.inc"
+.include "../decrunch.inc"
+FIXED_CHARS  = $0400            ; copy of the first DYN characters
+WAIT_FRAMES  = 752              ; 15 seconds: idle menu, picture on show
+CELLS        = 20               ; per frame
+LAG          = 14               ; frames between a cell's dark and its bright step
+FADE_FRAMES  = 1023 / CELLS + 1 + LAG
+.assert FADE_FRAMES < 128, error, "the fade takes too long"
+
+.segment "PACKED"
+picture_packed: .incbin "title.bin"
+
+.segment "ZEROPAGE"
+fade:         .res 1            ; frames of the running fade, 0 = none
+fade_out:     .res 1            ; 1 = towards black
+fade_level:   .res 1            ; of the cell being set: 0 black, 1 dark, 2 bright
+fade_picture: .res 1            ; 1 = cells of the picture, 0 = characters
+walk_lo:      .res 2            ; two walks through all cells, one LAG frames behind the other
+walk_hi:      .res 2
+idle:         .res 2            ; frames without anybody touching anything
+
+.segment "RODATA"
+dark: .byte 0, 12, 9, 14, 6, 11, 0, 8, 9, 0, 2, 0, 11, 5, 6, 12
 
 .segment "CODE"
-.proc picture_start
-        lda #<picture_bitmap            ; stored column by column, 25 cells of 8 bytes each
-        sta p
-        lda #>picture_bitmap
-        sta p+1
-        lda #0
-        sta u
-        lda #$e0
-        sta u+1
-        ldx #40
-column: lda u
-        sta q
-        lda u+1
-        sta q+1
-        lda #25
-        sta count
-cell:   ldy #7
-:       lda (p),y
-        sta (q),y
-        dey
+; --- unpacking ----------------------------------------------------------------------
+.proc unpack                            ; src, dst and the offset tables are set
+.segment "ZEROPAGE"
+src:          .res 2            ; the decruncher's variables
+dst:          .res 2
+bitbuf:       .res 1
+from:         .res 2
+len:          .res 2
+offs:         .res 2
+class:        .res 1
+.segment "CODE"
+        lda #$80
+        sta bitbuf
+        ldy #0
+        decrunch_main
+finish: rts
+        decrunch_subs
+copy_literals:
+        sei
+        dec $01
+        jsr copy
+        inc $01
+        cli
+        rts
+getbyte:                                ; the packed data lies in the RAM behind the I/O chips
+        sei
+        dec $01
+        lda (src),y
+        inc $01
+        cli
+        inc src
+        bne :+
+        inc src + 1
+:       rts
+.endproc
+offset_width: .res 16
+offset_lo:    .res 16
+offset_hi:    .res 16
+tables0: picture_tables0
+tables1: picture_tables1
+
+.proc picture_open                      ; a black screen, everything ready to fade in
+        jsr blank
+        ldx #47
+:       lda tables0,x
+        sta offset_width,x
+        dex
         bpl :-
-        lda p
-        clc
-        adc #8
-        sta p
-        bcc :+
-        inc p+1
-        clc
-:       lda q                           ; one row down
-        adc #<320
-        sta q
-        lda q+1
-        adc #>320
-        sta q+1
-        dec count
-        bne cell
-        lda u
-        clc
-        adc #8
-        sta u
-        bcc :+
-        inc u+1
-:       dex
-        bne column
-        ldx #0
-:       lda picture_colours,x
-        sta COLOURS,x
-        lda picture_colours+$100,x
-        sta COLOURS+$100,x
-        lda picture_colours+$200,x
-        sta COLOURS+$200,x
-        lda picture_colours+$2e8,x
-        sta COLOURS+$2e8,x
-        inx
-        bne :-
+        lda #<(picture_packed + PICTURE_PART0)
+        sta unpack::src
+        lda #>(picture_packed + PICTURE_PART0)
+        sta unpack::src+1
+        lda #<CHARSET
+        sta unpack::dst
+        lda #>CHARSET
+        sta unpack::dst+1
+        jsr unpack
+        ldx #47
+:       lda tables1,x
+        sta offset_width,x
+        dex
+        bpl :-
+        lda #<(picture_packed + PICTURE_PART1)
+        sta unpack::src
+        lda #>(picture_packed + PICTURE_PART1)
+        sta unpack::src+1
+        lda #<STILL                     ; both kinds of colours; they come to the screen cell by cell
+        sta unpack::dst
+        lda #>STILL
+        sta unpack::dst+1
+        jsr unpack
         lda #0
-        sta $d020
-        sta $d021
-        sta $d015
+        jsr fill_screen
+        lda #((SCREEN & $3c00) >> 6)    ; bitmap at $4000
+        sta charset_bits
+        sta $d018
         lda #$d8                        ; multicolour
         sta $d016
-        lda #((PICTURE_SCREEN & $3c00) >> 6) | 8
-        sta $d018
-        sta charset_bits
-        lda $dd00                       ; the VIC looks at $C000-$FFFF
-        and #$fc
-        sta $dd00
+        lda #$3b
+        sta screen_mode
+        sta $d011
+        lda #S_PICTURE
+        sta state
+        ldx #1
+        stx fade_picture
+        dex
+        jmp fade_start
+.endproc
+
+.proc blank                             ; dark, no sprites, borders closed
+        lda #$0b
+        sta screen_mode
+        sta $d011
+        lda #0
+        sta $d015
+        sta $d020
+        sta $d021
+        sta border
         lda #1
         sta closed
         rts
+.endproc
+
+.proc picture_frame
+        lda fade
+        beq show
+        jsr fade_step
+        lda fade_out
+        bne :+
+        lda pressed                     ; impatient: away as soon as it is all there
+        ora pressed+1
+        beq out
+        lda #$7f
+        sta idle+1
+        bne out
+:       lda fade
+        bne out
+        jsr menu_open                   ; it has faded out
+        jmp frame_done
+show:   jsr anybody
+        bne leave
+        jsr idle_long
+        bcc out
+leave:  ldx #1
+        jsr fade_start
+out:    jmp frame_done
+.endproc
+
+; --- the menu -------------------------------------------------------------------------
+; From anywhere: builds up the menu in the dark and lets it fade in.
+.proc menu_open
+        jsr blank
+        ldx #0                          ; four copies of the fixed characters
+:       .repeat 4, i
+        lda FIXED_CHARS + i*$100,x
+        sta CHARSET + i*$100,x
+        sta CHARSET + $800 + i*$100,x
+        sta CHARSET + $1000 + i*$100,x
+        sta CHARSET + $1800 + i*$100,x
+        .endrepeat
+        inx
+        bne :-
+        lda #0
+        sta $7fff                       ; what the VIC shows in the opened borders
+        lda #$c8
+        sta $d016
+        jsr hud_clear
+        jsr title_start
+        ldx #0                          ; keep the colours for the fade, show none yet
+        txa
+:       sta COLOURS,x
+        sta COLOURS+$100,x
+        sta COLOURS+$200,x
+        sta COLOURS+$2e8,x
+        inx
+        bne :-
+        jsr hud_darken
+        lda set_bits
+        sta $d018
+        lda #$ff
+        sta $d015
+        lda #0
+        sta closed
+        sta fade_picture
+        lda #$1b
+        sta screen_mode
+        sta $d011
+        ldx #0
+        jmp fade_start
+.endproc
+
+.proc hud_darken                        ; the score lines take one step towards black
+        ldx #15
+:       ldy hud_colour,x
+        lda dark,y
+        sta hud_colour,x
+        dex
+        bpl :-
+        rts
+.endproc
+
+.proc anybody                           ; zero flag clear: somebody touches something
+        lda input
+        ora input+1
+        beq :+
+        ldx #0
+        stx idle
+        stx idle+1
+        cmp #0
+:       rts
+.endproc
+
+.proc idle_long                         ; carry set after WAIT_FRAMES calls
+        inc idle
+        bne :+
+        inc idle+1
+:       lda idle
+        cmp #<WAIT_FRAMES
+        lda idle+1
+        sbc #>WAIT_FRAMES
+        rts
+.endproc
+
+; --- fading ---------------------------------------------------------------------------
+.proc fade_start                        ; X = 0: from black, 1: to black
+        stx fade_out
+        lda #FADE_FRAMES
+        sta fade
+        lda #1
+        sta walk_lo
+        sta walk_lo+1
+        lda #0
+        sta walk_hi
+        sta walk_hi+1
+        sta idle
+        sta idle+1
+        rts
+.endproc
+
+.proc fade_step                         ; once per frame while fade > 0
+        lda #0
+        sta p
+        sta r
+        sta bk
+        sta bc
+        lda #1                          ; the first walk makes cells dark
+        sta fade_level
+        ldx #0
+        lda fade
+        cmp #LAG
+        bcc :+
+        jsr walk
+:       lda #0                          ; the second one bright, or black
+        ldx fade_out
+        bne :+
+        lda #2
+:       sta fade_level
+        ldx #1
+        lda fade
+        cmp #FADE_FRAMES - LAG + 1
+        bcs :+
+        jsr walk
+:       dec fade
+        rts
+.endproc
+
+.proc walk                              ; X = 0, 1: CELLS cells
+        lda #CELLS
+        sta count
+next:   ldy walk_lo,x
+        jsr cell
+        lsr walk_hi,x                   ; a shift register that visits 1...1023 once
+        ror walk_lo,x
+        bcc :+
+        lda walk_lo,x
+        eor #$40
+        sta walk_lo,x
+        lda walk_hi,x
+        eor #$02
+        sta walk_hi,x
+:       ldy walk_lo,x
+        dey
+        bne :+
+        lda walk_hi,x
+        bne :+
+        sta walk_lo,x                   ; back at the beginning: only cell 0 is left, stay there
+:       dec count
+        bne next
+        rts
+.endproc
+
+.proc cell                              ; walk X, Y = low byte of the place; keeps X
+        lda walk_hi,x
+        cmp #3
+        bcc :+
+        cpy #$e8
+        bcs none
+:       ora #>COLOURS
+        sta r+1
+        and #3
+        ora #>STILL_COLOURS
+        sta bc+1
+        stx save_x
+        lda fade_level
+        beq put
+        lda (bc),y
+        ldx fade_level
+        dex
+        bne put
+        and #15
+        tax
+        lda dark,x
+put:    sta (r),y
+        lda fade_picture
+        beq done
+        ldx save_x                      ; the picture has two more colours in every cell
+        lda walk_hi,x
+        ora #>SCREEN
+        sta p+1
+        and #3
+        ora #>STILL
+        sta bk+1
+        lda fade_level
+        beq put2
+        lda (bk),y
+        ldx fade_level
+        dex
+        bne put2
+        pha
+        and #15
+        tax
+        lda dark,x
+        sta tmp
+        pla
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda dark,x
+        asl
+        asl
+        asl
+        asl
+        ora tmp
+put2:   sta (p),y
+done:   ldx save_x
+none:   rts
 .endproc

@@ -5,18 +5,19 @@
 TYPE_FRAMES = 2                 ; frames per letter
 OV_INK  = 14
 OV_BACK = 6
-; text, row, column, colour, start (frames since the blue screen; $ffff = when the song asks)
+; text, row, column, colour, start (frames since the blue screen)
 .macro line text, row, column, colour, start
-        .word text
-        .byte row, column, colour
+        .byte text, row, column, colour
         .word start
 .endmacro
-LINE = 7
+LINE = 6
+SCORE = $ff                     ; instead of a text: the score
 over_lines:
 head_line:
-        line t_over,   2, (40 - LEN_OVER) / 2, OV_INK, 0
+        line t_over,   2, 0, OV_INK, 0
         line t_yours,  6, 2, OV_INK, 40
-        line digits,   6, 2 + LEN_YOURS, 1, 40
+digits_line:
+        line SCORE,    6, 2, 1, 40     ; its column is set in over_start
         line t_holes,  8, 2, OV_INK, 90
 ; these three hold a number, and are left out if it is 0
 saved_line:
@@ -26,10 +27,15 @@ eaten_line:
 crash_line:
         line t_crashed, 14, 2, OV_INK, 200
         line t_done,   16, 2, OV_INK, 260
-again_line:
-        line t_again,  18, 2, 1, $ffff
-        line t_start,  20, 2, OV_INK, $ffff
+        line t_again,  18, 2, 1, ASK_AT
+        line t_yes,    PICK_ROW,     PICK_COLUMN + 2, OV_INK, ASK_AT
+        line t_mainmenu, PICK_ROW + 2, PICK_COLUMN + 2, OV_INK, ASK_AT
 OVER_LINES = (* - over_lines) / LINE
+; The choice after the question. Up and down move the mark, fire takes it.
+ASK_AT      = 412               ; with the last bar of the tune
+PICK_ROW    = 20                ; yes; the main menu is two rows below
+PICK_COLUMN = 2
+pick_text: .byte t_yes, t_mainmenu
 
 .segment "CODE"
 .proc quiet_start                       ; black, one white line like a dying tube
@@ -102,6 +108,21 @@ OVER_LINES = (* - over_lines) / LINE
         jsr fill_screen
         lda #OVER_BAR                   ; the gloating tune goes on
         sta music_loop_to
+        ldx #0                          ; survivors go on unless they say no, all others to the menu
+        lda saved_count
+        bne :+
+        inx
+:       stx over_pick
+        ldx #t_yours                    ; the number follows its text
+        jsr text_from
+        ldy #$ff
+:       iny
+        lda (q),y
+        bpl :-
+        iny
+        iny
+        iny
+        sty digits_line+2
         lda #0
         sta line_no
         sta line_pos
@@ -126,8 +147,9 @@ OVER_LINES = (* - over_lines) / LINE
         iny
         dex
         bpl :-
-        lda #255
-        sta digits,y
+        lda digits-1,y                  ; the last one ends it
+        ora #$80
+        sta digits-1,y
         rts
 .endproc
 
@@ -138,6 +160,9 @@ OVER_LINES = (* - over_lines) / LINE
         inc over_time
         bne :+
         inc over_time+1
+:       lda stop_key
+        beq :+
+        jmp to_menu
 :       lda over_time
         and #TYPE_FRAMES-1
         bne :+
@@ -149,9 +174,25 @@ OVER_LINES = (* - over_lines) / LINE
         bcc out
 ask:    lda pressed
         ora pressed+1
+        lsr
+        bcs other
+        lsr
+        bcc :+
+other:  lda line_no                     ; the mark can move when it is there
+        cmp #OVER_LINES
+        bcc out
+        lda over_pick
+        eor #1
+        sta over_pick
+        jsr draw_pick
+:       lda pressed
+        ora pressed+1
         and #16
         beq out
-        lda saved_count
+        lda over_pick
+        beq :+
+        jmp to_menu
+:       lda saved_count
         beq fresh
         inc round                       ; survived: on to a harder round
         bne again
@@ -169,39 +210,21 @@ out:    jmp frame_done
         cmp #OVER_LINES
         bcc :+
 wait:   jmp blink
-:       asl                             ; * 7
-        asl
-        asl
-        sec
-        sbc line_no
-        tax
-        lda over_lines+6,x
-        cmp #$ff
-        bne :+
-        lda music_bar                   ; the song's last beat asks the question
-        cmp #OVER_BAR + 5
-        bne wait
-        lda music_tick
-        cmp #16
-        bcc wait
-        bcs go
-:       lda over_time
-        cmp over_lines+5,x
+:       jsr times_line
+        lda over_time
+        cmp over_lines+4,x
         lda over_time+1
-        sbc over_lines+6,x
+        sbc over_lines+5,x
         bcc wait
-go:     lda over_lines,x
-        sta q
-        lda over_lines+1,x
-        sta q+1
+        jsr line_text
         cpx #head_line - over_lines     ; a better headline for survivors
         bne :+
         lda saved_count
         beq :+
-        lda #<t_survived
-        sta q
-        lda #>t_survived
-        sta q+1
+        stx save_x
+        ldx #t_survived
+        jsr text_from
+        ldx save_x
 :       lda #1
         cpx #saved_line - over_lines
         bne :+
@@ -218,9 +241,15 @@ go:     lda over_lines,x
         inc line_no                     ; nobody: leave the line out
         rts
 :       jsr place
+        tya                             ; past the last letter?
+        beq :+
+        dey
         lda (q),y
-        cmp #255
-        beq next
+        iny
+        asl
+        bcs next
+:       lda (q),y
+        and #$7f
         cmp #CH_0 + 1
         bne :+
         cpx #saved_line - over_lines
@@ -235,7 +264,7 @@ number: lda tmp+1
 :
         ldy tmp
         sta (p),y
-        lda over_lines+4,x
+        lda over_lines+3,x
         sta (r),y
         inc line_pos
         rts
@@ -244,18 +273,16 @@ next:   ldy tmp                         ; take the cursor away
         sta (p),y
         sta line_pos
         inc line_no
-        cpx #again_line - over_lines    ; the second part of this line comes at once
-        rts
+        lda line_no
+        cmp #OVER_LINES
+        bne :+
+        jmp draw_pick
+:       rts
 blink:  lda line_no
         beq none
         cmp #OVER_LINES
         bcs none
-        asl
-        asl
-        asl
-        sec
-        sbc line_no
-        tax
+        jsr times_line
         jsr place
         ldy tmp
         lda over_time
@@ -268,8 +295,81 @@ blink:  lda line_no
 none:   rts
 .endproc
 
+.proc draw_pick                         ; a star and white letters for the line that is chosen
+        ldx #1
+next:   stx count
+        lda pick_text,x
+        tax
+        jsr text_from
+        ldx count
+        lda #OV_INK
+        cpx over_pick
+        bne :+
+        lda #1
+:       sta column                      ; the colour, borrowed
+        txa
+        asl
+        adc #PICK_ROW
+        tax
+        ldy #PICK_COLUMN + 2
+        lda column
+        jsr print_at
+        ldx count                       ; p and r point to the text's first letter now
+        lda #0
+        cpx over_pick
+        bne :+
+        lda #CH_MARK
+:       sta tmp
+        lda p
+        sec
+        sbc #2
+        sta p
+        bcs :+
+        dec p+1
+:       ldy #0
+        lda tmp
+        sta (p),y
+        lda p
+        sta r
+        lda p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        lda #1
+        sta (r),y
+        ldx count
+        dex
+        bpl next
+        rts
+.endproc
+
+.proc times_line                        ; X = 6 * A
+        sta tmp
+        asl
+        adc tmp
+        asl
+        tax
+        rts
+.endproc
+
+.proc line_text                         ; q = the text of line X; keeps X
+        stx save_x
+        lda over_lines,x
+        cmp #SCORE
+        beq :+
+        tax
+        jsr text_from
+        ldx save_x
+        rts
+:       lda #<digits
+        sta q
+        lda #>digits
+        sta q+1
+        rts
+.endproc
+
 .proc place                             ; p, r = row of line X; tmp = column; Y = position in the text
-        lda over_lines+2,x
+        lda over_lines+1,x
         stx save_x
         tax
         jsr set_row
@@ -283,7 +383,7 @@ none:   rts
         ldy line_pos
         tya
         clc
-        adc over_lines+3,x
+        adc over_lines+2,x
         sta tmp
         rts
 .endproc

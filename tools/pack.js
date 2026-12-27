@@ -471,4 +471,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { pack };
+module.exports = { pack, crunch, encode };

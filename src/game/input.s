@@ -3,6 +3,8 @@
 ; ---------------------------------------------------------------------------
 .segment "CODE"
 .proc read_input
+        lda #0
+        sta stop_key
         lda #$ff
         sta $dc00                       ; no keyboard column selected
         lda $dc00
@@ -29,6 +31,12 @@
         rol tmp
         dex
         bpl :-
+        lda #$7f                        ; RUN/STOP goes back to the menu
+        sta $dc00
+        lda $dc01
+        eor #$ff
+        and #$80
+        sta stop_key
         lda #$ff
         sta $dc00
         lda tmp

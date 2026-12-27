@@ -20,11 +20,10 @@ row_layer: .repeat .strlen(ROW_LAYERS), i
 layer_colour: .byte 11, 12, 1
 
 .segment "CODE"
-; print text at row, column, colour
+; print text (number) at row, column, colour
 .macro print text, row, column, colour
-        lda #<(text)
-        ldx #>(text)
-        jsr print_from
+        ldx #text
+        jsr text_from
         lda #colour
         ldx #row
         ldy #column
@@ -48,13 +47,14 @@ print_from:
         jsr other_pointers
         ldy #0
 next:   lda (q),y
-        cmp #255
-        beq done
+        and #$7f
         sta (p),y
         sta (bk),y
 colour: lda #0
         sta (r),y
         sta (bc),y
+        lda (q),y                       ; bit 7: that was the last letter
+        bmi done
         iny
         bne next
 done:   rts

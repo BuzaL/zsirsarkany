@@ -1,9 +1,9 @@
 ; ---------------------------------------------------------------------------
 ; Runs once at the start: sprites and dragon pictures are loaded column by column
 ; (tools/gfx.js), because that packs better. Here they get their normal form.
-; This code lies behind the opening picture, where the game's screen will be.
+; This code runs where the player's variables will be.
 ; ---------------------------------------------------------------------------
-UNFOLD = $e000                  ; free RAM for the loaded form, before the opening picture goes there
+UNFOLD = $e000                  ; free RAM for the loaded form, before other pictures move there
 
 .segment "BOOT2"
 .proc unfold_sprites
@@ -74,4 +74,43 @@ byte:   sty tmp
 :       dec count
         bne picture
 done:   rts
+.endproc
+
+; Everything to its place: the packed picture behind the I/O chips, the pictures of planet
+; and holes behind the KERNAL, a copy of the fixed characters for menu_open.
+.macro move_pages from, to, pages
+        ldy #pages
+        .local loop, source, target
+loop:
+source: lda from,x
+target: sta to,x
+        inx
+        bne loop
+        inc source+2
+        inc target+2
+        dey
+        bne loop
+.endmacro
+.segment "BOOTCODE"
+.proc arrange_memory                    ; interrupts are off
+        jsr unfold_sprites
+        jsr take_texts
+        ldx #0
+        lda #$34
+        sta $01
+        move_pages __LATE_LOAD__, __LATE_RUN__, $0f
+        move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
+        move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
+        move_pages CHARSET, FIXED_CHARS, 4
+        txa                             ; X = 0: empty live sprites
+        ldy #$7a
+:       sty clear+2
+clear:  sta $7a00,x
+        inx
+        bne clear
+        iny
+        bpl :-
+        lda #$35
+        sta $01
+        rts
 .endproc

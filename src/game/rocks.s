@@ -1353,7 +1353,7 @@ half:   ldx q
         adc #SLOTS
         tax
 piece:  lda r_kind,x
-        beq :+                          ; that corner has already left
+        beq left                        ; that corner has already left
         jsr random
         and #1
         clc
@@ -1374,7 +1374,7 @@ piece:  lda r_kind,x
         and #$3f
         adc tmp
         sta r_vl,x
-        bcc :+
+        bcc left
         inc r_vh,x
-:       rts
+left:   rts
 .endproc

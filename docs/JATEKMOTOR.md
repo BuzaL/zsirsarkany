@@ -42,17 +42,29 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 `follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (42), utána csend (43), majd a kék képernyő (44).
 
+## Nyitókép és menü
+
+A nyitókép tömörítve végig a memóriában van (`tools/titlepic.js`, 10 000 bájt helyett kb. 4,8 KB). Mutatáskor a karakterkészletek helyére csomagolódik ki (`picture.s`), a menü elején a készletek a `$0400`-as másolatból állnak vissza. Az áttűnés egy 10 bites léptetőregiszter sorrendjében halad végig az 1000 cellán, kétszer: előbb sötét színnel, 14 képkockával később a véglegessel.
+
+A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jobbra-balra csak rövid tartás után hat, így az érintős botkormány sem állít el semmit.
+
+## Szövegek
+
+Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó betűjükben a 7-es bit 1. A program csak a sorszámukat ismeri (`t_...`). Indításkor a `take_texts` (`texts.s`) a helyére másolja a blokkot, és közben felépíti a mutatótáblát. Ha a loader nem hagyott nyelvet a `$0400` címen, a játékban utazó tartalék magyar szöveg jön. Ez az élő sprite-ok helyén fekszik, ezért később nem foglal helyet. A jel azt ellenőrzi, hogy a nyelvfájl ugyanahhoz a játékhoz készült-e.
+
 ## Memória
 
 | Cím | Tartalom |
 |---|---|
-| `$0801` | indítás; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
-| `$1000` | zene |
-| `$2800` | felirat, legnagyobb lyuk, menüszövegek, csillagok programja |
-| `$4000` | 4 karakterkészlet, `$6000` képernyő, `$6400` 112 sprite-kép (mind foglalt) |
-| `$8000-$BFFF` | program, táblák, képek, szövegek |
-| `$C000`, `$C400` | az állókép másolata (karakterek, színek) |
-| `$C800`, `$CF00` | változók |
-| `$E000` | a nyitókép, utána a két kisebb lyuk képe és táblák |
+| `$0200` | a kavicsok táblái |
+| `$0400` | a fix karakterek másolata |
+| `$0801` | indítás és főciklus; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
+| `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
+| `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
+| `$8000` | program, szövegek; a vége szabad `$C0FF`-ig |
+| `$C100` | változók |
+| `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
+| `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
+| `$E300`, `$F200` | bolygó és a nagyobb lyukak képei (a KERNAL mögötti RAM) |
 
-Betöltéskor a nyitókép a karakterkészletek helyén vár (`$4400`), a két kisebb lyuk a változókén (`$C800`).
+A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).

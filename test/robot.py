@@ -6,12 +6,16 @@ UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
 W = [0, 6, 10, 10, 12, 12, 12, 12, 0, 0, 10, 10]; H = [0, 11, 19, 19, 21, 21, 21, 21, 0, 0, 14, 13]
 PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'hp')
 v_players = lambda v: v.byte('players')
-def start(v, players=1, frame=60):           # from the title screen into the game
-    tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(5))
-    v.run_to(20)
-    while not v.byte(0xd011, "io") & 32: v.run_frames(1)   # unpacking the pictures takes a while
-    v.run_frames(4); tap(FIRE); v.run_frames(12)           # past the opening picture
-    [tap(RIGHT) for _ in range(players - 1)]; v.joy(FIRE); v.run_frames(4); v.joy(0)
+def start(v, players=1, play=True):           # from the title screen into the game
+    tap = lambda b: (v.joy(b), v.run_frames(8), v.joy(0), v.run_frames(5))
+    v.run_to(20); steady = lambda state: v.byte('state') == state and not v.byte('fade')
+    while not (steady(4) and v.byte(0xd011, 'io') & 32): v.run_frames(1)   # the picture fades in
+    tap(FIRE)
+    for _ in range(2):                                     # and out, and the menu in
+        while not steady(0): v.run_frames(1)
+        v.run_frames(5)
+    [tap(RIGHT) for _ in range(players - 1)]
+    if play: v.joy(FIRE); v.run_frames(4); v.joy(0)
 class Robot:
     def __init__(self, v, player=0): self.v = v; self.player = player
     def play(self, frames=2):                # both dragons, if there are two
