@@ -56,6 +56,7 @@ path_at:      .res 1
 height:       .res 1
 last_row:     .res 1
 level:        .res 1            ; 0 easy, 1 normal, 2 hard
+pebble_last:  .res 1
 hunter_in:    .res 1            ; 32nd notes until the next hunter
 pending:      .res 1            ; slot of a rock that wants to change bands, $ff = none
 rnd:          .res 4
@@ -143,15 +144,13 @@ bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
 bm_tip:       .res NUM_BEAMS    ; 0 = the tip has gone, the rest follows
 bm_yl:        .res NUM_BEAMS    ; height of the tip in pixels from the top of the picture
 bm_yh:        .res NUM_BEAMS
+bm_y0:        .res NUM_BEAMS    ; the dragon's height when it left the mouth
 bm_vl:        .res NUM_BEAMS    ; pixels per column, up is negative
 bm_vh:        .res NUM_BEAMS
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 ; stars
-st_row:       .res NUM_STARS
 st_col:       .res NUM_STARS
 st_frac:      .res NUM_STARS
-st_speed:     .res NUM_STARS
-st_char:      .res NUM_STARS
 ; pebbles
 pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right
 pb_at:        .res NUM_PEBBLES  ; column
@@ -200,3 +199,8 @@ digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 hud_colour:   .res 16           ; of the 16 sprites
 end_of_bss:
+
+.segment "TABLES"                       ; made when the opening picture has gone
+left_pictures:  .res 256
+right_pictures: .res 256
+.segment "BSS"

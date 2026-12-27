@@ -40,124 +40,169 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 .endproc
 
 ; --- move everything and write the hidden half of the sprite buffers --------------
-.proc rocks_update
+; This runs for every rock in every frame, so it is written out for the five places of a
+; band and for the two halves of the buffers: X = first slot of the band, nothing else to
+; count. Floating and turning is done in every second frame of a rock: places 0, 2, 4 while
+; one half is being written, 1 and 3 with the other. (By place in the band: a big rock's
+; copies must stay in step.)
+.macro rock place, half, animate
+        .local empty, gone, turn, played, done, angle, spin
+        lda r_kind + place,x
+        beq empty
+        sec
+        lda r_xl + place,x
+        sbc r_vl + place,x
+        sta r_xl + place,x
+        tay
+        lda r_xh + place,x
+        sbc r_vh + place,x
+        cmp #X_GONE
+        bcs gone
+        sta r_xh + place,x
+        cpy #$80                        ; 2-pixel units and a fraction -> pixels
+        rol
+        sta b_x + half + place,x
+        ror msb
+        lda r_col + place,x
+        sta b_col + half + place,x
+        .if animate
+        lda r_dir + place,x
+        bne angle
+        lda r_wob + place,x             ; float up and down
+        clc
+        adc r_wobv + place,x
+        sta r_wob + place,x
+        lsr
+        lsr
+        lsr
+        ora r_amp + place,x
+        tay
+        lda wobble,y
+        clc
+        adc r_y + place,x
+        sta r_cy + place,x
+        sta b_y + half + place,x
+spin:   lda r_spin + place,x            ; turn (carry is clear)
+        adc r_spinv + place,x
+        sta r_spin + place,x
+        bcs turn
+        .else
+        lda r_cy + place,x
+        sta b_y + half + place,x
+        .endif
+        lda r_ptr + place,x
+        sta b_ptr + half + place,x
+        jmp done
+gone:   lda #K_FREE
+        sta r_kind + place,x
+empty:  sta b_y + half + place,x        ; line 0 is never visible
+        lsr msb
+        .if animate
+        jmp done
+turn:   lda r_frame + place,x
+        clc
+        adc r_step + place,x
+        cmp r_span + place,x
+        bcc :+
+        sbc r_span + place,x
+        ldy r_kind + place,x
+        cpy #K_BOOM                     ; an explosion plays once
+        beq played
+        clc
+:       sta r_frame + place,x
+        adc r_base + place,x
+        sta r_ptr + place,x
+        sta b_ptr + half + place,x
+        jmp done
+angle:  txa                             ; on its way through the bands
+        pha
+        clc
+        adc #place
+        tax
+        jsr cross
+        pla
+        tax
+        lda r_kind + place,x
+        beq played
+        lda r_cy + place,x
+        sta b_y + half + place,x
+        clc
+        bcc spin
+played: asl msb                         ; take its bit out again
+        jmp gone
+        .endif
+done:
+.endmacro
+
+.macro to_bands where                   ; the first place of every band
+        .repeat ::BANDS, i
+        sta where + i * SLOTS
+        .endrepeat
+.endmacro
+
+.macro all_rocks half
+        .local next_band, alone, others
         ldx #0
-        ldy back
 next_band:
-        lda #SLOTS
-        sta count
         lda first_slot
-        beq slot
-        lda so_y+3                      ; two players: the second dragon's head
-        sta b_y,y
+        beq alone
+        jmp others                      ; two players: the first place is taken
+alone:  rock 0, half, (half = 0)
+others: rock 1, half, (half <> 0)
+        rock 2, half, (half = 0)
+        rock 3, half, (half <> 0)
+        rock 4, half, (half = 0)
+        lda msb
+        and rock_bits
+        ora other_bits
+        sta b_msb + half,x
+        txa
+        clc
+        adc #SLOTS
+        tax
+        cpx #ROCKS
+        bcs :+
+        jmp next_band
+:       lda first_slot
+        beq :+
+        lda so_y+3                      ; the second dragon's head in every band
+        to_bands b_y + half
         lda so_x+3
-        sta b_x,y
+        to_bands b_x + half
         lda so_ptr+3
-        sta b_ptr,y
+        to_bands b_ptr + half
         lda so_col+3
-        sta b_col,y
+        to_bands b_col + half
+:       jmp stop_glowing
+.endmacro
+
+.segment "BSS"
+rock_bits:    .res 1            ; which bits of msb are for rocks
+other_bits:   .res 1            ; the dragons' bits
+.segment "CODE"
+
+.proc rocks_update
+        lda #$f8                        ; bits 3-7 are ours, 0-2 the dragon's
+        ldy ship_msb
+        ldx first_slot
+        beq :+
         lda so_msb+3
         lsr
-        ror msb
-        inx
-        iny
-        dec count
-slot:   lda r_kind,x
-        bne live
-empty:  sta b_y,y                       ; line 0 is never visible
-        clc
-        ror msb
-        inx
-        iny
-        dec count
-        bne slot
-        jmp band_done
-gone:   lda #K_FREE
-        sta r_kind,x
-        beq empty
-far_gone:
-        jmp gone
-live:   sec
-        lda r_xl,x
-        sbc r_vl,x
-        sta r_xl,x
-        lda r_xh,x
-        sbc r_vh,x
-        cmp #X_GONE
-        bcs far_gone
-        sta r_xh,x
-        lda count                       ; floating and turning: every second frame is enough
-        eor frame                       ; (by place in the band: copies must stay in step)
-        lsr
-        bcc :+
-        jmp same
-:       lda r_dir,x
+        tya
+        bcc set
+        ora #8
+set:    tay
+        lda #$f0
+:       sta rock_bits
+        sty other_bits
+        lda back
         beq :+
-        jsr cross                       ; a rock on its way through the bands
-        jmp spin
-:       lda r_wob,x                     ; float up and down
-        clc
-        adc r_wobv,x
-        sta r_wob,x
-        lsr
-        lsr
-        lsr
-        ora r_amp,x
-        stx save_x
-        tax
-        lda wobble,x
-        ldx save_x
-        clc
-        adc r_y,x
-        sta r_cy,x
-spin:   lda r_spin,x                    ; turn
-        clc
-        adc r_spinv,x
-        sta r_spin,x
-        bcc same
-        lda r_frame,x
-        clc
-        adc r_step,x
-        cmp r_span,x
-        bcc :+
-        sbc r_span,x
-        sta r_frame,x
-        lda r_kind,x
-        cmp #K_BOOM                     ; an explosion plays once
-        bne turning
-        jmp gone
-turning:
-        lda r_frame,x
-        clc
-:       sta r_frame,x
-        adc r_base,x
-        sta r_ptr,x
-same:   lda r_cy,x
-        sta b_y,y
-        lda r_ptr,x
-        sta b_ptr,y
-        lda r_col,x
-        sta b_col,y
-        lda r_xl,x                      ; 2-pixel units and a fraction -> pixels
-        asl
-        lda r_xh,x
-        rol
-        sta b_x,y
-        ror msb
-        inx
-        iny
-        dec count
-        beq band_done
-        jmp slot
-band_done:
-        lda msb                         ; bits 3-7 are ours, 0-2 the dragon's
-        and #$f8
-        ora ship_msb
-        sta b_msb-SLOTS,y
-        cpx #ROCKS
-        beq :+
-        jmp next_band
-:       jsr join_band
+        jmp second
+:       all_rocks 0
+second: all_rocks 32
+
+stop_glowing:
+        jsr join_band
         ldx #2                          ; big rocks stop glowing
 flash:  lda big_flash,x
         beq :+
@@ -324,6 +369,17 @@ here:   txa                             ; free the copy
 clean:  lda #0
         sta r_link,x
         sta r_dir,x
+        lda slot_top,x                  ; back between the limits of the band
+        clc
+        adc #FIRST_Y
+        cmp r_y,x
+        bcs :+
+        adc #8                          ; carry is clear
+        cmp r_y,x
+        bcc :+
+        lda r_y,x
+:       sta r_y,x
+        sta r_cy,x
 done:   rts
 .endproc
 
@@ -848,37 +904,181 @@ quarter_y: .byte 0, 0, 21, 21
 .endproc
 
 ; --- hits ---------------------------------------------------------------------------
-; Who touches whom: rocks against dragons and beams, half of the rocks in every frame
+; Who touches whom: rocks against dragons and beams, half of the rocks in every frame.
+; A rock stays near its band, so a band without a dragon or a beam is skipped as a whole.
+REACH_UP   = 19                 ; hit boxes of a band's rocks: from here above its first line
+REACH_DOWN = 52                 ; to here below it, not included (rocks changing bands reach furthest)
+.segment "ZEROPAGE": zeropage
+ship_l:       .res 2            ; hit boxes of the dragons: a rock touches one if its
+ship_r:       .res 2            ; left < ship_r, right >= ship_l, top < ship_b, bottom >= ship_t
+ship_t:       .res 2
+ship_b:       .res 2
+ship_bands:   .res 1            ; bands with dragons: bit 7 = the lowest band
+beam_bands:   .res 1            ; bands with beams
+here:         .res 1            ; bit 0 = dragons, bit 1 = beams in this band
+first:        .res 1            ; first slot of the band
+parity:       .res 1
+
+.macro touched_by top, bottom          ; one byte: the bands within reach of these lines
+        .local bits
+        bits .set 0
+        .repeat ::BANDS, b
+        .if (bottom >= BAND_TOP + b * BAND_H - REACH_UP) .and (top < BAND_TOP + b * BAND_H + REACH_DOWN)
+        bits .set bits | ($80 >> (BANDS - 1 - b))
+        .endif
+        .endrepeat
+        .byte bits
+.endmacro
+.macro between_bits n
+        .local low, high, all
+        low .set 6
+        high .set 0
+        all .set 0
+        .repeat 6, b
+        .if n & (1 << b)
+        .if low = 6
+        low .set b
+        .endif
+        high .set b
+        .endif
+        .endrepeat
+        .repeat 6, b
+        .if b >= low .and b <= high
+        all .set all | (4 << b)
+        .endif
+        .endrepeat
+        .byte all
+.endmacro
+.segment "RODATA"
+between:      .repeat 64, i           ; fills the gaps between the bits, two places to the left
+              between_bits i
+              .endrepeat
+touched:      .repeat SHIP_MAX_Y - SHIP_MIN_Y + 1, i    ; dragon's height -> bands its hit box touches
+              touched_by i + SHIP_MIN_Y + 5, i + SHIP_MIN_Y + 16
+              .endrepeat
+
+.segment "CODE"
 .proc rocks_hits
-        lda frame
-        and #1
+        ldx #0
+        stx ship_bands
+        stx beam_bands
+        inx
+box:    lda ship_mode,x
+        bne nobody
+        lda ship_xh,x
         clc
-        adc #ROCKS-2
+        adc #4
+        sta ship_l,x
+        adc #19
+        sta ship_r,x
+        lda ship_y,x
+        tay
+        adc #6
+        sta ship_t,x
+        adc #11
+        sta ship_b,x
+        lda touched - SHIP_MIN_Y,y
+        ora ship_bands
+        sta ship_bands
+        bne :+                          ; always
+nobody: lda #0                          ; every rock is right of it
+        sta ship_r,x
+:       dex
+        bpl box
+        ldx #NUM_BEAMS-1
+each_beam:
+        lda bm_on,x
+        beq no_beam_here
+        lda bm_yh,x                     ; the mouth is 39 lines below the dragon's top in these units
+        clc
+        adc #39
+        cmp #SHIP_MIN_Y
+        bcs :+
+        lda #SHIP_MIN_Y
+:       cmp #SHIP_MAX_Y
+        bcc :+
+        lda #SHIP_MAX_Y
+:       tay
+        lda touched - SHIP_MIN_Y,y
+        ldy bm_y0,x                     ; a bent beam: also where it began, and all between
+        ora touched - SHIP_MIN_Y,y
+        lsr
+        lsr
+        tay
+        lda between,y
+        ora beam_bands
+        sta beam_bands
+no_beam_here:
+        dex
+        bpl each_beam
+        lda frame
+        eor #1
+        sta parity
+        lda #ROCKS - SLOTS
+in_band:
+        sta first
+        lda #0
+        asl beam_bands
+        rol
+        asl ship_bands
+        rol
+        beq next_band
+        sta here
+        lda first                       ; the last slot of the band whose turn it is
+        eor parity
+        lsr
+        lda first
+        adc #SLOTS - 2
         tax
 next:   ldy r_kind,x
         lda k_flags,y
         bne solid
 skip:   dex
         dex
-        bpl next
-        rts
-solid:  sta tmp+3
-        lda r_cy,x                      ; tmp = top, tmp+1 = bottom
-        clc
-        adc k_top,y
-        sta tmp
-        adc k_height,y
-        sta tmp+1
-        lda r_xh,x                      ; r = left, r+1 = right
+        bmi done
+        cpx first
+        bcs next
+next_band:
+        lda first
+        sec
+        sbc #SLOTS
+        bcs in_band
+done:   rts
+
+solid:  asl                             ; F_SHOT
+        bpl no_beam
+        lda here
+        and #2
+        bne shootable
+no_beam:
+        lda here
+        lsr
+        bcc skip
+        lda r_xh,x
         clc
         adc k_left,y
-        sta r
-        adc k_width,y
-        bcs skip
-        sta r+1
-        bit tmp+3
-        bvc no_beam
-        lda r                           ; the column of its middle
+        sta tmp
+        cmp ship_r+1
+        bcs one
+        ldy #1
+        jsr touches
+        lda tmp+3
+        bne met                         ; one dragon at a time
+        ldy r_kind,x
+        lda r_xh,x
+        clc
+        adc k_left,y
+one:    cmp ship_r
+        bcs met
+        ldy #0
+        jsr touches
+met:    jmp skip
+
+; --- beams: only for rocks in a band with one ---
+shootable:
+        lda r_xh,x                      ; the column of its middle
+        clc
+        adc k_left,y
         sec
         sbc #8
         bcc no_beam
@@ -886,8 +1086,15 @@ solid:  sta tmp+3
         lsr
         cmp #40
         bcs no_beam
-        tay
-        .repeat ::NUM_BEAMS, i            ; is a beam as high as the rock there?
+        sta column
+        lda r_cy,x                      ; tmp = top, tmp+1 = bottom
+        clc
+        adc k_top,y
+        sta tmp
+        adc k_height,y
+        sta tmp+1
+        ldy column
+        .repeat ::NUM_BEAMS, i          ; is a beam as high as the rock there?
         lda bm_path + i*40,y
         beq :+
         clc
@@ -899,6 +1106,7 @@ solid:  sta tmp+3
         bcs shot
 :
         .endrepeat
+        ldy r_kind,x
         jmp no_beam
 shot:   txa
         pha
@@ -910,50 +1118,63 @@ shot:   txa
         pla
         tax
         jmp skip
-no_beam:
-        ldy players
-ship:   dey
-        bpl :+
-        jmp skip
-:       lda ship_mode,y
-        bne ship
-        lda ship_y,y
-        clc
-        adc #5
-        cmp tmp+1
-        bcs ship
-        adc #11
-        cmp tmp
-        bcc ship
-        lda ship_xh,y
-        adc #2                          ; carry is set: + 3
-        cmp r+1
-        bcs ship
-        adc #19
-        cmp r
-        bcc ship
+
+; Rock X against dragon Y. A = the rock's left edge, already left of the dragon's right one.
+; tmp+3 = 1 if they met.
+touches:
         sty player
+        ldy r_kind,x
+        clc
+        adc k_width,y
+        ldy player
+        cmp ship_l,y
+        bcc no
+        ldy r_kind,x
+        lda r_cy,x
+        clc
+        adc k_top,y
+        sta tmp+3
+        adc k_height,y
+        ldy player
+        cmp ship_t,y
+        bcc no
         lda tmp+3
+        cmp ship_b,y
+        bcs no
+        lda ship_mode,y                 ; it may have crashed a moment ago
+        bne no
+        ldy r_kind,x
+        lda k_flags,y
         lsr
         bcs take
-        lda safe,y
-        bne ship
-        ldy r_kind,x
         lda k_damage,y
         ldy player
+        pha
+        lda safe,y
+        beq :+
+        pla
+        jmp no
+:       pla
         jsr ship_hit
         ldy r_kind,x                    ; small ones break on the dragon
         cpy #K_BIG
         bcs :+
-        txa                             ; the loop goes on from here
+        txa
         pha
         jsr unlink
         jsr explode
         pla
         tax
-:       jmp skip
+:       lda #1
+        sta tmp+3
+        rts
 take:   jsr take_item
-        jmp skip
+        lda #1
+        sta tmp+3
+        rts
+no:     lda #0
+        sta tmp+3
+        rts
 .endproc
 
 .proc rock_shot                         ; X = slot, keeps X

@@ -8,7 +8,9 @@
 .import music_init, music_play, sfx_play, music_shot, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
-.import __BSS_RUN__, __BSS_SIZE__
+.import __BSS_RUN__, __BSS_SIZE__, __LATE_LOAD__, __LATE_RUN__
+LATE_PAGES = 7
+LATE_WAITS = $d000               ; in the RAM behind the I/O chips while the picture is shown
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -64,6 +66,20 @@ start:  sei
         sta $dd0d
         lda $dc0d
         lda $dd0d
+        lda #$34                        ; save what lies where the variables will be
+        sta $01
+        ldx #0
+        ldy #LATE_PAGES
+@from:  lda __LATE_LOAD__,x
+@to:    sta LATE_WAITS,x
+        inx
+        bne @from
+        inc @from+2
+        inc @to+2
+        dey
+        bne @from
+        lda #$35
+        sta $01
         lda #0
         ldx #2                          ; clear the variables
 :       sta 0,x
@@ -199,6 +215,23 @@ over:   lda #$0b                        ; blank while the memory gets its final 
         sta CHARSET+$1800+DYN*8-$100,x
         inx
         bne :-
+        ldy #LATE_PAGES                 ; the last pictures to their final place
+        ldx #0
+page:   sei
+        lda #$34
+        sta $01
+from:   lda LATE_WAITS,x
+to:     sta __LATE_RUN__,x
+        inx
+        bne from
+        lda #$35
+        sta $01
+        cli
+        inc from+2
+        inc to+2
+        dey
+        bne page
+        jsr pebble_tables
         lda #0
         sta $7fff                       ; what the VIC shows in the opened borders
         lda #$c8
@@ -234,9 +267,9 @@ over:   lda #$0b                        ; blank while the memory gets its final 
         jsr clear_field
         jsr hole_reset
         jsr rocks_clear
-        jsr pebbles_clear
         jsr beams_clear
         jsr ships_reset
+        jsr pebbles_clear
         jsr clock_reset
         ldx #1                          ; full after the menu, else a bonus for the new round
 @hp:    lda hp,x
@@ -403,6 +436,10 @@ off:    ldx #24
         lda front_on
         beq :+
         jsr survived
+:       lda bar
+        cmp #HOLE_BAR
+        bne :+
+        jsr planet_stop
 :       jsr hole_bar
         lda bar
         cmp #SILENT_BAR

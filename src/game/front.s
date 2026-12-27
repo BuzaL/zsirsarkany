@@ -80,14 +80,13 @@ done:   rts
 .endproc
 
 .proc front_wipe                        ; the still picture back into its column
-        ldx #0
-row:    jsr set_row
-        jsr other_pointers
         ldy front_col
-        jsr restore_cell
-        inx
-        cpx #25
-        bne row
+        .repeat 25, i
+        lda STILL + i*40,y
+        sta SCREEN + i*40,y
+        lda STILL_COLOURS + i*40,y
+        sta COLOURS + i*40,y
+        .endrepeat
         rts
 .endproc
 
@@ -117,21 +116,14 @@ row:    jsr set_row
         and #3
         tax
         lda glow,x
-        sta tmp
-        ldx #0
-row:    jsr set_row
         ldy front_col
+        .repeat 25, i
+        sta COLOURS + i*40,y
+        .endrepeat
         lda #CH_FRONT
-        sta (p),y
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta p+1
-        lda tmp
-        sta (p),y
-        inx
-        cpx #25
-        bne row
+        .repeat 25, i
+        sta SCREEN + i*40,y
+        .endrepeat
         rts
 bits:   .byte %11000000, %00110000, %00001100, %00000011
 glow:   .byte 2, 10, 2, 8

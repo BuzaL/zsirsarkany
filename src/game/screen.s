@@ -8,8 +8,15 @@ row_lo:  .repeat 25, i
 row_hi:  .repeat 25, i
          .byte >(SCREEN + i*40)
          .endrepeat
+row_chi: .repeat 25, i          ; the same in the colour memory
+         .byte >(COLOURS + i*40)
+         .endrepeat
 ; every row of the playfield has one star layer: 0 far, 1 middle, 2 near
-row_layer: .byte 1, 0,1,0,2,0,1,0,0,2,1,0,1,0,2,0,0,1,0,2,0,1,0,1,0, 0
+; (one digit a row: stars.s picks them out while the program is assembled)
+.define ROW_LAYERS "1010201002101020010201010"
+row_layer: .repeat .strlen(ROW_LAYERS), i
+         .byte .strat(ROW_LAYERS, i) - '0'
+         .endrepeat
 layer_colour: .byte 11, 12, 1
 
 .segment "CODE"

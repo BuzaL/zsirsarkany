@@ -554,9 +554,27 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
 :       jsr target
         tya
         pha
-        ldy #62
+        lda from+1                      ; three bytes per turn; the last two rows are empty anyway
+        sta from2+1
+        sta from3+1
+        lda from+2
+        sta from2+2
+        sta from3+2
+        lda to+1
+        sta to2+1
+        sta to3+1
+        lda to+2
+        sta to2+2
+        sta to3+2
+        ldy #56
 from:   lda $ffff,y
 to:     sta $ffff,y
+        dey
+from2:  lda $ffff,y
+to2:    sta $ffff,y
+        dey
+from3:  lda $ffff,y
+to3:    sta $ffff,y
         dey
         bpl from
         pla

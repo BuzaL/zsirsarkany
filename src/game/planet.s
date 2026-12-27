@@ -135,3 +135,22 @@ row:    jsr set_row
         bne row
 out:    rts
 .endproc
+
+.proc planet_stop                       ; its characters are needed for the hole
+        lda planet_at
+        cmp #PLANET_GONE
+        beq done
+        ldx #PLANET_COLUMNS-1
+:       txa
+        pha
+        clc
+        adc planet_at
+        jsr planet_leave
+        pla
+        tax
+        dex
+        bpl :-
+        lda #PLANET_GONE
+        sta planet_at
+done:   rts
+.endproc

@@ -34,9 +34,14 @@ swallow_lines:   .byte 7, 12, 17, 22
         lda bm_on,x
         beq free
         rts
-free:   lda #BEAM_PAUSE
-        sta beam_pause,y
+free:   lda part
+        cmp #HOLE_PART
+        lda #BEAM_PAUSE
+        bcc :+
+        lda #BEAM_PAUSE_HOLE
+:       sta beam_pause,y
         lda ship_y,y                    ; the mouth is 11 lines below the sprite's top
+        sta bm_y0,x
         sec
         sbc #39
         sta bm_yh,x
@@ -96,6 +101,10 @@ next:   lda bm_on,x
         lda beam_base,x
         sta path_at
         dec bm_on,x
+        ldy hole_shown
+        bpl :+
+        jmp move_straight
+:
         ; --- the tip flies on ---
         lda #BEAM_STEP
         sta count
@@ -182,10 +191,7 @@ next_wipe:
         sta column
         lda bm_dir,x
         sta tmp+2
-        ldy hole_shown
-        bpl bent
-        jmp draw_straight
-bent:   ldx #0
+        ldx #0
 draw:   lda column
         cmp #40
         bcs next_cell
@@ -206,8 +212,7 @@ draw:   lda column
         sta r
         lda row_hi,y
         sta p+1
-        clc
-        adc #>(COLOURS - SCREEN)
+        lda row_chi,y
         sta r+1
 :       lda column
         eor tmp+1
@@ -246,87 +251,141 @@ next_cell:
         rts
 .endproc
 
-; The same for a beam that has one height everywhere: all of it is in one row.
-.proc draw_straight                     ; column = tip, tmp+1 = ripple, tmp+2 = direction, X = beam
+; The fast way for a beam that flies straight: all of it is in one row, only its two ends
+; change characters, the rest only changes colours.
+.proc move_straight                     ; X = save_x = beam, path_at is set
         lda bm_yh,x
+        sta height
         lsr
         lsr
         lsr
-        tay
-        lda row_lo,y
-        sta p
-        sta r
-        lda row_hi,y
-        sta p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta r+1
-        lda bm_yh,x
+        tax
+        jsr set_row
+        jsr other_pointers
+        ldx save_x
+        lda height
         and #7
         asl
-        sta tmp
-        adc #CH_BEAM                    ; even and odd columns
-        sta even+1
-        adc #1
-        sta odd+1
-        lda tmp+1
-        lsr
-        bcc :+
-        ldy even+1
-        lda odd+1
-        sta even+1
-        sty odd+1
-:       lda even+1
+        sta tmp                         ; 10 and more: it reaches into the row below
+        lda #$88                        ; from the tip backwards: dey, or iny
+        ldy bm_dir,x
+        bpl :+
+        lda #$c8
+:       sta back1
+        sta back2
+        ; --- the tip flies on ---
+        lda #BEAM_STEP
+        sta count
+tip:    lda bm_head,x
         clc
-        adc #CH_BEAM_LOW - 10 - CH_BEAM ; the row below
-        sta even_low+1
-        lda odd+1
-        adc #CH_BEAM_LOW - 10 - CH_BEAM
-        sta odd_low+1
-        ldx #0
-next:   ldy column
-        cpy #40
-        bcs skip
-        tya
+        adc bm_dir,x
+        sta bm_head,x
+        cmp #40
+        bcs next_tip
+        tay
         adc path_at
-        tay
-        lda bm_path,y
-        beq skip
-        lda column
-        tay
-        lsr
-even:   lda #0
-        bcc :+
-odd:    lda #0
-:       sta (p),y
-        lda beam_colour,x
-        sta (r),y
+        tax
+        lda height
+        sta bm_path,x
+        ldx save_x
+        lda tmp
+        adc #CH_BEAM                    ; carry is clear
+        sta (p),y
         lda tmp
         cmp #10
-        bcc skip
+        bcc next_tip
         tya
         adc #39
         tay
+        lda tmp
+        clc
+        adc #CH_BEAM_LOW - 10
+        sta (p),y
+next_tip:
+        dec count
+        bne tip
+        ; --- the tail leaves ---
+        lda bm_head,x
+        ldy bm_dir,x
+        bmi :+
+        sec
+        sbc #BEAM_LENGTH
+        jmp :++
+:       clc
+        adc #BEAM_LENGTH
+:       sta column
+        lda #BEAM_STEP
+        sta count
+tail:   lda column
+        cmp #40
+        bcs next_tail
+        tay
+        adc path_at
+        tax
+        lda bm_path,x
+        beq no_cell
+        lda #0
+        sta bm_path,x
+        jsr restore_cell
+        lda tmp
+        cmp #10
+        bcc no_cell
+        tya
+        adc #39
+        tay
+        jsr restore_cell
+no_cell:
+        ldx save_x
+next_tail:
         lda column
-        lsr
-even_low:
-        lda #0
+        sec
+        sbc bm_dir,x
+        sta column
+        dec count
+        bne tail
+        ; --- colours ---
+        lda #BEAM_LIFE                  ; how much of it has left the mouth
+        sec
+        sbc bm_on,x
+        asl
+        asl
+        cmp #BEAM_LENGTH
         bcc :+
-odd_low:
-        lda #0
-:       sta (p),y
+        lda #BEAM_LENGTH
+:       sta count
+        ldy bm_head,x
+        ldx #0
+colour: cpy #40
+        bcs back1
         lda beam_colour,x
         sta (r),y
-skip:   lda column
-        sec
-        sbc tmp+2
-        sta column
+back1:  dey
         inx
-        cpx #BEAM_LENGTH
-        bne next
-        ldx save_x
+        cpx count
+        bne colour
+        lda tmp
+        cmp #10
+        bcc done
+        lda r                           ; the same one row further down
+        adc #39
+        sta r
+        bcc :+
+        inc r+1
+:       ldx save_x
+        ldy bm_head,x
+        ldx #0
+colour2: cpy #40
+        bcs back2
+        lda beam_colour,x
+        sta (r),y
+back2:  dey
+        inx
+        cpx count
+        bne colour2
+done:   ldx save_x
         rts
 .endproc
+.assert BEAM_STEP = 4, error, "move_straight multiplies by 4"
 
 .proc restore_cell                      ; the still picture back at column Y
         lda (bk),y

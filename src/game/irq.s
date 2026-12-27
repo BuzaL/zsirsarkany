@@ -10,7 +10,7 @@ EV_DRAGONS = $e0
 TOP_LINE    = 8                 ; the upper score line is prepared here
 DRAGON_LINE = 45                ; and here the sprites go back to work
 TOP_Y       = 24
-BOTTOM_Y    = 4                 ; = line 260
+BOTTOM_Y    = 2                 ; = line 258. (It also matches line 2; TOP_Y must be 22 lines later)
 ev_line: .byte TOP_LINE, PLAY_LINE_A, DRAGON_LINE
          .repeat 5, i
          .byte BAND_TOP + i * BAND_H

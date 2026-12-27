@@ -11,6 +11,11 @@
         bpl :-
         lda #1
         sta until_pebble
+        ldx #NUM_PEBBLES-1
+        lda first_slot
+        beq :+
+        ldx #PEBBLES_TWO-1
+:       stx pebble_last
         rts
 .endproc
 
@@ -24,7 +29,7 @@
         clc
         adc df_pebbles,y
         sta until_pebble
-        ldx #NUM_PEBBLES-1
+        ldx pebble_last
 :       lda pb_on,x
         beq free
         dex
@@ -84,8 +89,27 @@ free:   jsr random
 pebble_colours: .byte 15, 12, 8, 10
 .endproc
 
+; Pictures by the fraction of the place: tables in the RAM behind the KERNAL
+.proc pebble_tables
+        ldx #0
+:       txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda pebble_left,y
+        sta left_pictures,x
+        lda pebble_right,y
+        sta right_pictures,x
+        inx
+        bne :-
+        rts
+.endproc
+
 .proc pebbles_update
-        ldx #NUM_PEBBLES-1
+        ldx pebble_last
 next:   lda pb_on,x
         beq skip
         bmi right
@@ -109,20 +133,14 @@ moved:  eor tmp                         ; still on the same pixel?
         sta p
         lda pb_hi,x
         sta p+1
-draw:   lda pb_frac,x
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        sta tmp
-        ldy pb_at,x
+draw:   ldy pb_at,x
         lda (p),y                       ; only over empty space, stars and other pebbles
         cmp #CH_PEBBLE_END
         bcs hidden
         stx save_x
-        ldx tmp
-        lda pebble_left,x
+        lda pb_frac,x
+        tax
+        lda left_pictures,x
         sta (p),y
         cpy #39
         beq :+
@@ -130,7 +148,7 @@ draw:   lda pb_frac,x
         lda (p),y
         cmp #CH_PEBBLE_END
         bcs :+
-        lda pebble_right,x
+        lda right_pictures,x
         sta (p),y
 :       ldx save_x
 hits:   txa                             ; every fourth frame is enough for that
@@ -220,6 +238,11 @@ done:   rts
 .proc pebble_hits                       ; carry set: pebble X is gone; keeps X
         lda pb_y,x
         sta tmp
+        lda bm_on
+        ora bm_on+1
+        ora bm_on+2
+        ora bm_on+3
+        beq no_beams
         ldy pb_at,x
         .repeat ::NUM_BEAMS, i
         lda bm_path + i*40,y
@@ -239,6 +262,8 @@ shot:   lda #SCORE_PEBBLE
         jsr add_score
         sec
         rts
+no_beams:
+        ldy pb_at,x
 no_beam:
         tya                             ; its x in 2-pixel units
         asl
