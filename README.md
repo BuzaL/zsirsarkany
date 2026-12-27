@@ -4,11 +4,15 @@
 
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. A menüben fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
+**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: húzd a botot az orrával ellentétes irányba, és közben nyomd meg a tüzet. Ha előbb tartod a tüzet, és utána mozogsz, nem fordul meg.
+
+**A vége:** a fekete lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 75%-át, a pálya kész, és jön a következő, nehezebb kör.
+
 | Fájl | Mi ez |
 |---|---|
-| `build/zsirsarkany.d64` | lemezkép: `LOAD"ZSIRSARKANY",8` majd `RUN`; a `ZENE` program csak a zenét játssza |
-| `build/zsirsarkany.prg` | a játék egy fájlban (kb. 16,6 KB, magát csomagolja ki) |
-| `build/zsirsarkany.sid` | a zene SID-lejátszóba |
+| `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
+| `build/zsirsarkany-hu.prg`, `-en`, `-de`, `-fr`, `-es`, `-it` | a játék egy-egy nyelven, egy fájlban (kb. 25,5 KB, magát csomagolja ki) |
+| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész |
 
 ## Mit hol lehet átírni?
 
@@ -16,15 +20,20 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 
 | Mit | Hol |
 |---|---|
-| Sebesség, életek, lövés, pontok, színek | `src/game/settings.inc` |
-| Mi mikor jön: sűrűség, nagy sziklák esélye, a lyuk mérete, helye, húzóereje | `src/game/level.s` |
-| Szövegek (ékezettel) | `src/texts.txt` |
-| A sárkány, a zsírcsepp és a betűk rajza | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
-| Sziklák, robbanás, bolygó, lyuk, felirat (számított rajz) | `tools/gfx.js`, a tetején a számokkal |
-| Hangok, akkordok, dobminta, tempó | `tools/song/1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js` |
-| Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a `src/texts.txt`-ben |
-| Hangszínek, szűrő, vibrato, hangeffektek | `src/music/instruments.s` |
+| Sebesség, HP, sebzés, lövés, pontok, vonal | `src/game/settings.inc` |
+| Mi mikor jön, a három nehézség, a lyuk mérete, helye, húzóereje | `src/game/level.s` |
+| Szövegek nyelvenként | `src/texts/hu.txt` és társai; új nyelv: új fájl, plusz a kódja a `Makefile` `LANGS` sorába és a `tools/loaderfont.js`-be |
+| Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |
+| A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
+| Nyitókép | `gfx/title/`, csere: `tools/title.js` |
+| Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a szövegfájlokban |
+| Hangok, akkordok, tempó | `tools/song/1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js`; dobminta: `tools/song.js` |
+| Hangszínek, szűrő, vibrato, lövéshang | `src/music/instruments.s` |
 | Memóriatérkép | `cfg/game.cfg` |
+
+Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatához is kell egy-egy oszlop. Ha elfelejted, a fordítás szól.
+
+Források és szerzők: [`CREDITS.md`](CREDITS.md).
 
 A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
 

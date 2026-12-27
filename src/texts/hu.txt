@@ -10,10 +10,9 @@ mode0    = "KÖNNYŰ   "
 mode1    = "NORMÁL   "
 mode2    = "NEHÉZ    "
 shot     = "LÖVÉSHANG"
-# The three ways of mixing the shot into the music, 9 letters each
+# The two ways of mixing the shot into the music, 9 letters each
 shot0    = "CLASSIC  "
 shot1    = "PREMIX   "
-shot2    = "INMIX    "
 # Colours of the dragon, 9 letters each, in the order of the table in title.s
 colour0  = "ZÖLD     "
 colour1  = "PIROS    "

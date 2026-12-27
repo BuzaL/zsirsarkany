@@ -110,14 +110,23 @@ music:  next_event
         tya
         pha
         cli                             ; bands may interrupt the music
+        lda shots                       ; a shot has its own ways of getting into the music
+        beq no_shot
+        lsr shots
+        bcc :+
+        lda #0                          ; the first dragon's
+        jsr music_shot
+:       lsr shots
+        bcc :+
+        lda #1
+        jsr music_shot
+:       lda #0
+        sta shots
+no_shot:
         lda sound
         bmi silent
-        cmp #3                          ; a shot has its own ways of getting into the music
-        bne :+
-        jsr music_shot
-        jmp :++
-:       jsr sfx_play
-:       lda #$ff
+        jsr sfx_play
+        lda #$ff
         sta sound
 silent: jsr music_play
         pla

@@ -24,7 +24,9 @@ LATE_WAITS = $d000               ; in the RAM behind the I/O chips while the pic
 .segment "CHARSET"
         .incbin "chars.bin"
 .segment "SPRITES"
+SPRITE_DATA:
         .incbin "sprites.bin"
+.export SPRITE_DATA, DRAGON_DATA
 .segment "DRAGONS"
 DRAGON_DATA:
         .incbin "dragons.bin"
@@ -39,6 +41,7 @@ DRAGON_DATA:
 .include "pebbles.s"
 .include "ship.s"
 .include "picture.s"
+.include "sprites.s"
 .include "hole.s"
 .include "planet.s"
 .include "front.s"
@@ -127,6 +130,7 @@ start:  sei
         lda #1                          ; the second dragon starts red
         sta set_colour+1
         sta set_level                   ; normal
+        jsr unfold_sprites
         jsr picture_start
         lda #S_PICTURE
         sta state
@@ -306,6 +310,19 @@ to:     sta __LATE_RUN__,x
         rts
 .endproc
 
+.proc too_late                          ; carry set: the raster beam is already behind line A
+        sta tmp
+        lda $d011
+        bmi early                       ; lines 256-311: the frame has just begun
+        lda $d012
+        cmp #FRAME_LINE
+        bcs early
+        cmp tmp
+        rts
+early:  clc
+        rts
+.endproc
+
 .proc play_frame
         jsr follow_song
         lda state
@@ -325,9 +342,21 @@ to:     sta __LATE_RUN__,x
         beq :+
         jsr clock_update
 :       jsr planet_update
-        jsr hole_update
         jsr front_update
         jsr hud_update
+        lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
+        jsr too_late                    ; that is less visible than a frame that comes late
+        bcc :+
+        lda waited
+        bne :+                          ; but not twice in a row
+        inc waited
+        jmp frame_done
+:       lda #0
+        sta waited
+        jsr hole_update
+        lda #PEBBLE_LINE
+        jsr too_late
+        bcs out
         jsr pebbles_update
 out:    jmp frame_done
 .endproc

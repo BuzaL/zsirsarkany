@@ -39,10 +39,12 @@ ready:        .res 1            ; a finished frame waits for its turn
 frame:        .res 1
 lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
+shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
 charset_bits: .res 1
 border:       .res 1
 screen_mode:  .res 1            ; for $d011: $1b characters, $3b bitmap
 score_new:    .res 1
+waited:       .res 1
 closed:       .res 1            ; 1 = leave the borders closed
 input:        .res 2            ; both players: up 1, down 2, left 4, right 8, fire 16; 1 = pressed
 pressed:      .res 2            ; went down in this frame

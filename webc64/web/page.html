@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<style>
+:root{color-scheme:dark;--bg:#0b0b12;--panel:#1a1a26;--line:#34344a;--ink:#ecebf5;--dim:#a09fb5;--go:#67b84f;--fire:#d5493c;
+  --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#bar{position:absolute;z-index:4;top:var(--t);left:var(--l);right:var(--r);height:52px;display:flex;gap:6px;justify-content:center;align-items:center;padding:0 8px;pointer-events:none}
+#bar button{pointer-events:auto;height:44px;min-width:44px;padding:0 12px;border-radius:12px;background:var(--panel);font-size:14px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+#bar button:active{background:var(--line)}
+#bar svg{width:18px;height:18px;fill:currentColor;flex:none}
+#bar [aria-pressed=true]{color:var(--dim)}
+#screen{position:absolute;display:block;background:#000}
+#stickzone,#firezone{position:absolute;z-index:2;top:0;bottom:0;width:50%;touch-action:none}
+#stickzone{left:0}#firezone{right:0}
+#base,#knob,#fire{position:absolute;border-radius:50%;pointer-events:none}
+#base{width:132px;height:132px;margin:-66px 0 0 -66px;background:#ffffff0d;border:2px solid #ffffff38}
+#knob{width:62px;height:62px;margin:-31px 0 0 -31px;background:#ffffff4d}
+#fire{width:124px;height:124px;margin:-62px 0 0 -62px;background:var(--fire);opacity:.62;display:grid;place-items:center;font-weight:700;font-size:18px;color:#fff}
+#fire.on{opacity:1;transform:scale(.94)}
+.notouch #stickzone,.notouch #firezone{display:none}
+#cover{position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;text-align:center;background:linear-gradient(#0b0b1200 30%,#0b0b12e6 72%);
+  padding:calc(var(--t) + 16px) calc(var(--r) + 16px) calc(var(--b) + 26px) calc(var(--l) + 16px)}
+#go{min-width:230px;min-height:72px;padding:0 34px;border-radius:20px;background:var(--go);color:#06140a;font-size:27px;font-weight:750;box-shadow:0 5px 0 #38702a}
+#go:active{transform:translateY(4px);box-shadow:0 1px 0 #38702a}
+#go:disabled{background:var(--panel);color:var(--dim);box-shadow:none}
+#help{max-width:34em;font-size:15px;color:var(--ink)}
+#help p+p{margin-top:5px}#help .small{color:var(--dim);font-size:13.5px}
+kbd{font:inherit;font-weight:650}
+#note{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 10px);background:var(--panel);padding:8px 14px;border-radius:10px;font-size:14px;max-width:92vw}
+@media(max-width:430px){#bar button{padding:0 9px;font-size:13px}#bar svg{display:none}}
+@media(orientation:landscape) and (max-height:500px){
+  #bar{right:auto;bottom:var(--b);height:auto;flex-direction:column;justify-content:flex-start;align-items:flex-start;padding:8px}
+  #bar span{display:none}#bar svg{display:block;width:20px;height:20px}#bar button{justify-content:center;padding:0;height:40px}
+  #cover{padding-bottom:calc(var(--b) + 12px);gap:8px}#go{min-height:58px}#help .small{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="screen" width="336" height="264" aria-label="A játék képe"></canvas>
+<div id="stickzone" aria-label="Botkormány"><div id="base" hidden></div><div id="knob" hidden></div></div>
+<div id="firezone" aria-label="Tűzgomb"><div id="fire">TŰZ</div></div>
+<div id="bar">
+  <button id="sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="currentColor" stroke-width="2" fill-rule="evenodd"/></svg><span>Hang ki</span></button>
+  <button id="pause" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span>Szünet</span></button>
+  <button id="again"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.7 5.8l2.4.7A5.5 5.5 0 1 0 12 6.500V10L6.500 5.200 12 .8z"/></svg><span>Újraindítás</span></button>
+  <button id="full" hidden><svg viewBox="0 0 24 24"><path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/></svg><span>Teljes képernyő</span></button>
+</div>
+<div id="cover">
+  <button id="go" disabled>Betöltés…</button>
+  <div id="help">
+    <p id="touchhelp">Bal hüvelykujj: bárhol húzd, ez a botkormány. Jobb hüvelykujj: tűz.</p>
+    <p id="keyhelp">1. játékos: nyilak vagy <kbd>W A S D</kbd>, tűz: szóköz vagy <kbd>Ctrl</kbd>. 2. játékos: <kbd>I J K L</kbd> és jobb <kbd>Shift</kbd>, vagy számbillentyűk. Kontroller is jó.</p>
+    <p class="small" id="hint">Ha iPhone-on nincs hang, kapcsold ki a néma módot az oldalán.</p>
+  </div>
+</div>
+<div id="note" role="status" hidden></div>
+<!-- The emulated machine (core/*.c) as WebAssembly, the same as plain JavaScript for pages where WebAssembly is
+     forbidden, and the program for the C64. All of it is in this file; nothing is loaded from elsewhere. -->
+<script type="text/plain" id="wasm">@WASM@</script>
+<script type="text/plain" id="program">@PROGRAM@</script>
+<script>
+@COREJS@
+</script>
+<script>
+@PLAYER@
+</script>
+</body>
+</html>

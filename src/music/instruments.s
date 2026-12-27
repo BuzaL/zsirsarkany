@@ -7,7 +7,8 @@
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
 .export inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
-.export filt_base, filt_env, prog_lo, prog_hi, shot_mask, slice_lo, slice_hi
+.export filt_base, filt_env, prog_lo, prog_hi
+.export premix_mask
 .segment "MUSIC"
 
 ; Tables are laid out as voice 1 (lead) row, voice 2 (arpeggio) row, voice 3 (bass) row.
@@ -42,8 +43,8 @@ filt_env:     .byte $48,$50,$50,$58,$68,$60,$00,$40
 ; Drums and effects: one line per 10 ms: waveform, pitch (high byte). 0 ends.
 ; They borrow a voice: drums from the bass, effects from the arpeggio.
 ; ---------------------------------------------------------------------------
-prog_lo: .lobytes kick, snare, hat, zap, boom, blip
-prog_hi: .hibytes kick, snare, hat, zap, boom, blip
+prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12
+prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12
 
 kick:   .byte $80,$50, $40,$10, $40,$0c, $40,$09, $40,$06, $10,$05, $10,$04, 0
 snare:  .byte $40,$12, $80,$58, $80,$50, $80,$48, $80,$40, $80,$38, $80,$30, $80,$2a, 0
@@ -53,17 +54,13 @@ zap:    .byte $40,$b9, $40,$96, $40,$7a, $40,$64, $40,$53, $40,$45, $40,$39, $40
 boom:   .byte $80,$40, $80,$30, $80,$28, $80,$22, $80,$1c, $80,$18, $80,$14, $80,$11, $80,$0f, $80,$0d, $80,$0b, $80,$09, $80,$08, $80,$07, $80,$06, 0
 blip:   .byte $40,$30, $40,$30, $40,$48, $40,$48, 0
 
-; ---------------------------------------------------------------------------
-; PREMIX shots: what each tick (32nd note) after the trigger plays: a slice of the
-; shot, or 0 = the music. $ff ends; after that the next shot may start.
-; An arpeggio note is two ticks long.
-; ---------------------------------------------------------------------------
-shot_mask: .byte 1, 2, 0, 3, $ff
+; The laser. CLASSIC: zap = player 1, zap2 = player 2, zap12 = both at the same moment.
+zap2:   .byte $40,$5c, $40,$4b, $40,$3d, $40,$32, $40,$29, $40,$22, $40,$1c, $40,$18, $40,$14, $40,$11, $40,$0f, $40,$0d, $40,$0c, $40,$0b, 0
+zap12:  .byte $40,$b9, $40,$4b, $40,$7a, $40,$32, $40,$53, $40,$22, $40,$39, $40,$18, $40,$29, $40,$11, $40,$1f, $40,$0d, $40,$18, $40,$0b, 0
 
-; Slices, one line per 10 ms: waveform, semitones above the arpeggio note of that
-; moment. 0 ends, the last line is held. Ending on 0, 12, 24 keeps it in tune.
-slice_lo: .lobytes slice1, slice2, slice3
-slice_hi: .hibytes slice1, slice2, slice3
-slice1: .byte $40,31, $40,27, $40,24, 0
-slice2: .byte $40,19, $40,15, $40,12, 0
-slice3: .byte $40,12, $40,7,  $40,0, 0
+; PREMIX: whose turn is it, one entry per 10 ms call: 1 = the shot, 0 = the arpeggio; then
+; from the beginning. During the arpeggio's turns the shot slides on unheard, so it is as
+; long and as fast as in CLASSIC.
+premix_mask: .byte 1,1,1,0
+PREMIX_LEN = * - premix_mask
+.export PREMIX_LEN

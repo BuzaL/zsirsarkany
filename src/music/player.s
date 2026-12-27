@@ -4,10 +4,11 @@
 ;   music_init  A = first bar       start playing there
 ;   music_play                      one step; changes A, X, Y
 ;   sfx_play    A = program number  sound effect on the arpeggio voice, at once
-;   music_shot                      the laser; how it sounds depends on shot_mode
+;   music_shot  A = player 0/1      the laser; how it sounds depends on shot_mode. Call it just
+;                                   before music_play, player 0 first; changes A, X, Y
 ;   music_part  A = 0..3            play one part of the song in a loop
 ;   music_loop_end / music_loop_to  bars; on reaching the end, jump back
-;   shot_mode                       SHOT_CLASSIC, SHOT_PREMIX or SHOT_INMIX. Set it once at
+;   shot_mode                       SHOT_CLASSIC or SHOT_PREMIX. Set it once at
 ;                                   the start: it is not cleared here, not even by music_init
 ;   music_bar, music_tick, music_section, music_note   read these to sync the game
 ;
@@ -19,9 +20,10 @@
 .export music_bar, music_tick, music_section, music_note, music_loop_end, music_loop_to, music_busy
 .import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
 .import filt_base, filt_env, prog_lo, prog_hi
-.import shot_mask, slice_lo, slice_hi
-.import freq_lo, freq_hi, speeds, bar_section, bar_fall, order_lo, order_hi, order_row, part_bar
+.import premix_mask
+.import freq_lo, freq_hi, speeds, bar_section, bar_fall, order_v1, order_v2, order_v3, pattern_lo, pattern_hi, part_bar
 .importzp SONG_BARS
+.import PREMIX_LEN, PREMIX_LEN
 
 SID = $d400
 
@@ -57,11 +59,7 @@ prog:           .res 3          ; running drum/effect + 1, 0 = none
 prog_pos:       .res 3
 env:            .res 1          ; filter envelope
 shot_mode:      .res 1
-shot_wait:      .res 1          ; a shot waits to start: its mode or SEAM, 0 = none
-shot_pos:       .res 1          ; premix: next place in shot_mask, 0 = no shot
-shot_slice:     .res 1          ; premix: slice sounding now, 0 = the music
-shot_step:      .res 1          ; premix: place inside the slice
-seam:           .res 1          ; 1 = this call begins a new arpeggio note
+shot_mix:       .res 1          ; premix: 1 + place in premix_mask while a shot sounds, else 0
 tmp:            .res 2
 
 .segment "MUSIC"
@@ -97,9 +95,7 @@ sid_ofs: .byte 0, 7, 14
         sta music_tick
         sta music_loop_to
         sta env
-        sta shot_wait
-        sta shot_pos
-        sta shot_slice
+        sta shot_mix
         lda #<SONG_BARS
         sta music_loop_end
         lda #$ff                ; the first call is a tick
@@ -140,8 +136,132 @@ sid_ofs: .byte 0, 7, 14
         sta prog,x
         lda #0
         sta prog_pos,x
-        rts
+        cpx #1
+        bne :+
+        sta shot_mix            ; not mixed, unless music_shot says so
+:       rts
 .endproc
+
+; --- the sound of one voice, every call --------------------------------------
+; Written out for each voice, because it takes most of the player's time.
+.macro voice v
+        .local mine, tone, fixed, close, control, done
+        lda prog + v
+        beq tone
+        .if v = 1
+        ldx shot_mix            ; premix: whose turn is it?
+        beq mine
+        ldy gate + v
+        beq mine                ; (no note to mix with)
+        ldy premix_mask-1,x
+        inx
+        cpx #<PREMIX_LEN+1
+        bcc :+
+        ldx #1                  ; start over
+:       stx shot_mix
+        tya
+        bne :+
+        jsr unheard             ; the arpeggio's turn
+        jmp tone
+:       lda prog + v
+mine:
+        .endif
+        ldx #v                  ; a drum or effect has borrowed the voice
+        jsr borrowed
+        bcc :+
+        jmp done
+:
+tone:   lda slide + v
+        beq :+
+        ldx #v
+        jsr sliding
+:
+        .if v <> 1              ; the arpeggio has its falling notes written out
+        lda fall
+        beq :+
+        ldx #v
+        jsr falling
+:
+        .endif
+        ldy ins + v
+        lda inst_vib,y
+        beq :+
+        ldx #v
+        jsr vibrato
+        ldy ins + v
+:
+        clc
+        lda cur_lo + v
+        adc vib_lo + v
+        sta SID + 7*v
+        lda cur_hi + v
+        adc vib_hi + v
+        sta SID + 7*v + 1
+
+        lda inst_pwspeed,y      ; pulse width: a slow triangle above the base
+        bne :+
+        sta SID + 7*v + 2       ; it stands still
+        beq fixed
+:       clc
+        adc pw_phase + v
+        sta pw_phase + v
+        bpl :+
+        eor #$ff
+:       tax                     ; 0..127, times 16, added to the base
+        asl
+        asl
+        asl
+        asl
+        sta SID + 7*v + 2
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+fixed:  clc
+        adc inst_pwbase,y
+        sta SID + 7*v + 3
+
+        lda count + v           ; time to let go of the note?
+        cmp inst_cut,y
+        beq close
+        bcc close
+        .if v = 0               ; the lead breathes between notes
+        cmp #1
+        bne :+
+        lda acc+1
+        cmp #GATE_CUT
+        bcs close
+:
+        .endif
+        lda inst_wave,y
+        ora gate + v
+        bne control             ; always
+close:  lda inst_wave,y
+        ora gate + v
+        and #$fe
+control:
+        sta SID + 7*v + 4
+
+        .if v = 2
+        ldy music_section       ; bass filter
+        clc
+        lda env
+        adc filt_base,y
+        sta SID+$16
+        lda env
+        lsr
+        lsr
+        lsr
+        eor #$ff
+        sec
+        adc env
+        sta env
+        lda #$f4                ; full resonance, only the bass goes through
+        sta SID+$17
+        .endif
+done:
+.endmacro
 
 .proc music_play
         lda music_busy
@@ -154,201 +274,44 @@ sid_ofs: .byte 0, 7, 14
         lda acc+1
         adc speed+1
         sta acc+1
-        bcc no_tick
-        lda count+1             ; was this the old note's last tick?
-        sta seam
-        jsr tick
-        lda shot_pos
-        beq shots
-        jsr shot_next
-        jmp shots
-no_tick:
-        lda #0
-        sta seam
-shots:  lda shot_wait
-        beq :+
-        jsr shot_start
-:       ldx #2
-:       jsr voice
-        dex
-        bpl :-
-        rts
-.endproc
-
-; ---------------------------------------------------------------------------
-; Shots
-;   CLASSIC  the effect borrows the arpeggio voice at once.
-;   PREMIX   sounds as if a second arpeggio track, with shots already mixed into it,
-;            were faded in while firing. The mix is made live: at every tick shot_mask
-;            tells whether the voice plays a slice of the shot or the music. The music
-;            goes on counting underneath, so it always comes back in place.
-;   INMIX    the effect waits for a rest of the arpeggio or the lead; if none is near,
-;            it takes the place of the next arpeggio note. The lead is never cut.
-; ---------------------------------------------------------------------------
-.proc music_shot
-        lda shot_mode
-        beq classic
-        ldx shot_wait           ; one is waiting already: the two become one
-        bne :+
-        sta shot_wait
-:       rts
-classic:
-        lda #SHOT_EFFECT
-        jmp sfx_play
-.endproc
-
-SEAM = $80                      ; shot_wait: INMIX found no rest and waits for the next note
-
-.proc shot_start                ; every call while a shot is waiting; A = its mode
-        cmp #SHOT_PREMIX
-        bne inmix
-        lda prog+1              ; let another effect finish
-        ora shot_pos            ; a new shot does not break the running one's rhythm
-        bne wait
-        lda acc+1
-        cmp #SHOT_LATE
-        bcs wait
-        lda #0
-        sta shot_wait
-        jmp shot_next
-
-inmix:  ldx #1                  ; does the arpeggio rest?
-        cmp #SEAM
-        beq at_seam
-        lda prog+1
-        bne lead
-        lda gate+1
-        bne lead
-        lda count+1
-        cmp #INMIX_ROOM
-        bcs fire
-lead:   dex                     ; does the lead?
-        lda prog
-        bne wait
-        lda count
-        ldy gate
-        bne coming
-        cmp #INMIX_ROOM
-        bcs fire
-        bcc no_rest             ; its next note is too near
-coming: cmp #INMIX_WAIT+1       ; is a rest coming soon?
-        bcs no_rest
-        adc music_tick          ; (the next tick) only this bar is searched
-        and #31
-        cmp #1
-        beq no_rest
-        lda pat_lo
-        sta ZP_PTR
-        lda pat_hi
-        sta ZP_PTR+1
-        ldy #0
-        lda (ZP_PTR),y
-        bne no_rest
-        iny
-        lda (ZP_PTR),y
-        and #$3f
-        cmp #INMIX_ROOM-1
-        bcs wait
-no_rest:
-        inx                     ; no: then at the next seam between arpeggio notes
-        lda #SEAM
-        sta shot_wait
-at_seam:
-        lda prog+1
-        bne wait
-        lda seam
-        cmp #1
-        bne wait
-fire:   lda #0
-        sta shot_wait
-        lda #SHOT_EFFECT
-        jmp start_prog
-wait:   rts
-.endproc
-
-; --- premix: the next entry of shot_mask -------------------------------------
-.proc shot_next
-        lda #0
-        sta shot_step
-        ldx shot_slice          ; the slice before
-        ldy shot_pos
-        lda shot_mask,y
-        iny
-        cmp #$ff
-        bne :+
-        lda #0
-        tay
-:       sty shot_pos
-        sta shot_slice
-        ldy prog+1              ; another effect is sounding: leave the voice alone
-        bne done
-        ldy ins+1
-        cmp #0
-        bne slice
-        cpx #0
-        beq done                ; music after music
-        lda inst_sr,y           ; back to the music: strike its note again
-        bne strike
-slice:  lda inst_sr,y
-        and #$0f
-        ora #SHOT_SUSTAIN
-strike: sta SID+7+6
-        lda inst_ad,y
-        sta SID+7+5
-        lda inst_wave,y         ; gate off, the voice switches it on again
-        sta SID+7+4
-done:   rts
-.endproc
-
-; --- premix: one call of the arpeggio voice while a slice sounds --------------
-.proc shot_voice
-        tay                     ; slice number, X = 1
-        lda slice_lo-1,y
-        sta ZP_PTR
-        lda slice_hi-1,y
-        sta ZP_PTR+1
-        ldy shot_step
-        lda (ZP_PTR),y
-        ora #1
-        sta tmp
-        iny
-        lda (ZP_PTR),y
-        sta tmp+1
-        iny
-        lda (ZP_PTR),y
-        beq :+                  ; hold the last line
-        sty shot_step
-:       lda music_note,x
-        bne :+
-        lda #SHOT_REST_NOTE
-:       cmp #SHOT_TOP+1
         bcc :+
-        sbc #12
-:       clc
-        adc tmp+1
-        tay
-        lda freq_lo,y
-        sta SID+7
-        lda freq_hi,y
-        sta SID+7+1
-        lda music_note,x
-        bne :+
-        lda freq_lo,y           ; no arpeggio: do not end on its old note
-        sta cur_lo,x
-        lda freq_hi,y
-        sta cur_hi,x
-:       lda #0                  ; square wave
-        sta SID+7+2
-        lda #8
-        sta SID+7+3
-        lda tmp
-        sta SID+7+4
-        ldy ins,x               ; the music's pulse sweep goes on
-        lda pw_phase,x
-        clc
-        adc inst_pwspeed,y
-        sta pw_phase,x
+        jsr tick
+:       voice 2
+        voice 1
+        voice 0
         rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; The laser. Both ways play the same effect on the arpeggio's voice, at once.
+;   CLASSIC  the voice belongs to the effect until it is over.
+;   PREMIX   shot and arpeggio are mixed: premix_mask tells call by call which of the two
+;            sounds. The gate stays on all the time, so the slices do not click, and the
+;            arpeggio goes on counting underneath, so it comes back in place.
+; Two shots at the same moment become one effect that plays both.
+; ---------------------------------------------------------------------------
+P_ZAP  = 6                      ; effect numbers in instruments.s
+P_ZAP2 = 7
+P_BOTH = 8
+
+.proc music_shot
+        tax
+        lda #P_ZAP
+        dex
+        bne :+                  ; player 1
+        lda #P_ZAP2
+        ldx prog+1              ; did player 1 fire at the same moment?
+        cpx #P_ZAP+1
+        bne :+
+        ldx prog_pos+1
+        bne :+
+        lda #P_BOTH
+:       jsr sfx_play
+        lda shot_mode
+        beq :+
+        lda #1
+        sta shot_mix
+:       rts
 .endproc
 
 ; --- one 32nd note forward -------------------------------------------------
@@ -375,25 +338,18 @@ done:   rts
         sta ins+1
         adc #8
         sta ins+2
-        ldx #2
-rows:   lda order_row,x         ; pattern number = order[voice][bar]
-        clc
-        adc #<order_row
-        sta ZP_PTR
-        lda order_row+3,x
-        adc #>order_row
-        sta ZP_PTR+1
+        .repeat 3, i            ; the pattern of every voice
         ldy music_bar
-        lda (ZP_PTR),y
-        tay
-        lda order_lo,y
-        sta pat_lo,x
-        lda order_hi,y
-        sta pat_hi,x
+        ldx .ident(.sprintf("order_v%d", i+1)),y
+        lda pattern_lo,x
+        sta pat_lo+i
+        lda pattern_hi,x
+        sta pat_hi+i
+        .endrepeat
         lda #1
-        sta count,x
-        dex
-        bpl rows
+        sta count
+        sta count+1
+        sta count+2
 same_bar:
         lda music_tick
         and #7
@@ -487,10 +443,7 @@ note_on:
         sta age,x
         sta vib_lo,x
         sta vib_hi,x
-        cpx #0
-        bne :+
-        sta prog                ; the lead ends a shot that borrowed its rest
-:       lda tmp+1
+        lda tmp+1
         bpl jump
         lda tmp
         beq jump
@@ -522,6 +475,10 @@ trigger:
         ldy music_section
         lda filt_env,y
         sta env
+:       cpx #1
+        bne :+
+        lda shot_mix            ; a mixed shot keeps its own envelope
+        bne quiet
 :       ldy ins,x
         lda inst_wave,y
         pha
@@ -534,13 +491,11 @@ trigger:
         sta SID+5,y
         pla
         sta SID+4,y             ; gate off here, voice switches it on again
-        rts
+quiet:  rts
 .endproc
 
-; --- the sound of one voice, every call --------------------------------------
-.proc voice
-        lda prog,x
-        beq tone
+; --- the sound of one voice, every call: the rare parts, X = voice ------------
+.proc borrowed                  ; A = program number + 1; carry clear = it is over
         tay                     ; a drum or effect has borrowed the voice
         lda prog_lo-1,y
         sta ZP_PTR
@@ -550,7 +505,19 @@ trigger:
         lda (ZP_PTR),y
         bne running
         sta prog,x
-        beq tone
+        cpx #1
+        bne :+
+        lda shot_mix
+        beq :+
+        lda #0                  ; a mixed shot gives the envelope back
+        sta shot_mix
+        ldy ins+1
+        lda inst_ad,y
+        sta SID+7+5
+        lda inst_sr,y
+        sta SID+7+6
+:       clc
+        rts
 running:
         ora #1
         sta tmp
@@ -573,18 +540,23 @@ running:
         sta SID+5,y
         lda inst_sr,x
         ora #$40                ; audible even where the voice itself is silent
-        cpy #0
-        bne :+
-        and #$0f
-        ora #INMIX_LEAD
-:       sta SID+6,y
         ldx tmp+1
+        pha
+        lda prog,x
+        cmp #P_ZAP+1
+        pla
+        bcc :+                  ; one of the song's own sounds
+        and #$0f
+        ora #SHOT_LOUD
+        ldx shot_mix            ; (only the arpeggio's voice has shots)
+        beq :+
+        and #$0f
+        ora #PREMIX_LOUD
+:       ldx tmp+1
+        sta SID+6,y
 pitch:  pla
         sta SID+1,y
-        cpx #0
-        bne :+
-        sta cur_hi              ; the lead's release must not bring back its old pitch
-:       lda #0
+        lda #0
         sta SID,y
         sta SID+2,y
         lda #8
@@ -595,17 +567,35 @@ pitch:  pla
         bne :+
         lda #$f0                ; drums bypass the filter
         sta SID+$17
-:       rts
+:       sec
+        rts
 
-tone:   lda slide,x
-        beq no_slide
+.endproc
+
+.proc unheard                   ; premix: the shot goes on, but this line of it is not played
+        ldy prog+1
+        cpy #P_BOTH+1           ; two shots in turns: skipping would always hit the same one
+        beq out
+        lda prog_lo-1,y
+        sta ZP_PTR
+        lda prog_hi-1,y
+        sta ZP_PTR+1
+        ldy prog_pos+1
+        lda (ZP_PTR),y
+        beq out                 ; its end: the next turn finds it
+        inc prog_pos+1
+        inc prog_pos+1
+out:    rts
+.endproc
+
+.proc sliding
         dec slide,x
         bne :+
         lda goal_lo,x
         sta cur_lo,x
         lda goal_hi,x
         sta cur_hi,x
-        jmp no_slide
+        rts
 :       clc
         lda cur_lo,x
         adc step_lo,x
@@ -613,20 +603,20 @@ tone:   lda slide,x
         lda cur_hi,x
         adc step_hi,x
         sta cur_hi,x
-no_slide:
-        lda fall
-        beq no_fall
-        cpx #1                  ; the arpeggio has its falling notes written out
-        beq no_fall
-        lda cur_hi,x            ; pitch -= pitch / 64
+        rts
+.endproc
+
+.proc falling
+        lda #0                  ; pitch -= pitch / 64
         sta tmp+1
-        lda cur_lo,x
-        ldy #FALL_SHIFT
-:       lsr tmp+1
-        ror
-        dey
-        bne :-
+        lda cur_hi,x
         sta tmp
+        lda cur_lo,x
+        .repeat 8-::FALL_SHIFT
+        asl
+        rol tmp
+        rol tmp+1
+        .endrepeat
         sec
         lda cur_lo,x
         sbc tmp
@@ -634,10 +624,10 @@ no_slide:
         lda cur_hi,x
         sbc tmp+1
         sta cur_hi,x
-no_fall:
-        ldy ins,x
-        lda inst_vib,y
-        beq no_vib
+        rts
+.endproc
+
+.proc vibrato                   ; A = depth
         sta tmp+1
         lda age,x
         cmp #VIB_DELAY
@@ -676,90 +666,5 @@ down:   sec
         sta vib_lo,x
         bcs no_vib
         dec vib_hi,x
-no_vib:
-        cpx #1
-        bne :+
-        lda shot_slice
-        beq :+
-        jmp shot_voice
-:       ldy sid_ofs,x
-        clc
-        lda cur_lo,x
-        adc vib_lo,x
-        sta SID,y
-        lda cur_hi,x
-        adc vib_hi,x
-        sta SID+1,y
-
-        ldy ins,x               ; pulse width: a slow triangle above the base
-        lda pw_phase,x
-        clc
-        adc inst_pwspeed,y
-        sta pw_phase,x
-        bpl :+
-        eor #$ff
-:       asl                     ; 0..254 -> times 8 -> added to the base
-        sta tmp
-        lda #0
-        sta tmp+1
-        lda inst_pwspeed,y
-        beq fixed
-        lda tmp
-        ldy #3
-:       asl
-        rol tmp+1
-        dey
-        bne :-
-        .byte $2c
-fixed:  lda #0
-        ldy sid_ofs,x
-        sta SID+2,y
-        ldy ins,x
-        lda tmp+1
-        clc
-        adc inst_pwbase,y
-        pha
-        lda inst_cut,y
-        sta tmp
-        lda inst_wave,y
-        ora gate,x
-        sta tmp+1
-        lda count,x             ; time to let go of the note?
-        cmp tmp
-        bcc close
-        beq close
-        cpx #0                  ; the lead breathes between notes
-        bne keep
-        cmp #1
-        bne keep
-        lda acc+1
-        cmp #GATE_CUT
-        bcc keep
-close:  lda tmp+1
-        and #$fe
-        sta tmp+1
-keep:   ldy sid_ofs,x
-        pla
-        sta SID+3,y
-        lda tmp+1
-        sta SID+4,y
-
-        cpx #2
-        bne done
-        ldy music_section       ; bass filter
-        clc
-        lda env
-        adc filt_base,y
-        sta SID+$16
-        lda env
-        lsr
-        lsr
-        lsr
-        eor #$ff
-        sec
-        adc env
-        sta env
-        lda #$f4                ; full resonance, only the bass goes through
-        sta SID+$17
-done:   rts
+no_vib: rts
 .endproc

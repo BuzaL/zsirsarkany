@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; Stand-alone music program. Keys: 1-7 play on from a section, SPACE from the
 ; beginning, F1 F3 F5 F7 play one of the four parts in a loop, L fires the laser
-; (hold it for autofire), M changes the way the laser sounds.
+; and K that of the second player (hold for autofire), M changes the way the laser sounds.
 ; Shows how the game will drive the player: two raster interrupts per frame.
 ; ---------------------------------------------------------------------------
 .include "config.inc"
@@ -125,7 +125,7 @@ pressed:
         cpx #KEY_MODE
         beq mode
         cpx #KEY_SHOT
-        beq shot
+        bcs shot
         sei
         cpx #KEY_PART
         bcs part
@@ -141,29 +141,34 @@ part:   txa                             ; (carry is set)
         rts
 mode:   ldx shot_mode
         inx
-        cpx #3
+        cpx #2
         bcc :+
         ldx #0
 :       stx shot_mode
         jmp show_mode
-held:   cpx #KEY_SHOT+1                 ; only the laser repeats
-        bne :+
+held:   dex                             ; only the lasers repeat
+        cpx #KEY_SHOT
+        bcc :+
+        cpx #KEY_MODE
+        bcs :+
         dec reload
         beq shot
 :       rts
 shot:   lda #AUTOFIRE
         sta reload
+        txa                             ; the player, 0 or 1 (KEY_SHOT is even)
+        and #1
         sei
         jsr music_shot
         cli
         rts
-;                   1    2    3    4    5    6    7    space F1   F3   F5   F7   L    M
-key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $df, $ef
-key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $04, $10
+;                   1    2    3    4    5    6    7    space F1   F3   F5   F7   L    K    M
+key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $df, $ef, $ef
+key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $04, $20, $10
 KEYS     = * - key_row
 KEY_PART = 8
 KEY_SHOT = 12
-KEY_MODE = 13
+KEY_MODE = 14
 key_section: .byte 0,   1,   2,   3,   4,   5,   7,   0     ; sections as in level.s
 
 ; --- texts --------------------------------------------------------------------
@@ -253,8 +258,8 @@ t_keys:  .byte "1 RAJT  2 ASZTEROIDAK  3 CIKAZAS", 0
 t_keys2: .byte "4 SURUBB  5 FEKETE LYUK  6 HORIZONT", 0
 t_keys3: .byte "7 JATEK VEGE  SPACE ELOLROL", 0
 t_keys4: .byte "F1 LASSU  F3 GYORS  F5 LYUK  F7 VEGE", 0
-t_keys5: .byte "L LOVES  M LOVESHANG", 0
-t_modes: .byte "CLASSIC PREMIX  INMIX   "    ; 8 characters each
+t_keys5: .byte "L K LOVES  M LOVESHANG", 0
+t_modes: .byte "CLASSIC PREMIX  "    ; 8 characters each
 ; 16 characters each
 names:   .byte "RAJT            ASZTEROIDAMEZO  CIKAZAS         EGYRE SURUBB    "
          .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           JATEK VEGE      "

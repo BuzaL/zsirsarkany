@@ -1,0 +1,77 @@
+; ---------------------------------------------------------------------------
+; Runs once at the start: sprites and dragon pictures are loaded column by column
+; (tools/gfx.js), because that packs better. Here they get their normal form.
+; This code lies behind the opening picture, where the game's screen will be.
+; ---------------------------------------------------------------------------
+UNFOLD = $e000                  ; free RAM for the loaded form, before the opening picture goes there
+
+.segment "BOOT2"
+.proc unfold_sprites
+        ldx #0                          ; copy both parts, the sprites behind the dragons
+:       .repeat (::DRAGON_FRAMES * 64 + 255) / 256, i
+        lda DRAGON_DATA + i * 256,x
+        sta UNFOLD + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        ldy #(SPR_LIVE - SPR_FLAME) * 63 / 256 + 1
+:       lda SPRITE_DATA,x
+        sta UNFOLD + DRAGON_FRAMES * 64,x
+        inx
+        bne :-
+        inc :- + 2
+        inc :- + 5
+        dey
+        bne :-
+        sty p                           ; p = loaded form, read straight through
+        lda #>UNFOLD
+        sta p+1
+group:  lda sprite_groups+1,x           ; 0 = end
+        beq done
+        jsr third                       ; left, middle, right
+        jsr third
+        jsr third
+        inx
+        inx
+        inx
+        inx
+        cpx #4
+        bne group                       ; the sprites begin behind the dragons' unused 64th bytes
+        lda #<(UNFOLD + DRAGON_FRAMES * 64)
+        sta p
+        lda #>(UNFOLD + DRAGON_FRAMES * 64)
+        sta p+1
+        bne group
+
+third:  lda sprite_groups+2,x
+        sta count
+        lda sprite_groups,x             ; q = first picture's byte in this column
+        sta q
+        lda sprite_groups+1,x
+        sta q+1
+        inc sprite_groups,x             ; for the next column
+picture:
+        ldy #0
+byte:   sty tmp
+        ldy #0
+        lda (p),y
+        inc p
+        bne :+
+        inc p+1
+:       ldy tmp
+        sta (q),y
+        iny
+        iny
+        iny
+        cpy #63
+        bcc byte
+        clc
+        lda q
+        adc sprite_groups+3,x
+        sta q
+        bcc :+
+        inc q+1
+:       dec count
+        bne picture
+done:   rts
+.endproc

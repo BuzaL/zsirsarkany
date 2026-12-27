@@ -10,18 +10,8 @@ SLIDE_CALLS     = 8             ; length of a slide between touching notes (must
 GATE_CUT        = $90           ; how far into a note's last tick the gate closes
 FALL_SHIFT      = 6             ; swallowing bar: pitch loses 1/64 per call
 
-; --- the laser's three sounds: values of shot_mode (see "Shots" in player.s) ---
+; --- the laser's two sounds: values of shot_mode (see "The laser" in player.s) ---
 SHOT_CLASSIC    = 0             ; at once, silences the arpeggio until it is over
-SHOT_PREMIX     = 1             ; in slices between the arpeggio notes, on the beat and in tune
-SHOT_INMIX      = 2             ; waits for a gap, never cuts a note
-SHOT_EFFECT     = 3             ; the effect heard in CLASSIC and INMIX (3 = zap)
-; premix (the pattern and the pitches are in src/music/instruments.s)
-SHOT_LATE       = $c0           ; fired in the last quarter of a tick: wait for the next one ($100 = a tick)
-SHOT_SUSTAIN    = $80           ; loudness of the slices, $10-$f0
-SHOT_TOP        = 52            ; slices of higher arpeggio notes go an octave down (note 95 is the highest)
-SHOT_REST_NOTE  = 39            ; their note while the arpeggio is silent (39 = D)
-; inmix, in ticks (one is about 40 ms)
-INMIX_WAIT      = 4             ; a rest of the lead this near is worth waiting for; without one the shot
-                                ; takes the place of the next arpeggio note
-INMIX_ROOM      = 3             ; shortest rest worth using
-INMIX_LEAD      = $50           ; loudness on the lead's voice
+SHOT_PREMIX     = 1             ; the same sound mixed with the arpeggio, see premix_mask in instruments.s
+SHOT_LOUD       = $f0           ; classic: loudness of the zap, $40 = as soft as the song's own zaps
+PREMIX_LOUD     = $90           ; premix: loudness of the mix; about as loud on average as CLASSIC

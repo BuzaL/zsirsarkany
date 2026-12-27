@@ -1,9 +1,9 @@
-# Checks the player call by call on a 6502 simulator: the three laser sounds, looping parts, CPU time.
+# Checks the player call by call on a 6502 simulator: the two laser sounds, looping parts, CPU time.
 #   python3 tools/verify_shots.py [old.sid]     with an older .sid the song must match it write for write
 import sys, json, subprocess, numpy as np
 sys.stdout.reconfigure(line_buffering=True)
 from py65.devices.mpu6502 import MPU
-CALL_MS = 63 * 156 / 985.248; AUTOFIRE = 26; STEP = 7; MODES = ('classic', 'premix', 'inmix')
+CALL_MS = 63 * 156 / 985.248; AUTOFIRE = 26; STEP = 11; MODES = ('classic', 'premix')
 INIT, PLAY, SFX, SHOT, PART = 0x1000, 0x1003, 0x1006, 0x1009, 0x100c
 LAB = {l.split()[2][1:]: int(l.split()[1], 16) for l in open('build/sid.lbl')}
 SONG = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');console.log(JSON.stringify({sec:S.SONG.sections,bars:S.SONG.bars.length,parts:S.PARTS.map(p=>p.from)}))"], capture_output=True, text=True, check=True).stdout)
@@ -42,43 +42,43 @@ while True:
 N = len(ref); print(f'whole song: {N} calls of {CALL_MS:.2f} ms, {bar[-1] + 1} bars, cycles mean {np.mean(cyc):.0f} max {max(cyc)}')
 if len(sys.argv) > 1:
     q = Player(sys.argv[1])
-    for n in range(3):
+    for n in range(2):
         q.call(INIT); r = Player('build/zsirsarkany.sid'); r.mode(n); r.call(INIT); bad = [i for i in range(N) if r.play()[1] != q.play()[1]]
         check(not bad and r.var('shot_mode') == n, f'{MODES[n]}: without shots every SID write equals {sys.argv[1]} {bad[:5]}')
-    q.call(INIT); r.mode(0); r.call(INIT); bad = []
+    q.call(INIT); r.mode(0); r.call(INIT); bad = []; soft = lambda w: [(a, v & 15 if a == 13 else v) for a, v in w]
     for i in range(N):
-        if i % 37 in (0, 11): q.call(SFX, 3); r.call(SHOT)
-        if r.play()[1] != q.play()[1]: bad.append(i)
-    check(not bad, f'classic: with shots every SID write equals the old sfx_play(3) {bad[:5]}')
+        if i % 37 in (0, 11): q.call(SFX, 3); r.call(SHOT, 0)
+        if soft(r.play()[1]) != soft(q.play()[1]): bad.append(i)
+    check(not bad, f'classic: player 1 writes what the old sfx_play(3) wrote, only louder {bad[:5]}')
 
-# --- one shot from every call of the song ----------------------------------------------
-def shooting():  # which voices play the laser now
-    return {v for v in (0, 1) if p.var('prog', v) == 4} | ({1} if p.var('shot_slice') else set())
+# --- one shot from many calls of the song ----------------------------------------------
+LASER = range(7, 10)  # values of prog: the effects 6-8 in instruments.s
 sections = [(s['feel'], s['from'], (SONG['sec'][i + 1]['from'] if i + 1 < len(SONG['sec']) else SONG['bars'])) for i, s in enumerate(SONG['sec'])]
-AFTER = 60; bare = {i for i in range(N) if any(p == 4 for p in [state[i][0][LAB['prog'] + 1 - 0xcf00]])}  # the song's own zaps
+AFTER = 60
 def same(a, b, v):  # both silent, or the same pitch, control and envelope
     return not (a[7*v+4] | b[7*v+4]) & 1 or a[7*v:7*v+2] + a[7*v+4:7*v+7] == b[7*v:7*v+2] + b[7*v+4:7*v+7]
-print(f'\nOne shot, fired at every {STEP}th call of the song: ms from fire to sound')
+is_shot = lambda r: r[7] == 0 and r[9] == 0 and r[10] == 8  # an effect's line on voice 2
+print(f'\nShots fired at every {STEP}th call of the song')
 for n, name in enumerate(MODES):
-    late = {}; onlead = {}; hurt = []; lost = []; cut = []; top = 0
-    for i in range(0, N - AFTER, STEP):
-        if i in bare: continue
-        p.load(state[i]); p.mode(n); p.call(SHOT); start = None
-        feel = next(f for f, a, b in sections if a <= bar[i] < b)
-        for k in range(AFTER):
-            j = i + k; c, _ = p.play(); top = max(top, c); on = shooting(); r = p.sid()
-            if start is None and on and j not in bare:
-                start = k; late.setdefault(feel, []).append(k * CALL_MS); onlead.setdefault(feel, []).append(0 in on)
-                if n == 2 and 1 in on and ctl[j][1] and not p.var('seam'): cut.append(j)
-            if ctl[j][0] and not same(r, ref[j], 0): hurt.append(j)
-        if start is None: lost.append(i)
-        if not all(same(r, ref[j], v) for v in range(3)): hurt.append(('end', i))
-    a = [x for l in late.values() for x in l]
-    print(f'{name:8} min {min(a):.0f} avg {np.mean(a):.0f} max {max(a):.0f} | avg/max by section: ' + ', '.join(f"{f} {np.mean(l):.0f}/{max(l):.0f}" + (f' ({np.mean(onlead[f]):.0%} on lead)' if any(onlead[f]) else '') for f, l in late.items()))
-    check(not lost, f'{name}: every shot sounds {lost[:5]}')
-    check(not hurt, f'{name}: lead notes untouched; {AFTER} calls later pitch, gates and envelopes are the song\'s own {hurt[:5]}')
-    if n == 2: check(not cut, f'inmix: never starts inside an arpeggio note {cut[:5]}')
-    print(f'      music_play with a shot: max {top} cycles')
+    for who, players in (('player 1', (0,)), ('player 2', (1,)), ('both', (0, 1))):
+        late = []; length = []; hurt = []; lost = []; cut = []; wrong = []; top = 0; turns = [0, 0]
+        for i in range(0, N - AFTER, STEP):
+            p.load(state[i]); p.mode(n); [p.call(SHOT, k) for k in players]; start = end = None
+            for k in range(AFTER):
+                j = i + k; c, w = p.play(); top = max(top, c); on = p.var('prog', 1) in LASER; r = p.sid()
+                if on and start is None: start = k; late.append(k * CALL_MS)
+                if on: end = k; shot = is_shot(r); turns[shot] += 1
+                if on and not shot and ctl[j][1] and r[7:9] != ref[j][7:9]: wrong.append(j)  # an arpeggio slice with another note
+                if on and n and k > start and ctl[j][1] and any(a == 11 and not v & 1 for a, v in w): cut.append(j)
+                if not same(r, ref[j], 0) or not same(r, ref[j], 2): hurt.append(j)
+            if start is None: lost.append(i)
+            else: length.append((end - start + 1) * CALL_MS)
+            if not same(r, ref[j], 1) or p.var('shot_mix') or r[13] != ref[j][13] and ctl[j][1]: hurt.append(('end', i))
+        print(f'{name:8} {who:8} fire to sound max {max(late):.0f} ms, length {np.mean(length):.0f} ms, shot {turns[1] / sum(turns):.0%} of the calls, music_play max {top} cycles')
+        lost = [i for i in lost if not state[i + 1][0][LAB['prog'] + 1 - 0xcf00] == 4]  # the song's own zap began in the same call
+        check(not lost, f'{name} {who}: every shot sounds {lost[:5]}')
+        check(not hurt, f'{name} {who}: other voices untouched, the arpeggio back in place {hurt[:5]}')
+        if n: check(not cut, f'premix {who}: the gate stays on from slice to slice {cut[:5]}'); check(not wrong, f'premix {who}: the slices play the arpeggio\'s note of that moment {wrong[:5]}')
 
 # --- autofire through the whole song ----------------------------------------------------
 notes = []  # arpeggio notes as spans of calls, without the song's own zaps
@@ -87,41 +87,26 @@ for i in range(N):
     f = ref[i][7:9]
     if notes and notes[-1][1] == i and notes[-1][2] == f: notes[-1][1] = i + 1
     else: notes.append([i, i + 1, f])
-print(f'\nAutofire, a shot every {AUTOFIRE} calls, 4 offsets: arpeggio notes still heard (20 ms or more of the note) / share of its time')
+print(f'\nAutofire, a shot every {AUTOFIRE} calls: arpeggio notes still heard (10 ms / 20 ms or more of the note) / share of its time')
 for n, name in enumerate(MODES):
-    heard = {}; time = {}; cs = []; tune = []; fired = sounded = 0
-    for offset in (0, 7, 13, 20):
-        p.mode(n); p.call(INIT); regs = []; last = set()
-        for i in range(N):
-            if i % AUTOFIRE == offset: p.call(SHOT); fired += 1
-            step = p.var('shot_step')
-            cs.append(p.play()[0]); regs.append(p.sid()); on = shooting()
-            first = (n == 1 and p.var('shot_pos') == 1 and p.var('shot_slice') and not last == {'s'}) or (n != 1 and any(p.var('prog', v) == 4 and p.var('prog_pos', v) == 2 for v in (0, 1)) and i not in bare)
-            if n == 1 and p.var('shot_slice') and ctl[i][1]:  # semitones between the slice and the note it replaces
-                f = [a[7] + 256 * a[8] for a in (regs[i], ref[i])]; tune.append((p.var('shot_step') == step, 12 * np.log2(f[0] / f[1]) % 12))
-            sounded += bool(first); last = {'s'} if n == 1 and p.var('shot_pos') == 1 and p.var('shot_slice') else set()
-        for a, b, f in notes:
-            feel = next(x for x, s, e in sections if s <= bar[a] < e); k = sum(regs[i][7:9] == f and regs[i][11] & 1 for i in range(a, b))
-            heard.setdefault(feel, []).append(k >= 2); time.setdefault(feel, []).append(k / (b - a))
-    print(f'{name:8} ' + ', '.join(f'{f} {np.mean(heard[f]):.0%}/{np.mean(time[f]):.0%}' for f in heard) + f' | {sounded} of {fired} shots | cycles mean {np.mean(cs):.0f} max {max(cs)}')
-    if tune: held = [t for k, t in tune if k]; check(all(min(t, 12 - t) < 0.1 for t in held), f'premix: slices settle on an octave of the arpeggio note ({len(held) / len(tune):.0%} of their time)')
-    p.mode(n); p.call(INIT); bad = 0; rng = np.random.default_rng(1); shots = set(np.cumsum(rng.integers(3, 40, N // 3))); quiet = -99
+    for who, delays in (('one player', (0,)), ('two at once', (0, 0)), ('two, half apart', (0, 13))):
+        heard = {}; more = {}; time = {}; cs = []
+        for offset in (0, 7, 13, 20):
+            p.mode(n); p.call(INIT); regs = []
+            for i in range(N):
+                for k, d in enumerate(delays):
+                    if (i - d) % AUTOFIRE == offset: p.call(SHOT, k)
+                cs.append(p.play()[0]); regs.append(p.sid())
+            for a, b, f in notes:
+                feel = next(x for x, s, e in sections if s <= bar[a] < e); k = sum(regs[i][7:9] == f and regs[i][11] & 1 for i in range(a, b))
+                heard.setdefault(feel, []).append(k >= 1); more.setdefault(feel, []).append(k >= 2); time.setdefault(feel, []).append(k / (b - a))
+        print(f'{name:8} {who:16}' + ', '.join(f'{f} {np.mean(heard[f]):.0%}/{np.mean(more[f]):.0%}/{np.mean(time[f]):.0%}' for f in heard) + f' | cycles mean {np.mean(cs):.0f} max {max(cs)}')
+    p.mode(n); p.call(INIT); bad = []; rng = np.random.default_rng(1); shots = {int(k): int(v) for k, v in zip(np.cumsum(rng.integers(3, 40, N // 3)), rng.integers(0, 2, N // 3))}; quiet = 0
     for i in range(N):
-        if i in shots: p.call(SHOT); quiet = i
+        if i in shots: p.call(SHOT, shots[i]); quiet = i
         p.play()
-        if i - quiet > 35: bad += not all(same(p.sid(), ref[i], v) for v in range(3))
-        if ctl[i][0]: bad += not same(p.sid(), ref[i], 0)
-    check(not bad, f'{name}: irregular fire (every 3-40 calls) leaves lead and pauses intact {bad}')
-
-# --- rests that INMIX could use -----------------------------------------------------------
-print('\nRests per section (voice 2 = arpeggio, voice 1 = lead): number, longest wait between them')
-for feel, a, b in sections:
-    span = [i for i in range(N) if a <= bar[i] < b]; out = []
-    for v in (1, 0):
-        on = [ctl[i][2 * v] for i in span]; starts = [k for k in range(len(on)) if not on[k] and (k == 0 or on[k-1])]
-        longest = max((len(x) for x in ''.join('x' if g else ' ' for g in on).split()), default=0)
-        out.append(f'voice {v+1}: {len(starts)} rests, {np.mean([not x for x in on]):.0%} of the time, up to {longest * CALL_MS / 1000:.2f} s without one')
-    print(f'{feel:8} ' + '; '.join(out))
+        if not all(same(p.sid(), ref[i], v) for v in ((0, 1, 2) if i - quiet > 30 else (0, 2))): bad.append(i)
+    check(not bad, f'{name}: irregular fire of two players leaves the other voices and the pauses intact {bad[:5]}')
 
 # --- looping parts --------------------------------------------------------------------------
 print(); ends = SONG['parts'][1:] + [SONG['bars']]

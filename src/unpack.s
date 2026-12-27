@@ -45,6 +45,7 @@
 
 BANK      = $01
 BORDER    = $d020
+CONTROL   = $d011               ; bit 4: picture on
 VEC_NMI   = $fffa
 TOP       = VEC_NMI             ; the packed data ends here (exclusive)
 ALL_RAM   = $34
@@ -77,6 +78,12 @@ class:   .res 1                 ; offset class = index into the tables
         .assert start = 2061, lderror, "SYS address is wrong"
 start:  sei
         cld
+@line:  bit CONTROL                     ; below the picture ...
+        bpl @line
+        lda #$0b                        ; ... dark, until the program switches it on: no
+        sta CONTROL                     ; garbage to see, and the CPU gets every cycle
+        lda #0
+        sta BORDER
         ldx #<__STUB_SIZE__             ; both parts of the decruncher to
 @stub:  lda __STUB_LOAD__ - 1,x         ; their running places
         sta __STUB_RUN__ - 1,x
@@ -136,10 +143,6 @@ zp_values:
 .segment "STUB"
         .assert __STUB_SIZE__ < 256 && __SUBS_SIZE__ < 256, lderror, "too long for the copy loops"
 unpack:
-        inc BANK                        ; $35: I/O visible
-        lda BORDER
-        sta border + 1                  ; put back when done
-        dec BANK
         ldy #0
 
 ; --- after a match: literals or another match ---
@@ -177,10 +180,6 @@ new_match:
 :       get_bit
         rol class
         bcc :-
-
-        inc BANK                        ; flash the border
-        stx BORDER
-        dec BANK
 
         inc len
         bne :+
@@ -228,8 +227,6 @@ copy_match:
 ; --- end of data ---
 finish: lda #NORMAL
         sta BANK
-border: lda #0                          ; operand filled in at the start
-        sta BORDER
         jmp ENTRY
 
 nmi:    rti

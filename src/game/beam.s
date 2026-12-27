@@ -71,9 +71,11 @@ left:   lda ship_xh,y
 go:     sta bm_dir,x
         lda #BEAM_LIFE
         sta bm_on,x
-        lda #3
-        sta sound
+        lda shots
+        ora shot_bit,y
+        sta shots
         rts
+shot_bit: .byte 1, 2
 .endproc
 
 .proc beams_update

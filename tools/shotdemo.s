@@ -1,18 +1,30 @@
 ; A .sid for listening to one laser sound: tools/render_shots.py assembles it with
-; -D MODE=0..2. Plays from bar FIRST_BAR and fires in the pattern below.
+; -D MODE=0..1 (2 = no shots at all, to compare). The fast part in a loop, two players.
+;   song 1  player 1 fires four times, a bar of rest, player 2 fires four times
+;   song 2  both fire at exactly the same moments
+;   song 3  autofire for three bars, player 2 half an interval later
+; Before every burst there is a bar of music without shots.
 .include "config.inc"
-.import music_init, music_play, music_shot, shot_mode, part_bar
+.import music_init, music_play, music_shot, music_part, music_bar, shot_mode, part_bar
+AUTOFIRE = 26                           ; calls between two shots, as in the game
+FIRST    = 7                            ; the first shot, calls after the bar line
 .segment "HEADER"
         .byte "PSID"
         .dbyt 2, $7c, 0
         .dbyt init, play
-        .dbyt 1, 1
-        .dbyt 0, 1
+        .dbyt 3, 1
+        .dbyt 0, 7
 .macro field s
         .byte s
         .res 32 - .strlen(s), 0
 .endmacro
-        field "Zsirsarkany laser test"
+.if MODE = SHOT_CLASSIC
+        field "Zsirsarkany classic"
+.elseif MODE = SHOT_PREMIX
+        field "Zsirsarkany premix 2"
+.else
+        field "Zsirsarkany music only"
+.endif
         field "BLZ & Claude"
         field "2026 BLZ & Claude"
         .dbyt $0014
@@ -20,34 +32,70 @@
         .dbyt 0
         .word $1000
 .segment "MUSICVAR"
-wait:   .res 1
-where:  .res 1
+song:   .res 1
+now:    .res 1                          ; what is happening in this bar
+time:   .res 2                          ; per player: calls until the next shot
+left:   .res 2                          ; per player: shots left
 .segment "MUSIC"
-init:   lda #<CIA_HALF_FRAME
+init:   asl
+        asl
+        sta song
+        lda #<CIA_HALF_FRAME
         sta $dc04
         lda #>CIA_HALF_FRAME
         sta $dc05
-        lda #200                        ; two seconds of music first
-        sta wait
         lda #0
-        sta where
+        sta now
+        sta left
+        sta left+1
+.if MODE < 2
         lda #MODE
         sta shot_mode
-        lda part_bar+1                  ; the fast part
-        jmp music_init
-play:   dec wait
-        bne :++
-        ldx where
-        lda pattern,x
-        bne :+
-        tax
-        lda pattern
-:       sta wait
-        inx
-        stx where
-        jsr music_shot
-:       jmp music_play
-; calls (10 ms) from each shot to the next; 0 = start over
-pattern: .byte 26,26,26,26,26,26,26,26,26,26,26,26, 200
-         .byte 97,71,113,58, 200
-         .byte 26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26,26, 180, 0
+.endif
+        lda #1                          ; the fast part
+        jmp music_part
+
+play:
+.if MODE < 2
+        ldx #0
+        jsr fire
+        ldx #1
+        jsr fire
+.endif
+        jsr music_play
+        lda music_bar                   ; a new plan for this bar?
+        sec
+        sbc part_bar+1
+        and #3
+        ora song
+        tay
+        lda plan,y
+        cmp now
+        beq done
+        sta now
+        asl                             ; two bytes for each plan: shots of player 1, 2
+        tay
+        lda shots,y
+        sta left
+        lda shots+1,y
+        sta left+1
+        lda #FIRST
+        sta time
+        sta time+1
+        cpy #4*2
+        bne done
+        adc #AUTOFIRE/2-1               ; (carry is set)
+        sta time+1
+done:   rts
+
+fire:   lda left,x
+        beq done
+        dec time,x
+        bne done
+        dec left,x
+        lda #AUTOFIRE
+        sta time,x
+        txa
+        jmp music_shot
+plan:   .byte 0,1,0,2,  0,3,0,3,  0,4,4,4
+shots:  .byte 0,0, 4,0, 0,4, 5,5, 255,255

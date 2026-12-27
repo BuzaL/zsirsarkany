@@ -2,7 +2,7 @@
 ; Title screen and menu: part of the song goes round until somebody presses fire.
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
-MENU_ROW    = 13                ; first line, the others follow every second row
+MENU_ROW    = 12                ; first line, the others follow every second row
 MENU_COLUMN = 9
 VALUE       = MENU_COLUMN + 13
 COLOUR_COUNT = 12
@@ -16,12 +16,12 @@ name_hi: .hibytes t_colour0, t_colour1, t_colour2, t_colour3, t_colour4, t_colou
          .hibytes t_colour6, t_colour7, t_colour8, t_colour9, t_colour10, t_colour11
 mode_lo: .lobytes t_mode0, t_mode1, t_mode2
 mode_hi: .hibytes t_mode0, t_mode1, t_mode2
-shot_lo: .lobytes t_shot0, t_shot1, t_shot2
-shot_hi: .hibytes t_shot0, t_shot1, t_shot2
+shot_lo: .lobytes t_shot0, t_shot1
+shot_hi: .hibytes t_shot0, t_shot1
 ; menu lines
 item_lo: .lobytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
 item_hi: .hibytes t_players, t_dragon1, t_dragon2, t_mode, t_shot
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3, 3
+item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3, 2
 item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_level - set_players, set_shot - set_players
 ITEMS = 5
 SHOT_LINE = 4
@@ -92,7 +92,7 @@ SHOT_LINE = 4
         sta ship_mode,x
 :       lda #0
         sta safe,x
-        lda #124
+        lda #118
         sta ship_y,x
         lda first_slot
         beq :+
@@ -229,7 +229,9 @@ set:    sta set_players,y
         lda #5
         cpx #SHOT_LINE
         bne :+
-        lda #3
+        lda #1
+        sta shots
+        lda #$ff
 :       sta sound
         jmp menu_draw
 no_left:
@@ -272,12 +274,12 @@ skip_line:                              ; wrap around; no second dragon for one 
         sta last_tick
         and #15
         bne :+
-        print t_start, 23, (40 - LEN_START) / 2, 7
+        print t_start, 22, (40 - LEN_START) / 2, 7
 :       lda last_tick
         and #15
         cmp #11
         bne :+
-        ldx #23
+        ldx #22
         jsr clear_row
 :       jsr rocks_spawn
 move:   jsr menu_input

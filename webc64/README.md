@@ -1,0 +1,54 @@
+# Zsírsárkány a böngészőben
+
+Egyetlen HTML-fájl: benne a C64-emulátor, a játék és a vezérlés. Hálózatot nem használ.
+
+    make                                                   # a mag lefordítása (clang, lld, binaryen, node)
+    node build.js ../zsir64/build/zsirsarkany.d64 out/zsirsarkany.html
+    node build.js jatek.prg out/jatek.html --title "Cím"
+
+`.d64` esetén a lemez első programja indul. Kész `build/` mappával elég a második sor.
+
+## Felépítés
+
+| Fájl | Mi ez |
+|---|---|
+| `core/cpu.c` | 6510, minden utasítás, ciklusonként egy buszművelet |
+| `core/vic.c` | 6569 (PAL), ciklusonként 8 képpont: badline, sprite-ok, keret, ütközések |
+| `core/sid.c` | 6581: hullámformák, burkológörbék, szűrő, átmintavételezés |
+| `core/cia.c` | két CIA: portok, billentyűzet, két joystick, időzítők |
+| `core/chars.js`, `core/font.txt` | saját betűk a karakter-ROM helyén |
+| `core/kernal.c` | indítás és a KERNAL-hívások pótlása: SETNAM, SETLFS, LOAD, CHROUT, GETIN, STOP, PLOT... |
+| `web/player.js`, `web/page.html` | az oldal |
+| `build.js` | összerakja az egészet |
+
+A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha az oldal biztonsági szabálya (CSP) tiltja a WebAssemblyt, magától a másik indul. A hang AudioWorklet, ennek híján ScriptProcessor.
+
+## Vezérlés
+
+- Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz.
+- Gép, 1. játékos (2-es port): nyilak vagy W A S D, tűz: szóköz vagy Ctrl. 2. játékos (1-es port): I J K L és jobb Shift, vagy számbillentyűk (tűz: 0, Enter, +).
+- Kontroller: az első az 1. játékosé, a második a 2.-é. Ha közben az érintőképernyőn is játszanak, egyetlen kontroller a 2. játékosé.
+- A betűk és számok a C64 billentyűi is, F1, F3, F5, F7 szintén.
+
+## Próbák
+
+Összehasonlítás a VICE-szal (kell hozzá a `zsir64/test/vicetools`):
+
+    python3 test/capture.py JATEK.prg BEMENET.json MAPPA 3500     # felvétel a VICE-ban
+    python3 test/compare.py MAPPA JATEK.lbl                       # kép és processzoridő, képkockánként
+    python3 test/sound.py MAPPA                                   # hang
+    test/fuzz.sh d016 1 16 m16=07                                 # véletlen regiszterírások; m16=07: csak ezek a bitek
+    python3 test/opcodes.py 1                                     # 214 utasítás a VICE ellen
+    python3 test/voices.py MAPPA 900 500                          # szólamonként
+    node test/engines.js JATEK.prg                                # WebAssembly és JavaScript egyforma-e
+    python3 test/kernal.py LEMEZ.d64                              # betöltő: test/loader.s
+    python3 test/page.py out/zsirsarkany.html kepek [csp] [x4]    # az oldal Chromiumban; x4 = négyszer lassabb gép
+    python3 test/life.py out/zsirsarkany.html                     # szünet, háttér, elvett hang, némítás, újraindítás
+    python3 test/webkit.py out/zsirsarkany.html kep.png [csp]     # WebKitGTK
+
+A felvételek a `work/` mappába kerülnek, törölhetők (egy perc játék kb. 500 MB). A SID szűrőjének számai: `test/sidmeasure.py` mér, `test/sidfit.py` és `test/sidfit2.py` illeszt, az eredmény a `sid_defaults`-ban van a `core/sid.c` végén.
+
+## Amit nem tud
+
+- Csak PAL C64, régi SID. Nincs lemezmeghajtó-processzor: gyorstöltők, saját lemezrutinok nem mennek, a KERNAL LOAD igen. BASIC-program nem fut, csak ami egy SYS-szel indul.
+- Sor közben átírt `$d011` függőleges görgetés (FLI, VSP), `$d017` és a sprite-ok sor közbeni áthelyezése nem képpontpontos. A kevert SID-hullámformák csak közelítések. Fényceruza, CIA TOD óra nincs.

@@ -8,7 +8,9 @@ PER_DRAGON = ('face', 'turning', 'ship_xh', 'ship_y', 'ship_mode', 'safe', 'hp')
 v_players = lambda v: v.byte('players')
 def start(v, players=1, frame=60):           # from the title screen into the game
     tap = lambda b: (v.joy(b), v.run_frames(3), v.joy(0), v.run_frames(5))
-    v.run_to(20); tap(FIRE); v.run_frames(12)          # past the opening picture
+    v.run_to(20)
+    while not v.byte(0xd011, "io") & 32: v.run_frames(1)   # unpacking the pictures takes a while
+    v.run_frames(4); tap(FIRE); v.run_frames(12)           # past the opening picture
     [tap(RIGHT) for _ in range(players - 1)]; v.joy(FIRE); v.run_frames(4); v.joy(0)
 class Robot:
     def __init__(self, v, player=0): self.v = v; self.player = player

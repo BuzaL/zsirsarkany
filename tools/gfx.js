@@ -1,7 +1,8 @@
 // Draws every picture of the game and writes it to build/ in C64 format.
 // Hand-drawn parts come from gfx/*.txt, the rest is computed here.
 const fs = require('fs'), png = require('./png.js');
-const OUT = 'build/';
+const LANG = process.argv[2] || 'hu', OUT = `build/${LANG}/`, TEXTS = `src/texts/${LANG}.txt`; // node tools/gfx.js en
+fs.mkdirSync(OUT, { recursive: true });
 // ---- things worth changing --------------------------------------------------
 const SHEETS = 'gfx/sheets/';  // artwork to edit in any paint program, see NOTES.md there
 const ROCKS = {               // the sheet, how many pictures, how many sprites across and down
@@ -36,7 +37,7 @@ dragon('TURN', png.sprites(SHEETS + 'dragon-turn.png', 5, 2, 1).slice(2, 8)); //
   const N = 10, pix = (x, y) => { const i = Math.floor(x / 2 + 12), j = Math.floor(y + 11); if (i < 0 || i > 23 || j < 0 || j > 20) return 0; return i < 12 ? ship.TAIL1[j][i] : ship.HEAD1[j][i - 12]; }, list = [];
   for (let f = 0; f < N; f++) { const a = f * 0.7, s = 1 / (0.62 * (1 - f / (N + 1))), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } list.push(px); }
   dragon('SWALLOW', list); def('SWALLOW_FRAMES', N); }
-def('DRAGON_FRAMES', dragons.length); fs.writeFileSync(OUT + 'dragons.bin', Buffer.from(dragons.flat()));
+def('DRAGON_FRAMES', dragons.length);
 const flame = (left) => (X, y) => { const f = X >> 8, x = left ? 23 - (X & 255) : X & 255, len = 9 + [3, 11][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); };
 here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); png.sprites(SHEETS + 'grease.png', 1).forEach(addSprite); here('SHIELD'); addSprite(small.SHIELD);
@@ -46,7 +47,18 @@ for (const [name, o] of Object.entries(ROCKS)) { here(name); def(name + '_FRAMES
 here('LIVE'); for (let i = 0; i < 8; i++) addHires(() => 0); // the dragons: 2 players x 2 halves x 2 (one shown, one being filled)
 here('HUD'); for (let i = 0; i < 16; i++) addHires(() => 0); // two score lines of 24 characters
 def('SPRITE_COUNT', sprites.length); if (sprites.length > 112) throw new Error('too many sprites: ' + sprites.length);
-fs.writeFileSync(OUT + 'sprites.bin', Buffer.from(sprites.flat()));
+// Stored column by column (left, middle, right third of all pictures of a group), which packs better;
+// unfold_sprites (sprites.s) puts them in order at the start. Groups: first picture, how many, step.
+// The two halves of the big rocks are columns 42 lines high.
+const folded = [], groups = []; globals.push('sprite_groups'); const fold = (list, start, first, n, step) => {
+  for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) for (let y = 0; y < 21; y++) folded.push(list[first + i * step][y * 3 + c]);
+  groups.push(`<(${start} + ${first * 64}), >(${start} + ${first * 64}), ${n}, ${step * 64}`); };
+const finish = (file, count) => fs.writeFileSync(OUT + file, Buffer.from(folded.splice(0).concat(new Array(count).fill(0)))); // zeros replace the unused 64th bytes
+fold(dragons, 'DRAGON_DATA', 0, dragons.length, 1); finish('dragons.bin', dragons.length);
+{ const big = consts.map((c) => c.match(/^SPR_BIG = (\d+)/)).find((m) => m)[1] - SPRITE_BASE, quarters = 2 * ROCKS.BIG.frames;
+  fold(sprites, 'SPRITE_DATA', 0, big, 1); fold(sprites, 'SPRITE_DATA', big, quarters, 2); fold(sprites, 'SPRITE_DATA', big + 1, quarters, 2);
+  if (sprites.slice(big + 2 * quarters).flat().some((v) => v)) throw new Error('sprites after the big rocks are not stored');
+  finish('sprites.bin', 64 * sprites.length - 63 * (big + 2 * quarters)); }
 
 // ---- characters ---------------------------------------------------------------
 const chars = [new Array(8).fill(0)]; const put = (c) => chars.push(c) - 1; const rows = (f) => Array.from({ length: 8 }, (_, y) => { let v = 0; for (let x = 0; x < 8; x++) v = v * 2 + (f(x, y) ? 1 : 0); return v; });
@@ -64,7 +76,7 @@ def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w 
 const drop = ['...#....', '...#....', '..###...', '.#####..', '.#.###..', '.#.###..', '..###...', '........'], dry = ['........', '........', '........', '...#....', '..#.#...', '..###...', '........', '........'];
 def('CH_DROP', chars.length); put(rows((x, y) => drop[y][x] === '#')); def('CH_DRY', chars.length); put(rows((x, y) => dry[y][x] === '#'));
 def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4)); def('CH_FRONT', chars.length); put(rows((x) => x < 2)); // the red front, redrawn as it moves
-const used = new Set([...'0123456789:.', ...fs.readFileSync('src/texts.txt', 'utf8').split('\n').map((l) => (l.match(/^\w+\s*=\s"(.*)"/) || ['', ''])[1]).join('')]); // only the letters we need
+const used = new Set([...'0123456789:.', ...fs.readFileSync(TEXTS, 'utf8').split('\n').map((l) => (l.match(/^\w+\s*=\s"(.*)"/) || ['', ''])[1]).join('')]); // only the letters we need
 const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); if (used.has(n)) font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
 def('CH_0', font['0']); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
 def('CH_COLON', font[':']); def('CH_DOT', font['.']);
@@ -74,8 +86,9 @@ def('DYN', DYN); fs.writeFileSync(OUT + 'chars.bin', Buffer.from(chars.flat()));
 // ---- pictures made of loaded characters: logo, planet, hole ----------------------
 // f(x, y, frame) -> lit?   Every cell gets the same character number in all frames.
 const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], data = Array.from({ length: frames }, () => []), seen = new Map();
-  for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) { const cells = data.map((_, k) => rows((x, y) => f(cx * 8 + x, cy * 8 + y, k))); col.push(colour(cx, cy)); const key = cells.flat().join();
-    if (cells.flat().every((v) => !v)) { map.push(0); continue; } if (!seen.has(key)) { seen.set(key, DYN + data[0].length); cells.forEach((c, k) => data[k].push(c)); } map.push(seen.get(key)); }
+  // numbered down the columns: bytes that touch on the screen follow each other, which packs better
+  for (let cx = 0; cx < w; cx++) for (let cy = 0; cy < h; cy++) { const cells = data.map((_, k) => rows((x, y) => f(cx * 8 + x, cy * 8 + y, k))), at = cy * w + cx; col[at] = colour(cx, cy); const key = cells.flat().join();
+    if (cells.flat().every((v) => !v)) { map[at] = 0; continue; } if (!seen.has(key)) { seen.set(key, DYN + data[0].length); cells.forEach((c, k) => data[k].push(c)); } map[at] = seen.get(key); }
   const n = data[0].length; if (n > 256 - DYN) throw new Error(`${name}: ${n} characters do not fit`);
   globals.push(`${name}_data, ${name}_map, ${name}_col`); (name === 'hole3' || name === 'logo' ? low : name === 'hole0' || name === 'hole1' ? late : tables).push(`.export ${name}_data, ${name}_map, ${name}_col\n${name}_data:\n${bytes(data.flat(2))}${name}_map:\n${bytes(map)}${name}_col:\n${bytes(col)}`);
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
@@ -90,9 +103,9 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
 HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4); picture('hole' + i, n, n, 4, p.lit, p.colour); });
 
 // ---- texts ----------------------------------------------------------------------
-let texts = ''; for (const l of fs.readFileSync('src/texts.txt', 'utf8').split('\n')) { const m = l.match(/^(\w+)\s*=\s"(.*)"/); if (!m) continue;
+let texts = '', menuTexts = 0; for (const l of fs.readFileSync(TEXTS, 'utf8').split('\n')) { const m = l.match(/^(\w+)\s*=\s"(.*)"/); if (!m) continue;
   const c = [...m[2]].map((ch) => { if (font[ch] === undefined) throw new Error(`no letter for "${ch}" in: ${l}`); return font[ch]; }); if (c.length > 40) throw new Error('longer than a line: ' + l);
-  globals.push('t_' + m[1]); texts += `.export t_${m[1]}\nt_${m[1]}: .byte ${[...c, 255].join(',')}\n`; def('LEN_' + m[1].toUpperCase(), c.length); }
+  globals.push('t_' + m[1]); const menu = menuTexts + c.length < 400; if (menu) menuTexts += c.length + 1; const line = `.export t_${m[1]}\nt_${m[1]}: .byte ${[...c, 255].join(',')}\n`; if (menu) low.push(line); else texts += line; def('LEN_' + m[1].toUpperCase(), c.length); }
 // ---- tables taken from the song: tempo of every bar ---------------------------------
 const S = require('./song.js'); const tempo = Array.from({ length: S.GRID.length / 4 | 0 }, (_, b) => { const e = S.GRID[Math.min(S.GRID.length - 1, b * 4 + 4)] - S.GRID[b * 4]; return e > 0 ? Math.min(255, Math.round(240 / e)) : 160; });
 low.push(`.export bar_tempo\nbar_tempo:\n${bytes(tempo)}`);
@@ -100,4 +113,5 @@ low.push(`.export bar_tempo\nbar_tempo:\n${bytes(tempo)}`);
 const wob = [0, 5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
 low.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);
 fs.writeFileSync(OUT + 'gfx.inc', '; generated by tools/gfx.js\n' + consts.join('\n') + '\n' + globals.map((s) => '.import ' + s + '\n').join(''));
-fs.writeFileSync(OUT + 'pictures.s', '; generated by tools/gfx.js\n.segment "PICTURES"\n' + low.join('\n') + '.segment "LATE"\n' + late.join('\n') + '.segment "PICTURE2"\n' + tables.join('\n') + texts);
+const boot = `.segment "BOOT2"\n.import DRAGON_DATA, SPRITE_DATA\n.export sprite_groups\nsprite_groups:\n${groups.map((g) => `        .byte ${g}\n`).join('')}        .byte 0, 0\n`;
+fs.writeFileSync(OUT + 'pictures.s', '; generated by tools/gfx.js\n.segment "PICTURES"\n' + low.join('\n') + '.segment "LATE"\n' + late.join('\n') + '.segment "PICTURE2"\n' + tables.join('\n') + texts + boot);
