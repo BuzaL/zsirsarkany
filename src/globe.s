@@ -2555,7 +2555,7 @@ draw_country:
 @out:   rts
 
 ; ===========================================================================
-; Joystick 2 or 1, cursor keys, W A S D; space, return
+; Joystick 2 or 1, cursor keys, W A S D, Z X ; /; space, return
 ; ===========================================================================
 keys:   lda #$ff
         sta $dc00
@@ -2582,7 +2582,7 @@ keys:   lda #$ff
         beq :+
 @joystick:
         jmp @have                       ; (whatever is in port 1 looks like keys, so no keyboard now)
-:       ldx #6
+:       ldx #KEYS-1
 @key:   lda key_column,x
         sta $dc00
         lda $dc01
@@ -2735,9 +2735,12 @@ keys:   lda #$ff
 @list:  inc wheel_new
         jmp wanted
 @stay:  rts
-key_column: .byte $7f, $fe, $fd, $fd, $fd, $fb, $fe
-key_row:    .byte $10, $02, $02, $04, $20, $04, $00
-key_means:  .byte FIRE, FIRE, UP, LEFT, DOWN, RIGHT, 0
+.segment "EDGE"                        ; space, return, W A S D, Z X ; : / as in the game
+key_column: .byte $7f, $fe, $fd, $fd, $fd, $fb, $fd, $fb, $bf, $df, $bf
+KEYS = * - key_column
+key_row:    .byte $10, $02, $02, $04, $20, $04, $10, $80, $04, $20, $80
+key_means:  .byte FIRE, FIRE, UP, LEFT, DOWN, RIGHT, LEFT, RIGHT, UP, UP, DOWN
+.segment "CODE"
 
 enter:                                  ; continent X; the same language as before, if it has it
         lda item

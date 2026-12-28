@@ -3,7 +3,8 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const FPS = 985248 / (312 * 63), W = 384, H = 272;
-const CROP = { x: 24, y: 4, w: 336, h: 264 };    // nothing but border outside of this
+const TALL = { x: 24, y: 4, w: 336, h: 264 }, LOW = { x: 24, y: 11, w: 336, h: 246 };   // nothing but border outside of these; LOW: a phone on its side, only up to the score lines
+let CROP = TALL;
 const PIXEL = 0.9365;                            // width : height of a PAL pixel
 const PALETTE = [0x000000, 0xffffff, 0x883932, 0x67b6bd, 0x8b3f96, 0x55a049, 0x40318d, 0xbfce72, 0x8b5429, 0x574200, 0xb86962, 0x505050, 0x787878, 0x94e089, 0x7869c4, 0x9f9f9f];
 const LOUD = 1.7;
@@ -39,7 +40,7 @@ async function findStart() {
 }
 /* What the game saves on its disk (high score, own settings) goes into the browser's memory, if there is one. */
 const kept = { key: 'zsirsarkany-c64-mentes', data: null, seen: 0,
-  open() { try { const t = localStorage.getItem(this.key); if (t && t.length < 1400) this.data = Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); } catch (e) { /* no storage here: it lasts until the page is closed */ } },
+  open() { try { const t = localStorage.getItem(this.key); if (t && t.length < 1400) { this.data = Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); this.data[0] = 0x34; this.data[1] = 3; } }  /* older versions kept it elsewhere */ catch (e) { /* no storage here: it lasts until the page is closed */ } },
   apply() { if (this.data) { heap.set(this.data, core.kept_file()); core.kept_restore(this.data.length); } this.seen = core.kept_changes(); },
   look() { const n = core.kept_changes(); if (n === this.seen) return; this.seen = n; const a = core.kept_file(); this.data = heap.slice(a, a + core.kept_length());
     try { localStorage.setItem(this.key, btoa(String.fromCharCode(...this.data))); } catch (e) { /* as above */ } } };
@@ -47,8 +48,9 @@ function restore() { heap.set(start0); kept.apply(); core.audio_take(); if (soun
 
 /* ---- the picture ---- */
 const screen = $('screen'), g = screen.getContext('2d', { alpha: false });
-const small = document.createElement('canvas'); small.width = CROP.w; small.height = CROP.h;
-const sg = small.getContext('2d', { alpha: false }), frame = sg.createImageData(CROP.w, CROP.h);
+const small = document.createElement('canvas'), sg = small.getContext('2d', { alpha: false }); let frame;
+function crop(c) { if (frame && c === CROP) return; CROP = c; small.width = c.w; small.height = c.h; frame = sg.createImageData(c.w, c.h); screen.width = 0; }
+crop(TALL);
 /* Whole-number enlargement with hard edges first, then the browser scales that to the exact size: pixels stay crisp and even. */
 function draw() {
   for (let y = 0, d = frame.data; y < CROP.h; y++) { const o = ((y + CROP.y) * W + CROP.x) * 4; d.set(picture.subarray(o, o + CROP.w * 4), y * CROP.w * 4); }
@@ -56,19 +58,23 @@ function draw() {
 }
 function layout() {
   const cs = getComputedStyle(document.documentElement), px = (n) => parseFloat(cs.getPropertyValue(n)) || 0;
-  const bar = $('bar').getBoundingClientRect(), vw = innerWidth, vh = innerHeight, wide = vw > vh, touch = !document.body.classList.contains('notouch');
-  const safe = safeArea(), top = wide && vh <= 500 ? safe.t : bar.bottom, ratio = CROP.w * PIXEL / CROP.h;
+  const vw = innerWidth, vh = innerHeight, wide = vw > vh, touch = !document.body.classList.contains('notouch'), side_ = wide && touch;
+  document.body.classList.toggle('side', side_); crop(side_ && vh < 560 ? LOW : TALL); const bar = $('bar').getBoundingClientRect();   // on its side: the picture takes the whole screen, the controls lie on it
+  const safe = side_ ? { t: 0, b: 0, l: safeArea().l, r: safeArea().r } : safeArea(), top = side_ ? 0 : bar.bottom, ratio = CROP.w * PIXEL / CROP.h;
   let w = vw - (wide ? 0 : safe.l + safe.r), h = vh - top - safe.b; if (!wide && touch) h = Math.min(h, vh * .62);
   if (w / h > ratio) w = h * ratio; else h = w / ratio;
   const dpr = devicePixelRatio || 1, fitted = Math.floor(h * dpr / CROP.h) * CROP.h / dpr;
-  if (fitted > 0 && fitted / h > .94) { h = fitted; w = h * ratio; }               // close to whole pixels: take them
+  if (!side_ && fitted > 0 && fitted / h > .94) { h = fitted; w = h * ratio; }               // close to whole pixels: take them
   const k = Math.max(1, Math.min(6, Math.ceil(h * dpr / CROP.h - .01)));
   if (screen.width !== CROP.w * k) { screen.width = CROP.w * k; screen.height = CROP.h * k; }
   Object.assign(screen.style, { width: w + 'px', height: h + 'px', left: (vw - w) / 2 + 'px', top: top + (wide || !touch ? (vh - top - safe.b - h) / 2 : Math.min(18, (vh - top - h) / 8)) + 'px' });
-  const f = $('fire'), below = !wide && parseFloat(screen.style.top) + h, fy = wide ? vh * .62 : below + (vh - safe.b - below) * .5, side = wide ? Math.max(76, (vw - w) / 4 + safe.r / 2) : vw * .24;
+  const f = $('fire'), below = !wide && parseFloat(screen.style.top) + h, fy = wide ? vh * .62 : below + (vh - safe.b - below) * .5, side = wide ? Math.max(76 + safe.r, (vw - w) / 4 + safe.r / 2) : vw * .24;
   f.style.left = vw / 2 - side + 'px'; f.style.top = fy + 'px';
-  { const b = $('bomb'), up = wide || vh - safe.b - below > 300; b.style.left = vw / 2 - side + (up ? 34 : -96) + 'px'; b.style.top = fy + (up ? -102 : -30) + 'px'; }
-  stick.home = { x: wide ? Math.max(84, (vw - w) / 4 + safe.l / 2) : vw * .26, y: fy }; if (!stick.id) stick.show(stick.home, 0, 0);
+  { const b = $('bomb'), up = wide || vh - safe.b - below > 300; b.style.left = up ? vw / 2 - side + 34 + 'px' : '0px'; b.style.top = fy + (up ? -102 : -41) + 'px'; }
+  { const wx = wide ? Math.max(84 + safe.l, (vw - w) / 4 + safe.l / 2) : vw * .26, u = $('turn'), up = wide || vh - safe.b - below > 300;       // the bomb's mirror image; beside the bar when that stands on the left; on a low screen both are in the middle
+    u.style.left = (up ? wx + (wide ? 34 : -34) : vw / 2) + 'px'; u.style.top = fy + (up ? -102 : 41) + 'px'; }
+  stick.home = { x: wide ? Math.max(84 + safe.l, (vw - w) / 4 + safe.l / 2) : vw * .26, y: fy }; if (!stick.id) stick.show(stick.home, 0, 0);
+  board.layout(vw, vh, wide ? 0 : below, safe, wide);
   if (core) draw();
 }
 function safeArea() { const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)'; document.body.append(p);
@@ -142,7 +148,7 @@ function loop(now) {
 }
 function run(on) {
   if (on === running) return;
-  running = on; cancelAnimationFrame(raf); pads.clear();
+  running = on; cancelAnimationFrame(raf); pads.clear(); board.clear();
   if (on) { last = performance.now(); owed = 1; raf = requestAnimationFrame(loop); if (sound.ctx) sound.ctx.resume().catch(() => {}); }
   else if (sound.ctx) { sound.send({ clear: 1 }); sound.ctx.suspend().catch(() => {}); }
 }
@@ -169,42 +175,53 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 addEventListener('pagehide', stop);
 
 /* ---- controls: every source keeps its own bits, a port gets all of them together ---- */
-const pads = { touch: 0, keys: [0, 0], clear() { this.touch = 0; this.keys = [0, 0]; held.clear(); if (core) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) core.set_key(a, b, 0); } };
-const held = new Map();                          // physical key -> what it did when it went down
-const JOY = { ArrowUp: [0, UP], ArrowDown: [0, DOWN], ArrowLeft: [0, LEFT], ArrowRight: [0, RIGHT], ControlLeft: [0, FIRE], ControlRight: [0, FIRE],
-  KeyW: [0, UP], KeyS: [0, DOWN], KeyA: [0, LEFT], KeyD: [0, RIGHT], Space: [0, FIRE],
-  KeyI: [1, UP], KeyK: [1, DOWN], KeyJ: [1, LEFT], KeyL: [1, RIGHT], ShiftRight: [1, FIRE],
-  Numpad8: [1, UP], Numpad2: [1, DOWN], Numpad5: [1, DOWN], Numpad4: [1, LEFT], Numpad6: [1, RIGHT], Numpad7: [1, UP | LEFT], Numpad9: [1, UP | RIGHT], Numpad1: [1, DOWN | LEFT], Numpad3: [1, DOWN | RIGHT],
-  Numpad0: [1, FIRE], NumpadEnter: [1, FIRE], NumpadAdd: [1, FIRE] };
-const BOMB = [[7, 6], [4, 5]];                   // the C64 keys Q and K throw the bombs
-const BOMB_KEYS = { KeyB: 0, Enter: 0, ShiftLeft: 0, KeyU: 1, KeyO: 1, NumpadDecimal: 1, NumpadMultiply: 1 };
-const bomb = (who, down) => { if (core && started) core.set_key(BOMB[who][0], BOMB[who][1], down ? 1 : 0); };
+const pads = { touch: 0, keys: [0, 0], clear() { this.touch = 0; this.keys = [0, 0]; held.clear(); if (core) matrix.clear(); } };
+/* Keys of the C64: any number of sources can hold the same one; a quick tap lasts for a few frames too */
+const matrix = { down: new Map(),
+  set(k) { let on = 0; for (const e of this.down.values()) if (e.k[0] === k[0] && e.k[1] === k[1]) on = 1; core.set_key(k[0], k[1], on); },
+  press(from, k) { if (!core || !started) return; this.drop(from); this.down.set(from, { k, t: performance.now() }); this.set(k); },
+  drop(from) { const e = this.down.get(from); if (e) { this.down.delete(from); this.set(e.k); } },
+  release(from) { const e = this.down.get(from); if (!e) return; const wait = 70 - (performance.now() - e.t); if (wait <= 0) this.drop(from); else setTimeout(() => { if (this.down.get(from) === e) this.drop(from); }, wait); },
+  clear() { this.down.clear(); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) core.set_key(a, b, 0); } };
+const LSHIFT = [1, 7], RSHIFT = [6, 4], BOMB = [[7, 6], [4, 5]], TURN = [LSHIFT, [5, 6]];   // bombs: Q and K; turning round: left shift and @ (see zsir64/src/game/input.s)
+const two = () => core.peek(STATE) === 1 && core.peek(PLAYERS) === 2;      // two dragons in the air
+/* What a key does: [port, line] of a joystick, or a key of the C64. Together on one keyboard everybody has a side of it. No Ctrl:
+   with W it would close the page. */
+const LEFT_SIDE = { KeyW: [0, UP], KeyS: [0, DOWN], KeyA: [0, LEFT], KeyD: [0, RIGHT], Space: [0, FIRE] };
+const ALONE = { ...LEFT_SIDE, ArrowUp: [0, UP], ArrowDown: [0, DOWN], ArrowLeft: [0, LEFT], ArrowRight: [0, RIGHT], Enter: [0, FIRE],
+  KeyZ: [0, LEFT], KeyX: [0, RIGHT], Semicolon: [0, UP], Quote: [0, UP], Slash: [0, DOWN],            // the keys of the C64 version, at the same places
+  Numpad8: [0, UP], Numpad2: [0, DOWN], Numpad5: [0, DOWN], Numpad4: [0, LEFT], Numpad6: [0, RIGHT], Numpad0: [0, FIRE], NumpadEnter: [0, FIRE] };
+const TOGETHER = { ...LEFT_SIDE, ArrowUp: [1, UP], ArrowDown: [1, DOWN], ArrowLeft: [1, LEFT], ArrowRight: [1, RIGHT], Enter: [1, FIRE],
+  KeyI: [1, UP], KeyK: [1, DOWN], KeyJ: [1, LEFT], KeyL: [1, RIGHT],
+  Numpad8: [1, UP], Numpad2: [1, DOWN], Numpad5: [1, DOWN], Numpad4: [1, LEFT], Numpad6: [1, RIGHT], Numpad0: [1, FIRE], NumpadEnter: [1, FIRE] };
+const ALONE_KEYS = { KeyE: LSHIFT }, TOGETHER_KEYS = { KeyB: BOMB[0], KeyE: TURN[0], ShiftRight: TURN[1], KeyO: TURN[1], NumpadAdd: TURN[1], Slash: BOMB[1], Backspace: BOMB[1], KeyU: BOMB[1], NumpadDecimal: BOMB[1] };
 const MATRIX = {};                               // letters and signs are keys of the C64 as well
 ('Backspace Enter - F7 F1 F3 F5 -|Digit3 KeyW KeyA Digit4 KeyZ KeyS KeyE ShiftLeft|Digit5 KeyR KeyD Digit6 KeyC KeyF KeyT KeyX|Digit7 KeyY KeyG Digit8 KeyB KeyH KeyU KeyV|Digit9 KeyI KeyJ Digit0 KeyM KeyK KeyO KeyN|Equal KeyP KeyL Minus Period Semicolon BracketLeft Comma|'
   + 'Backslash BracketRight Quote Home ShiftRight - - Slash|Digit1 Backquote Tab Digit2 Space AltLeft KeyQ Escape').split('|').forEach((row, a) => row.split(' ').forEach((k, b) => { MATRIX[k] = [a, b]; }));
+const held = new Map();                          // physical key -> the joystick line it holds since it went down, or null
 function key(e, down) {
-  if (!started || e.metaKey) return;
-  if (down && e.repeat) { if (JOY[e.code] || MATRIX[e.code]) e.preventDefault(); return; }
-  if (down && !running) { if (e.code === 'Escape' || e.code === 'KeyP') go(); return; }
-  const j = JOY[e.code], b = BOMB_KEYS[e.code], m = j ? null : MATRIX[e.code]; if (!j && !m && b === undefined) return;
-  e.preventDefault(); if (b !== undefined) bomb(b, down);
-  if (down) held.set(e.code, 1); else held.delete(e.code);
-  if (j) { pads.keys = [0, 0]; for (const k of held.keys()) if (JOY[k]) pads.keys[JOY[k][0]] |= JOY[k][1]; }
-  if (m) core.set_key(m[0], m[1], down ? 1 : 0);
+  const c = e.code; if (!started || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
+  if (down && e.repeat) { if (held.has(c)) e.preventDefault(); return; }
+  if (down && !running) { if (c === 'Escape' || c === 'KeyP') go(); return; }
+  if (down) { const t = two(), j = (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
+  else { if (!held.has(c)) return; held.delete(c); matrix.release(c); }
+  e.preventDefault(); pads.keys = [0, 0]; for (const j of held.values()) if (j) pads.keys[j[0]] |= j[1];
 }
 addEventListener('keydown', (e) => key(e, true)); addEventListener('keyup', (e) => key(e, false));
 addEventListener('blur', () => pads.clear());
-let bombs = [], thrown = [false, false];         // the pads' bomb buttons, now and before
+let extra = [];                                  // the pads' other buttons: 1 = bomb, 2 = turn
 function gamepads() {
-  const out = []; bombs = []; let list = []; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* forbidden here */ }
+  const out = []; extra = []; let list = []; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* forbidden here */ }
   for (const p of list) { if (!p || !p.connected) continue; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = (i) => p.buttons[i] && p.buttons[i].pressed;
-    out.push((y < -.45 || b(12) ? UP : 0) | (y > .45 || b(13) ? DOWN : 0) | (x < -.45 || b(14) ? LEFT : 0) | (x > .45 || b(15) ? RIGHT : 0) | ([0, 2, 5, 7].some(b) ? FIRE : 0)); bombs.push([1, 3, 4, 6].some(b)); }
+    out.push((y < -.45 || b(12) ? UP : 0) | (y > .45 || b(13) ? DOWN : 0) | (x < -.45 || b(14) ? LEFT : 0) | (x > .45 || b(15) ? RIGHT : 0) | ([0, 2, 7].some(b) ? FIRE : 0)); extra.push(([1, 6].some(b) ? 1 : 0) | ([3, 4, 5].some(b) ? 2 : 0)); }
   return out;
 }
+const buttons = [0, 0];                          // what they did in the last frame
 function input() {
-  const p = gamepads(), two = pads.touch || !document.body.classList.contains('notouch') && p.length === 1 && touched;   // a pad beside the touch screen is player 2
-  core.set_joy(2, pads.touch | pads.keys[0] | (two ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (two ? p[0] || 0 : p[1] || 0));
-  const now = two ? [false, bombs[0]] : bombs; for (let i = 0; i < 2; i++) if (!!now[i] !== thrown[i]) { thrown[i] = !!now[i]; bomb(i, thrown[i]); }
+  const p = gamepads(), beside = p.length === 1 && touched;                  // a pad beside the touch screen is player 2
+  core.set_joy(2, pads.touch | pads.keys[0] | (beside ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (beside ? p[0] || 0 : p[1] || 0));
+  const now = beside ? [0, extra[0]] : [extra[0] || 0, extra[1] || 0];
+  for (let i = 0; i < 2; i++) { for (const [bit, k] of [[1, BOMB[i]], [2, TURN[i]]]) if ((now[i] ^ buttons[i]) & bit) { if (now[i] & bit) matrix.press('pad' + i + bit, k); else matrix.release('pad' + i + bit); } buttons[i] = now[i]; }
 }
 let touched = false;
 const stick = {
@@ -229,13 +246,49 @@ const stick = {
   const fire = () => { pads.touch = pads.touch & ~FIRE | (fires.size ? FIRE : 0); $('fire').classList.toggle('on', fires.size > 0); };
   f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { f.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } fires.add(e.pointerId); fire(); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(n, (e) => { fires.delete(e.pointerId); fire(); });
-  const z2 = $('bomb'), hit = (on) => { clearTimeout(hit.t); z2.classList.toggle('on', on); if (on) bomb(0, true); else hit.t = setTimeout(() => bomb(0, false), 80); };   // a quick tap lasts for a few frames too
-  z2.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z2.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } hit(true); });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z2.addEventListener(n, () => hit(false));
+  const z2 = $('bomb'), z3 = $('turn');
+  for (const [z, k] of [[z2, BOMB[0]], [z3, TURN[0]]]) {
+    z.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } z.classList.add('on'); matrix.press(z.id, k); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(n, (e) => { e.stopPropagation(); z.classList.remove('on'); matrix.release(z.id); }); }
+  /* Two fingers must never zoom, turn or close the page: the second one is always ours, wherever it is */
+  for (const n of ['touchstart', 'touchmove']) window.addEventListener(n, (e) => { if (e.cancelable && e.touches.length > 1) e.preventDefault(); }, { passive: false, capture: true });
   /* Safari: no scrolling, zooming, magnifier or selection */
-  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f, z2]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-  for (const n of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) document.addEventListener(n, (e) => e.preventDefault());
+  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f, z2, z3, $('keys')]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  for (const n of ['contextmenu', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'selectstart']) document.addEventListener(n, (e) => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
+
+/* ---- the keys of the C64 on the touch screen, as they lie on the machine; those the game does not need are left out ---- */
+const board = { on: false, fingers: new Map(), locked: false,
+  // name, key of the C64, what it does, left edge, row, width, in keys
+  list: [[':', [5, 5], '\u2191', 4.95, 0, 1], [';', [6, 2], '\u2191', 5.95, 0, 1], ['SHIFT', LSHIFT, 'fordul', 0, 1, 1.35], ['Z', [1, 4], '\u2190', 1.35, 1, 1], ['X', [2, 7], '\u2192', 2.35, 1, 1], ['B', [3, 4], 'bomba', 3.9, 1, 1], ['/', [6, 7], '\u2193', 5.45, 1, 1], ['SHIFT', RSHIFT, 'fordul', 6.45, 1, 1.35], ['SPACE', [7, 4], 't\u0171z', 1.35, 2, 5.1]],
+  make() { const box = $('keys'); this.list.forEach((k, i) => { const d = document.createElement('div'); d.innerHTML = '<b></b><i></i>'; d.firstChild.textContent = k[0]; d.lastChild.textContent = k[2]; k.el = d; k.id = 'board' + i; box.append(d); });
+    const at = (e) => this.list.find((k) => { const r = k.el.getBoundingClientRect(); return e.clientX >= r.left - 3 && e.clientX < r.right + 3 && e.clientY >= r.top - 4 && e.clientY < r.bottom + 4; });
+    const put = (id, k) => { const old = this.fingers.get(id); if (old === k) return; if (k) this.fingers.set(id, k); else this.fingers.delete(id); for (const x of [old, k]) if (x) this.show(x); };
+    box.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } const k = at(e);
+      if (k && k[0] === 'SPACE') { const t = performance.now(); if (this.locked) this.locked = false; else if (t - (this.tapped || -1e4) < 300) this.locked = true; this.tapped = t; } put(e.pointerId, k); });
+    box.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const k = at(e); if (this.fingers.has(e.pointerId) || k) put(e.pointerId, k); } });   // a finger may slide from key to key
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(n, (e) => put(e.pointerId, undefined)); },
+  show(k) { const on = [...this.fingers.values()].includes(k) || (k[0] === 'SPACE' && this.locked); if (on === !!k.on) return; k.on = on; k.el.classList.toggle('on', on);
+    if (!on) matrix.release(k.id); else matrix.press(k.id, !two() ? k[1] : k[0] === 'B' ? BOMB[0] : k[0] === 'SHIFT' ? TURN[0] : k[1]); },
+  clear() { this.fingers.clear(); this.locked = false; for (const k of this.list) { k.on = false; if (k.el) k.el.classList.remove('on'); } },
+  layout(vw, vh, top, safe, wide) { const room = vw - safe.l - safe.r - 12, u = Math.min(room / 7.8, wide ? 84 : 76), h = Math.min(wide ? 62 : 72, (vh - top - safe.b) / 3.4, u * 1.25), gap = 5, left = safe.l + 6 + (room - 7.8 * u) / 2;
+    // on its side the two halves move apart, to where the thumbs are; the space bar joins them
+    const apart = wide ? Math.max(0, (room - 7.8 * u) / 2) : 0, y0 = wide ? vh - safe.b - 3 * h - 6 : top + (vh - safe.b - top - 3 * h) / 2;
+    for (const k of this.list) { const [, , , x, row, w] = k, lean = x < 3.5 ? -apart : x > 4.5 ? apart : 0, l = k[0] === 'SPACE' ? left + x * u - apart : left + x * u + lean, r = k[0] === 'SPACE' ? w * u + 2 * apart : w * u;
+      Object.assign(k.el.style, { left: l + gap / 2 + 'px', width: r - gap + 'px', top: y0 + row * h + gap / 2 + 'px', height: h - gap + 'px' }); } },
+  toggle() { this.on = !this.on; pads.clear(); this.clear(); document.body.classList.toggle('board', this.on); const b = $('mode'); b.querySelector('span').textContent = this.on ? 'Joystick' : 'Billenty\u0171k'; b.setAttribute('aria-label', this.on ? 'V\u00e1lt\u00e1s joystickra' : 'V\u00e1lt\u00e1s a C64 billenty\u0171ire'); layout(); } };
+board.make(); $('mode').onclick = () => board.toggle();
+$('more').onclick = () => document.body.classList.toggle('open');
+$('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'more') document.body.classList.remove('open'); });
+
+/* A phone on its side: the whole screen, where the browser allows it. It wants a tap for that, so the next one does it. */
+const whole = { ours: false, refused: false,
+  look() { const d = document, el = d.documentElement, side = document.body.classList.contains('side'), now = d.fullscreenElement || d.webkitFullscreenElement;
+    if (!side) { this.refused = false; if (this.ours && now) { this.ours = false; const r = (d.exitFullscreen || d.webkitExitFullscreen).call(d); if (r && r.catch) r.catch(() => {}); } return; }
+    if (now || this.refused || !(d.fullscreenEnabled || d.webkitFullscreenEnabled)) return; const ask = el.requestFullscreen || el.webkitRequestFullscreen; if (!ask) return;
+    this.refused = true; try { const r = ask.call(el, { navigationUI: 'hide' }); this.ours = true; if (r && r.catch) r.catch(() => { this.ours = false; }); } catch (e) { this.ours = false; } } };   // once for each time the phone is turned
+for (const n of ['pointerup', 'touchend']) addEventListener(n, () => { if (running) whole.look(); }, true);
+addEventListener('resize', () => { if (!document.body.classList.contains('side')) whole.look(); });
 
 const touch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 document.body.classList.toggle('notouch', !touch); $('touchhelp').hidden = !touch; $('keyhelp').hidden = touch && !matchMedia('(any-pointer: fine)').matches; $('hint').hidden = !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);

@@ -117,7 +117,7 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A programnak szánt helyből kb. 65 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+A programnak szánt helyből kb. 15 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
@@ -134,6 +134,10 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 - **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0348-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
 - **A menü alatt** a meghajtó programja tovább fut, és szektoronként küldi a zászlókat, amikor a képen nincs sprite: sprite és badline alatt a VIC megállítja a processzort, és elcsúszna a bitek időzítése. Ilyenkor a kért szektort akkor is elküldi, ha az egy másik fájllal együtt egyszer már átjött (`$20`-as bit).
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.
+
+## Billentyűk
+
+`src/game/input.s`. A billentyűzet mátrixában nincs dióda: három lenyomott gomb egy téglalap sarkain negyediknek is látszik. Z + bal Shift + szóköz például RUN/STOP-nak, ezért a RUN/STOP csak felengedett szóköznél számít. Az 1-es joystick a 0–4. sorok, a 2-es a 0–4. oszlopok gombjainak látszik, ezért két játékosnál a bomba és a megfordulás gombjai az 5–7. sorban vannak úgy, hogy egymást se zavarják. `test/keys.py` mindezt végigpróbálja. A `bomb_hit` és a mögötte lévő `turn_hit` egy képkockáig él, a lenyomás pillanatában.
 
 ## Felirat a nyitóképen
 

@@ -1,9 +1,18 @@
 ; ---------------------------------------------------------------------------
-; Player 1: joystick in port 2, or W A S D and SPACE.  Player 2: joystick in port 1.
-; Bombs: Q for the first, K for the second. Who plays alone with a joystick may use the space bar as well.
-; (Joystick 1 looks like keys in rows 0-4 and joystick 2 like columns 0-4: Q and K are in rows 5 and 6.)
+; Player 1: joystick in port 2, or keys: Z X left and right, ; (or :) and / up and down, or W A S D; space fires.
+; Player 2: joystick in port 1.
+; Alone:       bomb B or Q (with a joystick the space bar as well), turning round: either shift key.
+; Two players: bomb Q and K, turning round: left shift and @.
+; Joystick 1 looks like keys in rows 0-4 and joystick 2 like columns 0-4, that is why two players have other keys: the right
+; shift key and B are in row 4, just as the first joystick's button. Three keys at the corners of a rectangle look like four.
 ; ---------------------------------------------------------------------------
 .segment "CODE"
+.proc keys_down                          ; A = column to look at -> the keys down in it. Keeps X, Y
+        sta $dc00
+        lda $dc01
+        eor #$ff
+        rts
+.endproc
 .proc read_input
         lda #0
         sta stop_key
@@ -22,27 +31,23 @@
         bne done
         lda input
         bne done
-        ldx #4                          ; keyboard
-        lda #0
-        sta tmp
+        ldx #KEYS-1                     ; keyboard
 :       lda key_col,x
-        sta $dc00
-        lda $dc01
+        jsr keys_down
         and key_row,x
-        cmp #1                          ; carry set = not pressed
-        rol tmp
-        dex
-        bpl :-
-        lda #$7f                        ; RUN/STOP goes back to the menu
-        sta $dc00
-        lda $dc01
-        eor #$ff
-        and #$80
+        beq :+
+        lda key_bit,x
+        ora input
+        sta input
+:       dex
+        bpl :--
+        lda #$7f                        ; RUN/STOP goes back to the menu; not while the space bar is down: that and two
+        jsr keys_down                      ; other keys (Z and the left shift key) look like RUN/STOP
+        and #$90
+        cmp #$80
+        bne :+
         sta stop_key
-        lda #$ff
-        sta $dc00
-        lda tmp
-        eor #$1f
+:       lda input
         cmp #16                         ; the space bar alone: no fire button while a joystick plays
         bne :+
         ldx by_stick
@@ -50,9 +55,8 @@
         ldx state
         dex                             ; S_PLAY
         bne :+
-        lda #0
-:       sta input
-        and #15
+        stx input
+:       and #15
         beq keys
         lda #0
         beq who
@@ -60,31 +64,51 @@ done:   lda input
         beq keys
         lda #1
 who:    sta by_stick
-keys:   ldx #$7f                        ; --- bombs ---
-        stx $dc00
-        lda $dc01
-        eor #$ff
+keys:   lda #$fd                        ; --- turning round and bombs ---
+        jsr keys_down
+        and #$80                        ; left shift
+        sta turn_hit
+        lda #$7f
+        jsr keys_down
         tay
-        ldx #$ef
-        stx $dc00
-        lda $dc01
-        ldx #$ff
-        stx $dc00
-        eor #$ff
-        and #$20
-        sta bomb_hit+1
-        ldx #$40
-        lda first_slot                  ; two players: joystick 1 looks like the space bar
-        bne :+
-        lda by_stick
-        beq :+
-        ldx #$50
-:       stx tmp
-        tya
-        and tmp
+        and #$40                        ; Q
         sta bomb_hit
-        ldx #1
-:       lda bomb_hit,x                  ; only the moment it goes down counts
+        lda first_slot
+        bne two
+        lda input                       ; the button of a joystick 1 that nobody asked for looks like B and shift
+        bne :+
+        lda input+1
+        bne edges
+:       lda by_stick
+        beq :+
+        tya
+        and #$10                        ; space
+        ora bomb_hit
+        sta bomb_hit
+:       lda #$f7
+        jsr keys_down
+        and #$10                        ; B
+        beq :+
+        sta bomb_hit
+        bne edges                       ; (joystick 2 to the right: then B looks like the right shift key, too)
+:       lda #$bf
+        jsr keys_down
+        and #$10                        ; right shift
+        ora turn_hit
+        sta turn_hit
+        jmp edges
+two:    lda #$ef
+        jsr keys_down
+        and #$20                        ; K
+        sta bomb_hit+1
+        lda #$df
+        jsr keys_down
+        and #$40                        ; @
+        sta turn_hit+1
+edges:  lda #$ff
+        sta $dc00
+        ldx #3                          ; bomb_hit and turn_hit: only the moment it goes down counts
+:       lda bomb_hit,x
         tay
         eor bomb_key,x
         and bomb_hit,x
@@ -103,8 +127,13 @@ keys:   ldx #$7f                        ; --- bombs ---
         dex
         bpl :-
         rts
-key_col: .byte $fd, $fd, $fd, $fb, $7f   ; W S A D SPACE
-key_row: .byte $02, $20, $04, $04, $10
+; Z X ; / W S A D : SPACE
+key_col: .byte $fd, $fb, $bf, $bf, $fd, $fd, $fd, $fb, $df, $7f
+KEYS = * - key_col
+.segment "RODATA"
+key_row: .byte $10, $80, $04, $80, $02, $20, $04, $04, $20, $10
+key_bit: .byte 4, 8, 1, 2, 1, 2, 4, 8, 1, 16
+.segment "CODE"
 .endproc
 
 ; 8-bit random number in A; keeps X and Y

@@ -245,7 +245,7 @@ trigger:
         jmp ship_draw
 .endproc
 
-; Turning round: a quick left-right or right-left with the stick, and fire. Fire may be held
+; Turning round: the key for it, or a quick left-right or right-left with the stick, and fire. Fire may be held
 ; all the time or follow a moment later.
 .proc turn_round                        ; keeps X
         lda turning,x
@@ -276,12 +276,14 @@ first:  sta flick_way,x
         lda #TURN_WINDOW
         sta flick_time,x
 no_flick:
+        lda turn_hit,x                  ; the key does it at once
+        bne :+
         lda flicked,x
         beq no
         lda input,x
         and #16
         beq no
-        lda #0
+:       lda #0
         sta flicked,x
         ldy fall_way                        ; near the hole only away from it: turning back by
         beq :+                          ; accident would be the end

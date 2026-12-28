@@ -108,8 +108,9 @@ m_tempo:      .res 1
 m_factor:     .res 1            ; points, two decimal digits (not in the table)
 hidden:       .res 1            ; 1 = only the still picture is drawn, not the screen
 tempo_push:   .res 1            ; rocks are that much faster now, because the song is
-bomb_key:     .res 2            ; 1 = down, for both players
+bomb_key:     .res 4            ; not 0 = down, for both players: bombs, turning round
 bomb_hit:     .res 2            ; went down in this frame
+turn_hit:     .res 2            ; (behind bomb_hit)
 by_stick:     .res 1            ; 1 = the first player uses the joystick: the space bar is free
 pebble_last:  .res 1
 hunter_in:    .res 1            ; 32nd notes until the next hunter

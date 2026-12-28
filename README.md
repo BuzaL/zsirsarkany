@@ -18,9 +18,13 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Gyorstöltő:** az első programot (12 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 6 másodperc alatt a nyelvi fájl és a játék (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
-Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
+**Gombok egy játékosnál:** joystick a 2-es portban, vagy billentyűk: Z balra, X jobbra, ; (vagy :) fel, / le, szóköz a tűz (a W A S D is jó). Megfordulás: bármelyik Shift. Bomba: B vagy Q, joystick mellett a szóköz is.
 
-**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (1 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
+**Két játékos:** két joystick, a másodiké az 1-es portban. Az 1. játékos bombája Q, megfordulása a bal Shift; a 2. játékosé K és @. Azért mások, mert a jobb Shift, a B és a szóköz ugyanazon a vonalon van, mint az 1-es joystick tűzgombja. Ketten egy C64 billentyűzetén nem lehet játszani.
+
+ Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
+
+**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: Shift, vagy csak joystickkal: gyors bal-jobb vagy jobb-bal a bottal (1 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 
 A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülnek.
 
@@ -41,7 +45,7 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy golyót lő, ami úgy veszti az erejét, mint a plazma |
 | almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban (a menüben 1 másodperc után magától) |
 
-**Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
+**Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető.  A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
 **Pontok:** a pontszorzó 1 és 50 közötti szám, a pontok ennek a tizedével szorzódnak: könnyű 10, normál 20, nehéz 40, egyéni módban a beállítások döntenek (a súlyuk a `step_points` táblában, `settings.s`). A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
 
@@ -110,6 +114,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 
 ## Próbák (Python, numpy, VICE)
 
+    python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért
     python3 test/languages.py ki     # kép a menüről, a játékról és a játék végéről minden nyelven (`LANGS="hu ja"` csak ezeken)

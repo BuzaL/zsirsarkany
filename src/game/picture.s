@@ -222,6 +222,9 @@ out:    jmp frame_done
         sta CHARSET + $1000 + i*$100,x
         sta CHARSET + $1800 + i*$100,x
         .endrepeat
+        lda #0                          ; they lay on the live sprites, whose last rows are never drawn
+        sta FIXED_CHARS,x
+        sta FIXED_CHARS + $100,x
         inx
         bne :-
         lda #$ff                        ; the live sprites have to be drawn again

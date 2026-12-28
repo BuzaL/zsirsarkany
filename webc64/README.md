@@ -25,11 +25,13 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
 
 ## Vezérlés
 
-- Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz. A kisebb lila gomb a bomba.
-- Bomba billentyűzeten: Q, B vagy Enter, a 2. játékosnak U vagy O; kontrolleren a B és az Y gomb.
+- Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz. Lila gomb: bomba, kék: megfordulás (ez a C64 bal Shift gombja).
+- A „Billentyűk” gomb a C64 billentyűit teszi ki a gépen megszokott helyükön (csak a játékhoz kellőket). Ezek valódi C64-gombok a mátrixban. Az ujj át is csúszhat egyikről a másikra; a SPACE dupla koppintásra beragad.
+- Fekvő telefonon a kép kitölti a képernyőt, a gombok félig átlátszóan rajta vannak, a menüsor a bal felső gombbal nyílik. Ahol a böngésző engedi, az első érintés teljes képernyőre vált.
+- Gép, egyedül: nyilak, W A S D vagy a C64-kiosztás (Z X, é/á helyén ; és mellette /), tűz: szóköz vagy Enter, megfordulás: Shift vagy E, bomba: B vagy Q.
+- Gép, ketten: 1. játékos W A S D, szóköz, bal Shift (vagy E), Q (vagy B); 2. játékos nyilak, Enter, jobb Shift, bomba a mellette lévő gomb vagy Backspace. Ctrl szándékosan nincs: W-vel együtt bezárná a lapot.
 - Amit a játék a lemezére mentene (csúcs, egyéni beállítások), az a böngésző tárhelyére kerül, ha van ilyen.
-- Gép, 1. játékos (2-es port): nyilak vagy W A S D, tűz: szóköz vagy Ctrl. 2. játékos (1-es port): I J K L és jobb Shift, vagy számbillentyűk (tűz: 0, Enter, +).
-- Kontroller: az első az 1. játékosé, a második a 2.-é. Ha közben az érintőképernyőn is játszanak, egyetlen kontroller a 2. játékosé.
+- Kontroller (A, X, RT: tűz; B, LT: bomba; Y, LB, RB: megfordulás): az első az 1. játékosé, a második a 2.-é. Ha közben az érintőképernyőn is játszanak, egyetlen kontroller a 2. játékosé.
 - A betűk és számok a C64 billentyűi is, F1, F3, F5, F7 szintén.
 
 ## Próbák

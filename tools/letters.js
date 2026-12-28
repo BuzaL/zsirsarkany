@@ -4,7 +4,7 @@
 //   assign(...)        -> which picture gets which code, see there
 // gfx/font*.txt hold drawn letters; gfx/font-*.hex those of the scripts with very many ones ("4E00:" and 8 bytes a line).
 const fs = require('fs'), dir = __dirname + '/../gfx/';
-const BASE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?*-/', SLOTS = 19, EXTRA = 62, ROOM = 1020, SPARE = 'VFGNT'; // SPARE: letters that a language without the Latin ones may replace, in this order
+const BASE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?*-/', SLOTS = 19, EXTRA = 62, ROOM = 1020, SPARE = 'VFGNTWH'; // SPARE: letters that a language without the Latin ones may replace, in this order
 const CENTRED = ['author', 'start', 'control1', 'control2', 'open', 'saving', 'turn']; // print_at puts the blanks in front of these,
 const BLANKS = ['over', 'survived'];                                                 // these bring their own: they are typed letter by letter
 const G = {}, order = [];
