@@ -15,7 +15,7 @@
 ;                             for the raw byte, the rest counts single bits.
 ;
 ; What happens after RUN:
-;   1. The decruncher is copied to the tape buffer ($0334) and the bottom of
+;   1. The decruncher is copied to $0200 and the bottom of
 ;      the stack page ($0100), the packed data to the top of RAM so that it
 ;      ends just below the vectors at $FFFA.
 ;   2. The image is unpacked from IMAGE_START upwards. The write pointer never
@@ -28,8 +28,8 @@
 ; start, to darken the screen.
 ;
 ; Memory touched besides the image: $57-$62 (BASIC's scratch area), $0100-$01AF,
-; $0334-$03FF, and the RAM from $D000 up. The screen, the KERNAL variables and
-; its vectors, and the stack contents left by SYS are not touched.
+; $0200-$02FF, and the RAM from $D000 up. The screen, $0300-$07FF and the stack
+; contents left by SYS are not touched: a language and the saved settings lie there.
 ;
 ; Packed stream (bits come from bytes fetched on demand, most significant first;
 ; raw bytes are interleaved with them):

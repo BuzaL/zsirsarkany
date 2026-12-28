@@ -1,6 +1,10 @@
 ; ---------------------------------------------------------------------------
 ; Fast loader, the C64's part. Included by loader.s.
 ;
+; It works twice: the first program on the disk loads the language menu with it (globe.s), and the menu
+; the language, the saved settings and the game. In between the drive keeps our program and waits; the menu
+; fetches the flags from it by itself.
+;
 ; fast_start   looks for a drive that can run our code and sends it (drive1541.s). It works
 ;              with plain KERNAL calls first and gives up at the least doubt: fast = 0 then.
 ; stage2       runs at $CA00, above everything the files cover: loads the files listed in
@@ -33,13 +37,25 @@ BAR_LEN = 20
 CH_BAR  = 240                   ; 9 characters, made by fast_start
 MAX_BAD = 16                    ; that many damaged sectors, then the KERNAL may try
 
+; the files, as listed in "names"
+F_LANG = 0
+F_SAVE = 1
+F_GAME = 2
+F_MENU = 3
+F_FLAGS = 4                     ; one for each continent
+FILES = 10
+
 .segment "SPARE" : absolute
 have:   .res 32                 ; sectors of this track that are here, in PAGES
 next_t: .res 32                 ; the track and sector that follow them; track 0 = last
 next_s: .res 32                 ; of the file, then the sector is the last index in use
-first_t: .res 3                 ; per file: where it begins
-first_s: .res 3
-blocks: .res 3
+first_t: .res FILES             ; per file: where it begins
+first_s: .res FILES
+blocks: .res FILES              ; 0 = not there
+load_from: .res 1               ; which files to load ...
+load_to: .res 1
+find_to: .res 1                 ; ... and which ones to look for as well
+now:    .res 1                  ; the one being loaded
 nmi_old: .res 2
 device: .res 1
 fast:   .res 1
@@ -305,28 +321,33 @@ damaged:
 
 ; --- a file is complete ---
 file_end:
+        lda phase
+        bne @next
         inc phase
-        ldx phase
-        dex
-        bne @more
         jsr find_files
         lda #CH_BAR
         jsr bar
-        ldx #0
-@more:  cpx #3
-        beq @done
+        ldx load_from
+        bpl @take                       ; always
+@next:  inc now
+        ldx now
+        cpx load_to
+        beq @take
+        bcs @done
+@take:  stx now
         lda blocks,x
-        beq file_end                    ; nothing saved yet
+        beq @next                       ; nothing saved yet
         sta left
         ldy first_t,x
         lda first_s,x
         tax
         tya
         jmp file
-@done:  lda #0                          ; the drive may go; it restarts its DOS
-        jsr send_byte
+@done:  lda load_from
+        bne @menu
+        jsr send_byte                   ; 0: the drive may go; it restarts its DOS
         jsr hand_back
-        jmp ENTRY                       ; the unpacker darkens the picture
+@menu:  jmp ENTRY                       ; the unpacker darkens the picture
 
 ; ---------------------------------------------------------------------------
 give_up:                                ; the drive does not answer or cannot read
@@ -362,25 +383,32 @@ slow:   lda #0                          ; "..." instead of the bar
         sta BAR + 8
         sta BAR + 9
         sta BAR + 10
-        lda #0
-        sta part
-        lda #7
-        ldx #<names
-        ldy #>names
+        ldx load_from
+@file:  stx now
+        clc
+        lda name_at,x
+        adc #<names
+        tay
+        lda name_length,x
+        pha
+        lda #>names
+        adc #0
+        sta ptr+1
+        pla
+        sty ptr
+        ldx ptr
+        ldy ptr+1
         jsr load
-        bcs failed
-        inc part
-        lda #6
-        ldx #<name_save
-        ldy #>name_save
-        jsr load                        ; (it does not matter if there is none)
-        inc part
-        lda #4
-        ldx #<name_game
-        ldy #>name_game
-        jsr load
-        bcs failed
-        jmp ENTRY
+        bcc @good
+        lda now                         ; (it does not matter if nothing has been saved)
+        cmp #F_SAVE
+        bne failed
+@good:  ldx now
+        cpx load_to
+        beq @done
+        inx
+        bne @file
+@done:  jmp ENTRY
 failed: lda #2                          ; red border: not found, or damaged. Fire, space or
         sta $d020                       ; return tries again
 @wait:  lda #$ff
@@ -407,7 +435,7 @@ load:   jsr SETNAM
         lda total                       ; LOAD does not notice when a file breaks off at a
         beq @end                        ; damaged sector: count its blocks if we know them
         stx ptr                         ; (C = 0)
-        ldx part
+        ldx now
         lda ptr
         sbc from_lo,x
         sta ptr
@@ -426,7 +454,7 @@ load:   jsr SETNAM
         bne @block
         ldx ptr
         bne @block
-@count: ldx part
+@count: ldx now
         tya
         eor blocks,x
         cmp #1                          ; C = 1 if not equal
@@ -616,7 +644,7 @@ copy_sector:
 
 ; --- look the files up in the directory, count their blocks ---
 find_files:
-        ldx #2
+        ldx find_to
 @file:  stx part
         lda #>PAGES
         sta ptr+1
@@ -656,8 +684,10 @@ find_files:
         ldx part                        ; not there
         lda #0
         sta blocks,x
-        dex                             ; the saved file may be missing, X = 0 then
-        beq @file
+        cpx #F_FLAGS                    ; the flags and the saved file may be missing
+        bcs @one_less
+        cpx #F_SAVE
+        beq @one_less
         jmp give_up                     ; the KERNAL has the last word
 @found: ldx part
         ldy #3
@@ -669,6 +699,10 @@ find_files:
         ldy #30
         lda (ptr),y
         sta blocks,x
+        lda load_to                     ; only what will be loaded now counts for the bar
+        cmp part
+        bcc @one_less
+        lda (ptr),y
         clc
         adc total
         sta total
@@ -676,38 +710,56 @@ find_files:
         lda (ptr),y
         adc total+1
         sta total+1
+@one_less:
+        cpx load_from
+        beq :+
         dex
-        bpl @file
-        rts
+        jmp @file
+:       rts
 
 names:  .byte "LANG.HU", 0
 name_save:
         .byte "MENTES", 0
 name_game:
         .byte "GAME", 0
-name_at: .byte 0, name_save - names, name_game - names
+name_menu:
+        .byte "MENU", 0
+name_flags:
+        .repeat FILES - F_FLAGS, i
+        .byte "FLAG.", '1' + i, 0
+        .endrepeat
+        .assert * - names < 256, error
+name_at: .byte 0, name_save - names, name_game - names, name_menu - names
+        .repeat FILES - F_FLAGS, i
+        .byte name_flags - names + 7 * i
+        .endrepeat
+name_length: .byte 7, 6, 4, 4
 dots:   .byte CH_DOT
-from_lo: .lobytes $0400 - 3, $02a7 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0400 - 3, $02a7 - 3, $0801 - 3
+from_lo: .lobytes $0334 - 3, $03e4 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0334 - 3, $03e4 - 3, $0801 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"
 .import __STAGE2_LOAD__, __STAGE2_RUN__, __STAGE2_SIZE__
 .import __DRV_LOAD__
 .import __DRVBOOT_LOAD__, __DRVBOOT_RUN__, __DRVBOOT_SIZE__
-names_c64 = __STAGE2_LOAD__ + (names - __STAGE2_RUN__)
 BOOT_LEN = 96
         .assert __DRVBOOT_SIZE__ <= BOOT_LEN, lderror, "first piece too long"
 
-fast_start:                             ; the language's letters are in "names" already
+fast_start:
         ldx #0
-@move:  .repeat 5, i
+@move:  .repeat 6, i
         lda __STAGE2_LOAD__ + i*$100,x
         sta __STAGE2_RUN__ + i*$100,x
         .endrepeat
         inx
         bne @move
         stx fast
+        lda #F_MENU                     ; the first job: the menu, and where the flags are
+        sta load_from
+        sta load_to
+        lda #FILES-1
+        sta find_to
         ldx $ba                         ; the drive this program came from
         cpx #8
         bcs :+

@@ -3,10 +3,10 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from robot import *
 from PIL import Image
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-langs = ['hu', 'en', 'de', 'fr', 'es', 'it']; sheet = Image.new('RGB', (384 * 4, 272 * len(langs)))
+import re; langs = os.environ.get('LANGS','').split() or re.search(r'^LANGS = (.*)', open(f'{root}/Makefile').read(), re.M)[1].split(); sheet = Image.new('RGB', (384 * 4, 272 * len(langs)))
 for y, l in enumerate(langs):
     with Vice(root + '/build/game-raw.prg', labels=root + '/build/game.lbl', sound=False) as v:
-        v.poke(0x400, open(f'{root}/build/lang-{l}.prg', 'rb').read()[2:])       # as the loader does
+        v.poke(0x334, open(f'{root}/build/lang-{l}.prg', 'rb').read()[2:])       # as the loader does
         shots = []; shot = lambda: (v.screenshot(f'{out}/x.png'), shots.append(Image.open(f'{out}/x.png').convert('RGB')))
         start(v, 2, play=False); v.run_frames(90); shot(); v.joy(FIRE); v.run_frames(4); v.joy(0)
         v.run_frames(4); v.poke('round', [1]); v.poke('stage', [1])       # the first round has no red front

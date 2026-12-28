@@ -2,6 +2,8 @@
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
 LANGUAGE = $0400                ; where the loader leaves a language file; the texts stay there, four bytes further down
+LETTERS  = $0334                ; and in front of them: the bitmaps of its accented letters
+        .assert LETTERS + LETTER_SLOTS*8 <= SAVED, error, "the saved settings lie behind the letters"
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
 text_hi: .res TEXT_COUNT
@@ -16,6 +18,15 @@ texts:   .res TEXT_BYTES
 reserve: .incbin "reserve.bin"
 .assert * <= $8000, error, "the reserve is too long"
 
+.segment "BOOTCODE"
+.proc take_letters                      ; start-up code: the accented letters of this language; Z is set
+        ldx #LETTER_SLOTS*8
+:       lda LETTERS-1,x
+        sta CHARSET + CH_SLOT*8 - 1,x
+        dex
+        bne :-
+        rts
+.endproc
 .segment "BOOT2"
 .proc take_texts                        ; start-up code
         lda #<(LANGUAGE + 4)
@@ -28,7 +39,8 @@ reserve: .incbin "reserve.bin"
         bne own
         dex
         bpl :-
-        bmi copy
+        jsr take_letters
+        beq copy                        ; always
 own:    lda #<(reserve + 4)
         sta q
         lda #>(reserve + 4)

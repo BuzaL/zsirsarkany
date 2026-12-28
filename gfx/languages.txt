@@ -1,0 +1,63 @@
+# The language menu: continents from west to east. name in the menu | language file (two letters on the disk) | flag (tools/flags.js)
+# Several lines may use the same file. The first line marked with > is chosen when the menu opens.
+@ 2 -90
+ENGLISH | en | us
+ENGLISH | en | ca
+FRANÇAIS | fr | ca
+ESPAÑOL | es | mx
+KREYÒL | ht | ht
+@ 3 -60
+ESPAÑOL | es | ar
+PORTUGUÊS | pt-br | br
+@ 1 15
+BOSANSKI | bs | ba
+CATALÀ | ca | cat
+ČEŠTINA | cs | cz
+CYMRAEG | cy | wales
+DANSK | da | dk
+DEUTSCH | de | de
+EESTI | et | ee
+ENGLISH | en | gb
+ESPAÑOL | es | es
+EUSKARA | eu | eus
+FRANÇAIS | fr | fr
+GAEILGE | ga | ie
+GALEGO | gl | gal
+HRVATSKI | hr | hr
+ÍSLENSKA | is | is
+ITALIANO | it | it
+LATVIEŠU | lv | lv
+LËTZEBUERG. | lb | lu
+LIETUVIŲ | lt | lt
+> MAGYAR | hu | hu
+MALTI | mt | mt
+NEDERLANDS | nl | nl
+NORSK | no | no
+POLSKI | pl | pl
+PORTUGUÊS | pt | pt
+ROMÂNĂ | ro | ro
+SHQIP | sq | al
+SLOVENČINA | sk | sk
+SLOVENŠČINA | sl | si
+SRPSKI | sr | rs
+SUOMI | fi | fi
+SVENSKA | sv | se
+@ 4 15
+AFRIKAANS | af | za
+ENGLISH | en | ng
+FRANÇAIS | fr | sn
+ISIZULU | zu | za
+KISWAHILI | sw | ke
+SOOMAALI | so | so
+@ 5 90
+AZƏRBAYCAN | az | az
+ENGLISH | en | in
+FILIPINO | tl | ph
+INDONESIA | id | id
+MELAYU | ms | my
+O'ZBEK | uz | uz
+TÜRKÇE | tr | tr
+@ 6 135
+ENGLISH | en | au
+ENGLISH | en | nz
+MĀORI | mi | nz

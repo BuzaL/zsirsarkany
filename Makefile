@@ -7,7 +7,7 @@ SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
-LANGS = hu en de fr es it
+LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi
 empty :=
 space := $(empty) $(empty)
 comma := ,
@@ -28,10 +28,19 @@ build/game.prg: build/game-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
 	node tools/pack.js $< $@ 080d
 
 # --- the loader: choose a language ---
-build/loader.prg: src/loader.s src/fastload.s src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
+build/loader.prg: tools/core.js src/loader.s src/fastload.s src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
 	node tools/loaderfont.js
 	ca65 -g -I src -I build --bin-include-dir build -o build/loader.o src/loader.s
 	ld65 -C cfg/loader.cfg -o $@ -m build/loader.map -Ln build/loader.lbl build/loader.o
+	node tools/core.js
+# the language menu: src/globe.s, loaded by it
+build/globe.inc: tools/globe.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
+	node tools/globe.js
+build/globe-raw.prg: src/globe.s cfg/globe.cfg build/globe.inc build/loader.prg
+	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
+	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
+build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+	node tools/pack.js $< $@ 080d 0334
 
 # --- the tape version: one language, one program ---
 build/tape.prg: src/tape.s build/loader.prg cfg/tape.cfg
@@ -54,8 +63,8 @@ build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
 
 build/mentes.prg: tools/mentes.js
 	node tools/mentes.js $@
-build/zsirsarkany.d64: build/loader.prg build/game.prg build/zene.prg build/mentes.prg
-	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(l)") -write build/mentes.prg "mentes" -write build/game.prg "game" -write build/zene.prg "zene"
+build/zsirsarkany.d64: build/loader.prg build/menu.prg build/game.prg build/zene.prg build/mentes.prg
+	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/game.prg "game" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(lastword $(subst -, ,$(l)))") -write build/zene.prg "zene"
 test: all
 	python3 tools/verify.py
 run: all

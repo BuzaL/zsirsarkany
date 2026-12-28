@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, os.path.join(ROOT, 'test', 'vicetools'))
 from play import Vice, ViceError, CPU_HZ, load_labels
 BUILD = os.path.join(ROOT, 'build'); WORK = os.environ.get('WORK', '/tmp/drivetest'); os.makedirs(WORK, exist_ok=True)
-DISK = os.path.join(BUILD, 'zsirsarkany.d64'); LANGS = 'hu en de fr es it'.split(); ENTRY = 0x80d
+DISK = os.path.join(BUILD, 'zsirsarkany.d64'); LANGS = 'hu mt nl no pl pt'.split(); ENTRY = 0x80d   # the languages as they follow each other in the menu
 PER = lambda t: 21 if t < 18 else 19 if t < 25 else 18 if t < 31 else 17
 AT = lambda t, s: (sum(PER(k) for k in range(1, t)) + s) * 256
 
@@ -72,7 +72,7 @@ def g64(disk, out):
 
 
 class Load:
-    """One start of the loader. wait: frames in the menu before the choice; line: language 0-5"""
+    """One start of the loader. wait: frames in the menu before the choice; line: language 0-5, down from Hungarian"""
 
     def __init__(self, disk=DISK, line=0, wait=30, dev=8, extra=(), rpm=30000, wobble=0, idle9=False, true=True, stubrom=None, prg=None, rom=None, turn=0, raw=False):
         u = str(dev); image = g64(disk, WORK + '/raw.g64') if raw else disk
@@ -82,18 +82,20 @@ class Load:
         if dev == 9: o += ['-drive8type', '1541', '-drive8idle', '0', '-drive8truedrive']
         self.v = Vice(prg or BUILD + '/loader.prg', extra=o + ['-kernal', rom or kernal()] + list(extra), labels=BUILD + '/loader.lbl')
         self.v.poke(0xba, dev); self.disk, self.line, self.wait, self.turn = disk, line, wait, turn; self.rpm, self.wobble, self.unit = rpm, wobble, dev
-        self.lbl = load_labels(BUILD + '/loader.lbl')
+        self.lbl = load_labels(BUILD + '/loader.lbl'); self.menu = load_labels(BUILD + '/globe.lbl')
 
     def choose(self):
         """fire is seen at once: the clock runs from here"""
-        v = self.v; v.run_frames(self.wait + 20)
-        if self.turn:                   # the disk stands still in VICE while the motor is off: turn it by some
-            io = drive_mem(v, 0x1c00)[0]; drive_poke(v, 0x1c00, io | 4)       # frames and raster lines
-            v.run_frames(self.turn // 312 + 1)
-            v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff); drive_poke(v, 0x1c00, io & ~4)
+        v = self.v; v.joy(0, 1); v.joy(0, 2); n = 0
+        while not (v.byte(self.menu['frame']) and v.byte(1) == 0x35 and v.byte(0xd01a) & 1):    # the menu has to be loaded first
+            v.run_frames(5); n += 5
+            if n > 9000: raise ViceError('the menu does not appear')
+        v.run_frames(self.wait + 20)
+        if self.turn:                   # another moment for the choice: the disk turns on meanwhile (the motor stays on in the menu)
+            v.run_frames(self.turn // 312 + 1); v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff)
         for _ in range(self.line):
             v.joy('down', 2); v.run_frames(3); v.joy(0, 2); v.run_frames(3)
-        v.joy('fire', 2); v.run_until(self.lbl['fast_start']); self.t0 = v.clock(); v.joy(0, 2)
+        v.joy('fire', 2); v.run_until(self.lbl['stage2']); self.t0 = v.clock(); v.joy(0, 2)
 
     def finish(self, seconds=30, addr=ENTRY):
         """seconds from the choice to the start of the game, None if it is not reached in time"""
@@ -112,7 +114,7 @@ class Load:
         f = files(self.disk)
         for n in ('LANG.' + LANGS[self.line].upper(), 'GAME'):
             data = f[n][1]; a = data[0] | data[1] << 8; got = self.v.mem(a, len(data) - 2, 'ram')
-            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y), None); out.append((n, bad))
+            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y and not 0x3e4 <= a + i < 0x400), None)   # (there the saved settings come over it); out.append((n, bad))
         return out
 
     def close(self): self.v.close()

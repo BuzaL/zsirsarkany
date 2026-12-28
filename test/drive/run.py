@@ -18,13 +18,13 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
     """load, compare, one line of report; want=False: the red error border is the right end"""
     kw.setdefault('wait', READY); l = Load(**kw); v = l.v
     try:
-        v.poke(0x400, bytes([0x55]) * 0x400); l.choose()
+        l.choose(); v.poke(0x400, bytes([0x55]) * 0x400)
         if hook: hook(l)
         s = l.finish(seconds); errors, fast = v.byte('errors'), v.byte('fast')
         if not want:
             border = v.byte(0xd020) & 15; say(s is None and border == 2, '%s: no hang, red border %s' % (what, border)); return None
-        wrong = [x for x in l.compare() if x[1] is not None]; n = len(files(l.disk)['LANG.' + LANGS[l.line].upper()][1]) - 2
-        rest = n == 0x400 or v.mem(0x400 + n, 0x400 - n) == bytes([0x55]) * (0x400 - n)
+        wrong = [x for x in l.compare() if x[1] is not None]; n = len(files(l.disk)['LANG.' + LANGS[l.line].upper()][1]) - 2 - 0xcc
+        rest = n >= 0x400 or v.mem(0x400 + n, 0x400 - n) == bytes([0x55]) * (0x400 - n)
         ok = s is not None and not wrong and rest and fast == expect_fast and v.byte(1) == 0x37 and v.byte(0xdd00) & 3 == 0
         say(ok, '%s: %s s, %s, damaged sectors %d%s%s' % (what, '%.3f' % s if s else 'never', 'fast' if fast else 'KERNAL', errors, ', wrong: %s' % wrong if wrong else '', '' if rest else ', $0400-$07ff touched'))
         return s
@@ -33,7 +33,7 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
 def languages():
     f = files(DISK); print('blocks:', {k: len(v[0]) for k, v in f.items()})
     for n, (chain, data) in f.items():
-        src = {'ZSIRSARKANY': 'loader', 'GAME': 'game', 'ZENE': 'zene'}.get(n, n.lower().replace('.', '-'))
+        src = {'ZSIRSARKANY': 'loader', 'LANG.BR': 'lang-pt-br'}.get(n, n.lower().replace('.', '-'))
         if open('%s/%s.prg' % (BUILD, src), 'rb').read() != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 
@@ -43,23 +43,24 @@ def repeat(n=30):
                          for k in range(n) for w in [random.randrange(312, 312 * 11)]]
     t = [x for x in t if x]; print('%d runs: %.2f to %.2f s, mean %.2f' % (len(t), min(t), max(t), sum(t) / len(t)))
 
+MENU = ['-write', BUILD + '/menu.prg', 'menu'] + [x for n in '123456' for x in ('-write', '%s/flag-%s.prg' % (BUILD, n), 'flag.' + n)]
 def placed(blocks):
     """the same disk with other files first, so that GAME lies on other tracks"""
     out = '%s/at%d.d64' % (WORK, blocks); fill = WORK + '/fill'; open(fill, 'wb').write(bytes([1, 8]) + bytes(254 * blocks - 100))
-    lang = [x for n in LANGS for x in ('-write', '%s/lang-%s.prg' % (BUILD, n), 'lang.' + n)]
+    lang = [x for n in LANGS for x in ('-write', '%s/lang-%s.prg' % (BUILD, n), 'lang.' + n)] + MENU
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', fill, 'fill', '-write', BUILD + '/game.prg', 'game'] + lang, stdout=subprocess.DEVNULL)
     t = [x[0] for x in files(out)['GAME'][0]]; return out, 'GAME on tracks %d-%d' % (min(t), max(t))
 
 def big():
     """the largest files: 1 KB of texts, a game of 30 KB, both of random bytes"""
-    random.seed(2); out = WORK + '/big.d64'; a = []
-    for n, at, size in (('lang.hu', 0x400, 1024), ('game', 0x801, 30000)):
+    random.seed(2); out = WORK + '/big.d64'; a = list(MENU)
+    for n, at, size in (('lang.hu', 0x334, 1228), ('game', 0x801, 30000)):
         open('%s/%s' % (WORK, n), 'wb').write(at.to_bytes(2, 'little') + bytes(random.randrange(256) for _ in range(size))); a += ['-write', '%s/%s' % (WORK, n), n]
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out] + a, stdout=subprocess.DEVNULL)
     s = run('30 KB', disk=out); print('%.0f KB/s' % (31 / s) if s else '')
 
 def speed():
-    for blocks in (0, 1, 210, 470, 530):
+    for blocks in (0, 1, 210, 400):
         disk, where = (DISK, 'the game disk') if not blocks else placed(blocks)
         for rpm in (29000, 29500, 30000, 30500, 31000) + ((28000, 28500, 31500) if blocks == 1 else ()):
             for wobble in (0, 300) if rpm in (29500, 30500) else (0,):
@@ -71,7 +72,9 @@ def margin():
     i = prg.index(bytes([0xea, 0xea, 0x8c, 0x00, 0xdd, 0xa9, 0x47, 0x85, c, 0xea, 0xea])); nop2 = b'\xea\xea'       # see "@byte" in fastload.s
     for k, (a, b) in {-4: (b'\xa9\0', b'\xa9\0'), -3: (b'\xa5\2', b'\xa9\0'), -2: (nop2, b'\xa9\0'), -1: (nop2, b'\xa5\2'), 0: (nop2, nop2), 1: (nop2, b'\xe6\2'), 2: (nop2, b'\xa1\2')}.items():
         q = bytearray(prg); q[i:i + 2] = a; q[i + 9:i + 11] = b; open(WORK + '/margin.prg', 'wb').write(q)
-        l = Load(prg=WORK + '/margin.prg', wait=READY, raw=True, turn=1500); l.choose(); s = l.finish(7)
+        l = Load(prg=WORK + '/margin.prg', wait=READY, raw=True, turn=1500)
+        try: l.choose(); s = l.finish(7) if l.v.byte('fast') else None
+        except ViceError: s = None      # (it did not even get to the menu)
         if s and not l.v.byte('errors') and all(x[1] is None for x in l.compare()): good.append(k)
         l.close()
     say({-1, 0, 1} <= set(good), 'reading shifted by these cycles still works: %s' % good)
@@ -110,7 +113,7 @@ def fallback():
     import play
     fs = WORK + '/fs'; os.makedirs(fs, exist_ok=True)
     for n in LANGS: open('%s/lang.%s' % (fs, n), 'wb').write(open('%s/lang-%s.prg' % (BUILD, n), 'rb').read())
-    open(fs + '/game', 'wb').write(open(BUILD + '/game.prg', 'rb').read())
+    for f, n in [('game', 'game'), ('menu', 'menu')] + [('flag-' + k, 'flag.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
     for rom, t in ((None, 'corrected open-roms'), (play.ROMS + '/kernal_generic.rom', 'open-roms as they are')):
         run('bus device without a drive, ' + t, true=False, expect_fast=0, seconds=240, rom=rom, extra=['-iecdevice8', '-device8', '1', '-fs8', fs])
     run('KERNAL that cannot send commands', expect_fast=0, seconds=240, rom=play.ROMS + '/kernal_generic.rom')

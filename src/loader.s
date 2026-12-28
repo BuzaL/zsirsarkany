@@ -1,17 +1,16 @@
 ; ---------------------------------------------------------------------------
-; The first program on the disk: choose a language with joystick 2, the cursor keys or
-; the numbers 1-6, then the game in that language is loaded over this program.
+; The first program on the disk, kept short because the KERNAL loads it: the title, then the fast
+; loader (fastload.s), which brings the language menu (globe.s) over this program.
 ; ---------------------------------------------------------------------------
 .include "loader.inc"
-SCREEN  = $c000                 ; above everything the game's file covers, so the text
-FONT    = $c800                 ; stays readable during the whole loading
+SCREEN  = $c000                 ; above everything the files cover, so the picture stays
+FONT    = $f000                 ; during the whole loading
 COLOURS = $d800
 SETNAM  = $ffbd
 SETLFS  = $ffba
 LOAD    = $ffd5
 GETIN   = $ffe4
-ENTRY   = $080d                 ; where every game program starts
-FIRST_ROW = 9
+ENTRY   = $080d                 ; where every program of ours starts
 p       = $fb
 q       = $fd
 
@@ -32,186 +31,23 @@ start:  lda #0
         sta SCREEN+$100,x
         sta SCREEN+$200,x
         sta SCREEN+$2e8,x
-        lda font,x
+        lda font,x                      ; (256 bytes are copied: what follows it is never shown)
         sta FONT,x
-        lda font+$100,x
-        sta FONT+$100,x
         inx
         bne :-
         lda $dd00                       ; the VIC looks at $c000-$ffff
         and #$fc
         sta $dd00
-        lda #$02                        ; screen at $c000, characters at $c800
+        lda #$0c                        ; screen at $c000, characters at $f000
         sta $d018
-        lda #<t_title
-        ldy #>t_title
-        ldx #4
-        jsr row
-        ldy #(40 - LEN_TITLE) / 2
+        ldx #LEN_TITLE-1
+:       lda t_title,x
+        sta SCREEN + 10*40 + (40 - LEN_TITLE) / 2,x
         lda #5
-        jsr print
-        ldx #LANGUAGES-1                ; line is still $ff: none chosen
-:       jsr show_line
-        ldx this
+        sta COLOURS + 10*40 + (40 - LEN_TITLE) / 2,x
         dex
         bpl :-
-        ldx #0
-        stx line
-        jsr show_line
-
-wait:   lda #$ff                        ; joystick 2 without the keyboard
-        sta $dc00
-        lda $dc00
-        eor #$ff
-        and #$1f
-        cmp last
-        beq keys                        ; only changes count
-        sta last
-        lsr
-        bcs up
-        lsr
-        bcs down
-        and #4
-        bne chosen
-keys:   jsr GETIN
-        beq wait
-        cmp #$91
-        beq up
-        cmp #$11
-        beq down
-        cmp #13
-        beq chosen
-        cmp #' '
-        beq chosen
-        sec
-        sbc #'1'
-        cmp #LANGUAGES
-        bcs wait
-        pha
-        jsr leave
-        pla
-        sta line
-chosen: jmp load_it
-
-up:     jsr leave
-        dec line
-        bpl moved
-        lda #LANGUAGES-1
-        sta line
-        bne moved
-down:   jsr leave
-        inc line
-        lda line
-        cmp #LANGUAGES
-        bcc moved
-        lda #0
-        sta line
-moved:  ldx line
-        jsr show_line
-        jmp wait
-
-leave:  ldx line                        ; draw the old line without its mark
-        ldy #$ff
-        sty shown
-        jsr show_line
-        ldy #0
-        sty shown
-        rts
-
-show_line:                              ; line X, bright if it is the chosen one
-        stx this
-        lda name_lo,x
-        pha
-        lda name_hi,x
-        tay
-        txa
-        asl
-        adc #FIRST_ROW
-        tax
-        pla
-        jsr row
-        lda #14
-        ldx this
-        cpx line
-        bne :+
-        ldx shown
-        bne :+
-        lda #1
-:       pha
-        ldy #16
-        jsr print
-        pla
-        cmp #1
-        beq :+
-        lda #0
-        beq :++
-:       lda #CH_MARK
-:       ldy #14
-        sta (p),y
-        rts
-
-row:    sta text+1                      ; text = A, Y; p = screen row X
-        sty text+2
-        lda #0
-        sta p+1
-        txa
-        asl
-        asl
-        asl                             ; * 8
-        sta p
-        asl
-        rol p+1
-        asl
-        rol p+1                         ; * 32
-        clc
-        adc p
-        sta p
-        lda p+1
-        adc #>SCREEN
-        sta p+1
-        rts
-print:  sta colour+1                    ; at column Y in colour A
-        lda p
-        sta q
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta q+1
-        ldx #0
-text:   lda $ffff,x
-        cmp #255
-        beq :+
-        sta (p),y
-colour: lda #0
-        sta (q),y
-        iny
-        inx
-        bne text
-:       rts
-
-load_it:
-        ldx line
-        jsr show_line
-        lda line                        ; the two letters of the language
-        asl
-        tax
-        lda codes,x
-        sta names_c64 + 5
-        lda codes+1,x
-        sta names_c64 + 6
-        lda #<t_wait
-        ldy #>t_wait
-        ldx #22
-        jsr row
-        ldy #18
-        lda #7
-        jsr print
-        jmp fast_start                  ; fastload.s: LANG.xx, GAME, then the game
-
-line:   .byte $ff
-last:   .byte 0
-this:   .byte 0
-shown:  .byte 0                         ; $ff = draw it as not chosen
+        jmp fast_start
         loader_texts
-font:   .incbin "loaderfont.bin"          ; (512 bytes are copied: what follows it is never shown)
+font:   .incbin "loaderfont.bin"
         .include "fastload.s"

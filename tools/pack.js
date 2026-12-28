@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // PRG cruncher: packs a C64 program into a self-extracting one.
 //
-//   node tools/pack.js in.prg out.prg ENTRYHEX
+//   node tools/pack.js in.prg out.prg ENTRYHEX [ADDRESS]
+//
+// ADDRESS: where the decruncher runs, $0200 if not given (the KERNAL's variables are lost then).
 //
 // The input may cover any range inside $0801-$CFFF. The output loads at $0801,
 // starts with RUN, unpacks the image to its original addresses and jumps to
@@ -17,6 +19,7 @@ const ROOT = path.join(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
 const STUB_SOURCE = path.join(ROOT, 'src', 'unpack.s');
 
+const STUB_AT = process.argv[5] || '0200';
 const RAM_START = 0x0801;       // lowest and highest address an image may use
 const RAM_END = 0xd000;
 const LOADER_ROOM = 0x200;      // more than the start-up code and decruncher need
@@ -413,7 +416,7 @@ offset_hi:    .hibytes ${bases.join(', ')}
 MEMORY {
   ZP:   start = $0057, size = $000C;
   SUBS: start = $0100, size = $00B0;
-  STUB: start = $0334, size = $00CC;
+  STUB: start = $${STUB_AT}, size = $00CC;
   LOAD: start = $07FF, size = ${hex(RAM_END - 0x07ff)}, file = %O;
 }
 SEGMENTS {

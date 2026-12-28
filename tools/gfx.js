@@ -82,8 +82,12 @@ def('CH_SPARKS', chars.length); [0.62, 0.3, 0.1].forEach((full, i) => { for (let
 def('CH_BLOCK', chars.length); put(rows(() => 1)); def('CH_LINE', chars.length); put(rows((x, y) => y === 3 || y === 4)); def('CH_FRONT', chars.length); put(rows((x) => x < 2)); // the red front, redrawn as it moves
 def('CH_DISC', chars.length); put(rows((x, y) => Math.hypot(x - 3.5, y - 3.5) < 4.1 && !(x === 2 && y === 2))); // a small ball, for orbs.s
 def('CH_BOX', chars.length); put(rows((x, y) => x > 0 && x < 7 && y > 0 && y < 7)); put(rows((x, y) => x > 2 && x < 5 && y > 2 && y < 5)); // a step of a setting: full, empty
-const used = new Set(['0123456789:.*', ...Object.values(TEXTS).flat().map((t) => t[1])].join('')); // only the letters that some language needs
+// Every language can use BASE; the letters beyond it have SLOTS places, which a language file fills with its own ones
+const BASE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?*-/', SLOTS = 19, used = new Set(BASE);
+const extra = Object.fromEntries(LANGS.map((l) => { const e = [...new Set([...TEXTS[l].map((t) => t[1]).join('')].filter((c) => c !== ' ' && !used.has(c)))].sort(); if (e.length > SLOTS) throw new Error(`${l}.txt: ${e.length} letters beyond the common ones, only ${SLOTS} fit: ${e.join('')}`); return [l, e]; }));
 const font = { ' ': 0 }; const glyph = {}; { const L = fs.readFileSync('gfx/font.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#' || /^#+[.# ]{20}/.test(l)); for (let i = 0; i < L.length; i += 9) { const names = [...L[i].slice(1)], g = L.slice(i + 1, i + 9).map((r) => r.split(' ')); names.forEach((n, k) => { glyph[n] = g.map((r) => r[k]); if (glyph[n].some((r) => !r || r.length !== 8)) throw new Error('bad glyph ' + n); if (used.has(n)) font[n] = put(rows((x, y) => glyph[n][y][x] === '#')); }); } }
+const slot = chars.length; def('CH_SLOT', slot); def('LETTER_SLOTS', SLOTS); const drawn = (ch, l) => { if (!glyph[ch]) throw new Error(`${l}.txt: gfx/font.txt has no letter "${ch}"`); return rows((x, y) => glyph[ch][y][x] === '#'); };
+for (let i = 0; i < SLOTS; i++) put(extra[LANGS[0]][i] ? drawn(extra[LANGS[0]][i], LANGS[0]) : new Array(8).fill(0));
 def('CH_0', font['0']); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
 def('CH_MARK', font['*']); def('CH_COLON', font[':']); def('CH_DOT', font['.']);
 if (chars.length > DYN) throw new Error('too many fixed characters: ' + chars.length); const usedChars = chars.length; while (chars.length < DYN) chars.push(new Array(8).fill(0));
@@ -117,16 +121,18 @@ HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4)
 // All texts of a language in one block, one after the other; bit 7 marks the last letter of each. The game
 // knows only their numbers: when it starts it copies one block into place and looks up where every text
 // begins (take_texts in src/game/texts.s). The first language travels inside the game as the reserve, all
-// of them are written to build/lang-xx.prg, which the loader puts at $0400.
+// of them are written to build/lang-xx.prg, which the loader puts at $0334:
+// first its accented letters, from $0400 on the texts.
 const CENTRED = ['author', 'start', 'control1', 'control2', 'open', 'saving', 'turn', 'over', 'survived'];       // these start with the spaces they need
 const names = TEXTS[LANGS[0]].map((t) => t[0]), sizes = [];
 const mark = [...names.join() + chars.length].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffff, 7); // language file and game must belong together
 for (const l of LANGS) {
+  extra[l].forEach((c, i) => { font[c] = slot + i; });
   const have = Object.fromEntries(TEXTS[l]), odd = [...names.filter((n) => !(n in have)), ...Object.keys(have).filter((n) => !names.includes(n))]; if (odd.length) throw new Error(`${l}.txt: missing or unknown: ${odd}`);
   const block = names.flatMap((n) => { let t = have[n]; if ([...t].length > 40) throw new Error(`${l}.txt: longer than a line: ${t}`); if (CENTRED.includes(n)) t = ' '.repeat((40 - [...t].length) >> 1) + t;
     const c = [...t].map((ch) => { if (font[ch] === undefined) throw new Error(`${l}.txt: no letter for "${ch}" in: ${t}`); return font[ch]; }); if (!c.length) throw new Error(`${l}.txt: ${n} is empty`); c.push(c.pop() | 128); return c; });
   const file = [0x5a, 0x53, mark & 255, mark >> 8, ...block]; if (file.length > 1024) throw new Error(`${l}.txt: more than $0400-$07FF can hold`); sizes.push(block.length);
-  fs.writeFileSync(`${OUT}lang-${l}.prg`, Buffer.from([0, 4, ...file])); if (l === LANGS[0]) fs.writeFileSync(OUT + 'reserve.bin', Buffer.from(file));
+  { const own = extra[l].flatMap((c) => drawn(c, l)); fs.writeFileSync(`${OUT}lang-${l}.prg`, Buffer.from([0x34, 3, ...own, ...new Array(0x400 - 0x334 - own.length).fill(0), ...file])); } if (l === LANGS[0]) fs.writeFileSync(OUT + 'reserve.bin', Buffer.from(file));
 }
 names.forEach((n, i) => def('t_' + n, i)); def('TEXT_COUNT', names.length); def('TEXT_BYTES', Math.max(...sizes)); // the room they get
 // ---- tables taken from the song: tempo of every bar ---------------------------------

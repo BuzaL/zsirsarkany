@@ -15,7 +15,7 @@
 ;   both free                  ready: for a command, or with a sector to send
 ;   command, C64 to drive      2 bytes (track or 0 = finish, needed sector + $80 if the
 ;                              last sector arrived damaged + $40: any other is
-;                              as good), bit 7 first; DATA low = 1, valid when CLK changes
+;                              as good, + $20: only this one), bit 7 first; DATA low = 1, valid when CLK changes
 ;   sector, drive to C64       33 bursts of 8 bytes, two bits at once on CLK and DATA. The
 ;                              C64 starts each burst right after a badline with three
 ;                              edges on DATA, the drive locks on to within 2.3 us
@@ -265,8 +265,13 @@ search: jsr sync                        ; any sync mark
         beq @take
         bcs :+
         adc per_track
-:       cmp #3
-        bcc search                      ; too near, reading this one would miss it
+:       tax
+        lda need                        ; the language menu has no room for other sectors
+        and #$20
+        bne @again
+        txa
+        cmp #3
+        bcc @again                      ; too near, reading this one would miss it
 @take:  ldx #$84                        ; the header group goes along with the data
 @copy:  lda ix_a + 1,x
         sta ix_a + 66,x

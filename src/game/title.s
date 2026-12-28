@@ -19,7 +19,7 @@ item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2
 item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players
 ITEMS = 6
 STAGE_LINE = 3
-STAGE_LONG = 19                 ; a round's name with its number has fewer letters than this
+STAGE_LONG = 24                 ; a round's name with its number has fewer letters than this
 MODE_LINE = 4
 SHOT_LINE = 5
 
