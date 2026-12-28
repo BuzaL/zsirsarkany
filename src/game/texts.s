@@ -1,12 +1,13 @@
 ; ---------------------------------------------------------------------------
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
-LANGUAGE = $0400                ; where the loader leaves a language file
+LANGUAGE = $0400                ; where the loader leaves a language file; the texts stay there, four bytes further down
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
 text_hi: .res TEXT_COUNT
 .segment "TEXTS"                ; the same
 texts:   .res TEXT_BYTES
+.assert texts <= LANGUAGE + 4, error, "take_texts copies upwards"
 
 ; Without a language file (started alone, for example from tape) this one is used. It lies
 ; where the sprites are that are drawn while the game runs, so it costs no memory later.

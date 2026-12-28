@@ -1,13 +1,14 @@
 ; ---------------------------------------------------------------------------
 ; The opening picture (gfx/title/, packed by tools/titlepic.js) and the way between it and the
 ; menu: cell by cell, in an order that looks random. The picture is a multicolour bitmap at
-; $4000, where the characters are otherwise; the menu's characters are restored afterwards.
+; $4000, where the characters are otherwise. Meanwhile the fixed characters wait where the live
+; sprites are: nothing else is drawn while the picture is shown.
 ; ---------------------------------------------------------------------------
 LONG_BITS  = 3                  ; the packer's settings, see src/unpack.s
 SHORT_BITS = 3
 .include "title.inc"
 .include "../decrunch.inc"
-FIXED_CHARS  = $0400            ; copy of the first DYN characters
+FIXED_CHARS  = $4000 + SPR_LIVE * 64 ; the first DYN characters, while the picture is there
 MENU_FRAMES  = 752              ; 15 seconds without anybody: from the menu back to the picture
 SHOW_FRAMES  = 251              ; 5 seconds for the picture
 CELLS        = 40               ; per frame
@@ -74,6 +75,13 @@ tables1: picture_tables1
 
 .proc picture_open                      ; a black screen, everything ready to fade in
         jsr blank
+        ldx #0
+:       .repeat 4, i
+        lda CHARSET + i*$100,x
+        sta FIXED_CHARS + i*$100,x
+        .endrepeat
+        inx
+        bne :-
         ldx #47
 :       lda tables0,x
         sta offset_width,x
@@ -163,6 +171,9 @@ out:    jmp frame_done
 ; From anywhere: builds up the menu in the dark and lets it fade in.
 .proc menu_open
         jsr blank
+        lda state                       ; from a game: they are all still there
+        cmp #S_PICTURE
+        bne kept
         ldx #0                          ; four copies of the fixed characters
 :       .repeat 4, i
         lda FIXED_CHARS + i*$100,x
@@ -173,7 +184,12 @@ out:    jmp frame_done
         .endrepeat
         inx
         bne :-
-        lda #0
+        lda #$ff                        ; the live sprites have to be drawn again
+        ldx #3
+:       sta live_id,x
+        dex
+        bpl :-
+kept:   lda #0
         sta $7fff                       ; what the VIC shows in the opened borders
         lda #$c8
         sta $d016

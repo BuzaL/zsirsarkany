@@ -6,6 +6,10 @@
 
 A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható.
 
+Két játékosnál a menüben piros CPU felirat jelzi, ha valamelyik sárkány fegyvere a Zsírrakéta: ilyenkor a játék néha belassulhat.
+
+Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebeznek, a fekete lyuk és a piros vonal viszont igen.
+
 **Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
 
 **Mentés:** a csúcs és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.

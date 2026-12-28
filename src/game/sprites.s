@@ -77,7 +77,7 @@ done:   rts
 .endproc
 
 ; Everything to its place: the packed picture behind the I/O chips, the pictures of planet
-; and holes behind the KERNAL, a copy of the fixed characters for menu_open.
+; and holes behind the KERNAL.
 .macro move_pages from, to, pages
         ldy #pages
         .local loop, source, target
@@ -98,11 +98,10 @@ target: sta to,x
         lda #$34
         sta $01
         move_pages __LATE_LOAD__, __LATE_RUN__, $0f
-        jsr take_texts                  ; now there is room for them, and the characters are not yet over the file
+        jsr take_texts
         ldx #0
         move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
-        move_pages CHARSET, FIXED_CHARS, 4
         txa                             ; X = 0: empty live sprites
         ldy #$7a
 :       sty clear+2

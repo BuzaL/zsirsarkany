@@ -6,11 +6,11 @@
 ; ---------------------------------------------------------------------------
 HP_MAX          = 40            ; grease = life; one unit is one pixel of the bar
 DAMAGE_PEBBLE   = 1             ; the same in every mode
-; what a rock costs, of HP_MAX. Five steps: very easy, easy, normal, hard, very hard. The three modes are the ones in
+; what a rock costs, of HP_MAX. Five steps: nothing at all (to practise), easy, normal, hard, very hard. The three modes are the ones in
 ; the middle, the others are for the player's own settings. All other settings of this kind: level.s
-.define DAMAGE_SMALL   2, 4, 6, 8, 12
-.define DAMAGE_MEDIUM  4, 6, 9, 12, 18
-.define DAMAGE_BIG     6, 9, 13, 18, 27
+.define DAMAGE_SMALL   0, 4, 6, 8, 12
+.define DAMAGE_MEDIUM  0, 6, 9, 12, 18
+.define DAMAGE_BIG     0, 9, 13, 18, 27
 HP_NEXT_ROUND   = 20            ; bonus for the next round
 SAFE_FRAMES     = 50            ; blinking after a hit
 SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds

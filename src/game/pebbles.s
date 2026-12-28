@@ -368,9 +368,11 @@ ship:   dey
         sty player
         lda round
         cmp #PEBBLE_HURTS - 1
-        lda #DAMAGE_PEBBLE
         bcc push
-        jsr ship_hit
+        lda m_damage                    ; where rocks do no harm they do not either
+        beq :+
+        lda #DAMAGE_PEBBLE
+:       jsr ship_hit
         sec
         rts
 push:   lda #<PEBBLE_PUSH               ; it only pushes

@@ -12,6 +12,7 @@ SET_VALUE   = 28
 SET_LINES   = SETTINGS + 2      ; start, the settings, back
 SLIDE_STEP  = 4                 ; columns
 SLIDES      = 40 / SLIDE_STEP
+DAMAGE_SETTING = 5              ; line of row_setting
 
 .segment "BSS"
 custom:       .res SETTINGS     ; the player's own, 0-4 each
@@ -198,14 +199,23 @@ digit:  clc
         ldy tmp+1
         lda step_colour,y
         sta tmp+3
+        cpx #DAMAGE_SETTING             ; none at all: no full box
+        bne :+
+        tya
+        bne :+
+        lda #$ff
+        sta tmp
+:
         ldx #0
         ldy #SET_VALUE
-box:    lda #CH_BOX
+box:    lda #CH_BOX + 1
+        bit tmp
+        bmi put
         cpx tmp
-        bcc :+
-        beq :+
-        lda #CH_BOX + 1
-:       sta (p),y
+        beq full
+        bcs put
+full:   lda #CH_BOX
+put:    sta (p),y
         sta (bk),y
         lda tmp+3
         sta (r),y

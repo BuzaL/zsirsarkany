@@ -138,6 +138,7 @@ next:   stx count
         ldx count
         dex
         bpl next
+        jsr cpu_warning
         ldx #24
         jsr clear_row
         lda first_slot                  ; who uses which joystick and which key for bombs
@@ -146,6 +147,28 @@ next:   stx count
         rts
 two:    print t_control2, 24, 0, 14
         rts
+.endproc
+
+.proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
+        ldx #1                          ; behind the number of players; black = not there
+        lda set_players
+        beq show
+look:   ldy set_colour,x
+        lda colour_weapon,y
+        cmp #W_ROCKET
+        beq hit
+        dex
+        bpl look
+        lda #0
+        beq show
+hit:    lda #2
+show:   pha
+        ldx #t_cpu
+        jsr text_from
+        pla
+        ldx #MENU_ROW
+        ldy #WEAPON
+        jmp print_at
 .endproc
 
 .proc line_colour                       ; A = colour of line "count"

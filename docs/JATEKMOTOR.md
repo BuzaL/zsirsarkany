@@ -50,7 +50,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 ## Nyitókép és menü
 
-A nyitókép tömörítve végig a memóriában van (`tools/titlepic.js`, 10 000 bájt helyett kb. 4,8 KB). Mutatáskor a karakterkészletek helyére csomagolódik ki (`picture.s`), a menü elején a készletek a `$0400`-as másolatból állnak vissza. Az áttűnés egy 10 bites léptetőregiszter sorrendjében halad végig az 1000 cellán, kétszer: előbb sötét színnel, 14 képkockával később a véglegessel.
+A nyitókép tömörítve végig a memóriában van (`tools/titlepic.js`, 10 000 bájt helyett kb. 4,8 KB). Mutatáskor a karakterkészletek helyére csomagolódik ki (`picture.s`), addig a rögzített karakterek az élő sprite-ok helyén (`$7A00`) várnak, a menü elején onnan állnak vissza. Az áttűnés egy 10 bites léptetőregiszter sorrendjében halad végig az 1000 cellán, kétszer: előbb sötét színnel, 14 képkockával később a véglegessel.
 
 A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jobbra-balra csak rövid tartás után hat, így az érintős botkormány sem állít el semmit.
 
@@ -88,7 +88,7 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | Cím | Tartalom |
 |---|---|
 | `$0200` | a kavicsok táblái |
-| `$0400` | a fix karakterek másolata |
+| `$0400` | a választott nyelv szövegei |
 | `$0801` | indítás és főciklus; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
@@ -99,7 +99,7 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A programnak szánt hely gyakorlatilag betelt: kb. 60 bájt maradt, több kis darabban. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+A programnak szánt helyből kb. 900 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
