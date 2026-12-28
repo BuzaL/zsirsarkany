@@ -333,7 +333,6 @@ begin_picture:
         sta $d01a
         sta $d019
         cli
-nothing_r:
         rts
 nothing: rti
 

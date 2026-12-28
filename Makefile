@@ -97,10 +97,8 @@ background:
 	mkdir -p build/background/build
 	cp -r Makefile cfg gfx tools src build/background/
 	$(MAKE) -C build/background background-disk DEFS="-D BACKGROUND"
-build/drivecode.o: src/drivecode.s src/drive1541.s
-	ca65 $(DEFS) -g -I src -o $@ src/drivecode.s
-build/game-bg-raw.prg: build/game.o build/pictures.o build/drivecode.o $(MUSIC) cfg/game-bg.cfg
-	ld65 -C cfg/game-bg.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o build/drivecode.o $(MUSIC)
+build/game-bg-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game-bg.cfg
+	ld65 -C cfg/game-bg.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
 build/game-bg.prg: build/game-bg-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
 	node tools/pack.js $< $@ 080d
 background-disk: build/loader.prg build/menu.prg build/game-bg.prg build/zene.prg build/mentes.prg

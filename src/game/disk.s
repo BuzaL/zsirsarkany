@@ -12,7 +12,11 @@
 ;
 ; disk_want  what should be there: FILE_LOGO or FILE_HOLE. Anybody can change it at any time
 ; disk_have  what is there, complete; NOTHING while it changes
-; Saving needs the drive's own DOS: disk_quit before, disk_wait_dos and disk_install around it (save.s).
+; disk_save  1 = the saved file is to be written: disk_store has put it into DISK_OUT, the way it comes onto the disk (GCR). It
+;            is always one block at the same place, so nothing else on the disk changes and nobody has to wait: 5 bytes
+;            of the 330 go out in each frame, then the drive writes.
+; When the disk cannot be read or that file is not there, disk_quit gives the drive back to its DOS; from then on the KERNAL
+; loads and saves, as with any other drive.
 ; Drives that cannot run our program: disk_fetch loads the hole with the KERNAL in front of the first round, and the picture
 ; does not come back.
 ; ---------------------------------------------------------------------------
@@ -20,7 +24,6 @@ FILE_LOGO = 0
 FILE_HOLE = 1
 NOTHING   = $ff
 HANDOVER  = $0324               ; what the loader knows: tracks and sectors where the files begin, the disk, "BG"
-DRIVE_CODE = $d000              ; the drive's program waits there, behind the I/O chips
 AGAIN     = 150                 ; frames from a failure to the next try
 DISK_LINE = 280
 BURSTS    = 2                   ; for each frame; 3 would be over in time as well
@@ -30,11 +33,13 @@ BUS       = $dd00
 BANK      = 2                   ; the VIC looks at $4000-$7fff
 CLK_LO    = $10
 DATA_LO   = $20
+WRITE     = $fe                 ; command: write a block
 REST      = $ff                 ; command: switch the motor off and wait
 ; zero page: the 12 bytes of the picture's decruncher, which has nothing to unpack while the disk is busy
 disk_to    = unpack::src        ; 2 bytes: where the current block goes
 eight      = disk_to + 2        ; 8 bytes: what a burst brought
 bits_left  = eight + 8
+out_at     = eight              ; 2 bytes: what goes out next (the drive sends nothing at that time)
 .assert unpack::class - unpack::src >= 10, error, "too few bytes in zero page"
 .segment "PAGE1"
 disk_state: .res 1              ; 0 nothing to do, 1 ask for the block, 2 wait until it is ready, 3 fetch it
@@ -44,6 +49,11 @@ disk_file:  .res 1              ; the one that is being loaded
 disk_alive: .res 1              ; <> 0: our program is in the drive
 disk_pause: .res 1              ; frames until the next try
 disk_known: .res 5              ; from HANDOVER
+disk_file_t: .res 1             ; the place of the saved file
+disk_file_s: .res 1
+disk_save:  .res 1
+disk_left:  .res 1              ; 1 = and it has only just begun
+disk_dying: .res 1              ; frames until ATN is released: the drive is on its way back to its DOS
 disk_track: .res 1              ; the current block
 disk_sector: .res 1
 disk_bad:   .res 1              ; $80: it came damaged the last time
@@ -60,8 +70,18 @@ disk_byte:  .res 1
 .proc disk_frame                        ; called by the interrupt at DISK_LINE; may use A, X and Y
         ldx disk_state
         bne busy
-        lda disk_alive                  ; is what we have what we want?
+        lda disk_dying
+        beq :+
+        dec disk_dying
+        bne out
+        lda #BANK
+        sta BUS
+:       lda disk_alive                  ; is what we have what we want?
         beq out
+        lda disk_save
+        beq :+
+        jmp store
+:
         lda disk_pause
         beq :+
         dec disk_pause
@@ -94,6 +114,10 @@ busy:   dex
         beq ask
         dex
         beq waiting
+        dex
+        beq fetch
+        jmp more
+fetch:
         lda #BURSTS
         sta disk_wait
 :       jsr burst
@@ -119,7 +143,7 @@ ask:    lda disk_track
 waiting: bit BUS
         bvs :+                          ; CLK is free: the block lies in the drive's memory
         dec disk_wait
-        beq failed
+        beq nobody
         rts
 :       lda #33
         sta disk_part
@@ -151,7 +175,10 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         beq still
         lda #0                          ; no: the other one from the next frame on
         sta disk_state
-still:  rts
+still:  lda disk_save                   ; in between, the saved file may go out
+        beq :+
+        jmp store
+:       rts
 done:   lda disk_file
         sta disk_have
         jmp finish
@@ -162,6 +189,7 @@ damaged: lda #$80
         dec disk_tries
         beq failed
         rts
+nobody: jmp disk_leave                  ; no disk, or not ours
 failed: lda #AGAIN
         sta disk_pause
 finish: lda #REST
@@ -171,6 +199,67 @@ finish: lda #REST
         lda #0
         sta disk_state
         rts
+
+; --- writing: command $fe, the track, then DISK_OUT ---
+store:  lda #WRITE
+        jsr disk_send
+        lda disk_file_t
+        jsr disk_send
+        lda #<DISK_OUT
+        sta out_at
+        lda #>DISK_OUT
+        sta out_at+1
+        lda #4
+        sta disk_state
+        bne freed
+more:   dex
+        bne written
+        ldx #4                          ; from now on five bytes a frame
+:       txa
+        tay
+        lda (out_at),y
+        sta eight+2,x
+        dex
+        bpl :-
+        ldx #0
+:       lda eight+2,x
+        jsr disk_send
+        inx
+        cpx #5
+        bne :-
+        lda out_at
+        clc
+        adc #5
+        sta out_at
+        bcc :+
+        inc out_at+1
+:       cmp #<(DISK_OUT + OUT_SIZE)
+        bne freed
+        lda out_at+1
+        sbc #>(DISK_OUT + OUT_SIZE)     ; carry is set or not: it is the same page only at the end
+        bne freed
+        inc disk_state
+        lda #PATIENCE
+        sta disk_wait
+freed:  lda #BANK
+        sta BUS
+        rts
+written: bit BUS                        ; CLK is free: done
+        bvs :+
+        dec disk_wait
+        beq nobody
+        rts
+:       lda #0
+        sta disk_save
+        lda #1                          ; go on with the pictures?
+        sta disk_state
+        lda disk_have
+        cmp #NOTHING
+        bne :+
+        lda disk_file
+        cmp disk_want
+        beq freed
+:       jmp finish
 
 ; --- 8 bytes ---
 burst:  ldx #DATA_LO | BANK
@@ -281,12 +370,9 @@ burst:  ldx #DATA_LO | BANK
         sta disk_have
         sta disk_pause
         sta disk_alive
-        ldx #0
-        lda #$34
-        sta $01
-        move_pages __DRV_LOAD__, DRIVE_CODE, 4
-        lda #$35
-        sta $01
+        sta disk_save
+        sta disk_dying
+        sta disk_left
         lda HANDOVER+5
         cmp #'B'
         bne no
@@ -298,6 +384,10 @@ burst:  ldx #DATA_LO | BANK
         sta disk_known,x
         dex
         bpl :-
+        lda HANDOVER+7
+        sta disk_file_t
+        lda HANDOVER+8
+        sta disk_file_s
         inc disk_alive
 no:     rts
 .endproc
@@ -306,23 +396,38 @@ no:     rts
 ; Around saving. The KERNAL does the talking, as in src/fastload.s; interrupts are off.
 ; ---------------------------------------------------------------------------
 .segment "CODE2"
-K_SECOND = $ff93
-K_CIOUT  = $ffa8
 K_UNLSN  = $ffae
 K_LISTEN = $ffb1
 ATN_LO   = $08
 
-.proc disk_quit                         ; the drive's program goes when it sees ATN
-        lda disk_alive
-        beq out
-        lda #0
-        sta disk_state                  ; (what was half loaded: disk_have is NOTHING)
+.proc disk_leave                        ; the drive's program goes when it sees ATN; here: while the game goes on
         lda #ATN_LO | DATA_LO | BANK
         sta BUS
+        lda #50
+        sta disk_dying
+        lda #0
+        sta disk_state
+        sta disk_alive                  ; (what is half loaded: disk_have is NOTHING)
+        lda disk_save                   ; not saved: the next time, by the KERNAL
+        beq :+
+        sta unsaved
+        lda #0
+        sta disk_save
+:       rts
+.endproc
+
+.proc disk_quit                         ; the same for save.s, which waits for it: disk_wait_dos is next
+        lda disk_alive
+        beq out
+        jsr disk_leave
         ldx #50
         jsr disk_delay
         lda #BANK
         sta BUS
+        lda #0
+        sta disk_dying
+        lda #1
+        sta disk_left
 out:    rts
 .endproc
 
@@ -353,8 +458,10 @@ out:    rts
 .endproc
 
 .proc disk_wait_dos                     ; a 1541 needs up to two seconds
-        lda disk_alive
+        lda disk_left
         beq out
+        lda #0
+        sta disk_left
         ldx #150
         jsr disk_delay
         lda #40
@@ -371,127 +478,6 @@ out:    rts
         dec disk_wait
         bne :-
 out:    rts
-.endproc
-
-.import __DRVBOOT_LOAD__, __DRVBOOT_RUN__, __DRVBOOT_SIZE__, __DRV_SIZE__
-BOOT_LEN = 96
-        .assert __DRVBOOT_SIZE__ <= BOOT_LEN, lderror, "first piece too long"
-.proc disk_install                      ; the program goes back into the drive
-        lda disk_alive                  ; it was not there before either
-        beq out
-        lda #0
-        sta disk_alive
-        ldx #0                          ; its first piece, 32 bytes at a time
-write:  stx p
-        lda #'W'
-        ldy #>__DRVBOOT_RUN__
-        jsr command
-        bne out
-        lda #32
-        jsr K_CIOUT
-:       ldx p
-        lda __DRVBOOT_LOAD__,x
-        jsr K_CIOUT
-        inc p
-        lda p
-        and #31
-        bne :-
-        jsr K_UNLSN
-        ldx p
-        cpx #BOOT_LEN
-        bne write
-        lda #'E'                        ; and start it
-        ldx #<__DRVBOOT_RUN__
-        ldy #>__DRVBOOT_RUN__
-        jsr command
-        bne out
-        jsr K_UNLSN
-        sei
-        lda #BANK
-        sta BUS
-        ldx #0
-        ldy #0
-hello:  bit BUS                         ; it pulls CLK, 0.7 s at most
-        bvc alive
-        inx
-        bne hello
-        iny
-        bne hello
-out:    rts
-alive:  lda #DATA_LO | BANK
-        sta BUS
-        jsr until_free
-        bcs out
-        lda #<DRIVE_CODE                ; the rest
-        sta p
-        lda #>DRIVE_CODE
-        sta p+1
-        ldx #0
-next:   lda #$34
-        sta $01
-        lda (p,x)
-        ldy #$37
-        sty $01
-        jsr disk_send
-        inc p
-        bne :+
-        inc p+1
-:       lda p
-        cmp #<(DRIVE_CODE + __DRV_SIZE__)
-        bne next
-        lda p+1
-        cmp #>(DRIVE_CODE + __DRV_SIZE__)
-        bne next
-        lda #BANK
-        sta BUS
-        ldx #1                          ; it is busy with its tables for a moment
-        jsr disk_delay
-        ldx #0
-        jsr until_free
-        bcs out
-        lda #REST
-        jsr disk_send
-        lda #BANK
-        sta BUS
-        inc disk_alive
-        rts
-until_free:                             ; carry set: in vain
-        ldy #0
-:       bit BUS
-        bvs free
-        inx
-        bne :-
-        iny
-        bne :-
-        sec
-        rts
-free:   clc
-        rts
-
-command:                                ; "M-" A, address Y/X to channel 15; Z = 0: nobody there
-        sta q
-        stx q+1
-        sty r
-        lda #0
-        sta $90
-        lda save_device
-        jsr K_LISTEN
-        lda #$6f
-        jsr K_SECOND
-        lda $90
-        bne :+
-        lda #'M'
-        jsr K_CIOUT
-        lda #'-'
-        jsr K_CIOUT
-        lda q
-        jsr K_CIOUT
-        lda q+1
-        jsr K_CIOUT
-        lda r
-        jsr K_CIOUT
-        lda #0
-:       rts
 .endproc
 
 K_LOAD = $ffd5
@@ -533,4 +519,104 @@ hole_name: .byte "HOLE"
         sta disk_have
 :       jmp kernal_end
 out:    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; The saved file as it comes onto the disk: the data
+; block: 7, the 256 bytes of the sector (0 and the index of the last byte in use, the address, the file, nothing), their
+; check byte, 0, 0. Behind it the 5 bytes with which the header of its sector begins, to find the place. Every 4 bits become 5.
+; ---------------------------------------------------------------------------
+.segment "DISKOUT"
+OUT_SIZE = 325 + 5
+DISK_OUT: .res OUT_SIZE
+.segment "RODATA"
+gcr_codes: .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21
+.segment "CODE2"
+.proc disk_store                        ; the file is in SAVE_OUT
+        lda #<DISK_OUT
+        sta p
+        lda #>DISK_OUT
+        sta p+1
+        lda #8
+        sta tmp+1                       ; bits to go in the current byte
+        lda #7
+        jsr put
+        lda #0
+        sta tmp+2                       ; the check byte
+        jsr put
+        lda #SAVE_SIZE + 3              ; two for the address, and it counts from 0 with these two
+        jsr put
+        lda #<SAVED
+        jsr put
+        lda #>SAVED
+        jsr put
+        ldx #0
+:       lda SAVE_OUT,x
+        jsr put
+        inx
+        cpx #SAVE_SIZE
+        bne :-
+        ldx #256 - 4 - SAVE_SIZE
+:       lda #0
+        jsr put
+        dex
+        bne :-
+        lda tmp+2
+        jsr put
+        lda #0
+        jsr put
+        lda #0
+        jsr put
+        lda #8                          ; header: 8, check byte, sector, track. All four together give the disk's ID
+        jsr put
+        lda disk_known+4
+        eor #8
+        eor disk_file_t
+        eor disk_file_s
+        jsr put
+        lda disk_file_s
+        jsr put
+        lda disk_file_t
+        jsr put
+        inc disk_save                   ; the interrupt does the rest
+        rts
+put:    stx save_x
+        pha
+        eor tmp+2
+        sta tmp+2
+        pla
+        pha
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr code
+        pla
+        and #15
+        jsr code
+        ldx save_x
+        rts
+code:   tax
+        lda gcr_codes,x
+        asl
+        asl
+        asl
+        ldx #5
+bit_:   asl
+        rol tmp
+        dec tmp+1
+        bne :+
+        pha
+        lda tmp
+        ldy #0
+        sta (p),y
+        lda #8
+        sta tmp+1
+        pla
+        inc p
+        bne :+
+        inc p+1
+:       dex
+        bne bit_
+        rts
 .endproc

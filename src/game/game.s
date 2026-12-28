@@ -9,9 +9,6 @@
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
-.ifdef BACKGROUND
-.import __DRV_LOAD__
-.endif
 .include "vars.s"
 
 .segment "LOADADDR"

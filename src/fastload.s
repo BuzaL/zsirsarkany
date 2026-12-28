@@ -29,7 +29,6 @@ SERIAL  = $dd00                 ; bits 0-1 stay 0: the VIC sees $c000-$ffff
 ATN_LO  = $08
 CLK_LO  = $10
 DATA_LO = $20
-CLK_IN  = $40
 
 PAGES   = $a000                 ; one page for every sector of the track, up to $bfff
 BAR     = SCREEN + 22*40 + 10   ; the progress bar: 20 characters, 160 steps
@@ -376,6 +375,10 @@ file_end:
         sta HANDOVER+5
         lda #'G'
         sta HANDOVER+6
+        lda first_t + F_SAVE            ; 0: there is no such file
+        sta HANDOVER+7
+        lda first_s + F_SAVE
+        sta HANDOVER+8
 .endif
 @menu:  jmp ENTRY                       ; the unpacker darkens the picture
 
@@ -675,6 +678,10 @@ copy_sector:
 
 ; --- look the files up in the directory, count their blocks ---
 find_files:
+.ifdef BACKGROUND
+        lda #0
+        sta first_t + F_SAVE
+.endif
         ldx find_to
 @file:  stx part
         lda #>PAGES

@@ -2,7 +2,7 @@
 // Hand-drawn parts come from gfx/*.txt, the rest is computed here.
 const fs = require('fs'), png = require('./png.js'), lz = require('./lz.js'), letters = require('./letters.js'), packedBytes = [];
 const OUT = 'build/', LANGS = (process.argv[2] || 'hu').split(','); // node tools/gfx.js hu,en,de: the first one is built into the game
-const TEXTS = Object.fromEntries(LANGS.map((l) => [l, fs.readFileSync(`src/texts/${l}.txt`, 'utf8').split('\n').map((x) => x.match(/^(\w+)\s*=\s"(.*)"/)).filter((m) => m && m[1] !== 'topline').map((m) => [m[1], m[2]])])); // (topline is the same everywhere: hud.s)
+const TEXTS = Object.fromEntries(LANGS.map((l) => [l, fs.readFileSync(`src/texts/${l}.txt`, 'utf8').split('\n').map((x) => x.match(/^(\w+)\s*=\s"(.*)"/)).filter((m) => m).map((m) => [m[1], m[2]])]));
 // ---- things worth changing --------------------------------------------------
 const SHEETS = 'gfx/sheets/';  // artwork to edit in any paint program, see NOTES.md there
 const ROCKS = {               // the sheet, how many pictures, how many sprites across and down

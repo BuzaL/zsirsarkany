@@ -78,6 +78,23 @@ no:     rts
 no:     rts
 .endproc
 
+.ifdef BACKGROUND
+.segment "SAVEOUT"
+SAVE_OUT:     .res 65           ; the file: its own place is full of variables
+.assert SAVE_SIZE = 65, error, "SAVE_OUT has another size than the file"
+.segment "CODE2"
+.proc new_sum                           ; the same as save_sum for SAVE_OUT
+        lda #$a5
+        clc
+:       eor SAVE_OUT,x
+        rol
+        dex
+        bpl :-
+        rts
+.endproc
+.else
+new_sum = save_sum
+.endif
 .segment "CODE2"
 .proc save_sum                          ; A = the check byte of what is there up to X
         lda #$a5
@@ -172,37 +189,60 @@ out:    rts
         lda save_device
         cmp #8
         bcc out
+.ifndef BACKGROUND
         ldx #24
         jsr clear_row
         print t_saving, 24, 0, 1
         sei
-.ifdef BACKGROUND
-        jsr disk_quit                   ; the drive needs its own DOS now
-.endif
         jsr kernal_begin
+SAVE_OUT = SAVED
+.else
+:       lda disk_save                   ; the last one is still on its way: it needs the same place
+        bne :-
+.endif
         ldx #2                          ; the file
 :       lda save_magic,x
-        sta SAVED,x
+        sta SAVE_OUT,x
         lda high,x
-        sta SAVED+3,x
+        sta SAVE_OUT+3,x
         dex
         bpl :-
         ldx #SETTINGS-1
 :       lda custom,x
-        sta SAVED+6,x
+        sta SAVE_OUT+6,x
         dex
         bpl :-
         ldx #SAVE_SUM1-1
-        jsr save_sum
-        sta SAVED + SAVE_SUM1
+        jsr new_sum
+        sta SAVE_OUT + SAVE_SUM1
         ldx #TABLE_SIZE-1
 :       lda table,x
-        sta SAVED + SAVE_TABLE,x
+        sta SAVE_OUT + SAVE_TABLE,x
         dex
         bpl :-
         ldx #SAVE_SIZE-2
-        jsr save_sum
-        sta SAVED + SAVE_SIZE - 1
+        jsr new_sum
+        sta SAVE_OUT + SAVE_SIZE - 1
+.ifdef BACKGROUND
+        lda disk_alive
+        beq by_kernal
+        lda disk_file_t
+        beq :+
+        jmp disk_store                  ; nobody has to wait
+:
+by_kernal:
+        ldx #24
+        jsr clear_row
+        print t_saving, 24, 0, 1
+        sei
+        jsr disk_quit                   ; the drive needs its own DOS now
+        jsr kernal_begin
+        ldx #SAVE_SIZE-1
+:       lda SAVE_OUT,x
+        sta SAVED,x
+        dex
+        bpl :-
+.endif
         jsr kernal_on
         lda #15                         ; the old file goes
         tay
@@ -235,8 +275,5 @@ out:    rts
         ldy #>(SAVED + SAVE_SIZE)
         jsr K_SAVE
 :
-.ifdef BACKGROUND
-        jsr disk_install
-.endif
         jmp kernal_end
 .endproc

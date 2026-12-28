@@ -29,8 +29,8 @@ colour8  = "PHINKI"
 colour9  = "LAYIMI"
 colour10 = "IZULU"
 colour11 = "SILIVA"
-# The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "000000              0:00"
+# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
+# words), then both in the menu
 lowline  = "U.00 TEMPO 000 AP.000000"
 toptitle = "     BLZ NO-CLAUDE      "
 lowtitle = "JOY 2 NOMA ZX;/ NO-SPACE"

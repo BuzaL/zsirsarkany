@@ -29,8 +29,8 @@ colour8  = "ורוד"
 colour9  = "ליים"
 colour10 = "תכלת"
 colour11 = "כסוף"
-# The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "000000              0:00"
+# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
+# words), then both in the menu
 lowline  = "ס.00 קצב   000 HI.000000"
 toptitle = "      BLZ - CLAUDE      "
 lowtitle = " JOY 2 / ZX;/     רווח  "

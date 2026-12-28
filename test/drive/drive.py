@@ -74,9 +74,9 @@ def g64(disk, out):
 class Load:
     """One start of the loader. wait: frames in the menu before the choice; line: language 0-5, down from Hungarian"""
 
-    def __init__(self, disk=DISK, line=0, wait=30, dev=8, extra=(), rpm=30000, wobble=0, idle9=False, true=True, stubrom=None, prg=None, rom=None, turn=0, raw=False):
-        u = str(dev); image = g64(disk, WORK + '/raw.g64') if raw else disk
-        o = ['-attach%sro' % u, '-' + u, image, '-drive%stype' % u, '1541', '-drive%sidle' % u, '0', '-drive%srpm' % u, str(rpm)]
+    def __init__(self, disk=DISK, line=0, wait=30, dev=8, extra=(), rpm=30000, wobble=0, idle9=False, true=True, stubrom=None, prg=None, rom=None, turn=0, raw=False, rw=False):
+        u = str(dev); image = raw if isinstance(raw, str) else g64(disk, WORK + '/raw.g64') if raw else disk
+        o = ['-attach%s%s' % (u, 'rw' if rw else 'ro'), '-' + u, image, '-drive%stype' % u, '1541', '-drive%sidle' % u, '0', '-drive%srpm' % u, str(rpm)]
         o += ['-drive%struedrive' % u, '-dos1541', stubrom or stub()] if true else []
         if idle9: o += ['-drive9type', '1541', '-drive9idle', '0', '-drive9truedrive']
         if dev == 9: o += ['-drive8type', '1541', '-drive8idle', '0', '-drive8truedrive']

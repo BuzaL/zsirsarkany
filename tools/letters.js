@@ -63,7 +63,7 @@ const compose = (lang, key, text) => names(lang, key, text).map((n) => picture(l
 // EXTRA more that share their room with the pictures of a round (codes 1 to EXTRA in a text, see "letter" in screen.s): the
 // texts of a round itself (DURING) must do without them. They travel behind the texts, with 7 rows each if none uses the top row.
 // A few more can replace the letters of SPARE.
-const DURING = ['hole', 'turn', 'topline', 'lowline'];
+const DURING = ['hole', 'turn', 'lowline'];
 const PAGE = ['best', 'saving'];                                                      // on the page where names are entered
 const assign = (common, lines) => { const need = new Map(); for (const [k, line] of lines) for (const p of line) if (!(p in common)) { const n = need.get(p) || { p, during: false, tall: +p.split(',')[0] > 0, count: 0 }; n.count++; if (DURING.includes(k)) n.during = true; need.set(p, n); }
   const all = [...need.values()], first = all.filter((n) => n.during), few = all.length <= SLOTS, rest = all.filter((n) => !n.during).sort((a, b) => b.tall - a.tall || 0), slots = few ? all : [...first, ...rest].slice(0, SLOTS), extra = few ? [] : [...first, ...rest].slice(SLOTS);

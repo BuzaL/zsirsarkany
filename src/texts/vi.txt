@@ -29,8 +29,8 @@ colour8  = "HỒNG"
 colour9  = "NÕN CHUỐI"
 colour10 = "DA TRỜI"
 colour11 = "BẠC"
-# The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "000000              0:00"
+# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
+# words), then both in the menu
 lowline  = "V.00 NHỊP  000 HI.000000"
 toptitle = "     BLZ VÀ CLAUDE      "
 lowtitle = "JOY 2 / ZX:/   PHÍM CÁCH"

@@ -29,8 +29,8 @@ colour8  = "분홍색"
 colour9  = "황록색"
 colour10 = "하늘색"
 colour11 = "은색"
-# The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "000000              0:00"
+# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
+# words), then both in the menu
 lowline  = "판.00 속도    000 *1.000000"
 toptitle = "      BLZ - CLAUDE      "
 lowtitle = " JOY 2 / ZX:/   SPACE   "

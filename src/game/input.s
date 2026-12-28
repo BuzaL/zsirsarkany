@@ -3,6 +3,8 @@
 ; Player 2: joystick in port 1.
 ; Alone:       bomb B or Q (with a joystick the space bar as well), turning round: either shift key.
 ; Two players: bomb Q and K, turning round: left shift and @.
+; 7 is up as well: VICE turns the key right of ; (' on an American keyboard, A' on a Hungarian one) into shift and 7. So a
+; shift key together with the 7 does not turn anybody round.
 ; Joystick 1 looks like keys in rows 0-4 and joystick 2 like columns 0-4, that is why two players have other keys: the right
 ; shift key and B are in row 4, just as the first joystick's button. Three keys at the corners of a rectangle look like four.
 ; ---------------------------------------------------------------------------
@@ -121,6 +123,17 @@ edges:  lda #$ff
         sta bomb_key,x
         dex
         bpl :-
+        lda input+1                     ; (joystick 1 upwards looks like a 7)
+        lsr
+        bcs :+
+        lda #$f7
+        jsr keys_down
+        lsr
+        bcc :+
+        lda #0                          ; not before the shift key has been released, though
+        sta turn_hit
+:       lda #$ff
+        sta $dc00
         ldx #1
 :       lda old_input,x
         eor #$ff
@@ -131,12 +144,12 @@ edges:  lda #$ff
         dex
         bpl :-
         rts
-; Z X ; / W S A D : SPACE
-key_col: .byte $fd, $fb, $bf, $bf, $fd, $fd, $fd, $fb, $df, $7f
+; Z X ; / W S A D : SPACE 7
+key_col: .byte $fd, $fb, $bf, $bf, $fd, $fd, $fd, $fb, $df, $7f, $f7
 KEYS = * - key_col
 .segment "RODATA"
-key_row: .byte $10, $80, $04, $80, $02, $20, $04, $04, $20, $10
-key_bit: .byte 4, 8, 1, 2, 1, 2, 4, 8, 1, 16
+key_row: .byte $10, $80, $04, $80, $02, $20, $04, $04, $20, $10, $01
+key_bit: .byte 4, 8, 1, 2, 1, 2, 4, 8, 1, 16, 1
 .segment "CODE"
 .endproc
 

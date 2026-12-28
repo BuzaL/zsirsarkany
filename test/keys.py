@@ -7,6 +7,7 @@ if 1:
     for keys, bits in (('z', LEFT), ('x', RIGHT), (';', UP), (':', UP), ('/', DOWN), ('w', UP), ('a', LEFT), ('s', DOWN), ('d', RIGHT), ('z ;', LEFT | UP), ('x /', RIGHT | DOWN), ('x ; space', RIGHT | UP | FIRE), ('z / space', LEFT | DOWN | FIRE)):
         for more, hits in (('', (0, 0, 0, 0)), ('lshift', (0, 0, 1, 0)), ('rshift', (0, 0, 1, 0)), ('b', (1, 0, 0, 0)), ('q', (1, 0, 0, 0))):
             expect(f'{keys} + {more}', v.hold(keys.split() + more.split()), (bits, hits, 1))
+    for k in ('lshift', 'rshift'): v.hold(); f = v.byte('face'); expect(k + ' + 7, as VICE sends another key: up', v.hold((k, '7'))[0], UP); v.hold((k,)); v.hold(); expect('and nobody turns round', v.byte('face'), f)
     for d in range(16):                      # alone with joystick 2
         if d & 3 == 3 or d & 12 == 12: continue
         for f in (0, 16):

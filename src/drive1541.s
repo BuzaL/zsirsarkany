@@ -170,7 +170,11 @@ next_command:
         bne :+
         jmp quit
 .ifdef BACKGROUND                       ; (src/game/disk.s)
-:       bpl :+
+:       bpl :++
+        cpx #$fe
+        bne :+
+        jmp write
+:
         lda HEAD                        ; $ff: motor and LED off until the next command
         and #$f3
         sta HEAD
@@ -518,6 +522,79 @@ first:  ldx ix_b,y
 gone:   jmp quit
 sent_all:
         jmp next_command
+.ifdef BACKGROUND
+; ---- $fe: write one sector. Then come the track, the 325 GCR bytes of the data block and the first 5 of the sector's header ----
+WRITTEN = $0600                 ; 256 of them, the rest in RESTOF: the reading tables are not in use now
+RESTOF  = $00
+HEADER  = RESTOF + 325 - 256
+write:  lda HEAD
+        ora #$0c
+        sta HEAD
+        jsr getbyte
+        sta trk
+        ldx #0
+:       jsr getbyte
+        sta WRITTEN,x
+        inx
+        bne :-
+:       jsr getbyte
+        sta RESTOF,x
+        inx
+        cpx #325 - 256 + 5
+        bne :-
+        lda #$08                        ; busy
+        sta BUS
+        jsr seek
+@find:  jsr sync
+        ldx #0
+:       bvc *
+        clv
+        lda DISK
+        cmp HEADER,x
+        bne @find
+        inx
+        cpx #5
+        bne :-
+        ldx #12                         ; the rest of the header and the gap behind it
+:       bvc *
+        clv
+        dex
+        bne :-
+        lda HEAD
+        and #$10                        ; write protected
+        beq @done
+        lda #$ff
+        sta $1c03
+        ldy #$ce                        ; write
+        sty CA2_CB2
+        sta DISK                        ; a new sync mark
+        ldx #5
+:       bvc *
+        clv
+        dex
+        bne :-
+:       lda WRITTEN,x
+        bvc *
+        clv
+        sta DISK
+        inx
+        bne :-
+:       lda RESTOF,x
+        bvc *
+        clv
+        sta DISK
+        inx
+        cpx #325 - 256
+        bne :-
+        bvc *                           ; until the last one is out
+        clv
+        bvc *
+        lda #$ee                        ; read
+        sta CA2_CB2
+        lda #0
+        sta $1c03
+@done:  jmp next_command
+.endif
 pattern:                                ; bits 3-0: not b0, not b2, not b1, not b3
         .byte $f,$7,$d,$5,$b,$3,$9,$1,$e,$6,$c,$4,$a,$2,$8,$0
 gcr:    .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21

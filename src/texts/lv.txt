@@ -29,8 +29,8 @@ colour8  = "ROZĀ"
 colour9  = "GAIŠZAĻŠ"
 colour10 = "DEBESZILS"
 colour11 = "SUDRABS"
-# The two score lines in the borders: 24 characters each, digits are filled in by hud.s
-topline  = "000000              0:00"
+# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
+# words), then both in the menu
 lowline  = "R.00 TEMPS 000 RE.000000"
 toptitle = "     BLZ UN CLAUDE      "
 lowtitle = "  JOY 2, ZX;/, ATSTARPE "

@@ -471,8 +471,11 @@ show_something:                         ; in turns: the table and the picture
 .ifdef BACKGROUND
         lda disk_have                   ; the picture is not back yet: the table once more, the picture next
         cmp #FILE_LOGO
+        bne @table
+        lda disk_state                  ; and unpacking it needs the same bytes in zero page as the disk
+        ora disk_save
         beq @here
-        dec shows
+@table: dec shows
         jmp :+
 @here:
 .endif

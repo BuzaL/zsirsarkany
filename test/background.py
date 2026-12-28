@@ -14,7 +14,8 @@ def say(ok, text):
 KERNAL = 'kernal' in sys.argv                   # a drive that does not run our program
 if KERNAL:
     b = open(stub(), 'rb').read(); assert b.count(b'\x6c\x52\x00') == 1; deaf = WORK + '/deaf.bin'; open(deaf, 'wb').write(b.replace(b'\x6c\x52\x00', b'\x60\xea\xea'))
-l = Load(disk=drive.DISK, wait=170, **(dict(stubrom=deaf) if KERNAL else {})); v = l.v; l.choose(); t = l.finish(300 if KERNAL else 20); say(t is not None, 'the game is loaded: %s s' % t)
+DOS = False; L_A = 65; COPY = WORK + '/copy.d64'; __import__('shutil').copy(drive.DISK, COPY)
+l = Load(disk=COPY, rw=True, wait=170, **(dict(stubrom=deaf) if KERNAL else {})); v = l.v; l.choose(); t = l.finish(300 if KERNAL else 20); say(t is not None, 'the game is loaded: %s s' % t)
 L = load_labels(BUILD + '/game.lbl'); v.labels = L; v.frame = 0; F = files(drive.DISK); pilot = robot.Robot(v); shots = []
 def shot(n): v.screenshot('/tmp/bg-%s.png' % n)
 def motor(): return drive_mem(v, 0x1c00)[0] & 4 != 0
@@ -34,11 +35,17 @@ v.poke('safe', b'\0\0'); v.joy(0, 1); v.joy(0, 2)
 def die():
     if v.byte('state') == 1: v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0')
 until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the end screen'); v.run_frames(100); say(v.byte('disk_file') == 0 and motor(), 'the picture is being loaded')
-# back to the menu with a new high score: saving in between
-v.poke('unsaved', b'\1'); f0 = v.clock(); v.poke('stop_key', b'\1'); until(lambda: v.byte('state') == 0, 1500); say(v.byte('state') == 0, 'the menu, after saving: %.1f s' % ((v.clock() - f0) / CPU_HZ))
-say(v.byte('disk_alive') == 1, 'our program is in the drive again'); shot('menu')
+# back to the menu with a new high score: it is saved in the meantime. The disk is a copy: what is on it afterwards?
+v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); v.poke('stop_key', b'\1'); until(lambda: v.byte('state') == 0, 1500); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
+if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
+else:
+    lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
+shot('menu')
 n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'the picture is back: %.1f s after the menu' % (n / 50.12))
 n = until(lambda: v.byte('state') == 4, 3000); v.run_frames(100); shot('logo'); say(v.byte('state') == 4, 'and shown after %.1f s' % (n / 50.12))
 v.joy(16); v.run_frames(8); v.joy(0); until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400); v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)
 n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('HOLE'), 'second game: the hole again'); 
-l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
+l.close(); d = files(COPY); same = [n for n in d if d[n] != F[n]]; say(same == ['MENTES'] and len(d) == len(F), 'files that have changed on the disk: ' + ', '.join(same)); m = d['MENTES'][1]
+say(len(m) == 67 and m[:5] == bytes([0x34, 3, 0x5a, 0x53, 12]) and m[2 + 19:2 + 28] == bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03', 'and it holds the new score')
+a, b = open(COPY, 'rb').read(), open(drive.DISK, 'rb').read(); t, s = d['MENTES'][0][0]; say(all(a[i] == b[i] for i in range(len(b)) if not AT(t, s) <= i < AT(t, s) + 256), 'nothing else is different')
+l = Load(disk=COPY, wait=170); v = l.v; l.choose(); l.finish(20); v.labels = L; v.run_frames(400); say(v.mem('table', 5) == bytes([L_A + ord(c) - 65 for c in 'PROBA']), 'loaded again: the score is in the table'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
