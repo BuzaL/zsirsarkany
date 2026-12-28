@@ -4,6 +4,8 @@
 
 **Menü:** fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Játék közben a RUN/STOP visz vissza ide. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü.
 
+A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható.
+
 **Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
 
 **Mentés:** a csúcs és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
@@ -16,7 +18,7 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 
 A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülnek.
 
-**Fegyverek:** minden sárkányszínnek más a fegyvere, a neve a menüben a szín mellett van. Színváltáskor a sárkány meg is mutatja. A fegyver melegszik (vékony vonal a zsírcsík alatt); ha betelik, a sárkány izzik, és 1-2 másodpercig nem tud lőni.
+**Fegyverek:** minden sárkányszínnek más a fegyvere, a neve a menüben a szín mellett van. Színváltáskor a sárkány meg is mutatja. A fegyver melegszik (vékony vonal a zsírcsík alatt): 80% felett a sárkány lassan pulzál, ha betelik, gyorsan villog, és 1-2 másodpercig nem tud lőni.
 
 | Szín | Fegyver |
 |---|---|
@@ -25,15 +27,26 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | kék | Jégsugár: negyedére lassítja, amit nem tör össze; a közepes kő másodjára törik |
 | sárga | Géppuska: hármas sorozatok, kicsit szór |
 | fehér | Lézer: négyszer olyan gyors és hosszabb, a közepes kőből nem marad szilánk, de melegít |
-| narancs | Zsírrakéta: találatkor kis gyűrű, a szomszédokat is viszi |
+| narancs | Zsírrakéta: 2-3 sáv szélesen talál, a gyűrűje a szomszédokat is viszi |
 | türkiz | Hullám: fel-le kígyózik |
-| lila, rózsaszín, almazöld, égkék, ezüst | egyelőre Sárkánytűz (terv: Plazmagolyó, Töltött, Akna, Célkövető, Sörét) |
+| lila | Plazmagolyó: lassú, mindenen átmegy, amit összetör |
+| ezüst | Sörét: három golyó legyezőben, rövid hatótávval |
+| égkék | Célkövető: a legközelebbi kő felé fordul |
+| rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy, átütő golyót lő |
+| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban |
 
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
-**Pontok:** könnyűn egyszeres, normálon kétszeres, nehézen négyszeres, egyéni módban az összes beállítás átlaga dönt. A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
+**Pontok:** a pontszorzó 1 és 50 közötti szám, a pontok ennek a tizedével szorzódnak: könnyű 10, normál 20, nehéz 40, egyéni módban a beállítások döntenek (a súlyuk a `step_points` táblában, `settings.s`). A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
 
-**A vége:** a fekete lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz), a pálya kész, a sárkány tűzijátékkal ünnepel, és jön a következő, nehezebb kör.
+**A négy pálya:**
+
+1. Bevezető: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
+2. Sűrűbb, szórtabb, ferdén is repülő kövek. A lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz; itt még 15%-kal kevesebbet), a pálya kész.
+3. Hullámok: gyors kősorozatok szűk sávokban, fal réssel, lépcső, alagút. A vége olyan, mint a 2. pályán.
+4. A lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
+
+Minden túlélt pálya után tűzijáték jön, aztán a következő. A negyedik után a 2., 3. és 4. ismétlődik, egyre sűrűbben és gyorsabban.
 
 | Fájl | Mi ez |
 |---|---|
@@ -52,7 +65,8 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 |---|---|
 | Sebesség, HP, sebzés, lövés, pontok, vonal | `src/game/settings.inc` |
 | Mi mikor jön, a nehézségek (minden sorban öt fokozat), a lyuk mérete, helye, húzóereje | `src/game/level.s` |
-| Fegyverek: hossz, ütem, melegedés, színek, melyik színé melyik | `src/game/weapons.s` |
+| Fegyverek: hossz, ütem, melegedés, színek, melyik színé melyik | `src/game/weapons.s`; a repülő golyók képe, találati mérete: `src/game/orbs.s` |
+| A pályák: hullámok mintái, az átrepülő lyuk | `src/game/stages.s` |
 | Beállítások lapja, mentés, vákuumbomba és tűzijáték | `src/game/settings.s`, `src/game/save.s`, `src/game/blast.s` |
 | Szövegek nyelvenként | `src/texts/hu.txt` és társai; új nyelv: új fájl, plusz a kódja a `Makefile` `LANGS` sorába és a `tools/loaderfont.js`-be. A szövegek hossza szabadon változhat (egy sor legfeljebb 40 betű) |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |

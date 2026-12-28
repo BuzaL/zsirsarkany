@@ -1,0 +1,595 @@
+; ---------------------------------------------------------------------------
+; Orbs: everything a dragon shoots that is not a beam (beam.s) and not only a ring (blast.s):
+; the rocket, the plasma ball, the pellets of the shotgun, the seeker, the charged ball, the mine.
+; An orb flies from character to character. Its picture is a list in "shapes", so a new weapon
+; is a column in the tables and a line there.
+; ---------------------------------------------------------------------------
+NUM_ORBS    = 6                 ; three for each dragon
+O_ROCKET    = W_ROCKET - W_ROCKET       ; kinds: in the order of the weapons, and one more
+O_PLASMA    = W_PLASMA - W_ROCKET
+O_PELLET    = W_SHOT - W_ROCKET
+O_SEEKER    = W_SEEK - W_ROCKET
+O_TAP       = W_CHARGE - W_ROCKET       ; the charged weapon when fire was only tapped ...
+O_MINE      = W_MINE - W_ROCKET
+O_BIG       = O_MINE + 1                ; ... and when it was held long enough
+MINE_STAYS  = 100               ; double frames a mine waits; before that it flies
+PIERCES     = $80
+HOLE_ROW    = 12
+
+.segment "BSS"
+orb_waited:   .res 1
+ob_on:        .res NUM_ORBS     ; steps left, 0 = free
+ob_kind:      .res NUM_ORBS
+ob_wait:      .res NUM_ORBS     ; frames until its next step
+ob_col:       .res NUM_ORBS     ; may be a little outside
+ob_row:       .res NUM_ORBS
+ob_line:      .res NUM_ORBS     ; the row in pixels
+ob_dir:       .res NUM_ORBS     ; 1 or $ff
+ob_frac:      .res NUM_ORBS     ; 1/256 rows
+ob_vl:        .res NUM_ORBS     ; rows for each step, up is negative
+ob_vh:        .res NUM_ORBS
+ob_aim:       .res NUM_ORBS     ; the seeker's rock, $ff = none
+.segment "ZEROPAGE": zeropage
+shape:        .res 1            ; where we are in "shapes"
+
+.segment "LATE2"
+;                     rocket plasma pellet seeker tap   mine            big
+o_step:         .byte 2,     1,     2,     2,     2,    2,              2       ; columns for every second frame
+o_life:         .byte 30,    60,    10,    30,    30,   MINE_STAYS + 7, 30      ; steps
+o_wide:         .byte 3,     3,     2,     2,     2,    3,              4       ; it hits rocks less than this many columns away ...
+o_high:         .byte 28,    18,    12,    13,    12,   16,             22      ; ... and this many lines (a lane has 33)
+o_does:         .byte 4,     PIERCES, 0,   0,     0,    5,              PIERCES ; the ring at the end of it; or it flies on
+o_glow:         .byte 7,     0,     0,     0,     0,    5,              0       ; colour of that ring
+o_shape:        .byte sh_rocket - shapes, sh_plasma - shapes, sh_pellet - shapes, sh_seeker - shapes, sh_tap - shapes, sh_mine - shapes, sh_big - shapes
+; The pictures, row by row: how far up or down the row is, then its characters from the front backwards, NEXT for
+; another row or STOP. 0 wipes what the orb has just left: as many as it takes columns in one step.
+; Below, in the same order: how far in front the row's first character is, and the colours.
+DENSE = CH_SPARKS
+THIN  = CH_SPARKS + 2
+EMBER = CH_SPARKS + 4
+NEXT  = $80
+STOP  = $ff
+shapes:
+sh_rocket:       .byte 255, EMBER, DENSE, THIN, 0, 0, NEXT, 0, CH_DISC, CH_BLOCK, CH_BLOCK, DENSE, THIN, 0, 0, NEXT, 1, EMBER, DENSE, THIN, 0, 0, STOP
+sh_plasma:       .byte 255, EMBER, DENSE, EMBER, 0, NEXT, 0, DENSE, CH_BLOCK, DENSE, 0, NEXT, 1, EMBER, DENSE, EMBER, 0, STOP
+sh_pellet:       .byte 0, CH_DISC, EMBER, 0, 0, STOP
+sh_seeker:       .byte 0, CH_DISC, DENSE, THIN, EMBER, 0, 0, STOP
+sh_tap:          .byte 0, CH_DISC, THIN, 0, 0, STOP
+sh_mine:         .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
+sh_alarm:        .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
+sh_big:          .byte 254, EMBER, THIN, EMBER, 0, 0, NEXT, 255, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 0, THIN, CH_BLOCK, CH_BLOCK, CH_BLOCK, THIN, 0, 0, NEXT, 1, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 2, EMBER, THIN, EMBER, 0, 0, STOP
+SHAPES = * - shapes
+inks:
+                .byte 1, 7, 8, 10, 0, 0, 0, 2, 1, 1, 7, 8, 10, 0, 0, 0, 1, 7, 8, 10, 0, 0, 0
+                .byte 1, 14, 4, 14, 0, 0, 1, 14, 1, 14, 0, 0, 1, 14, 4, 14, 0, 0
+                .byte 0, 1, 15, 0, 0, 0
+                .byte 0, 1, 3, 14, 6, 0, 0, 0
+                .byte 0, 1, 10, 0, 0, 0
+                .byte 1, 5, 13, 5, 0, 0, 0
+                .byte 1, 2, 2, 2, 0, 0, 0
+                .byte 1, 10, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 2, 10, 10, 1, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0
+.assert * - inks = SHAPES, error, "every character needs a colour"
+
+; Dragon Y shoots with weapon X = W_ROCKET or more; carry set: not possible now. Keeps Y.
+.proc orbs_fire
+        txa
+        sec
+        sbc #W_ROCKET
+        sta tmp+2                       ; the kind
+        cmp #O_TAP
+        bne :+
+        lda state                       ; in the menu it shows what it can do
+        beq big
+        lda charge,y
+        cmp #CHARGE_FULL
+        bcc :+
+big:    lda #O_BIG
+        sta tmp+2
+:       lda #0
+        sta tmp+3                       ; how many so far
+        tya
+        asl
+        adc orb_first,y
+        tax                             ; 3 * Y
+        lda #3
+        sta count
+slot:   lda ob_on,x
+        beq free
+again:  inx
+        dec count
+        bne slot
+        lda tmp+3
+        beq none
+        clc
+        rts
+none:   sec
+        rts
+free:   sty save_x
+        ldy tmp+2
+        lda o_life,y
+        sta ob_on,x
+        tya
+        sta ob_kind,x
+        txa                             ; not all of them in the same frame
+        and #1
+        clc
+        adc #1
+        sta ob_wait,x
+        lda #$ff
+        sta ob_aim,x
+        ldy tmp+3                       ; pellets: straight, up, down
+        lda fan_lo,y
+        sta ob_vl,x
+        lda fan_hi,y
+        sta ob_vh,x
+        lda #$80
+        sta ob_frac,x
+        ldy save_x
+        jsr mouth
+        sta ob_col,x
+        lda ship_y,y
+        sec
+        sbc #39 - 2
+        lsr
+        lsr
+        lsr
+        sta ob_row,x
+        asl
+        asl
+        asl
+        sta ob_line,x
+        lda face,y                      ; 0, 1 -> 1, $ff
+        asl
+        eor #$ff
+        adc #2                          ; carry is clear
+        sta ob_dir,x
+        inc tmp+3
+        lda tmp+2                       ; three pellets at once, else only one
+        cmp #O_PELLET
+        beq again
+        clc
+        rts
+orb_first: .byte 0, 1
+fan_lo: .lobytes 0, -$b0, $b0
+fan_hi: .hibytes 0, -$b0, $b0
+.endproc
+
+.proc orbs_clear
+        lda #0
+        ldx #NUM_ORBS-1
+:       sta ob_on,x
+        dex
+        bpl :-
+        rts
+.endproc
+
+.proc orbs_move                         ; the same, but when time is short they may wait: not twice in a row
+        lda #ORB_LINE
+        jsr too_late
+        lda orb_waited
+        bcc orbs_update
+        bne orbs_update
+        inc orb_waited
+        rts
+.endproc
+.proc orbs_update                       ; every frame
+        lda #0
+        sta orb_waited
+        ldx #NUM_ORBS-1
+next:   lda ob_on,x
+        beq :+
+        dec ob_wait,x
+        bne :+
+        stx save_x
+        jsr orb_step
+        ldx save_x
+:       dex
+        bpl next
+        rts
+.endproc
+
+.proc orb_end                           ; X = save_x = orb
+        jsr orb_wipe
+.endproc                                ; falls through
+.proc orb_free
+        lda #0
+        sta ob_on,x
+        rts
+.endproc
+
+.proc orb_step                          ; X = save_x = orb
+        ldy ob_kind,x
+        lda #2
+        sta ob_wait,x
+        dec ob_on,x
+        beq orb_end
+        cpy #O_MINE
+        bne :+
+        lda ob_on,x                     ; a mine soon stays where it is and blinks
+        cmp #MINE_STAYS
+        bcs flies
+        and #3
+        bne quiet
+        jmp orb_draw
+quiet:  rts
+:       cpy #O_SEEKER
+        bne flies
+        jsr steer
+flies:  jsr orb_bend
+        bcs orb_end
+        clc
+        lda ob_frac,x
+        adc ob_vl,x
+        sta ob_frac,x
+        lda ob_row,x
+        adc ob_vh,x
+        cmp ob_row,x
+        beq :+
+        pha                             ; another row: the old picture must go first
+        jsr orb_wipe
+        pla
+        sta ob_row,x
+        asl
+        asl
+        asl
+        sta ob_line,x
+        lda ob_row,x
+        cmp #25
+        bcs gone
+:       ldy ob_kind,x
+        lda o_step,y
+        ldy ob_dir,x
+        bpl :+
+        eor #$ff
+        adc #1                          ; carry is clear
+:       clc
+        adc ob_col,x
+        sta ob_col,x
+        clc
+        adc #4
+        cmp #40 + 8
+        bcs gone
+        jmp orb_draw
+gone:   jmp orb_free
+.endproc
+.proc orb_bend                          ; the hole pulls orb X; carry set: swallowed
+        lda hole_shown
+        bmi free
+        lda ob_col,x
+        sec
+        sbc hole_mid
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #14
+        bcs free
+        sta tmp
+        lda ob_row,x
+        cmp #HOLE_ROW
+        beq level
+        lda #$30
+        ldy #0
+        bcc :+
+        lda #$d0
+        dey
+:       clc
+        adc ob_vl,x
+        sta ob_vl,x
+        tya
+        adc ob_vh,x
+        sta ob_vh,x
+free:   clc
+        rts
+level:  lda tmp
+        cmp #3
+        lda #0                          ; carry set: still outside
+        rol
+        eor #1
+        lsr
+        rts
+.endproc
+.proc orb_wipe                          ; the still picture back; X = save_x, keeps X
+        lda #$b0                        ; bcs: the carry is set there
+        .byte $2c                       ; skips the next instruction
+start_draw:
+        lda #$90                        ; bcc: never
+        sta wipes
+        lda #$c8                        ; from the front backwards: dey, or iny
+        ldy ob_dir,x
+        bmi :+
+        lda #$88
+:       sta onward
+        ldy ob_kind,x
+        lda o_shape,y
+        cpy #O_MINE                     ; a mine that waits blinks red
+        bne :+
+        ldy ob_on,x
+        cpy #MINE_STAYS
+        bcs :+
+        cpy #20                         ; (and near its end stays red)
+        bcc red
+        pha
+        tya
+        and #4
+        cmp #4
+        pla
+        bcs :+
+red:    lda #sh_alarm - shapes
+:       sta shape
+row:    ldy shape
+        inc shape
+        lda inks,y                      ; its first column
+        ldx save_x
+        pha
+        lda ob_dir,x
+        asl
+        pla
+        bcc :+
+        eor #$ff
+        adc #0                          ; carry is set
+:       clc
+        adc ob_col,x
+        sta column
+        lda shapes,y
+        clc
+        adc ob_row,x
+        cmp #25
+        bcc :+
+        lda #99                         ; outside: nothing of it is drawn
+        sta column
+        lda #24
+:       tax
+        jsr set_row
+        jsr other_pointers
+        ldy column
+cell:   ldx shape
+        inc shape
+        lda shapes,x
+        bmi ended
+        cpy #40
+        bcs onward
+        cmp #1
+        bcc still
+wipes:  bcs still                       ; or bcc, which never happens here
+        lda (p),y
+        cmp #CH_PEBBLE
+        bcc :+
+        cmp #CH_PEBBLE_END
+        bcs :+
+        jsr pebble_shot
+:       lda inks,x
+        sta (r),y
+        lda (bk),y                      ; in front of the planet and the hole only its light can be seen
+        bmi onward
+        lda shapes,x
+        sta (p),y
+onward: dey
+        jmp cell
+still:  lda (bk),y
+        sta (p),y
+        lda (bc),y
+        sta (r),y
+        jmp onward
+ended:  cmp #STOP
+        bne row
+        ldx save_x
+        rts
+.endproc
+orb_draw = orb_wipe::start_draw
+
+; Rocks that touch an orb: half of them in every frame.
+.proc orbs_hits
+        lda #0
+        ldx #NUM_ORBS-1
+:       ora ob_on,x
+        dex
+        bpl :-
+        cmp #1
+        bcs :+
+        rts
+:       lda frame
+        and #1
+        clc
+        adc #ROCKS-2
+        tax
+rock_:  ldy r_kind,x
+        lda k_flags,y
+        asl                             ; F_SHOT
+        bpl next
+        lda r_xh,x                      ; the column of its middle
+        sec
+        sbc #6
+        bcc next
+        lsr
+        lsr
+        cmp #40
+        bcs next
+        sta column
+        lda r_cy,x                      ; and the line, as if it were as small as a character
+        sec
+        sbc #44
+        sta height
+        ldy #NUM_ORBS-1
+orb:    lda ob_on,y
+        beq no
+        sty tmp
+        lda ob_kind,y
+        sta tmp+1
+        lda column
+        sec
+        sbc ob_col,y
+        bcs :+
+        eor #$ff
+        adc #1
+:       ldy tmp+1
+        cmp o_wide,y
+        bcs :++
+        ldy tmp
+        lda height
+        sec
+        sbc ob_line,y
+        bcs :+
+        eor #$ff
+        adc #1
+:       ldy tmp+1
+        cmp o_high,y
+        bcc hit
+:       ldy tmp
+no:     dey
+        bpl orb
+next:   dex
+        dex
+        bpl rock_
+        rts
+hit:    txa
+        pha
+        tya
+        clc
+        adc #W_ROCKET
+        sta shot_weapon
+        lda tmp
+        pha                             ; the orb
+        ldy r_kind,x
+        cpy #K_BIG
+        bcs :+
+        jsr unlink
+:       jsr rock_shot
+        pla
+        tax
+        ldy ob_kind,x
+        lda o_does,y
+        bmi flies_on
+        beq :+
+        ldy blast_step
+        bne :+
+        jsr orb_ring
+:       stx save_x
+        jsr orb_end
+flies_on:
+        pla
+        tax
+        jmp next
+.endproc
+
+.segment "CODE2"
+.proc orb_ring                          ; A = size: orb X ends in a ring; keeps X
+        pha
+        ldy ob_kind,x
+        lda o_glow,y
+        tay
+        lda ob_col,x
+        cmp #40
+        bcc :+
+        lda #39                         ; (a rock at the edge)
+:       sta blast_column
+        lda ob_row,x
+        sta blast_row
+        lda #0
+        sta blast_side
+        pla
+        stx tmp
+        sty tmp+1
+        ldx tmp+1
+        jsr small_ring
+        ldx tmp
+        rts
+.endproc
+
+.segment "LATE2"
+; The seeker turns to the nearest rock in front of it.
+.proc steer                             ; X = save_x = orb
+        ldy ob_aim,x
+        bmi find
+        jsr in_front
+        bcs lost
+        lda #0
+        sta ob_vl,x
+        sta ob_vh,x
+        lda tmp+1                       ; lines to it
+        cmp #5
+        bcc done
+        lda #$40                        ; a bit more than half a row for each column
+        ldy #1
+        bit tmp+2
+        bmi :+
+        lda #$c0                        ; up: minus as much
+        ldy #$fe
+:       sta ob_vl,x
+        tya
+        sta ob_vh,x
+done:   rts
+lost:   lda #$ff
+        sta ob_aim,x
+find:   txa                             ; looking for one takes time: not in every frame
+        eor frame
+        and #3
+        bne done
+        lda #$ff
+        sta tmp+3
+        ldy #ROCKS-1
+next:   jsr in_front
+        bcs :+
+        lda tmp                         ; the nearest: columns count half
+        lsr
+        adc tmp+1
+        bcs :+
+        cmp tmp+3
+        bcs :+
+        sta tmp+3
+        tya
+        sta ob_aim,x
+:       dey
+        bpl next
+        rts
+; Carry clear: orb X could reach rock Y; tmp = how far in front of it (2-pixel units), tmp+1 = lines up or down,
+; tmp+2 bit 7 = up. Keeps X, Y.
+in_front:
+        stx keep+1
+        ldx r_kind,y
+        lda k_flags,x
+keep:   ldx #0
+        asl                             ; F_SHOT
+        bpl no
+        lda r_xh,y
+        cmp #X_RIGHT - 6
+        bcs no
+        sbc #6 - 1                      ; carry is clear
+        bcc no
+        sta tmp
+        lda ob_col,x
+        bpl :+
+        lda #0
+:       asl
+        asl
+        sta tmp+1
+        lda tmp
+        sec
+        sbc tmp+1
+        sta tmp
+        lda ob_dir,x
+        bcs :+
+        bpl no                          ; it is on the left
+        lda #0                          ; carry is clear: 1 less does not matter
+        sbc tmp
+        sta tmp
+        jmp lines
+:       bmi no
+lines:  lda r_cy,y
+        sec
+        sbc #44
+        sec
+        sbc ob_line,x
+        ror tmp+2                       ; the carry: bit 7 = down
+        bcs :+
+        eor #$ff
+        adc #1
+:       sta tmp+1
+        sbc #8                          ; too steep?
+        bcc yes
+        cmp tmp
+        rts
+yes:    clc
+        rts
+no:     sec
+        rts
+.endproc

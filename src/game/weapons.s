@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
-; Every colour of dragon has its own weapon: a line of numbers in these tables. Most of them are
+; Every colour of dragon has its own weapon: a column of numbers in these tables. The first ones are
 ; beams (beam.s) that differ in length, rhythm, colours and what they do to a rock; the fire
-; cone and the rocket use the rings of the vacuum bomb (blast.s).
+; cone uses the rings of the vacuum bomb (blast.s); from the rocket on they are orbs (orbs.s).
 ; To give a colour another weapon change colour_weapon. The names are the texts weapon0...
 ; ---------------------------------------------------------------------------
 W_FIRE   = 0                    ; the dragon's breath
@@ -10,18 +10,26 @@ W_ICE    = 2                    ; slows down what it does not break
 W_GUN    = 3                    ; many small shots that scatter
 W_LASER  = 4                    ; crosses the screen in no time
 W_WAVE   = 5                    ; flies up and down
-W_ROCKET = 6                    ; explodes and takes the neighbours along
-WEAPONS  = 7
+W_ROCKET = 6                    ; three rows high; explodes and takes the neighbours along
+W_PLASMA = 7                    ; a slow ball that flies through everything it breaks
+W_SHOT   = 8                    ; three pellets, not far
+W_SEEK   = 9                    ; turns to the nearest rock
+W_CHARGE = 10                   ; tapped: a small shot; held and let go: a big ball that flies through everything
+W_MINE   = 11                   ; flies a little way, then waits for a rock
+WEAPONS  = 12
+CHARGE_FULL = 36                ; frames that fire must be held for the big one
 HEAT_FULL = 40                  ; as hot as this: no more shots ...
+HEAT_WARN = 32                  ; (from here on the dragon pulses)
 HEAT_COOL = 12                  ; ... until it is only as hot as that
 HEAT_TIME = 3                   ; frames for cooling down by one
 
 .segment "RODATA"
-;                    fire cone ice gun laser wave rocket
-w_length:       .byte 13, 0,   13, 12, 20,   13,  6     ; characters; less than 6 jumps over rocks
-w_pause:        .byte 13, 26,  13, 7,  20,   18,  20    ; frames between two shots
-w_heat:         .byte 6,  13,  5,  5,  10,   8,   10
-w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour, ink_rocket - beam_colour
+;                    fire cone ice gun laser wave rocket plasma shot seek charge mine
+w_length:       .byte 13, 0,   13, 12, 20,   13                                     ; characters, only beams; less than 6 jumps over rocks
+w_pause:        .byte 13, 24,  13, 7,  20,   18,  28,    38,    22,  15,  10,    32 ; frames between two shots
+w_heat:         .byte 6,  12,  5,  5,  10,   8,   13,    17,    8,   6,   4,     13
+CHARGE_HEAT     = 11                                                                ; and more for the big one
+w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour
 ; colours from the tip backwards
 beam_colour:
 ink_fire:       .byte 1,1,1,7,7,7,7,8,8,10,8,2,2
@@ -29,10 +37,8 @@ ink_ice:        .byte 1,1,1,3,3,3,3,14,14,3,14,6,6
 ink_gun:        .byte 1,7,0,0,1,7,0,0,1,7,0,0           ; three shots and nothing between them
 ink_laser:      .byte 1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,3,14,14,6,6
 ink_wave:       .byte 1,1,3,3,13,13,5,5,3,3,14,14,6
-ink_rocket:     .byte 1,1,7,8,8,2
 ; in the order of the colours: green, red, blue, yellow, white, purple, orange, turquoise, pink, light green, light blue, silver
-; (purple, pink, light green, light blue and silver still wait for theirs)
-colour_weapon:  .byte W_FIRE, W_CONE, W_ICE, W_GUN, W_LASER, W_FIRE, W_ROCKET, W_WAVE, W_FIRE, W_FIRE, W_FIRE, W_FIRE
+colour_weapon:  .byte W_FIRE, W_CONE, W_ICE, W_GUN, W_LASER, W_PLASMA, W_ROCKET, W_WAVE, W_CHARGE, W_MINE, W_SEEK, W_SHOT
 ; the wave: up and down from column to column, 24 lines in all
 wave_step:      .lobytes 5,3,3,1,-1,-3,-3,-5,-5,-3,-3,-1,1,3,3,5
 WAVE_HIGH       = 12
@@ -42,8 +48,14 @@ WAVE_HIGH       = 12
         ldx weapon,y
         cpx #W_CONE
         beq cone
-        jsr fire_beam
+        cpx #W_ROCKET
+        bcc :+
+        jsr orbs_fire
         bcs no
+        bcc fired
+:       jsr fire_beam
+        bcs no
+fired:
         lda shots
         ora shot_bit,y
         sta shots
@@ -61,7 +73,13 @@ heat_up:
         lda heat,y
         clc
         adc w_heat,x
-        cmp #HEAT_FULL
+        cpx #W_CHARGE
+        bne :+
+        ldx charge,y
+        cpx #CHARGE_FULL
+        bcc :+
+        adc #CHARGE_HEAT - 1            ; carry is set
+:       cmp #HEAT_FULL
         bcc :+
         lda #1
         sta hot,y
@@ -97,15 +115,21 @@ cone:   lda blast_step                  ; one ring at a time
 .proc small_ring                        ; a weapon's ring: A = size, X = colour of its glow; place and side are set
         sta blast_size
         stx blast_colour
-        lda blast_row                   ; four rows up and down
+        cmp #7
+        bcc :+
+        lda #4                          ; (the cone is wide, but not higher than that)
+:       sta blast_from
+        lda blast_row                   ; so many rows up and down
+        pha
         sec
-        sbc #4
+        sbc blast_from
         bcs :+
         lda #0
-:       sta blast_from
-        lda blast_row
-        clc
-        adc #5
+:       tax
+        pla
+        sec                             ; and one more
+        adc blast_from
+        stx blast_from
         cmp #25
         bcc :+
         lda #25
@@ -164,6 +188,7 @@ done:   rts
         lda #0
         sta heat,x
         sta hot,x
+        sta charge,x
         sta bomb_wait,x
         dex
         bpl :-
@@ -176,40 +201,7 @@ done:   rts
         lda shot_weapon
         cmp #W_ICE
         beq ice
-        cmp #W_ROCKET
-        beq rocket
 normal: clc
-        rts
-rocket: ldy shot_beam                   ; it ends here, in a ring
-        lda #0
-        sta bm_tip,y
-        lda blast_step
-        bne normal
-        lda r_xh,x
-        sec
-        sbc #6
-        bcs :+
-        lda #0
-:       lsr
-        lsr
-        sta blast_column
-        lda r_cy,x
-        sec
-        sbc #40
-        lsr
-        lsr
-        lsr
-        sta blast_row
-        lda #0
-        sta blast_side
-        txa
-        pha
-        lda #4
-        ldx #7
-        jsr small_ring
-        pla
-        tax
-        clc
         rts
 ice:    ldy r_kind,x
         cpy #K_SMALL                    ; small ones break as always

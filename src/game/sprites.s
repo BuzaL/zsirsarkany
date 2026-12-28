@@ -94,11 +94,12 @@ target: sta to,x
 .segment "BOOTCODE"
 .proc arrange_memory                    ; interrupts are off
         jsr unfold_sprites
-        jsr take_texts
         ldx #0
         lda #$34
         sta $01
         move_pages __LATE_LOAD__, __LATE_RUN__, $0f
+        jsr take_texts                  ; now there is room for them, and the characters are not yet over the file
+        ldx #0
         move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
         move_pages CHARSET, FIXED_CHARS, 4

@@ -213,6 +213,20 @@ speed_set:
         lda #SHIP_MAX_Y
 :       sta ship_y,x
         lda input,x
+        ldy weapon,x
+        cpy #W_CHARGE
+        bne trigger
+        and #16                         ; held: it charges; let go: it shoots
+        beq let_go
+        ldy charge,x
+        cpy #CHARGE_FULL
+        bcs :+
+        inc charge,x
+        bcc :+                          ; always
+let_go: lda charge,x
+        beq :+
+        lda #16
+trigger:
         and #16
         beq :+
         lda beam_pause,x
@@ -225,6 +239,8 @@ speed_set:
         tay
         jsr weapon_fire
         ldx player
+        lda #0
+        sta charge,x
 :       jsr check_hole
         jmp ship_draw
 .endproc
@@ -265,12 +281,13 @@ no_flick:
         lda input,x
         and #16
         beq no
-        lda part                        ; near the hole only away from it: turning back by
-        cmp #HOLE_PART                  ; accident would be the end
         lda #0
         sta flicked,x
-        bcc :+
-        lda face,x
+        ldy fall_way                        ; near the hole only away from it: turning back by
+        beq :+                          ; accident would be the end
+        dey
+        tya
+        cmp face,x
         bne no
 :       lda #0
         sta flick_time,x
@@ -333,7 +350,11 @@ out:    lda #M_HIDDEN
 .endproc
 
 .proc pull                              ; the hole's pull, one table entry per bar; keeps X
-        lda bar
+        lda stage
+        cmp #3
+        bne :+
+        jmp pull_around
+:       lda bar
         sec
         sbc #HOLE_BAR
         bcc no
@@ -341,7 +362,12 @@ out:    lda #M_HIDDEN
         bcs no
         tay
         lda hole_pull,y
-        clc
+        ldy stage                       ; in the first round one can hold out without turning round
+        bne :+
+        cmp #FIRST_PULL
+        bcc :+
+        lda #FIRST_PULL
+:       clc
         adc ship_xl,x
         sta ship_xl,x
         bcc no
@@ -486,14 +512,31 @@ dance:  .byte 10, 10, 10, 5, 10, 10, 10, 15     ; steps of a turn: 10 = from the
         lda shield_colour,y
         ldy tmp
         jmp paint
-plain:  lda hot,x                       ; too hot: it glows
-        beq :+
+plain:  lda hot,x
+        bne burns
+        lda heat,x
+        cmp #HEAT_WARN
+        bcs warm
+        lda charge,x                    ; ready for the big shot: it shines
+        cmp #CHARGE_FULL
+        bcc own
         lda frame
-        and #8
-        beq :+
-        lda #10
+        and #4
+        beq own
+        lda #1
         bne paint
-:       lda ship_colour,x
+burns:  lda frame                       ; too hot to shoot: it flashes
+        asl
+        jmp :+
+warm:   lda frame                       ; nearly: it pulses slowly
+:       and #8
+        beq own
+        lda #10
+        cmp ship_colour,x
+        bne paint
+        lda #7
+        bne paint
+own:    lda ship_colour,x
 paint:  sta so_col,y
         sta so_col+1,y
         jsr choose_pictures
@@ -898,7 +941,13 @@ show:   rts
 .endproc
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed
-        lda hole_shown
+        lda stage
+        cmp #3
+        bne :+
+        jsr around_hole
+        bcc eat
+        rts
+:       lda hole_shown
         bmi no
         ldy hole_shown
         lda ship_xh,x

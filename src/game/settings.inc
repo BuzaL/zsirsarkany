@@ -42,11 +42,20 @@ SCORE_SAVED     = $1000
 NUM_STARS       = 24
 NUM_PEBBLES     = 13            ; seven of them with two players
 PEBBLES_TWO     = 7
+ORB_LINE        = 180           ; the same for orbs (orbs.s)
 STAR_LINE       = 222           ; behind this raster line there is no time left for the stars in a frame
 PEBBLE_LINE     = 185           ; behind this raster line there is no time left for them in a frame
 LOAD_LINE       = 205           ; the same for loading the next size of the hole
 PEBBLE_HURTS    = 2             ; from this round on they cost grease, before that they only push
 PEBBLE_PUSH     = $0200         ; speed after bumping into one
+FIRST_PULL      = $70           ; the first round: the hole never pulls more than that (less than SPEED_HOLE_BACK)
+.define FRONT_SHORT 0, 24, 12, 0        ; the first four rounds: the red front stops so much earlier (2-pixel units, 160 = the screen)
+WAVE_STEP       = 9             ; the third round: 32nd notes between two rows of a wave (and what the mode adds)
+WAVE_PAUSE      = 26            ; and between two waves
+WAVE_MEDIUM     = 80            ; chance (of 256) for a wave of medium rocks
+SPREAD_STEP     = 1             ; the second round: so many 32nd notes less between two rocks,
+SPREAD_CROSS    = 72            ; so much more chance (of 256) for a rock that flies at an angle
+SPREAD_SPEED    = $3f           ; and a random extra speed (and-mask)
 GRAVITY         = 5             ; how fast rocks accelerate towards the hole
 
 ; score, as decimal digits (BCD): $0150 = 150 points
@@ -58,7 +67,8 @@ SCORE_ITEM      = $0100
 SCORE_BEAT      = $0010         ; for every beat survived
 SCORE_BEAT_HOLE = $0050         ; the same near the black hole
 .define SCORE_BRAVE $0200, $0100, $0050 ; and more, the closer the nose is to it: 32 pixels for each step
-; all points count m_factor times: 1 easy, 2 normal, 4 hard, own settings by their average (mode_settings)
+; all points count m_factor / 10 times: easy 10, normal 20, hard 40, own settings 1 to 50 (step_points in settings.s);
+; so they must be multiples of 10
 
 ; colours
 COL_BORDER      = 0

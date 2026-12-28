@@ -4,6 +4,8 @@
 ; One character is drawn anew for every step, so 25 rows move for the price of one.
 ; ---------------------------------------------------------------------------
 FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
+.segment "RODATA"
+front_short: .byte FRONT_SHORT
 
 .segment "CODE"
 .proc front_start
@@ -29,9 +31,13 @@ FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
         bcs same
         dec front_x
         jsr front_draw
-        lda front_x
-        cmp m_front
-        bne same
+        lda m_front
+        ldy round                       ; its first times it stops earlier
+        cpy #STAGES
+        bcs :+
+        adc front_short,y
+:       cmp front_x
+        bcc same
         jmp survived
 same:   ldx players                     ; who is behind it?
 next:   dex

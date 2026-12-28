@@ -103,7 +103,7 @@ m_bomb:       .res 1
 m_damage:     .res 3            ; small, medium, big
 m_front:      .res 1
 m_tempo:      .res 1
-m_factor:     .res 1            ; (not in the table)
+m_factor:     .res 1            ; points, two decimal digits (not in the table)
 hidden:       .res 1            ; 1 = only the still picture is drawn, not the screen
 tempo_push:   .res 1            ; rocks are that much faster now, because the song is
 bomb_key:     .res 2            ; 1 = down, for both players
@@ -132,6 +132,7 @@ flicked:      .res 2            ; both done: frames left to press fire
 hp:           .res 2            ; 0 = out of the game
 heat:         .res 2            ; of the weapon (directly behind hp, see hud.s)
 hot:          .res 2            ; 1 = too hot to shoot
+charge:       .res 2            ; frames that fire has been held, for W_CHARGE
 weapon:       .res 2            ; W_...
 cooling:      .res 1
 bomb_wait:    .res 2            ; 1 = goes off as soon as the ring of a weapon has gone

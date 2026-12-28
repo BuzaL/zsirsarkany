@@ -73,9 +73,9 @@ free:   jsr random
         tay
         lda pebble_colours,y
         sta pb_col,x
+        lda fall_way
+        lsr
         lda #0
-        ldy part
-        cpy #HOLE_PART
         ror                             ; bit 7: to the right, towards the hole
         ora #1
         sta pb_on,x

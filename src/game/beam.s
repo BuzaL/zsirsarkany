@@ -702,7 +702,9 @@ keep:   ldx #0
         bcs :+
         eor #$ff
         adc #1
-:       tay                             ; distance in columns
+:       cmp #40                         ; (it may be outside of the screen)
+        bcs free
+        tay                             ; distance in columns
         lda bm_yh,x
         cmp #HOLE_Y
         bcs up
@@ -756,5 +758,5 @@ free:   clc
 :       sta bm_path-1,x
         dex
         bne :-
-        rts
+        jmp orbs_clear
 .endproc

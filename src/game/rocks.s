@@ -557,6 +557,9 @@ next:   lda r_kind,x
         bcs skip
 :       lda r_dir,x                     ; and copies must stay in step
         bne skip
+        lda stage
+        cmp #3
+        beq around
         lda r_vl,x
         sec
         sbc #GRAVITY
@@ -572,7 +575,7 @@ next:   lda r_kind,x
         bcc skip
         cmp hole_slot_b,y
         bcs skip
-        lda #K_FREE
+eaten_: lda #K_FREE
         sta r_kind,x
 skip:   dex
         dex
@@ -580,6 +583,39 @@ skip:   dex
         dex
         bpl next
         rts
+around: lda r_xh,x                      ; the hole that flies: from both sides
+        cmp hole_x
+        bcs right_of
+        lda r_vl,x
+        sec
+        sbc #GRAVITY
+        sta r_vl,x
+        bcs :+
+        dec r_vh,x
+:       lda hole_x
+        sec
+        sbc r_xh,x
+        jmp near_it
+right_of:
+        lda r_vl,x
+        clc
+        adc #GRAVITY
+        sta r_vl,x
+        bcc :+
+        inc r_vh,x
+:       lda r_xh,x
+        sec
+        sbc hole_x
+near_it:
+        cmp #10
+        bcs skip
+        lda hole_wait
+        beq skip
+        cpx #5                          ; the bands it covers
+        bcc skip
+        cpx #25
+        bcs skip
+        bcc eaten_
 .endproc
 
 hole_slot_a: .byte 10, 10, 5, 5
@@ -588,7 +624,18 @@ hole_slot_b: .byte 20, 20, 25, 25
 ; --- new rocks ---------------------------------------------------------------------
 .proc rocks_spawn                       ; once per 32nd note
         ldx part
-        lda lv_step,x
+        ldy stage                       ; waves instead of single rocks?
+        cpy #2
+        bne :+
+        lda bar
+        cmp #WAVE_BAR
+        bcc :+
+        lda fall_way
+        bne :+
+        lda state                       ; (not behind the menu)
+        beq :+
+        jmp wave_spawn
+:       lda lv_step,x
         beq done
         dec until_rock
         beq :+
@@ -598,8 +645,13 @@ done:   rts
         adc m_step
         sec
         sbc round                       ; later rounds are denser
-        bcc :+
-        cmp #3
+        bcc :++
+        ldy stage
+        dey
+        bne :+
+        sbc #SPREAD_STEP                ; carry is set
+        bcc :++
+:       cmp #3
         bcs :++
 :       lda #3
 :       sta until_rock
@@ -660,8 +712,15 @@ set:    sty band
         lda r_kind,x
         cmp #K_SMALL
         bne no
+        lda m_cross
+        ldy stage
+        dey
+        bne :+
+        clc
+        adc #SPREAD_CROSS
+:       sta tmp
         jsr random
-        cmp m_cross
+        cmp tmp
         bcs no
         jsr random
         and #$7f
@@ -716,8 +775,8 @@ found:  jsr make_rock
         sta r_vl,x
         lda #1
         sta r_vh,x
-        lda part
-        cmp #HOLE_PART
+        lda fall_way
+        lsr
         bcc :+
         lda #$ff
         sta r_vh,x
@@ -786,8 +845,8 @@ found:  clc
         jsr random
         sta r_xl,x
         jsr random_speed
-        ldy part
-        cpy #HOLE_PART
+        lda fall_way
+        lsr
         bcc :+
         lda #0                          ; from behind, slowly at first
         sta r_xh,x
@@ -818,6 +877,17 @@ found:  clc
         bcs :+
         lda r_vl,x
         adc #$c0
+        sta r_vl,x
+        bcc :+
+        inc r_vh,x
+:       lda #0                          ; more to and fro
+        ldy stage
+        dey
+        bne :+
+        jsr random
+        and #SPREAD_SPEED
+:       clc
+        adc r_vl,x
         sta r_vl,x
         bcc :+
         inc r_vh,x
@@ -909,9 +979,8 @@ found:  clc
         ldy big_wanted
         bpl :+
 no:     rts
-:       lda part
-        cmp #HOLE_PART
-        bcc :+
+:       lda fall_way
+        beq :+
         jmp cancel
 :        lda pair_slot,y
         clc

@@ -56,24 +56,60 @@ next:   ldy row_setting,x
         inx
         cpx #MODE_ROWS
         bne next
-        ldy #SETTINGS-1                 ; points: by all steps together
-        lda #0
-:       sta tmp
-        jsr setting_step
+        ldy #SETTINGS-1                 ; points: what each step is worth, all together
+        lda #2 + 4                      ; (at least 1, and rounded)
+        sta tmp
+:       jsr setting_step
+        sta tmp+1
+        tya                             ; Y * 5 + the step
+        asl
+        asl
+        adc tmp+1
+        sty tmp+1
+        adc tmp+1
+        tax
+        lda step_points,x
         clc
         adc tmp
+        sta tmp
         dey
         bpl :-
-        ldx #1
-        cmp #SETTINGS * 3 / 2 + 1
+        lsr
+        lsr
+        iny                             ; 0: to two decimal digits
+:       cmp #10
         bcc :+
-        inx
-        cmp #SETTINGS * 5 / 2 + 1
-        bcc :+
-        ldx #4
-:       stx m_factor
+        sbc #10
+        iny
+        bne :-
+:       sta tmp
+        tya
+        asl
+        asl
+        asl
+        asl
+        ora tmp
+        sta m_factor
         rts
 .endproc
+.segment "RODATA"
+; What a rock is worth: the points of all settings, in quarters, make a number from 1 to 50: easy 10, normal 20, hard 40.
+; How much a setting counts was measured with robots (rocks and damage most, bombs least).
+step_points:
+                .byte   0,   7,  15,  31,  39   ; rocks
+                .byte   0,   1,   3,   6,   8   ; pebbles
+                .byte   0,   4,   8,  16,  20   ; speed
+                .byte   0,   2,   4,   9,  12   ; very fast rocks
+                .byte   0,   3,   6,  13,  16   ; rocks at an angle
+                .byte   0,   5,  11,  22,  28   ; damage
+                .byte   0,   4,   8,  16,  20   ; chance of grease
+                .byte   0,   3,   6,  12,  15   ; strength of grease
+                .byte   0,   2,   4,   8,   8   ; shields
+                .byte   0,   1,   2,   4,   5   ; bombs
+                .byte   0,   3,   6,  13,  17   ; way of the red front
+                .byte   0,   1,   3,   6,   8   ; tempo
+.assert * - step_points = SETTINGS * 5, error, "five numbers for each setting, please"
+.segment "CODE2"
 .assert m_tempo - m_step = MODE_ROWS - 1, error, "level.s and vars.s must have the same settings"
 
 ; --- drawing --------------------------------------------------------------------------
@@ -128,13 +164,21 @@ skip:   ldx count
         jsr other_pointers
         ldy #SET_VALUE
         lda m_factor
-        clc
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr digit
+        lda m_factor
+        and #15
+digit:  clc
         adc #CH_0
         sta (p),y
         sta (bk),y
         lda #15
         sta (r),y
         sta (bc),y
+        iny
         rts
 .endproc
 

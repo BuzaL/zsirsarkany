@@ -56,7 +56,16 @@ A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jo
 
 ## Fegyverek
 
-A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt (0-s szín) nem rajzol semmit, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp és a rakéta a `blast.s` gyűrűje (`blast_breaks` = 2), a kúp a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről és a rakétáról.
+A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt (0-s szín) nem rajzol semmit, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp a `blast.s` gyűrűje (`blast_breaks` = 2), a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről.
+
+A rakétától kezdve a fegyverek golyók (`orbs.s`): sárkányonként legfeljebb három, két karaktert lépnek minden második képkockán. A képük egy lista (`shapes`, `inks`), a tulajdonságaik egy-egy oszlop: élettartam, találati szélesség és magasság, átüt-e, mekkora gyűrűvel ér véget. A bolygó előtt csak a színük látszik. Ha kevés az idő, egy képkockát várnak (`ORB_LINE`).
+
+## Pályák
+
+A `stages.s` a kör számából kapja a pályát (`stage`): 0 bevezető, 1 szórt, 2 hullámok, 3 átrepülő lyuk, utána 1, 2, 3 ismétlődik. A `fall_way` mondja meg, merre zuhannak a kövek (0 sehova, 1 jobbra, 2 balra), ettől függ az is, honnan jönnek és merre szabad fordulni.
+
+- Hullám (`wave_spawn`): egy bájt egy sor kő, bitenként egy sáv; `ME` a sárkány sávja. Minden kő egy hullámban egyforma és egyenesen repül.
+- Az átrepülő lyuk (`hole_moves`) `HOLE_PACE` képkockánként lép egy oszlopot, képkockánként két sora rajzolódik újra. A húzása a távolságtól és a módtól függ (`pull_around`).
 
 ## Tömörített képek
 
@@ -83,13 +92,14 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$0801` | indítás és főciklus; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
-| `$8000` | program, szövegek; a vége szabad `$C0FF`-ig |
+| `$8000` | program, szövegek |
+| `$C000` | mutatók a szövegekhez, a vége szabad `$C0FF`-ig |
 | `$C100` | változók (`$C160`-tól a játéké) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
-| `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
+| `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+A programnak szánt hely gyakorlatilag betelt: kb. 60 bájt maradt, több kis darabban. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 

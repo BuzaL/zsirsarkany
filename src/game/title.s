@@ -504,6 +504,7 @@ move:   lda page_slide                       ; the settings page is leaving
         bne float
         jsr menu_input
 float:  jsr beams_update
+        jsr orbs_update
         jsr blast_update
         jsr ships_update
         jsr rocks_update

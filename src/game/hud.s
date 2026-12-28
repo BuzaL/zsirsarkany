@@ -180,12 +180,32 @@ done:   rts
         sta tmp
         lda k_score_hi,y
 .endproc
-.proc add_score                         ; A = high, tmp = low byte, BCD; keeps X and Y
-        sta tmp+1
+.proc add_score                         ; A = high, tmp = low byte, BCD, a multiple of 10; keeps X and Y
+        sta tmp+1                       ; times m_factor / 10: its tens times the points, its ones times a tenth of them
         sty keep+1
-        ldy m_factor
         sei                             ; interrupts do not expect decimal mode
         sed
+        lda m_factor
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr times
+        ldy #4
+:       lsr tmp+1
+        ror tmp
+        dey
+        bne :-
+        lda m_factor
+        and #15
+        jsr times
+        cld
+        cli
+        inc score_new                   ; drawn once per frame
+keep:   ldy #0
+        rts
+times:  tay
+        beq done
 again:  clc
         lda score
         adc tmp
@@ -198,11 +218,7 @@ again:  clc
         sta score+2
         dey
         bne again
-        cld
-        cli
-        inc score_new                   ; drawn once per frame
-keep:   ldy #0
-        rts
+done:   rts
 .endproc
 
 .proc hud_update                        ; every frame

@@ -37,12 +37,14 @@ DRAGON_DATA:
 .include "stars.s"
 .include "weapons.s"
 .include "beam.s"
+.include "orbs.s"
 .include "rocks.s"
 .include "pebbles.s"
 .include "ship.s"
 .include "picture.s"
 .include "sprites.s"
 .include "unlz.s"
+.include "stages.s"
 .include "hole.s"
 .include "planet.s"
 .include "front.s"
@@ -122,6 +124,7 @@ start:  sei
         lda #1                          ; the second dragon starts red
         sta set_colour+1
         sta set_level                   ; normal
+        sta set_shot                    ; premix
         pla
         jsr take_save                   ; (needs $0200-$03ff as it was)
         jsr pebble_tables
@@ -211,6 +214,7 @@ frame_done:
         jsr fill_screen
         jsr clear_field
         jsr hole_reset
+        jsr stage_start
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
@@ -340,13 +344,13 @@ early:  clc
         jsr cool_down
         jsr beams_update
         jsr big_spawn
-        lda part
-        cmp #HOLE_PART
-        bcc :+
+        lda fall_way
+        beq :+
         jsr rocks_gravity
 :       jsr attract
         jsr rocks_update
         jsr rocks_hits
+        jsr orbs_hits
         jsr bomb_keys
         jsr blast_update
         lda flying
@@ -354,6 +358,7 @@ early:  clc
         jsr clock_update
 :       jsr planet_update
         jsr hud_update
+        jsr orbs_move
         jsr background_waits
         bcs :+
         lda #STAR_LINE                  ; a star that stands still for a frame is not noticed, a late frame is
@@ -370,6 +375,7 @@ early:  clc
 :       lda #0
         sta waited
         jsr hole_update
+        jsr hole_moves
         lda #PEBBLE_LINE
         jsr too_late
         bcs out
@@ -437,7 +443,7 @@ no:     rts
 brave_lo: .lobytes SCORE_BRAVE
 brave_hi: .hibytes SCORE_BRAVE
 BRAVE_STEPS = * - brave_hi
-.segment "CODE"
+.segment "LATE"
 .proc brave                             ; extra points on every beat for staying close to the hole
         lda hole_shown
         bmi done
@@ -450,7 +456,8 @@ next:   dex
         sec
         sbc #24                         ; the nose
         sbc ship_xh,x
-        bcc close
+        bcc behind
+steps:
         lsr
         lsr
         lsr
@@ -459,6 +466,12 @@ next:   dex
         bcs next
         tay
         bcc :+
+behind: ldy stage                       ; it may be the other side of the hole that flies on
+        cpy #3
+        bne close
+        eor #$ff
+        sbc #24 - 1                     ; carry is clear
+        bcs steps
 close:  ldy #0
 :       lda brave_lo,y
         sta tmp
@@ -468,6 +481,7 @@ close:  ldy #0
 done:   rts
 .endproc
 
+.segment "CODE"
 .proc turn_warning                      ; blinks while the front moves and somebody looks the wrong way
         lda bar
         cmp #HOLE_BAR + 2               ; as soon as "black hole!" has gone
@@ -481,7 +495,11 @@ done:   rts
 @who:   dex
         bmi off
         lda ship_mode,x
-        ora face,x
+        bne @who
+        lda face,x                      ; 0 = right; fall_way: 1 = right
+        clc
+        adc #1
+        cmp fall_way
         bne @who
         print t_turn, 24, 0, 7
 no:     rts
@@ -506,7 +524,8 @@ playing:
         jsr stars_speed
         lda #1
         sta until_rock
-:       jsr draw_tempo
+:       jsr stage_bar
+        jsr draw_tempo
         jsr push_rocks
         lda bar
         cmp #1
@@ -521,17 +540,28 @@ playing:
 :       lda bar
         cmp #FRONT_BAR
         bne :+
+        lda stage                       ; not in every round
+        beq :+
+        cmp #3
+        beq :+
         jsr front_start
-:       cmp #SWALLOW_BAR                ; the song is over before the front: lucky
+:       lda bar
+        cmp #SWALLOW_BAR                ; the song is over, before the front or without one: survived
         bne :+
-        lda front_on
+        lda flying
         beq :+
         jsr survived
 :       lda bar
         cmp #HOLE_BAR
         bne :+
         jsr planet_stop
+:       lda stage
+        cmp #3
+        bne :+
+        jsr hole_enters
+        jmp :++
 :       jsr hole_bar
+:
         lda bar
         cmp #SILENT_BAR
         bcc done

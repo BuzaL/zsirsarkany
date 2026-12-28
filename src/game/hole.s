@@ -28,6 +28,7 @@ hole_turn: .res 1
         lda #0
         sta load_step
         sta hole_turn
+        sta hole_wait
         lda set_bits
         sta charset_bits
         rts
@@ -44,7 +45,7 @@ hole_turn: .res 1
         lda hole_column,x
         sta hole_to
         lda hole_size,x
-        sta hole_next
+load:   sta hole_next
         cmp hole_shown
         beq hole_draw                   ; same size: just a step closer
         lda set_bits+3                  ; hold still on the last set while loading the others
@@ -70,7 +71,13 @@ no:     rts
 .proc hole_draw                         ; hole_next at column hole_to
         ldx hole_next
         stx hole_shown
-        lda h_size,x
+        lda stage
+        cmp #3
+        bne :+
+        lda #1                          ; from now on it moves by itself
+        sta hole_wait
+        jmp hole_place
+:       lda h_size,x
         sta tmp
         sta tmp+1
         asl                             ; middle = 12 + 4 * column + 2 * size
@@ -178,3 +185,16 @@ turn:   lda hole_shown
         sta charset_bits
         rts
 .endproc
+
+; Stage 3 (stages.s): the hole flies through the picture
+.proc hole_enters                       ; instead of hole_bar's table: the biggest size, just behind the right border
+        lda bar
+        cmp #HOLE_BAR
+        beq :+
+        rts
+:       lda #40
+        sta hole_to
+        lda #3
+        jmp hole_bar::load
+.endproc
+
