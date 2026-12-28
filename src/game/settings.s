@@ -27,7 +27,7 @@ set_rows:     .byte 7,  9,10,11,12,13,14,  16,17,18,19,  21,22,  24    ; start; 
 .assert * - set_rows = SET_LINES, error, "one row per line, please"
 step_colour:  .byte 5, 13, 7, 8, 10
 
-.segment "CODE"
+.segment "CODE2"
 .proc setting_step                      ; A = step of setting Y in the chosen mode; keeps X, Y
         lda set_level
         cmp #CUSTOM

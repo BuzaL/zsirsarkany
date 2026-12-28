@@ -344,7 +344,8 @@ early:  clc
         cmp #HOLE_PART
         bcc :+
         jsr rocks_gravity
-:       jsr rocks_update
+:       jsr attract
+        jsr rocks_update
         jsr rocks_hits
         jsr bomb_keys
         jsr blast_update

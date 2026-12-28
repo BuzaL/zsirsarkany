@@ -14,6 +14,9 @@ DAMAGE_PEBBLE   = 1             ; the same in every mode
 HP_NEXT_ROUND   = 20            ; bonus for the next round
 SAFE_FRAMES     = 50            ; blinking after a hit
 SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds
+MAGNET_X        = 38            ; things to pick up fly to a dragon that is this near (2-pixel units)
+MAGNET_Y        = 46            ; and lines
+MAGNET_SPEED    = $0190         ; as fast as this (like SHIP_SPEED_X)
 BOMBS_MAX       = 2             ; vacuum bombs a dragon can carry
 BOMB_HP         = HP_MAX / 2    ; only who has more grease than that finds any
 .define TEMPO_PUSH 0, 2, 4, 5, 8        ; how much faster rocks fly when the song gets faster: 1/128 pixel per frame for every beat per minute
@@ -21,8 +24,8 @@ SHIP_SPEED_X    = $0140         ; 2.5 pixels per frame
 SPEED_HOLE_AHEAD = $0190        ; near the hole: flying the way it looks
 SPEED_HOLE_BACK = $00a0         ; near the hole: flying backwards, not enough at the end
 TURN_FRAMES     = 15            ; turning round (3 pictures)
-TURN_WINDOW     = 35            ; left and right must follow each other within this many frames (50 = 1 second)
-TURN_FIRE       = 20            ; and fire after that, unless it is held already
+TURN_WINDOW     = 50            ; left and right must follow each other within this many frames (50 = 1 second)
+TURN_FIRE       = 30            ; and fire after that, unless it is held already
 SHIP_SPEED_Y    = $0240         ; here the unit is 1 pixel: 2.25 pixels per frame
 SHIP_MIN_X      = 20            ; limits of the dragon's place (x in 2-pixel units)
 SHIP_MAX_X      = 146

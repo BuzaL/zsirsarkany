@@ -111,6 +111,7 @@ bomb_hit:     .res 2            ; went down in this frame
 by_stick:     .res 1            ; 1 = the first player uses the joystick: the space bar is free
 pebble_last:  .res 1
 hunter_in:    .res 1            ; 32nd notes until the next hunter
+magnet:       .res 1            ; slot of the thing that flies to a dragon, $ff = none
 pending:      .res 1            ; slot of a rock that wants to change bands, $ff = none
 rnd:          .res 4
 ; the dragons: two of everything

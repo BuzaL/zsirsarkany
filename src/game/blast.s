@@ -358,15 +358,18 @@ done:   lda blast_side                  ; a wide ring has much to draw: the glow
         bmi done
         lda blast_breaks
         lsr
-        bcs :+
-        lda #4                          ; a weapon: a quarter of the rocks in every frame, and no pebbles
+        bcs bomb
+        lda blast_turn                  ; a weapon: a quarter of the rocks in every frame, and the pebbles
+        beq :+
+        jsr pebbles
+:       lda #4
         sta step
         lda frame
         and #3
         adc #ROCKS-4                    ; carry is clear
         tax
         bne each                        ; always
-:       lda #2
+bomb:   lda #2
         sta step
         lda blast_turn
         cmp #2
@@ -430,6 +433,10 @@ pebble: lda pb_on,x
         jsr wipe_pebble
         lda #0
         sta pb_on,x
+        lda #SCORE_PEBBLE
+        sta tmp
+        lda #0
+        jsr add_score
 :       dex
         bpl pebble
         rts

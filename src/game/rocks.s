@@ -33,6 +33,7 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
         lda #$ff
         sta big_wanted
         sta pending
+        sta magnet
         rts
 .endproc
 
@@ -311,16 +312,158 @@ no:     rts
         tay
         lda r_kind,y
         bne no
-        .repeat 18, i                   ; all the fields of a rock from r_xl to r_dir
-        lda r_xl + i*ROCKS,x
-        sta r_xl + i*ROCKS,y
-        .endrepeat
+        jsr copy_rock
         lda #1
         sta r_link,x
         sta r_link,y
         lda #K_COPY
         sta r_kind,y
         rts
+.endproc
+
+.proc copy_rock                         ; X to Y: all the fields of a rock from r_xl to r_dir
+        .repeat 18, i
+        lda r_xl + i*ROCKS,x
+        sta r_xl + i*ROCKS,y
+        .endrepeat
+        rts
+.endproc
+
+; --- things to pick up fly to a dragon that is near ---------------------------------
+; One at a time: "magnet" is its slot. It moves up and down like the rocks flying at an angle,
+; so it may be in two bands at once; both copies are kept alike here.
+.proc attract                           ; every frame
+        lda frame                       ; look for another one, a quarter of the slots in every frame
+        and #3
+        clc
+        adc #ROCKS-4
+        tax
+:       lda r_kind,x
+        cmp #K_GREASE
+        bcs found
+        dex
+        dex
+        dex
+        dex
+        bpl :-
+        ldx magnet                      ; none: go on with the last one
+        bmi no
+        lda r_kind,x
+        cmp #K_GREASE
+        bcs go
+        lda #$ff
+        sta magnet
+no:     rts
+found:  ldy magnet                      ; the one that is being pulled comes first
+        bmi go
+        lda r_kind,y
+        cmp #K_GREASE
+        bcc go
+        tya
+        tax
+go:     ldy players
+near:   dey
+        bpl alive
+        jmp let_go
+alive:
+        lda ship_mode,y
+        bne near
+        lda ship_y,y                    ; how far? tmp = lines, tmp+1 = to the side
+        clc
+        adc #4
+        sec
+        sbc r_cy,x
+        sta tmp
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #MAGNET_Y
+        bcs near
+        sta tmp+2
+        lda ship_xh,y
+        clc
+        adc #6
+        sec
+        sbc r_xh,x
+        sta tmp+1
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #MAGNET_X
+        bcs near
+        stx magnet
+        cmp #4                          ; --- sideways ---
+        lda #0
+        tay
+        bcc speed                       ; (r_v is the speed to the left)
+        ldy tmp+1
+        bmi left
+        lda #<(-MAGNET_SPEED)
+        ldy #>(-MAGNET_SPEED)
+        bne speed
+left:   lda #<MAGNET_SPEED
+        ldy #>MAGNET_SPEED
+speed:  sta r_vl,x
+        tya
+        sta r_vh,x
+        lda r_link,x                    ; --- up and down ---
+        pha
+        lda tmp+2
+        cmp #3
+        bcc level
+        ldy #1
+        lda tmp
+        bpl :+
+        ldy #$ff
+:       pla
+        pha
+        beq free
+        tya                             ; in two bands it can only go on the way it has begun
+        cmp r_dir,x
+        bne level
+free:   lda r_dir,x
+        bne :+
+        sta r_amp,x                     ; it does not float any more
+        lda r_cy,x
+        sta r_y,x
+:       tya
+        sta r_dir,x
+        lda #$ff
+        sta r_wobv,x
+        sta r_wob,x
+        jsr cross
+        jsr cross
+level:  lda #0                          ; nobody else moves it up or down
+        sta r_wobv,x
+        pla
+        beq done
+        lda r_dir,x                     ; the other copy: the same
+        asl
+        txa
+        bcs :+
+        adc #SLOTS
+        bcc :++
+:       sbc #SLOTS
+:       tay
+        jsr copy_rock
+        lda r_kind,x                    ; has the other band taken over?
+        bne done
+        sty magnet
+done:   rts
+let_go: cpx magnet                      ; out of reach: it drifts on
+        bne done
+        lda #$ff
+        sta magnet
+        lda #$50
+        sta r_vl,x
+        lda #0
+        sta r_vh,x
+        lda r_link,x
+        bne two
+        sta r_dir,x
+        rts
+two:    pha
+        jmp level
 .endproc
 
 ; Rock X has been hit while two bands held it: keep the better one of the two. X = the slot kept
@@ -1191,7 +1334,12 @@ touches:
 :       lda #1
         sta tmp+3
         rts
-take:   jsr take_item
+take:   txa
+        pha
+        jsr unlink
+        jsr take_item
+        pla
+        tax
         lda #1
         sta tmp+3
         rts

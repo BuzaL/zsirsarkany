@@ -165,9 +165,13 @@ step:   lda bm_head,x
         lda bm_head,x
         adc path_at
         tay
+        jsr tip_colour
+        beq :+
         pla
         sta bm_path,y
         bne next_step
+:       pla
+        jmp next_step
 lost:   lda #0
         sta bm_tip,x
 next_step:
@@ -261,6 +265,13 @@ draw:   lda column
         rol
         sta tmp
         ldy column
+        lda (p),y
+        cmp #CH_PEBBLE_END              ; is there a pebble?
+        bcs :+
+        cmp #CH_PEBBLE
+        bcc :+
+        jsr pebble_shot
+:       lda tmp
         clc
         adc #CH_BEAM
         sta (p),y
@@ -322,17 +333,27 @@ tip:    lda bm_head,x
         cmp #40
         bcs next_tip
         tay
+        lda (p),y
+        cmp #CH_PEBBLE_END              ; is there a pebble? (between the shots of a row they break too)
+        bcs :+
+        cmp #CH_PEBBLE
+        bcc :+
+        jsr pebble_shot
+:       jsr tip_colour
+        beq next_tip
+        sta (r),y                       ; colour first: the raster beam may be just here
+        tya
+        clc
         adc path_at
         tax
         lda height
         sta bm_path,x
         ldx save_x
-        lda #1                          ; colour first: the raster beam may be just here
-        sta (r),y
         lda (bk),y                      ; the planet needs more work, see below
         bmi :+
         lda tmp
-        adc #CH_BEAM                    ; carry is clear
+        clc
+        adc #CH_BEAM
         sta (p),y
 :
         lda tmp
@@ -341,9 +362,15 @@ tip:    lda bm_head,x
         tya
         adc #39
         tay
-        lda #1
+        jsr tip_colour
         sta (r),y
-        lda (bk),y
+        lda (p),y
+        cmp #CH_PEBBLE_END
+        bcs :+
+        cmp #CH_PEBBLE
+        bcc :+
+        jsr pebble_shot
+:       lda (bk),y
         bmi next_tip
         lda tmp
         clc
@@ -427,6 +454,7 @@ next_tail:
 colour: cpy #40
         bcs back1
         lda beam_colour,x
+        beq back1
         sta (r),y
 back1:  dey
         inx
@@ -448,6 +476,7 @@ back1:  dey
 colour2: cpy #40
         bcs back2
         lda beam_colour,x
+        beq back2
         sta (r),y
 back2:  dey
         inx
@@ -615,6 +644,18 @@ next:   ldx save_x
         bcs :+
         jmp cell
 :       rts
+.endproc
+
+.proc tip_colour                        ; of the new column number "count" (4 ... 1); 0 = a gap. Keeps X, Y
+        stx keep+1
+        lda count
+        clc
+        adc beam_ink
+        tax
+        lda beam_colour-1,x
+keep:   ldx #0
+        ora #0
+        rts
 .endproc
 
 .proc restore_cell                      ; the still picture back at column Y

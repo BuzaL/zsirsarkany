@@ -244,6 +244,72 @@ cell:   lda (p),y
 done:   rts
 .endproc
 
+; A beam reaches a cell with a pebble in it: p = its row (Y may reach into the next one). Keeps X, Y, p, r.
+.proc pebble_shot
+        stx keep_x+1
+        sty keep_y+1
+        lda p
+        sta keep_p+1
+        lda p+1
+        sta keep_q+1
+        cpy #40
+        bcc :+
+        tya                             ; the row below
+        sbc #40
+        tay
+        lda p
+        clc
+        adc #40
+        sta p
+        bcc :+
+        inc p+1
+:       sty tmp+3
+        ldx pebble_last
+next:   lda pb_on,x
+        beq no
+        lda pb_lo,x
+        cmp p
+        bne no
+        lda pb_hi,x
+        cmp p+1
+        bne no
+        lda tmp+3                       ; it covers this column or this one and the one before
+        sec
+        sbc pb_at,x
+        cmp #2
+        bcs no
+        jsr wipe_pebble
+        lda #0
+        sta pb_on,x
+        lda tmp
+        pha
+        lda tmp+1
+        pha
+        lda #SCORE_PEBBLE
+        sta tmp
+        lda #0
+        jsr add_score
+        pla
+        sta tmp+1
+        pla
+        sta tmp
+        jmp done
+no:     dex
+        bpl next
+done:
+keep_q: lda #0
+        sta p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+keep_p: lda #0
+        sta p
+        sta r
+keep_x: ldx #0
+keep_y: ldy #0
+        rts
+.endproc
+
 .proc pebble_hits                       ; carry set: pebble X is gone; keeps X
         lda pb_y,x
         sta tmp
