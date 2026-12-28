@@ -4,7 +4,7 @@
 ; (pages 0, 2 and 3) are ours while the game runs, so ours are put aside for that time.
 ; Nothing happens when the program did not come from a disk drive.
 ; ---------------------------------------------------------------------------
-SAVED      = $03e4              ; free for programs, and the unpacker does not touch it
+SAVED      = $0334              ; free for programs, and the unpacker does not touch it
 SAVE_SIZE  = 3 + 3 + SETTINGS + 1
 ASIDE      = CHARSET + $800 + DYN*8     ; a hole's pictures: not in use outside of a round
 K_RESTOR   = $ff8a

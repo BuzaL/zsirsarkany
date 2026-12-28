@@ -87,3 +87,5 @@ stage0   = "1. ЗОРЯНИЙ ПИЛ"
 stage1   = "2. КАМ'ЯНИЙ ГРАД"
 stage2   = "3. КАМ'ЯНИЙ ПОТІК"
 stage3   = "4. ГОРИЗОНТ ПОДІЙ"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "ЖИРНИЙ ДРАКОН"

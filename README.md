@@ -14,7 +14,9 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Mentés:** a csúcs és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
-**Gyorstöltő:** a nyelv kiválasztása után a loader saját programot küld az 1541-es meghajtóba, és kb. 6 másodperc alatt tölti be a nyelvi fájlt és a játékot (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja. Az első programot (13 blokk) még a gép rendes, lassú töltője hozza be.
+**Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
+
+**Gyorstöltő:** az első programot (12 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 6 másodperc alatt a nyelvi fájl és a játék (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
@@ -56,7 +58,7 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 |---|---|
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül, például kazettáról indítva magyarul szól |
-| `build/lang-hu.prg`, `-en`, `-de`, `-fr`, `-es`, `-it` | a szövegek nyelvenként, kb. 0,9 KB; a loader a `$0400` címre tölti a játék előtt |
+| `build/lang-xx.prg` | egy nyelv szövegei és saját betűi tömörítve, 4 blokk; a loader a `$0348` címre tölti a játék előtt |
 | `build/zsirsarkany.tap` | kazettakép: kis indító a szokásos formában, utána a játék gyorsítva; az egész szalag kb. 1 perc 45 másodperc |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész, 6 = győzelem, 7 = menü |
 | `out/*.sid`, `out/*.mp3` | az összes zenei változat és robbanás (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
@@ -72,7 +74,10 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | Fegyverek: hossz, ütem, melegedés, színek, melyik színé melyik | `src/game/weapons.s`; a repülő golyók képe, találati mérete: `src/game/orbs.s` |
 | A pályák: hullámok mintái, az átrepülő lyuk | `src/game/stages.s` |
 | Beállítások lapja, mentés, vákuumbomba és tűzijáték | `src/game/settings.s`, `src/game/save.s`, `src/game/blast.s` |
-| Szövegek nyelvenként | `src/texts/hu.txt` és társai; új nyelv: új fájl, plusz a kódja a `Makefile` `LANGS` sorába és a `tools/loaderfont.js`-be. A szövegek hossza szabadon változhat (egy sor legfeljebb 40 betű) |
+| Szövegek nyelvenként | `src/texts/hu.txt` és társai, ellenőrzés: `node tools/checktexts.js src/texts/xx.txt`. Új nyelv: új fájl, a kódja a `Makefile` `LANGS` sorába, egy sor a `gfx/languages.txt`-be |
+| A játék nevének jelentése a nyitókép alatt | `src/texts/*.txt`, `name` sor (legfeljebb 24 betű, üres is lehet) |
+| A nyelvválasztó listája: név, fájl, zászló, ország | `gfx/languages.txt`; a zászlók rajza: `tools/flags.js`, a térkép: `gfx/world.txt` |
+| Más írások betűi | `gfx/font-*.txt` és `gfx/font-*.hex`, az összerakásuk szabályai: `tools/letters.js` |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
 | Nyitókép | `gfx/title/`, csere: `tools/title.js` |
@@ -81,6 +86,7 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js`, `5-win.js`, `6-menu.js`; dobminta: `tools/song.js` |
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
+| Nyelvválasztó | `src/globe.s`, adatai: `tools/globe.js`, memória: `cfg/globe.cfg` |
 | Memóriatérkép | `cfg/game.cfg` |
 
 Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatához is kell egy-egy oszlop. Ha elfelejted, a fordítás szól.
@@ -106,7 +112,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért
-    python3 test/languages.py ki     # kép a menüről, a játékról és a játék végéről mind a hat nyelven
+    python3 test/languages.py ki     # kép a menüről, a játékról és a játék végéről minden nyelven (`LANGS="hu ja"` csak ezeken)
     python3 test/drive/run.py        # gyorstöltő valódi lemezforgással, saját pót-ROM-mal (kb. 15 perc); egy része: run.py languages
     python3 test/profile.py 0 2 16   # mennyi idő jut a képkocka egyes részeire (kör, játékosok, ütem)
     python3 test/record.py ki.json 277                                        # robotmenet felvétele

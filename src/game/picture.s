@@ -75,6 +75,14 @@ tables1: picture_tables1
 
 .proc picture_open                      ; a black screen, everything ready to fade in
         jsr blank
+        jsr more_letters                ; what the name means, in the lower border: as long as the letters are still there
+        jsr hud_clear
+        lda #<name_text
+        sta q
+        lda #>name_text
+        sta q+1
+        ldx #24
+        jsr hud_text
         ldx #0
 :       .repeat 4, i
         lda CHARSET + i*$100,x
@@ -122,6 +130,11 @@ tables1: picture_tables1
         sta $d011
         lda #S_PICTURE
         sta state
+        jsr caption
+        lda #0
+        sta closed
+        lda #$ff                        ; only the sprites in the lower border
+        sta sprites_low
         ldx #1
         stx fade_picture
         dex
@@ -134,6 +147,8 @@ tables1: picture_tables1
         sta $d011
         lda #0
         sta $d015
+        sta sprites_low
+        sta sprites_top
         sta $d020
         sta $d021
         sta border
@@ -142,7 +157,32 @@ tables1: picture_tables1
         rts
 .endproc
 
+.proc caption                           ; its colour follows the picture's fade
+        lda fade
+        ldx fade_out
+        beq :+
+        sec
+        sbc #FADE_FRAMES
+        eor #$ff
+        adc #0                          ; (carry is clear, or fade was FADE_FRAMES)
+:       lsr
+        lsr
+        lsr
+        tax
+        lda #0
+        cpx #3
+        bcs :+
+        lda caption_colours,x
+:       ldx #7
+:       sta hud_colour+8,x
+        dex
+        bpl :-
+        rts
+caption_colours: .byte 15, 12, 11
+.endproc
+
 .proc picture_frame
+        jsr caption
         lda fade
         beq show
         jsr fade_step
@@ -212,6 +252,8 @@ kept:   lda #0
         sta $d018
         lda #$ff
         sta $d015
+        sta sprites_low
+        sta sprites_top
         lda #0
         sta closed
         sta fade_picture

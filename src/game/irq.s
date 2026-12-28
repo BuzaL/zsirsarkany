@@ -204,6 +204,8 @@ HUD_MSB  = %10000000                    ; 88 + 24 * i passes 255 at i = 7
 
 top:    lda screen_mode                 ; back to 25 rows, for the next opening
         sta $d011
+        lda sprites_top
+        sta $d015
         score_line 0, TOP_Y
         next_event
         pla
@@ -217,7 +219,9 @@ new_frame:
         lda screen_mode                 ; 24 rows now: the VIC misses the line where the border closes
         eor #8
         sta $d011
-:       score_line 1, BOTTOM_Y
+:       lda sprites_low
+        sta $d015
+        score_line 1, BOTTOM_Y
         lda ready
         beq late
         lda front                       ; show the other half

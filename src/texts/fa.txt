@@ -87,3 +87,5 @@ stage0   = "1. غبار ستاره‌ای"
 stage1   = "2. توفان سنگ"
 stage2   = "3. سیل سنگ"
 stage3   = "4. افق رویداد"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "اژدهای چرب"

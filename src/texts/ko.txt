@@ -87,3 +87,5 @@ stage0   = "1. 별가루"
 stage1   = "2. 바위 폭풍"
 stage2   = "3. 바위 홍수"
 stage3   = "4. 사건의 지평선"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "기름의 용"

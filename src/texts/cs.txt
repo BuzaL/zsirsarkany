@@ -87,3 +87,5 @@ stage0   = "1. HVĚZDNÝ PRACH"
 stage1   = "2. KAMENNÉ KROUPY"
 stage2   = "3. KAMENNÁ POTOPA"
 stage3   = "4. HORIZONT UDÁLOSTÍ"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "TUČNÝ DRAK"

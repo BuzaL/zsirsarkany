@@ -87,3 +87,5 @@ stage0   = "1. PRAF DE STELE"
 stage1   = "2. GRINDINĂ DE ROCI"
 stage2   = "3. POTOP DE ROCI"
 stage3   = "4. ORIZONT EVENIMENTE"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "DRAGONUL GRAS"

@@ -25,6 +25,22 @@ A nyitókép: `gfx/title/`, a rajzlapok: `gfx/sheets/`. Mindkettő saját 3D-s s
 - Pontozás: B. E. Bayer (1973); választható még: R. Ulichney, R. Floyd és L. Steinberg, M. Analoui és J. Allebach
 - Árnyék az élek mögött: T. Luft, C. Colditz, O. Deussen (2006). Távolságfüggvények: John C. Hart (1996), Inigo Quilez, https://iquilezles.org
 
+Betűk és térkép:
+
+| Mi | Honnan | Szerző, licenc |
+|---|---|---|
+| Kínai (egyszerűsített) jelek | Miseki Bitmap 1.15.2, https://github.com/ItMarki/MisekiBitmap | Mark Li, SIL OFL 1.1 |
+| Kínai (hagyományos) jelek | BoutiqueBitmap7x7, https://github.com/scott0107000/BoutiqueBitmap7x7 | Cen-cyun / Luke Liu, szabadon használható, módosítható, terjeszthető |
+| Koreai és japán jelek | GalmuriMono7 2.40.3, https://github.com/quiple/galmuri | Lee Minseo, SIL OFL 1.1 |
+| Thai, grúz, örmény, etióp, dévanágari, bengáli betűk, kisebbre húzva | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | Roman Czyborra, Paul Hardy és mások, SIL OFL 1.1 |
+| Az arab betűk elrendezése | Unscii 8x8, http://viznut.fi/unscii/ (közkincs), amely a Sakhr MSX gépek betűit követi | viznut; a miénk saját rajz |
+| Latin, cirill, görög, héber, vietnami betűk, zászlók | saját rajz | |
+| Világtérkép a földgömbhöz | Natural Earth (közkincs), a world-atlas 2.0.2 csomagból | world-atlas: Mike Bostock, ISC |
+
+Az OFL szövege: `gfx/OFL.txt`. Ha a játékot továbbadod, ez is járjon vele.
+
+A nem latin írások régi gépeken: a japán C64 és a VIC-1001 katakanája, az MSX arab, koreai és orosz betűkészletei adták az ötletet.
+
 A cikkek egy részét közismert alapműként, emlékezetből soroltuk fel, nem mindet nyitottuk meg.
 
 ## Zene

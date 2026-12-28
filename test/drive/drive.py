@@ -89,6 +89,7 @@ class Load:
         v = self.v; v.joy(0, 1); v.joy(0, 2); n = 0
         while not (v.byte(self.menu['frame']) and v.byte(1) == 0x35 and v.byte(0xd01a) & 1):    # the menu has to be loaded first
             v.run_frames(5); n += 5
+            if v.byte(0xd020) & 15 == 2: self.t0 = v.clock(); return            # not even the menu could be loaded: red border
             if n > 9000: raise ViceError('the menu does not appear')
         v.run_frames(self.wait + 20)
         if self.turn:                   # another moment for the choice: the disk turns on meanwhile (the motor stays on in the menu)
@@ -114,7 +115,7 @@ class Load:
         f = files(self.disk)
         for n in ('LANG.' + LANGS[self.line].upper(), 'GAME'):
             data = f[n][1]; a = data[0] | data[1] << 8; got = self.v.mem(a, len(data) - 2, 'ram')
-            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y and not 0x3e4 <= a + i < 0x400), None)   # (there the saved settings come over it); out.append((n, bad))
+            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y), None); out.append((n, bad))
         return out
 
     def close(self): self.v.close()

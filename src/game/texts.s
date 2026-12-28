@@ -1,15 +1,14 @@
 ; ---------------------------------------------------------------------------
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
-LANGUAGE = $0400                ; where the loader leaves a language file; the texts stay there, four bytes further down
-LETTERS  = $0334                ; and in front of them: the bitmaps of its accented letters
-        .assert LETTERS + LETTER_SLOTS*8 <= SAVED, error, "the saved settings lie behind the letters"
+LANGUAGE = $0348                ; where the loader leaves a language file: the mark, then packed (tools/lz.js) its letters and its texts
+        .assert SAVED + SAVE_SIZE <= LANGUAGE, error, "the saved settings lie in front of it"
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
 text_hi: .res TEXT_COUNT
+name_text: .res 24               ; what the game's name means, for the opening picture
 .segment "TEXTS"                ; the same
 texts:   .res TEXT_BYTES
-.assert texts <= LANGUAGE + 4, error, "take_texts copies upwards"
 
 ; Without a language file (started alone, for example from tape) this one is used. It lies
 ; where the sprites are that are drawn while the game runs, so it costs no memory later.
@@ -18,29 +17,43 @@ texts:   .res TEXT_BYTES
 reserve: .incbin "reserve.bin"
 .assert * <= $8000, error, "the reserve is too long"
 
-.segment "BOOTCODE"
-.proc take_letters                      ; start-up code: the accented letters of this language; Z is set
-        ldx #LETTER_SLOTS*8
-:       lda LETTERS-1,x
-        sta CHARSET + CH_SLOT*8 - 1,x
-        dex
-        bne :-
+.segment "CODE"
+.proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve
+        lda #<(LANGUAGE + 4)
+        sta lz_src
+        lda #>(LANGUAGE + 4)
+        sta lz_src+1
+        lda #<(CHARSET + CH_SLOT*8)
+        sta lz_dst
+        lda #>(CHARSET + CH_SLOT*8)
+        sta lz_dst+1
+:       jsr lz_token
+        bcc :-
+        lda #<(reserve + 4)
+        sta lz_dst
+        lda #>(reserve + 4)
+        sta lz_dst+1
+:       jsr lz_token
+        bcc :-
+        lda #<name_text
+        sta lz_dst
+        lda #>name_text
+        sta lz_dst+1
+:       jsr lz_token
+        bcc :-
         rts
 .endproc
 .segment "BOOT2"
 .proc take_texts                        ; start-up code
-        lda #<(LANGUAGE + 4)
-        sta q
-        lda #>(LANGUAGE + 4)
-        sta q+1
+        lda #$80                        ; (without a file: nothing but one blank)
+        sta name_text
         ldx #3
 :       lda LANGUAGE,x
         cmp reserve,x
         bne own
         dex
         bpl :-
-        jsr take_letters
-        beq copy                        ; always
+        jsr unpack_language
 own:    lda #<(reserve + 4)
         sta q
         lda #>(reserve + 4)

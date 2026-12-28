@@ -87,3 +87,5 @@ stage0   = "1. BỤI SAO"
 stage1   = "2. BÃO ĐÁ"
 stage2   = "3. LŨ ĐÁ"
 stage3   = "4. CHÂN TRỜI SỰ KIỆN"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "RỒNG MỠ"

@@ -3,12 +3,13 @@
 @ 2 -90
 ENGLISH | en | us | UNITED STATES
 ENGLISH | en | ca | CANADA
-FRANÇAIS | fr | ca | CANADA
 ESPAÑOL | es | mx | MEXICO
+FRANÇAIS | fr | ca | CANADA
 KREYÒL | ht | ht | HAITI
 @ 3 -60
 ESPAÑOL | es | ar | ARGENTINA
 PORTUGUÊS | pt-br | br | BRAZIL
+RUNASIMI | qu | pe | PERU
 @ 1 15
 BOSANSKI | bs | ba | BOSNIA AND HERZEGOVINA
 CATALÀ | ca | cat | CATALONIA
@@ -42,8 +43,9 @@ SLOVENŠČINA | sl | si | SLOVENIA
 SRPSKI | sr | rs | SERBIA
 SUOMI | fi | fi | FINLAND
 SVENSKA | sv | se | SWEDEN
-БЪЛГАРСКИ | bg | bg | BULGARIA
 ΕΛΛΗΝΙΚΑ | el | gr | GREECE
+БЕЛАРУСКАЯ | be | by | BELARUS
+БЪЛГАРСКИ | bg | bg | BULGARIA
 МАКЕДОНСКИ | mk | mk | NORTH MACEDONIA
 РУССКИЙ | ru | ru | RUSSIA
 УКРАЇНСЬКА | uk | ua | UKRAINE
@@ -51,10 +53,13 @@ SVENSKA | sv | se | SWEDEN
 AFRIKAANS | af | za | SOUTH AFRICA
 ENGLISH | en | ng | NIGERIA
 FRANÇAIS | fr | sn | SENEGAL
+HAUSA | ha | ng | NIGERIA
 ISIZULU | zu | za | SOUTH AFRICA
 KISWAHILI | sw | ke | KENYA
 SOOMAALI | so | so | SOMALIA
+YORÙBÁ | yo | ng | NIGERIA
 العربية | ar | eg | EGYPT
+አማርኛ | am | et | ETHIOPIA
 @ 5 90
 AZƏRBAYCAN | az | az | AZERBAIJAN
 ENGLISH | en | in | INDIA
@@ -62,15 +67,24 @@ FILIPINO | tl | ph | PHILIPPINES
 INDONESIA | id | id | INDONESIA
 MELAYU | ms | my | MALAYSIA
 O'ZBEK | uz | uz | UZBEKISTAN
-TÜRKÇE | tr | tr | TURKEY
 TIẾNG VIỆT | vi | vn | VIETNAM
+TÜRKÇE | tr | tr | TURKEY
+МОНГОЛ | mn | mn | MONGOLIA
+ҚАЗАҚША | kk | kz | KAZAKHSTAN
+ՀԱՅԵՐԵՆ | hy | am | ARMENIA
+ქართული | ka | ge | GEORGIA
 עברית | he | il | ISRAEL
+اردو | ur | pk | PAKISTAN
 العربية | ar | ae | UNITED ARAB EMIRATES
 فارسی | fa | ir | IRAN
+मराठी | mr | in | INDIA
+हिंदी | hi | in | INDIA
+বাংলা | bn | bd | BANGLADESH
 ไทย | th | th | THAILAND
 한국어 | ko | kr | SOUTH KOREA
 中文 | zh | cn | CHINA
 日本語 | ja | jp | JAPAN
+繁體中文 | zh-tw | tw | TAIWAN
 @ 6 135
 ENGLISH | en | au | AUSTRALIA
 ENGLISH | en | nz | NEW ZEALAND

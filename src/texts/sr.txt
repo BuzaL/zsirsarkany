@@ -87,3 +87,5 @@ stage0   = "1. ZVEZDANA PRAŠINA"
 stage1   = "2. KIŠA STENA"
 stage2   = "3. POPLAVA STENA"
 stage3   = "4. HORIZONT DOGAĐAJA"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "MASNI ZMAJ"

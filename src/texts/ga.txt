@@ -87,3 +87,5 @@ stage0   = "1. DEANNACH RÉALTA"
 stage1   = "2. CLOICHSHNEACHTA"
 stage2   = "3. TUILE CHLOCH"
 stage3   = "4. LÉASLÍNE THEAGMHAIS"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "DRAGAN GEIRE"

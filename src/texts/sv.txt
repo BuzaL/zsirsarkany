@@ -87,3 +87,5 @@ stage0   = "1. STJÄRNSTOFT"
 stage1   = "2. STENHAGEL"
 stage2   = "3. STENFLOD"
 stage3   = "4. HÄNDELSEHORISONT"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "FETTDRAKEN"

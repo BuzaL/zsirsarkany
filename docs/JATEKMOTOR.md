@@ -79,17 +79,33 @@ A `level.s` `modes` táblájában minden beállításnak öt fokozata van. A kö
 
 A beállítások lapja először csak az állóképbe rajzolódik (`hidden`), aztán `slide_step` négy oszloponként csúsztatja be.
 
-A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli és újraírja a `MENTES` fájlt (21 bájt), majd mindent visszatesz. A loader a játék előtt a `$02A7` címre tölti; ha nincs ilyen fájl vagy hibás az ellenőrző bájtja, az alapértékek maradnak.
+A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli és újraírja a `MENTES` fájlt (21 bájt), majd mindent visszatesz. A loader a játék előtt a `$0334` címre tölti; ha nincs ilyen fájl vagy hibás az ellenőrző bájtja, az alapértékek maradnak.
 
-## Szövegek
+## Szövegek és írások
 
-Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó betűjükben a 7-es bit 1. A program csak a sorszámukat ismeri (`t_...`). Indításkor a `take_texts` (`texts.s`) a helyére másolja a blokkot, és közben felépíti a mutatótáblát. Ha a loader nem hagyott nyelvet a `$0400` címen, a játékban utazó tartalék magyar szöveg jön. Ez az élő sprite-ok helyén fekszik, ezért később nem foglal helyet. A jel azt ellenőrzi, hogy a nyelvfájl ugyanahhoz a játékhoz készült-e.
+Egy nyelv: a szövegek sorban, az utolsó betűjükben a 7-es bit 1, a végén a nyelv további betűinek képe, összesen 1020 bájt. A program csak a sorszámukat ismeri (`t_...`). A fájlban ez és az első 19 saját betű `tools/lz.js` szerint tömörítve van. Indításkor a `take_texts` (`texts.s`) kicsomagolja a tartalék magyar szöveg helyére (az élő sprite-ok alá, így később nem foglal helyet), onnan `$0400`-ra másolja, és felépíti a mutatótáblát. Loader nélkül a tartalék szól. A fájl elején 4 bájt jel azt ellenőrzi, hogy ugyanahhoz a játékhoz készült-e.
+
+Hol vannak a betűk, ha egy írásnak sok kell (`assign` a `tools/letters.js`-ben, `letter` és `more_letters` a játékban):
+
+1. 19 hely mindig megvan. Ide kerül, ami a kör közben kell (a lyuk jelzése, a fordulás, az alsó sor).
+2. További 62 a felirat mögötti karakterekbe, a kör alatt ezek helyén a bolygó és a lyuk képe van. A menü és a játék vége újra odaírja őket. A szövegben ezek kódja 1-62, amit betű amúgy nem használ.
+3. Ha ez sem elég (kínai, koreai): a nyelvben nem szereplő V, F, G, N, T helyére is jut egy-egy.
+
+Írásonként:
+
+- **Cirill, görög:** a latinnal egyező alakok ugyanazt a karaktert kapják (`=` sorok a betűfájlokban).
+- **Héber, arab, perzsa, urdu:** a fordítóprogram fordítja meg a sort, és ő választja ki az arab betűk alakját a szomszédok szerint. Betűnként többnyire két alak van, közös vonalon.
+- **Kínai, japán, koreai:** 8 x 8-as kész jelek, csak a szövegben szereplők kerülnek a fájlba. Ezért a szövegek ugyanazokat a jeleket ismétlik.
+- **Thai:** a betűk öt sor magasak, a magánhangzó és a hangsúly ugyanabban a cellában van fölöttük vagy alattuk.
+- **Hindi, maráthi, bengáli:** egy cella egy mássalhangzó az alatta és fölötte lévő jelekkel, a közös felső vonal köti össze őket. Mássalhangzók összevont jele nincs.
+
+A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a darabszám).
 
 ## Memória
 
 | Cím | Tartalom |
 |---|---|
-| `$0200` | a kavicsok táblái |
+| `$0200` | a kavicsok táblái (indításkor `$0334` a mentett beállítások, `$0348` a nyelvi fájl) |
 | `$0400` | a választott nyelv szövegei |
 | `$0801` | indítás és főciklus; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
@@ -101,7 +117,7 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A programnak szánt helyből kb. 900 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+A programnak szánt helyből kb. 65 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
@@ -115,5 +131,20 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 - **Olvasás:** a meghajtó olvasás közben szétszedi a GCR-bájtokat nyolc táblaindexre, küldés közben alakítja bitpárokká. Külön dekódolás nincs.
 - **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
 - **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
-- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0400-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
+- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0348-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
+- **A menü alatt** a meghajtó programja tovább fut, és szektoronként küldi a zászlókat, amikor a képen nincs sprite: sprite és badline alatt a VIC megállítja a processzort, és elcsúszna a bitek időzítése. Ilyenkor a kért szektort akkor is elküldi, ha az egy másik fájllal együtt egyszer már átjött (`$20`-as bit).
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.
+
+## Felirat a nyitóképen
+
+A nyelvi fájl végén egy harmadik, külön csomagolt rész van: a játék nevének jelentése 24 betűre középre igazítva (`name` a szövegfájlban, a magyarban üres, ezért ott csupa szóköz: nincs elágazás). `texts.s` a `name_text`-be bontja ki, `picture.s` az alsó keret nyolc sprite-jára írja, mielőtt a kép felülírná a betűket. `sprites_low` és `sprites_top` mondja meg a megszakításnak, melyik keretben látszanak a sprite-ok; `caption` a színt a kép áttűnéséhez igazítja.
+
+## Nyelvválasztó
+
+`src/globe.s`, adatai: `tools/globe.js`. A földgömbnek 24 nézete van (15 fokonként). Egy nézet 7 oszlop, 112 sor, képpontonként egy bit: szárazföld vagy tenger. Az elsőt a kép előtt, a többit a háttérben számolja ki a gép a térképből (`one_line`), előbb a szomszédos földrészekig vezetőket.
+
+A nevek görgetője (`wheel`) földrészváltáskor három nevet lép. Addig, amíg meg nem áll, két lista van egymás alatt: `seam` a régi földrész utolsó kiválasztott nevének helye, onnan kifelé a régi lista nevei jönnek (`old_first`, `old_number`, `old_item`). A zene (`src/tune.s`, hangok: `tools/tune.js`) földrészenként más hangszerrel szól, a földgömb fordulása és a töltés alatt hallgat. A botkormányt a megszakítás figyeli (`joy_new`), hogy lassú rajzolás alatt se vesszen el lökés. Ha a gyors töltés menet közben feladja, `fast` 0 lesz, és a menü is a KERNAL-lal tölti a zászlókat.
+
+Rajzoláskor (`one_row`) minden bájtot összevet az éppen láthatóval, és csak a különbözőket írja ki. Egy nézet így kb. egy képkocka, fordulás közben két képkockánként jön egy új. Addig a sárkányok, a nevek és a töltés áll (`turning`). A földrész sárga színe csak megérkezéskor gyullad ki.
+
+A kép felső fele bitkép (gömb, zászló), az alsó karakter. A botkormányt a megszakítás figyeli, így a rövid lökés sem vész el.

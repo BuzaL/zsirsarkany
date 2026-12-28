@@ -87,3 +87,5 @@ stage0   = "1. CSILLAGPOR"
 stage1   = "2. KŐZÁPOR"
 stage2   = "3. KŐÁRADAT"
 stage3   = "4. ESEMÉNYHORIZONT"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = ""

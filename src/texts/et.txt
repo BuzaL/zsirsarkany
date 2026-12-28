@@ -87,3 +87,5 @@ stage0   = "1. TÄHETOLM"
 stage1   = "2. KIVIRAHE"
 stage2   = "3. KIVIUPUTUS"
 stage3   = "4. SÜNDMUSTE HORISONT"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "RASVADRAAKON"

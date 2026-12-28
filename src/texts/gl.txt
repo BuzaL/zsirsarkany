@@ -87,3 +87,5 @@ stage0   = "1. PO DE ESTRELAS"
 stage1   = "2. SARABIADA"
 stage2   = "3. DILUVIO DE ROCHAS"
 stage3   = "4. HORIZONTE DE SUCESOS"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "DRAGÓN GRAXENTO"

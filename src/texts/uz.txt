@@ -87,3 +87,5 @@ stage0   = "1. YULDUZ CHANGI"
 stage1   = "2. TOSH DO'LI"
 stage2   = "3. TOSH SELI"
 stage3   = "4. HODISALAR UFQI"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "YOG'LI AJDAR"

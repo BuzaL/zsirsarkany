@@ -87,3 +87,5 @@ stage0   = "1. ЅВЕЗДЕНА ПРАШИНА"
 stage1   = "2. КАМЕН ДОЖД"
 stage2   = "3. КАМЕНА ПОПЛАВА"
 stage3   = "4. ХОРИЗОНТ НА НАСТАНИ"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "МАСЕН ЗМЕЈ"

@@ -7,7 +7,7 @@ SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
-LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi ru uk bg mk el he ar fa ja ko zh vi th
+LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi ru uk bg mk el he ar fa ja ko zh vi th be kk mn ka hy ur hi mr bn zh-tw am ha yo qu
 empty :=
 space := $(empty) $(empty)
 comma := ,
@@ -15,7 +15,7 @@ build/song.inc: $(SONG) tools/song2sid.js
 	node tools/song2sid.js --inc $@
 build/title.bin: tools/titlepic.js tools/pack.js $(wildcard gfx/title/*.bin)
 	node tools/titlepic.js
-build/gfx.inc: $(LANGS:%=src/texts/%.txt) tools/gfx.js tools/lz.js tools/png.js $(wildcard gfx/sheets/*.png) $(SONG) $(wildcard gfx/*.txt)
+build/gfx.inc: $(LANGS:%=src/texts/%.txt) tools/gfx.js tools/letters.js tools/lz.js tools/png.js $(wildcard gfx/sheets/*.png) $(SONG) $(wildcard gfx/*.txt)
 	node tools/gfx.js $(subst $(space),$(comma),$(LANGS))
 build/pictures.o: build/gfx.inc
 	ca65 -o $@ build/pictures.s
@@ -34,9 +34,9 @@ build/loader.prg: tools/core.js src/loader.s src/fastload.s src/drive1541.s cfg/
 	ld65 -C cfg/loader.cfg -o $@ -m build/loader.map -Ln build/loader.lbl build/loader.o
 	node tools/core.js
 # the language menu: src/globe.s, loaded by it
-build/globe.inc: tools/globe.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
+build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
 	node tools/globe.js
-build/globe-raw.prg: src/globe.s cfg/globe.cfg build/globe.inc build/loader.prg
+build/globe-raw.prg: src/globe.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s src/decrunch.inc

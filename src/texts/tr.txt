@@ -87,3 +87,5 @@ stage0   = "1. YILDIZ TOZU"
 stage1   = "2. KAYA YAĞMURU"
 stage2   = "3. KAYA SELİ"
 stage3   = "4. OLAY UFKU"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "YAĞLI EJDERHA"

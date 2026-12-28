@@ -378,6 +378,7 @@ give_up:                                ; the drive does not answer or cannot re
 
 ; --- the KERNAL's way ---
 slow:   lda #0                          ; "..." instead of the bar
+        sta fast                        ; (the menu must not wait for a drive program that is not there)
         jsr bar
         lda dots
         sta BAR + 8
@@ -735,8 +736,8 @@ name_at: .byte 0, name_save - names, name_game - names, name_menu - names
         .endrepeat
 name_length: .byte 7, 6, 4, 4
 dots:   .byte CH_DOT
-from_lo: .lobytes $0334 - 3, $03e4 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0334 - 3, $03e4 - 3, $0801 - 3, $0801 - 3
+from_lo: .lobytes $0348 - 3, $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0348 - 3, $0334 - 3, $0801 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"

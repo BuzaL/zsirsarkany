@@ -64,6 +64,8 @@ shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the 
 booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big, 8 = a vacuum bomb
 won:          .res 1            ; 1 = somebody has got away, the victory tune plays
 charset_bits: .res 1
+sprites_low: .res 1             ; $d015 from the lower border on
+sprites_top: .res 1             ; and from the upper one
 border:       .res 1
 screen_mode:  .res 1            ; for $d011: $1b characters, $3b bitmap
 score_new:    .res 1

@@ -87,3 +87,5 @@ stage0   = "1. غبار النجوم"
 stage1   = "2. عاصفة صخور"
 stage2   = "3. طوفان صخور"
 stage3   = "4. أفق الحدث"
+# The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
+name     = "تنين الشحم"

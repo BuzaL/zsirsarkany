@@ -29,15 +29,15 @@ SERIAL  = $dd00
 DATA_LO = $20
 
 NEAR    = $0400                 ; the continent next to each point, 32 lines of 64 half bytes
-VIEW    = $3d00                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
-ARCS    = $8700                 ; 56 lines of 56 (every 64): column of the map under each point of the globe
-MAP     = $9500                 ; the map, 8 rows in each byte; 8 pages with 128 + 64 columns
-FLAG    = $9d00                 ; the flag being shown, see tools/flags.js
-SECTOR  = $a100                 ; what the drive sends: 264 bytes
-NAMES   = $a208                 ; eight names as pictures, 10 bytes x 8 lines
-PACKS   = $a500                 ; the flags of all continents, packed
+VIEW    = $3b00                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
+ARCS    = $8500                 ; 56 lines of 56 (every 64): column of the map under each point of the globe
+MAP     = $9300                 ; the map, 8 rows in each byte; 8 pages with 128 + 64 columns
+FLAG    = $9b00                 ; the flag being shown, see tools/flags.js
+SECTOR  = $9f00                 ; what the drive sends: 264 bytes
+NAMES   = $a008                 ; eight names as pictures, 10 bytes x 8 lines
+PACKS   = $a300                 ; the flags of all continents, packed
 .assert VIEW + VIEWS*7*2*RADIUS <= ARCS, error
-.assert PACKS_SIZE <= $1b00, error
+.assert PACKS_SIZE <= $1d00, error
 .import __ONCE_LOAD__
 .assert __ONCE_LOAD__ <= VIEW, lderror, "the program is too long: move VIEW and what follows it"
 
@@ -56,7 +56,7 @@ C_TITLE = 197
 C_NAME  = 208
 C_FRAME = 218
 C_ARROW = 226
-C_STAR  = 230
+C_STAR  = 230                   ; the same dot at eight places
 C_BAR   = 240                   ; fastload.s
 BAR     = SCREEN + 22*40 + 10
 ; keys
@@ -82,9 +82,18 @@ first:  .res 1                  ; the number of that one among all
 number: .res 1                  ; how many the continent has
 wheel:  .res 1                  ; how far the names still have to roll, in lines (signed)
 wheel_new: .res 1               ; they must be drawn
+seam:   .res 1                  ; while another continent's names roll in: where the last one of the old names is, else 0
+old_item: .res 1
+old_first: .res 1
+old_number: .res 1
+list_first: .res 1
+list_number: .res 1
 held:   .res 1                  ; direction, and how long
 held_time: .res 1
 fired:  .res 1
+scanning: .res 1               ; the keyboard is being read: $dc00 belongs to it
+joy_last: .res 1
+joy_new: .res 1
 idle:   .res 1                  ; pictures since the last key, up to 255
 ; globe
 shown_view: .res 1
@@ -133,6 +142,34 @@ patience: .res 1
 lens_at: .res 1
 quiet:  .res 1                  ; the last line without sprites at the top of the picture
 stack:  .res 1
+; tune
+tp:     .res 2
+silent: .res 1                  ; <> 0: no music now
+; sky
+drift:  .res 1                  ; how fast the stars go, in 1/16 pixels to the left (signed)
+
+.segment "TUNE"
+.include "tune.s"
+.include "tune.inc"
+t_left: .res 3
+t_length: .res 3
+t_note: .res 3
+t_chord: .res 3
+t_instr: .res 3
+t_wave: .res 3
+t_age:  .res 3
+t_at_lo: .res 3
+t_at_hi: .res 3
+t_freq: .res 2
+t_tmp:  .res 1
+t_clock: .res 1
+.import __TUNE_LOAD__
+.segment "FAR"
+.include "countries.inc"
+.import __FAR_LOAD__
+.segment "EDGE"
+.include "edge.inc"
+.import __EDGE_LOAD__
 
 .segment "LOADADDR"
         .word $0801
@@ -161,6 +198,7 @@ start:  sei
         bne :-
         jsr prepare
         jsr still_picture
+        jsr tune_init
         ldx #FIRST_CONTINENT
         jsr enter
         lda #FIRST_ITEM
@@ -210,7 +248,9 @@ main:   lda shown_view
         lda frame
         sta last
         jmp main
-:       lda frame
+:       lda #0
+        sta silent
+        lda frame
         cmp last
         beq main
         sec
@@ -244,12 +284,15 @@ main:   lda shown_view
 @rest:  jsr keys
         lda shown_view                  ; another continent: the globe first, everything else stands still
         cmp goal_view
-        bne main
+        beq :+
+        jmp main
+:
         jsr move_wheel
         lda wheel_new
         beq :+
         jsr draw_wheel
 :       jsr move_country
+        jsr stars
         lda leaving
         beq @globe
         lda pos
@@ -260,9 +303,9 @@ main:   lda shown_view
         jmp finish
 @globe: jsr globe
         lda fast
-        bne main
+        bne :+
         jsr slow_later
-        jmp main
+:       jmp main
 
 ; ===========================================================================
 ; The picture
@@ -352,6 +395,22 @@ irq:    pha
         sta $d012
         jsr show_top
         inc frame
+        lda silent
+        bne :+
+        jsr tune_play
+:
+        lda scanning                    ; joystick: note every new press, however long the main loop takes
+        bne @out
+        lda $dc00
+        and $dc01
+        eor #$ff
+        and #$1f
+        tax
+        eor joy_last
+        stx joy_last
+        and joy_last
+        ora joy_new
+        sta joy_new
 @out:   pla
         tay
         pla
@@ -415,6 +474,18 @@ prepare:
         lda near + i*$100,x
         sta NEAR + i*$100,x
         .endrepeat
+        .repeat 3, i
+        lda __TUNE_LOAD__ + i*$100,x
+        sta $c600 + i*$100,x
+        .endrepeat
+        .repeat 3, i
+        lda __FAR_LOAD__ + i*$100,x
+        sta $fc00 + i*$100,x
+        .endrepeat
+        lda __EDGE_LOAD__,x
+        sta $ef00,x
+        lda __FAR_LOAD__ + $2fa,x       ; (not over the vectors)
+        sta $fc00 + $2fa,x
         inx
         bne :-
         stx $d020
@@ -565,6 +636,8 @@ prepare:
         bpl :-
         lda #2*RADIUS
         sta make_line
+        lda #<-STAR_DRIFT
+        sta drift
         lda #$ff
         sta land_is
         lda #8
@@ -584,12 +657,29 @@ clear:  sta tmp                         ; pages X to A - 1; Y = 0
 ; --- what never moves ---
 still_picture:
         ldx #7                          ; the frame's characters, the arrows, the stars
-:       .repeat 14, i
+:       .repeat 12, i
         lda frame_chars + i*8,x
         sta CHARS + (C_FRAME + i) * 8,x
         .endrepeat
         dex
         bpl :-
+        ldx #7
+        lda #1
+:       sta star_line,x                 ; (used further down)
+        asl
+        dex
+        bpl :-
+        ldx #0                          ; eight dots, each in line 3 of its character
+        ldy #0
+:       lda star_line,x
+        sta CHARS + C_STAR*8 + 3,y
+        tya
+        clc
+        adc #8
+        tay
+        inx
+        cpx #8
+        bne :-
         ldx #87
 :       lda title,x
         sta BITMAP + 320 + 32,x
@@ -618,27 +708,6 @@ upper_half:                             ; (also when the picture comes back afte
         .endrepeat
         dex
         bpl :-
-        ldx #0                          ; stars in the bitmap: address and bits
-:       lda stars+1,x
-        beq :+
-        sta p+1
-        lda stars,x
-        sta p
-        ldy #0
-        lda stars+2,x
-        sta (p),y
-        lda stars+3,x
-        sta p
-        lda stars+4,x
-        sta p+1
-        lda #$bc
-        sta (p),y
-        txa
-        clc
-        adc #5
-        tax
-        bne :-
-:
         ldx #0                          ; the lower half of the globe
         lda #C_GLOBE
 @cell:  .repeat 7, i
@@ -757,33 +826,7 @@ singles:
         single 20, 10, C_ARROW + 1, 3
         single 13, 38, C_ARROW + 2, 3
         single 19, 38, C_ARROW + 3, 3
-        single 21, 1, C_STAR, 1
-        single 23, 5, C_STAR + 1, 3
-        single 22, 13, C_STAR, 6
-        single 13, 20, C_STAR + 1, 1
-        single 24, 3, C_STAR, 3
-        single 23, 37, C_STAR, 1
-        single 21, 19, C_STAR + 1, 6
-        single 17, 0, C_STAR + 1, 6
         .word 0
-.macro star_ row, column, line, bits
-        .word BITMAP + row * 320 + column * 8 + line
-        .byte bits
-        .word SCREEN + row * 40 + column
-.endmacro
-stars:  star_ 0, 2, 3, $10
-        star_ 3, 1, 5, $20
-        star_ 0, 17, 6, $04
-        star_ 2, 18, 2, $10
-        star_ 5, 18, 4, $08
-        star_ 9, 20, 1, $10
-        star_ 4, 0, 7, $01
-        star_ 1, 37, 5, $20
-        star_ 6, 37, 2, $04
-        star_ 9, 38, 6, $10
-        star_ 3, 21, 1, $02
-        .word 0
-        .byte 0
 .segment "ONCE"
 frame_chars:
         .byte 0, 0, 0, 0, 0, 0, %00000001, %00000010          ; corners
@@ -798,8 +841,6 @@ frame_chars:
         .byte %00010000, %00011000, %00011100, %00011110, %00011100, %00011000, %00010000, 0
         .byte 0, %00010000, %00111000, %01111100, %11111110, 0, 0, 0
         .byte 0, %11111110, %01111100, %00111000, %00010000, 0, 0, 0
-        .byte 0, 0, 0, %00010000, 0, 0, 0, 0
-        .byte 0, 0, 0, 0, 0, %00000100, 0, 0
 
 ; ===========================================================================
 .segment "CODE"
@@ -825,11 +866,25 @@ globe:  lda redraw                      ; light the continent, compute further v
 
 ; It turns: everything else waits. One view in two pictures.
 TURN_PICTURES = 2
+STAR_RUSH = 60                  ; 1/32 pixels for the farthest stars, the nearest ones three times as much
+STAR_DRIFT = 3
 turning:
-        lda frame
+        lda silent
+        bne :+
+        inc silent
+        jsr tune_hush
+:       lda frame
         sta last
         jsr next_view
         bcs @make
+        pha
+        lda tmp                         ; to the east: the stars go to the right
+        bmi :+
+        lda #STAR_RUSH
+        .byte $2c
+:       lda #<-STAR_RUSH
+        sta drift
+        pla
         jsr begin_draw
         lda #1
         sta redraw
@@ -837,6 +892,9 @@ turning:
         lda draw_row
         cmp #14
         bne @row
+        jsr stars
+        lda #<-STAR_DRIFT
+        sta drift
 @wait:  lda frame
         sec
         sbc last
@@ -1934,7 +1992,7 @@ move_wheel:                             ; quickly at first, then gently
         inc wheel_new
         ldy dt
 @step:  lda wheel
-        beq @done
+        beq @rest
         bmi @up
         lsr
         lsr
@@ -1958,8 +2016,18 @@ move_wheel:                             ; quickly at first, then gently
         sta wheel
 @next:  dey
         bne @step
+        lda wheel
+        bne @done
+@rest:  lda #0
+        sta seam
 @done:  rts
 
+no_name:
+        lda #<blank
+        sta p
+        lda #>blank
+        sta p+1
+        rts
 name_at_line:                           ; A = lines below the top of the chosen name (signed): p = the picture's line
         sta tmp+2
         and #15
@@ -1976,33 +2044,62 @@ name_at_line:                           ; A = lines below the top of the chosen 
         cmp #$80
         ror                             ; which name: ... -1, 0, 1 ...
 name_line:                              ; A = name relative to the chosen one, tmp+3 = line of it
-        ldx number
-        cpx #1
+        ldy item                        ; of which list?
+        sty tmp+2
+        ldy first
+        sty list_first
+        ldy number
+        ldx seam
+        beq @new
+        bmi @above
+        dex                             ; the old continent's names lie below: from seam - 1 on
+        stx count
+        cmp #$80
+        bcs @new
+        cmp count
+        bcs @old
+        bcc @new
+@above: inx                             ; above: up to seam + 1
+        stx count
+        cmp #$80
+        bcc @new
+        cmp count
+        beq @old
+        bcs @new
+@old:   sec
+        sbc seam
+        ldy old_item
+        sty tmp+2
+        ldy old_first
+        sty list_first
+        ldy old_number
+@new:   cpy #1
         bne :+
         cmp #0
         bne no_name
-:       cpx #4                          ; few names: none of them twice, at least when all is at rest
+:       sty list_number
+        cpy #4                          ; few names: none of them twice, at least when all is at rest
         bcs :+
-        ldy wheel
+        ldx wheel
         bne :+
         cmp #2
         beq no_name
-        cpx #2
+        cpy #2
         bne :+
         cmp #$ff
         beq no_name
 :       clc
-        adc item
+        adc tmp+2
 :       bpl :+
         clc
-        adc number
+        adc list_number
         bmi :-
-:       cmp number
+:       cmp list_number
         bcc :+
-        sbc number
+        sbc list_number
         bcs :-
 :       clc
-        adc first
+        adc list_first
         jsr picture_of
         ldy tmp+3
         lda p
@@ -2012,12 +2109,6 @@ name_line:                              ; A = name relative to the chosen one, t
         bcc :+
         inc p+1
 :       rts
-no_name:
-        lda #<blank
-        sta p
-        lda #>blank
-        sta p+1
-        rts
 
 draw_wheel:
         lda #0
@@ -2085,7 +2176,8 @@ draw_wheel:
         clc
         adc #12
         dex
-        bmi :-
+        cmp #$80                        ; (the sign of the line, not of the name's number)
+        bcs @before
 @found: cmp #8
         bcs @gap
         sta tmp+3
@@ -2219,10 +2311,149 @@ times_10: .byte 0, 10, 20, 30, 40, 50, 60, 70
 blank:  .res 10
 
 ; ===========================================================================
+; The stars: they drift slowly to the left; while the globe turns they rush the other way. They hide behind everything else:
+; a star is only drawn into an empty cell. The upper ones are bitmap, the lower ones characters.
+; ===========================================================================
+STARS_UP = 7
+STARS = 16
+stars:  ldx #STARS-1
+@star:  lda star_shown,x                ; the column where it is now, $ff = hidden
+        bmi @move
+        tay
+        jsr star_cell
+        cpx #STARS_UP
+        bcs @low
+        lda (p),y
+        cmp #$bc
+        bne @move
+        lda #0
+        sta (p),y
+        jsr star_bits
+        lda #0
+        sta (q),y
+        beq @move
+@low:   lda (p),y
+        cmp #C_STAR
+        bcc @move
+        cmp #C_STAR + 8
+        bcs @move
+        lda #0
+        sta (p),y
+@move:  ldy star_depth,x                ; nearer ones are faster
+        lda #0
+        sta tmp+1
+        lda drift
+        bpl :+
+        dec tmp+1
+:       sta tmp
+@add:   lda star_x,x
+        clc
+        adc tmp
+        sta star_x,x
+        lda star_c,x
+        adc tmp+1
+        sta star_c,x
+        dey
+        bpl @add
+        cmp star_end,x                  ; off the screen: in again on the other side
+        bcc @in
+        cmp #$80
+        lda #0
+        bcc :+
+        lda star_end,x
+        sbc #1                          ; (carry is set)
+:       sta star_c,x
+@in:    lda #$ff
+        sta star_shown,x
+        ldy star_c,x
+        jsr star_cell
+        lda (p),y
+        bne @hidden
+        tya
+        sta star_shown,x
+        cpx #STARS_UP
+        bcs @char
+        lda #$bc
+        sta (p),y
+        lda star_x,x
+        rol
+        rol
+        rol
+        and #3
+        sta tmp
+        jsr star_bits
+        stx tmp+1
+        ldx tmp
+        lda star_pair,x
+        ldx tmp+1
+        sta (q),y
+        jmp @hidden
+@char:  lda star_x,x
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        clc
+        adc #C_STAR
+        sta (p),y
+        lda p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta p+1
+        lda star_colour,x
+        sta (p),y
+@hidden:
+        dex
+        bmi :+
+        jmp @star
+:       rts
+star_cell:                              ; p = its row on the screen
+        lda star_lo,x
+        sta p
+        lda star_hi,x
+        sta p+1
+        rts
+star_bits:                              ; q + Y = its byte in the bitmap; Y = column
+        lda #0
+        sta q+1
+        tya
+        asl
+        asl
+        asl
+        rol q+1
+        clc
+        adc star_bit_lo,x
+        sta q
+        lda q+1
+        adc star_bit_hi,x
+        sta q+1
+        ldy #0
+        rts
+star_lo: .lobytes SCREEN, SCREEN+2*40, SCREEN+3*40, SCREEN+4*40, SCREEN+6*40, SCREEN+8*40, SCREEN+9*40
+        .lobytes SCREEN+13*40, SCREEN+19*40, SCREEN+21*40, SCREEN+21*40, SCREEN+22*40, SCREEN+23*40, SCREEN+23*40, SCREEN+24*40, SCREEN+24*40
+star_hi: .hibytes SCREEN, SCREEN+2*40, SCREEN+3*40, SCREEN+4*40, SCREEN+6*40, SCREEN+8*40, SCREEN+9*40
+        .hibytes SCREEN+13*40, SCREEN+19*40, SCREEN+21*40, SCREEN+21*40, SCREEN+22*40, SCREEN+23*40, SCREEN+23*40, SCREEN+24*40, SCREEN+24*40
+star_bit_lo: .lobytes BITMAP+3, BITMAP+2*320+5, BITMAP+3*320+2, BITMAP+4*320+6, BITMAP+6*320+4, BITMAP+8*320+1, BITMAP+9*320+5
+star_bit_hi: .hibytes BITMAP+3, BITMAP+2*320+5, BITMAP+3*320+2, BITMAP+4*320+6, BITMAP+6*320+4, BITMAP+8*320+1, BITMAP+9*320+5
+star_c: .byte 17, 3, 20, 9, 1, 19, 21,  20, 5, 1, 19, 13, 37, 7, 3, 35
+star_x: .byte 0, 64, 128, 30, 200, 90, 160,  10, 90, 150, 220, 40, 70, 180, 120, 250
+star_end: .byte 22, 22, 22, 22, 22, 22, 22,  40, 40, 40, 40, 40, 40, 40, 40, 40
+star_depth: .byte 0, 1, 0, 2, 0, 1, 0,  0, 1, 2, 0, 1, 0, 2, 1, 0
+star_colour: .res STARS_UP
+        .byte 6, 3, 1, 6, 3, 6, 1, 3, 6
+star_shown: .res STARS, $ff
+star_pair: .byte $40, $20, $08, $01
+star_line: .res 8
+
+; ===========================================================================
 ; The country at the lower edge: the old name sinks out of the screen, the new one rises
 ; ===========================================================================
 move_country:
-        lda item
+        lda wheel                       ; first the names, one thing after the other
+        beq :+
+        rts
+:       lda item
         clc
         adc first
         tax
@@ -2260,31 +2491,36 @@ move_country:
         bcc @text
         inc land_text+1
         bcs @text
-@found: rts
+@found: lda #0                          ; its cells empty
+        ldx #24*8
+:       sta CHARS + C_LAND*8 - 1,x
+        dex
+        bne :-
+        rts
 
 draw_country:
         lda land_is
         bmi @out
-        lda #<(CHARS + C_LAND*8)
-        sta q
-        lda #>(CHARS + C_LAND*8)
-        sta q+1
-        lda #24                         ; tmp = letter of the text that stands in this cell (negative: in front of it)
+        lda #24                         ; only the cells in the middle that it needs
         sec
         sbc land_length
         lsr
-        eor #$ff
+        asl
+        asl
+        asl
         clc
-        adc #1
-        sta tmp
-        ldx #24
-@cell:  ldy tmp
+        adc #<(CHARS + C_LAND*8)
+        sta q
+        lda #>(CHARS + C_LAND*8)
+        adc #0
+        sta q+1
         lda #0
-        cpy land_length                 ; (negative: too big as well)
-        bcs :+
+        sta tmp                         ; letter
+        ldx land_length
+@cell:  ldy tmp
         lda (land_text),y
         and #$7f
-:       asl
+        asl
         asl
         asl
         clc
@@ -2323,10 +2559,22 @@ draw_country:
 ; ===========================================================================
 keys:   lda #$ff
         sta $dc00
-        lda $dc00                       ; joystick 2
+        inc scanning
+        ldx #0
+        lda joy_new                     ; pressed since the last time, maybe already let go
+        stx joy_new
+        beq @now
+        sta tmp
+        and #15
+        beq :+
+        stx held
+:       lda tmp
+        bne @joystick
+@now:   lda $dc00                       ; joystick 2
         and $dc01                       ; and 1
         eor #$ff
         and #$1f
+        sta joy_last                    ; seen: the interrupt must not note the same press again
         sta tmp
         bne @joystick
         ldx $dc01
@@ -2382,6 +2630,8 @@ keys:   lda #$ff
         sta tmp
 @have:  lda #$ff
         sta $dc00
+        lda #0
+        sta scanning
         lda leaving
         bne @out
         lda tmp
@@ -2403,7 +2653,7 @@ keys:   lda #$ff
         cmp held
         beq @held
         sta held
-        ldx #14
+        ldx #18
         stx held_time
         bne @go
 @held:  lda held_time
@@ -2435,9 +2685,20 @@ keys:   lda #$ff
         ldx #CONTINENTS-1
 :       lda #<-48
 @enter: pha
+        lda item                        ; the names of this continent roll out first
+        sta old_item
+        lda first
+        sta old_first
+        lda number
+        sta old_number
         jsr enter
         pla
         sta wheel
+        asl                             ; 48 lines = three names: the old one is number -3 or 3 now
+        lda #<-3
+        bcc :+
+        lda #3
+:       sta seam
         jmp @list
 @down:  dec tmp+1
         beq @stay
@@ -2447,7 +2708,10 @@ keys:   lda #$ff
         bcc :+
         ldx #0
 :       stx item
-        lda #16
+        lda seam
+        beq :+
+        dec seam
+:       lda #16
         bne @roll
 @up:    dec tmp+1
         beq @stay
@@ -2456,7 +2720,10 @@ keys:   lda #$ff
         ldx number
 :       dex
         stx item
-        lda #<-16
+        lda seam
+        beq :+
+        inc seam
+:       lda #<-16
 @roll:  clc
         adc wheel
         cmp #64                         ; not too far behind
@@ -2516,6 +2783,8 @@ enter:                                  ; continent X; the same language as befo
         lda #0
         sta item
 @same:  inc wheel_new
+        ldx cont
+        jsr tune_lead
         jmp wanted
 
 ; ===========================================================================
@@ -2831,6 +3100,7 @@ slow_later:
         lda redraw
         bne @out
         sei
+        jsr tune_hush
         lda #0
         sta $d01a
         jsr freeze
@@ -2898,7 +3168,10 @@ pack_name: .byte "FLAG.1"
 ; ===========================================================================
 ; The choice has been made
 ; ===========================================================================
-finish: lda wire                        ; let the drive finish its sector
+finish: lda #1
+        sta silent
+        jsr tune_hush
+        lda wire                        ; let the drive finish its sector
         beq @still
         bmi @still
         lda #1
