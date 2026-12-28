@@ -10,15 +10,22 @@ X_GONE   = 200                  ; anything from here to 255 has left the screen
 slot_top:  .repeat ROCKS, i     ; first line of the slot's band
            .byte BAND_TOP + (i / SLOTS) * BAND_H
            .endrepeat
-slot_pair: .repeat ROCKS, i
-           .byte i / (2 * SLOTS)
-           .endrepeat
 band_slot: .repeat BANDS, i
            .byte i * SLOTS
            .endrepeat
 pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 
 .segment "CODE"
+.proc slot_pair                         ; Y = the pair of bands of slot X
+        ldy #0
+        cpx #2 * SLOTS
+        bcc :+
+        iny
+        cpx #4 * SLOTS
+        bcc :+
+        iny
+:       rts
+.endproc
 .proc rocks_clear
         ldx #ROCKS-1
         lda #K_FREE
@@ -455,6 +462,7 @@ let_go: cpx magnet                      ; out of reach
         lda r_link,x
         bne two
         sta r_dir,x
+        sta r_wob,x
         rts
 two:    pha
         jmp level
@@ -597,13 +605,9 @@ around: lda r_xh,x                      ; the hole that flies: from both sides
         sbc r_xh,x
         jmp near_it
 right_of:
-        lda r_vl,x
-        clc
-        adc #GRAVITY
-        sta r_vl,x
-        bcc :+
-        inc r_vh,x
-:       lda r_xh,x
+        lda #GRAVITY
+        jsr faster
+        lda r_xh,x
         sec
         sbc hole_x
 near_it:
@@ -869,35 +873,24 @@ found:  clc
         clc
         adc lv_speed_lo,y
         sta r_vl,x
-        lda lv_speed_hi,y
+        lda #0
         adc #0
         sta r_vh,x
         jsr random                      ; a few are much faster
         cmp m_fast
         bcs :+
-        lda r_vl,x
-        adc #$c0
-        sta r_vl,x
-        bcc :+
-        inc r_vh,x
+        lda #$c0
+        jsr faster
 :       lda #0                          ; more to and fro
         ldy stage
         dey
         bne :+
         jsr random
         and #SPREAD_SPEED
-:       clc
-        adc r_vl,x
-        sta r_vl,x
-        bcc :+
-        inc r_vh,x
-:       lda r_vl,x                      ; as much faster as the song
-        clc
-        adc tempo_push
-        sta r_vl,x
-        bcc :+
-        inc r_vh,x
-:       lda round                       ; + 1/8 pixel per round
+:       jsr faster
+        lda tempo_push                  ; as much faster as the song
+        jsr faster
+        lda round                       ; + 1/8 pixel per round
         cmp #9
         bcc :+
         lda #8
@@ -905,6 +898,8 @@ found:  clc
         asl
         asl
         asl
+.endproc                                ; falls through
+.proc faster                            ; rock X flies to the left faster by A; keeps X, Y
         clc
         adc r_vl,x
         sta r_vl,x
@@ -1122,26 +1117,13 @@ quarter_y: .byte 0, 0, 21, 21
 REACH_UP   = 19                 ; hit boxes of a band's rocks: from here above its first line
 REACH_DOWN = 52                 ; to here below it, not included (rocks changing bands reach furthest)
 .segment "ZEROPAGE": zeropage
-ship_l:       .res 2            ; hit boxes of the dragons: a rock touches one if its
 ship_r:       .res 2            ; left < ship_r, right >= ship_l, top < ship_b, bottom >= ship_t
-ship_t:       .res 2
-ship_b:       .res 2
 ship_bands:   .res 1            ; bands with dragons: bit 7 = the lowest band
 beam_bands:   .res 1            ; bands with beams
 here:         .res 1            ; bit 0 = dragons, bit 1 = beams in this band
 first:        .res 1            ; first slot of the band
 parity:       .res 1
 
-.macro touched_by top, bottom          ; one byte: the bands within reach of these lines
-        .local bits
-        bits .set 0
-        .repeat ::BANDS, b
-        .if (bottom >= BAND_TOP + b * BAND_H - REACH_UP) .and (top < BAND_TOP + b * BAND_H + REACH_DOWN)
-        bits .set bits | ($80 >> (BANDS - 1 - b))
-        .endif
-        .endrepeat
-        .byte bits
-.endmacro
 .macro between_bits n
         .local low, high, all
         low .set 6
@@ -1166,9 +1148,43 @@ parity:       .res 1
 between:      .repeat 64, i           ; fills the gaps between the bits, two places to the left
               between_bits i
               .endrepeat
-touched:      .repeat SHIP_MAX_Y - SHIP_MIN_Y + 1, i    ; dragon's height -> bands its hit box touches
-              touched_by i + SHIP_MIN_Y + 5, i + SHIP_MIN_Y + 16
-              .endrepeat
+.segment "BSS"
+touched:      .res SHIP_MAX_Y - SHIP_MIN_Y + 1  ; dragon's height -> bands its hit box touches
+
+.segment "LATE2"
+.macro height value                     ; as an index, kept within the table
+        .if (value) < SHIP_MIN_Y
+        .byte 0
+        .elseif (value) > SHIP_MAX_Y + 1
+        .byte SHIP_MAX_Y + 1 - SHIP_MIN_Y
+        .else
+        .byte (value) - SHIP_MIN_Y
+        .endif
+.endmacro
+reach_from: .repeat BANDS, b
+        height BAND_TOP + b * BAND_H - REACH_UP - 16
+        .endrepeat
+reach_to: .repeat BANDS, b
+        height BAND_TOP + b * BAND_H + REACH_DOWN - 5
+        .endrepeat
+reach_bit: .repeat BANDS, b
+        .byte $80 >> (BANDS - 1 - b)
+        .endrepeat
+; Fills "touched" at the start: every band is within reach of one stretch of heights. (The hit box is 5 to 16 lines below.)
+.proc make_touched
+        ldy #BANDS-1
+band_:  ldx reach_from,y
+:       lda touched,x
+        ora reach_bit,y
+        sta touched,x
+        inx
+        txa
+        cmp reach_to,y
+        bne :-
+        dey
+        bpl band_
+        rts
+.endproc
 
 .segment "CODE"
 .proc rocks_hits
@@ -1480,13 +1496,10 @@ no:     lda #0
         pla
         sta r_vh,x
         pla
-        clc
-        adc #$30
         sta r_vl,x
-        bcc :+
-        inc r_vh,x
-:       rts
-big:    ldy slot_pair,x
+        lda #$30
+        jmp faster
+big:    jsr slot_pair
         lda big_flash,y                 ; one beam counts once
         beq :+
         rts

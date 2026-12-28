@@ -23,15 +23,16 @@
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
 .export music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
-.export music_bar, music_tick, music_section, music_note, music_loop_end, music_loop_to, music_busy
+.export music_bar, music_tick, music_section, music_note, music_loop_end, music_loop_to
 .import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
-.import filt_base, filt_env, prog_lo, prog_hi
+.import filt_base, filt_env, prog_lo, prog_hi, prog_waves
+.importzp WAVES
 .import premix_mask
-.import freq_lo, freq_hi, speeds, bar_speed, bar_section, order_v1, order_v2, order_v3, shift_v1, shift_v2, shift_v3
-.import pattern_lo, pattern_hi, part_bar, part_loop, part_end
+.import freq_lo, freq_hi, run_bar, run_kind, run_lo, run_hi, fall_lo, fall_hi, bar_lo1, bar_lo2, bar_lo3, bar_hi1, bar_hi2, bar_hi3
+.import patterns, plain_len, event_note, event_len, part_bar, part_loop, part_end
 .import fx_data
 .import FX_MEDIUM, FX_BIG, FX_VACUUM
-.importzp SONG_BARS, SECTION_KINDS
+.importzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISE_KIND, RISE_LO, RISE_HI, RISE_FROM
 .import PREMIX_LEN
 
 SID = $d400
@@ -43,10 +44,10 @@ music_section:  .res 1          ; 0..SECTION_KINDS-1
 music_note:     .res 3          ; note number of each voice, 0 = rest
 music_loop_end: .res 1
 music_loop_to:  .res 1
-music_busy:     .res 1          ; 0 = music_play does nothing
 next_bar:       .res 1
 fall:           .res 1
 acc:            .res 2
+speed_part:     .res 1          ; 1/256 of the speed, while it rises (directly in front of it)
 speed:          .res 2
 ins:            .res 3          ; index into the instrument tables
 pat_lo:         .res 3
@@ -67,6 +68,7 @@ pw_phase:       .res 3
 gate:           .res 3
 prog:           .res 3          ; running drum/effect + 1, 0 = none
 prog_pos:       .res 3
+prog_wave:      .res 3
 env:            .res 1          ; filter envelope
 shot_mode:      .res 1
 shot_mix:       .res 1          ; premix: 1 + place in premix_mask while a shot sounds, else 0
@@ -79,7 +81,7 @@ fx_line:        .res 2          ; the line of this call
 fx_strike:      .res 1          ; <> 0: start the envelope again
 fx_flip:        .res 1          ; whose turn it is when two explode
 
-.segment "MUSIC"
+.segment "MUSICENTRY"           ; (the game does not load these: they are for the .sid and its tests)
 ; Fixed entry points at $1000, $1003, $1006, $1009, $100c, $100f
         jmp music_init
         jmp music_play
@@ -88,6 +90,7 @@ fx_flip:        .res 1          ; whose turn it is when two explode
         jmp music_part
         jmp music_boom
 
+.segment "MUSIC"
 sid_ofs: .byte 0, 7, 14
 
 .proc music_init
@@ -123,7 +126,6 @@ sid_ofs: .byte 0, 7, 14
         lda #$ff                ; the first call is a tick
         sta acc
         sta acc+1
-        sta music_busy
         lda #0
         sta speed+1
         lda #1
@@ -221,6 +223,7 @@ tone:   lda slide + v
 :
         .endif
         ldy ins + v
+        .if v = 0               ; only the lead has vibrato
         lda inst_vib,y
         beq :+
         ldx #v
@@ -234,6 +237,12 @@ tone:   lda slide + v
         lda cur_hi + v
         adc vib_hi + v
         sta SID + 7*v + 1
+        .else
+        lda cur_lo + v
+        sta SID + 7*v
+        lda cur_hi + v
+        sta SID + 7*v + 1
+        .endif
 
         lda inst_pwspeed,y      ; pulse width: a slow triangle above the base
         bne :+
@@ -260,9 +269,13 @@ fixed:  clc
         sta SID + 7*v + 3
 
         lda count + v           ; time to let go of the note?
-        cmp inst_cut,y
+        .if v = 1               ; the arpeggio plays its notes to the end
+        beq close
+        .else
+        cmp inst_cut - 5*v,y    ; (that table has no line for it)
         beq close
         bcc close
+        .endif
         .if v = 0               ; the lead breathes between notes
         cmp #1
         bne :+
@@ -306,11 +319,8 @@ control:
 done:
 .endmacro
 
-.proc music_play
-        lda music_busy
-        bne :+
-        rts
-:       clc
+.proc music_play                ; (not before the first music_init)
+        clc
         lda acc
         adc speed
         sta acc
@@ -373,8 +383,9 @@ out:    rts
 ; --- one 32nd note forward -------------------------------------------------
 .proc tick
         lda music_tick
-        bne same_bar
-        lda next_bar
+        beq :+
+        jmp same_bar
+:       lda next_bar
         cmp music_loop_end
         bcc :+
         lda music_loop_to
@@ -384,10 +395,22 @@ out:    rts
         iny
         sty next_bar
         dey
-        lda bar_section,y
+        tya
+        ldx #<RUNS
+:       dex                     ; does a run of bars begin here? (one of them begins with every jump of the song)
+        bmi same_run
+        cmp run_bar,x
+        bne :-
+        lda run_lo,x
+        sta speed
+        lda run_hi,x
+        sta speed+1
+        lda #<RISE_FROM
+        sta speed_part
+        lda run_kind,x
         and #$80
         sta fall
-        eor bar_section,y
+        eor run_kind,x
         sta music_section
         sta ins
         clc
@@ -395,13 +418,18 @@ out:    rts
         sta ins+1
         adc #<SECTION_KINDS
         sta ins+2
+same_run:
         .repeat 3, i            ; the pattern of every voice
-        lda .ident(.sprintf("shift_v%d", i+1)),y
-        sta shift+i
-        ldx .ident(.sprintf("order_v%d", i+1)),y
-        lda pattern_lo,x
+        lda .ident(.sprintf("bar_lo%d", i+1)),y
         sta pat_lo+i
-        lda pattern_hi,x
+        lda .ident(.sprintf("bar_hi%d", i+1)),y
+        lsr
+        lsr
+        sta shift+i
+        lda .ident(.sprintf("bar_hi%d", i+1)),y
+        and #3
+        clc
+        adc #>patterns
         sta pat_hi+i
         .endrepeat
         lda #1
@@ -412,17 +440,29 @@ same_bar:
         lda music_tick
         and #7
         bne no_beat
-        ldx music_bar           ; a new beat: look up its speed
+        lda fall                ; a new beat; most of the time the speed stays as it is
+        beq :+
         lda music_tick
         lsr
         lsr
-        clc
-        adc bar_speed,x
+        lsr
         tax
-        lda speeds,x
+        lda fall_lo,x
         sta speed
-        lda speeds+1,x
+        lda fall_hi,x
         sta speed+1
+:       lda music_section
+        cmp #<RISE_KIND
+        bne no_beat
+        clc
+        lda speed_part
+        adc #<RISE_LO
+        sta speed_part
+        lda speed
+        adc #<RISE_HI
+        sta speed
+        bcc no_beat
+        inc speed+1
 no_beat:
         ldx #2
 next:   dec count,x
@@ -439,39 +479,59 @@ next:   dec count,x
 :       rts
 .endproc
 
-; --- read one event: note (+$80: drum follows), length-1 (+$80 slide, +$40 tie) ---
+; --- read one event, see tools/song2sid.js: tmp = note, tmp+1 = length-1 (+$80 slide, +$40 tie, +$20 drum) ---
 .proc event
         lda pat_lo,x
         sta ZP_PTR
         lda pat_hi,x
         sta ZP_PTR+1
-        ldy #1
-        lda (ZP_PTR),y
-        sta tmp+1
-        and #$3f
-        clc
-        adc #1
-        sta count,x
-        dey
-        lda (ZP_PTR),y
-        sta tmp
-        bpl no_drum
-        ldy #2
-        lda (ZP_PTR),y
-        jsr start_prog
-        lda #3
+        inc pat_lo,x
         bne :+
-no_drum:
-        lda #2
-:       clc
-        adc pat_lo,x
-        sta pat_lo,x
-        bcc :+
         inc pat_hi,x
-:       bit tmp+1
+:       ldy #0
+        lda (ZP_PTR),y
+        cmp #<FIRST_SPECIAL
+        bcs special
+        pha                     ; 8 * note + number of the length
+        and #7
+        tay
+        lda plain_len,y
+        sta tmp+1
+        pla
+        lsr
+        lsr
+        lsr
+        bpl plain               ; always
+special:
+        cmp #<GOTO
+        bcc :+
+        sbc #<(GOTO - >patterns)  ; go on somewhere else
+        sta pat_hi,x
+        iny
+        lda (ZP_PTR),y
+        sta pat_lo,x
+        jmp event
+:       tay
+        lda event_len-FIRST_SPECIAL,y
+        sta tmp+1
+        and #$20
+        beq :+
+        lda event_note-FIRST_SPECIAL,y  ; the drum's number: bits 6, 7
+        asl
+        rol
+        rol
+        and #3
+        jsr start_prog
+:       lda event_note-FIRST_SPECIAL,y
+        and #$3f
+plain:  sta tmp
+        lda tmp+1
+        and #$1f
+        sta count,x
+        inc count,x
+        bit tmp+1
         bvs done                ; tie: the old note goes on under the drum
         lda tmp
-        and #$7f
         beq :+
         clc
         adc shift,x
@@ -484,9 +544,9 @@ no_drum:
         sta gate,x
 done:   rts
 note_on:
-        lda freq_lo,y
+        lda freq_lo-LOWEST,y
         sta goal_lo,x
-        lda freq_hi,y
+        lda freq_hi-LOWEST,y
         sta goal_hi,x
         lda #0
         sta slide,x
@@ -545,14 +605,29 @@ quiet:  rts
 .endproc
 
 ; --- the sound of one voice, every call: the rare parts, X = voice ------------
-.proc borrowed                  ; A = program number + 1; carry clear = it is over
-        tay                     ; a drum or effect has borrowed the voice
+.proc next_line                 ; the next line of voice X's program: A = its pitch, or 0 (and Z) at the end
+        ldy prog,x
         lda prog_lo-1,y
         sta ZP_PTR
         lda prog_hi-1,y
         sta ZP_PTR+1
         ldy prog_pos,x
         lda (ZP_PTR),y
+        beq out
+        cmp #<WAVES
+        bcc :+
+        tay                     ; another waveform from here on
+        lda prog_waves-WAVES,y
+        sta prog_wave,x
+        inc prog_pos,x
+        ldy prog_pos,x
+        lda (ZP_PTR),y
+:       inc prog_pos,x          ; (never 0)
+out:    rts
+.endproc
+
+.proc borrowed                  ; a drum or effect has borrowed the voice; carry clear = it is over
+        jsr next_line
         bne running
         sta prog,x
         cpx #1
@@ -569,19 +644,12 @@ quiet:  rts
 :       clc
         rts
 running:
-        ora #1
-        sta tmp
-        iny
-        lda (ZP_PTR),y
-        iny
         pha
-        tya
-        sta prog_pos,x
         ldy sid_ofs,x
-        cmp #2                  ; first step: strike the envelope again
+        lda prog_pos,x
+        cmp #2                  ; first line (behind its waveform): strike the envelope again
         bne pitch
-        lda tmp
-        and #$fe
+        lda prog_wave,x
         sta SID+4,y
         stx tmp+1
         lda ins,x
@@ -613,7 +681,8 @@ pitch:  pla
         sta SID+2,y
         lda #8
         sta SID+3,y
-        lda tmp
+        lda prog_wave,x
+        ora #1
         sta SID+4,y
         cpx #2
         bne :+
@@ -629,15 +698,7 @@ pitch:  pla
         beq out
         cpy #P_BOTH+1           ; two shots in turns: skipping would always hit the same one
         beq out
-        lda prog_lo-1,y
-        sta ZP_PTR
-        lda prog_hi-1,y
-        sta ZP_PTR+1
-        ldy prog_pos,x
-        lda (ZP_PTR),y
-        beq out                 ; its end: the next turn finds it
-        inc prog_pos,x
-        inc prog_pos,x
+        jmp next_line
 out:    rts
 .endproc
 

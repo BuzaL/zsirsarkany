@@ -9,20 +9,9 @@ BLAST_SUCK  = 3                 ; steps of the shrinking ring before it
 
 .segment "BSS"
 bombs:        .res 2            ; how many each dragon carries
-blast_step:   .res 1            ; 0 = none
-blast_turn:   .res 1            ; which rows this frame
-blast_size:   .res 1            ; radius at the end
 blast_top:    .res 1            ; the lines a weapon's ring reaches: first ...
 blast_lines:  .res 1            ; ... and how many
-blast_column: .res 1
-blast_row:    .res 1
-blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
-blast_side:   .res 1            ; 0 = all around, 1 = a cone to the right, 2 = to the left
-blast_turns:  .res 1            ; frames for one step
-blast_from:   .res 1            ; rows it can touch at all
-blast_to:     .res 1
-blast_reach:  .res 1            ; rows from the middle that this step touches
-blast_colour: .res 1            ; of the glow behind the white front
+.segment "PAGE1"
 part_circle:  .res 4            ; the parts drawn in this step: where their circles are, $ff = none
 part_char:    .res 4
 part_ink:     .res 4
@@ -162,8 +151,7 @@ row:    stx save_x
 :       cmp blast_reach
         bcs next_row
         sta ring_dy
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx #3
 part_:  ldy part_circle,x
         bmi next_part
@@ -469,10 +457,7 @@ near:   lda pb_y,x
         jsr wipe_pebble
         lda #0
         sta pb_on,x
-        lda #SCORE_PEBBLE
-        sta tmp
-        lda #0
-        jsr add_score
+        jsr pebble_score
 :       dex
         bpl pebble
         rts
@@ -544,7 +529,8 @@ one_shot:
         bcc :+
         jmp explode
 :       rts
-big:    lda slot_pair,x
+big:    jsr slot_pair
+        tya
         tax
         jmp big_break
 .endproc

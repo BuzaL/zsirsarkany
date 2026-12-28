@@ -93,30 +93,6 @@ free:   jsr random
 pebble_colours: .byte 15, 12, 8, 10
 .endproc
 
-; Pictures by the fraction of the place, for the stars as well
-.proc pebble_tables
-        ldx #0
-:       txa
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        tay
-        lda pebble_left,y
-        sta left_pictures,x
-        lda pebble_right,y
-        sta right_pictures,x
-        tya
-        eor #7
-        clc
-        adc #CH_STAR
-        sta star_char,x
-        inx
-        bne :-
-        rts
-.endproc
-
 .proc pebbles_update
         ldx pebble_last
 next:   lda pb_on,x
@@ -149,7 +125,9 @@ draw:   ldy pb_at,x
         stx save_x
         lda pb_frac,x
         tax
-        lda left_pictures,x
+        lda star_char,x                 ; the pixel, as a number that also belongs to a star
+        tax
+        lda pebble_left - CH_STAR,x
         sta (p),y
         cpy #39
         beq :+
@@ -157,7 +135,7 @@ draw:   ldy pb_at,x
         lda (p),y
         cmp #CH_PEBBLE_END
         bcs :+
-        lda right_pictures,x
+        lda pebble_right - CH_STAR,x
         sta (p),y
 :       ldx save_x
 hits:   txa                             ; every fourth frame is enough for that
@@ -285,10 +263,7 @@ next:   lda pb_on,x
         pha
         lda tmp+1
         pha
-        lda #SCORE_PEBBLE
-        sta tmp
-        lda #0
-        jsr add_score
+        jsr pebble_score
         pla
         sta tmp+1
         pla
@@ -331,10 +306,7 @@ keep_y: ldy #0
 :
         .endrepeat
         jmp no_beam
-shot:   lda #SCORE_PEBBLE
-        sta tmp
-        lda #0
-        jsr add_score
+shot:   jsr pebble_score
         sec
         rts
 no_beams:

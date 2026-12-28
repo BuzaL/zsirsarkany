@@ -12,8 +12,9 @@ v_players = lambda v: v.byte('players')
 def start(v, players=1, play=True):           # from the title screen into the game
     tap = lambda b: (v.joy(b), v.run_frames(8), v.joy(0), v.run_frames(5))
     v.run_to(20); steady = lambda state: v.byte('state') == state and not v.byte('fade')
-    while not (steady(4) and v.byte(0xd011, 'io') & 32): v.run_frames(1)   # the picture fades in
-    tap(FIRE)
+    if not steady(0):                         # (from tape it begins with the menu)
+        while not (steady(4) and v.byte(0xd011, 'io') & 32): v.run_frames(1)   # the picture fades in
+        tap(FIRE)
     while not (steady(0) and v.byte('idle')): v.run_frames(1)     # and out, and the menu in
     [tap(RIGHT) for _ in range(players - 1)]
     if play: v.joy(FIRE); v.run_frames(4); v.joy(0)

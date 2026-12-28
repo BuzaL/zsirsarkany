@@ -42,35 +42,79 @@ const lay = (events, hits) => Array.from({ length: bars }, (_, b) => {
 const hits = S.drumHits(), rows = [lay(voices[0], []), lay(arps, hits.filter((h) => h[1] === 'zap')), lay(voices[1], hits.filter((h) => h[1] !== 'zap'))];
 // Every bar of a voice is a pattern plus a transposition, so the theme, the chords and the basses are stored only once
 // in all their keys: a pattern's lowest note is 1, the bar's own number is added while it plays.
-const patterns = new Map(), order = rows.map((r) => r.map((p) => {
+// A pattern is a list of events, one byte each (see "event" in player.s):
+//   note * 8 + n     notes 0-20 without a drum, n = one of the eight usual lengths (PLAIN)
+//   FIRST_SPECIAL+n  any other event: a line of the tables event_note, event_len
+//   GOTO+page, low   go on at that place, for ends that two patterns have in common and for bars that repeat themselves
+const PLAIN = [1, 3, 131, 135, 0, 143, 139, 7], FIRST_SPECIAL = 21 * 8, GOTO = 252;
+const special = new Map(), stream = [], known = new Map(); // stream: event codes and [target] for a jump (two places)
+const encode = (p) => { const out = [];
+  for (let i = 0; i < p.length; i += p[i] & 128 ? 3 : 2) { const note = p[i] & 127, len = p[i + 1], n = PLAIN.indexOf(len);
+    if (!(p[i] & 128) && note <= 20 && n >= 0) { out.push(note * 8 + n); continue; }
+    if (note > 63) throw Error('the special events have room for 63 notes'); // note + drum * 64, length + 32 if there is a drum
+    const k = [note | (p[i] & 128 ? p[i + 2] << 6 : 0), len | (p[i] & 128 ? 32 : 0)].join();
+    if (!special.has(k)) special.set(k, FIRST_SPECIAL + special.size); out.push(special.get(k)); }
+  return out; };
+const follow = (at, n) => { const r = []; while (r.length < n && at < stream.length) { const x = stream[at]; if (Array.isArray(x)) at = x[0]; else { r.push(x); at++; } } return r.join(); };
+const store = (s) => { // where the pattern begins; as few new bytes as possible
+  let best = [s.length, s.length, -1]; const before = stream.length;
+  for (let i = 0; i < s.length; i++) { const cost = i ? i + 2 : 0; if (cost >= best[0]) continue;
+    const rest = s.slice(i).join(); stream.push(...s.slice(0, i)); let t = stream.findIndex((x, k) => x === s[i] && ((i && stream.push([k])), follow(k, s.length - i) === rest || (i && stream.pop(), false)));
+    stream.length = before; if (t >= 0) best = [cost, i, t]; }
+  const [, i, t] = best; if (!i) return t; stream.push(...s.slice(0, i)); if (t >= 0) stream.push([t], [t]); return before; };
+const order = rows.map((r) => r.map((p) => {
   const at = []; for (let i = 0; i < p.length; i += p[i] & 128 ? 3 : 2) if (p[i] & 127) at.push(i);
   const shift = at.length ? Math.min(...at.map((i) => p[i] & 127)) - 1 : 0, q = [...p]; at.forEach((i) => { q[i] -= shift; });
-  const k = q.join(); if (!patterns.has(k)) patterns.set(k, patterns.size); return [patterns.get(k), shift];
+  const s = encode(q), k = s.join(); if (!known.has(k)) known.set(k, store(s));
+  if (follow(known.get(k), s.length) !== k) throw Error('a pattern does not come back'); if (shift > 63) throw Error('transposed too far: ' + shift); return [known.get(k), shift];
 }));
+if (FIRST_SPECIAL + special.size > GOTO) throw Error(`${special.size} special events, there is room for ${GOTO - FIRST_SPECIAL}`);
 const hex = (n) => '$' + (n & 255).toString(16).padStart(2, '0');
 const list = (name, a, per = 16) => { let s = name + ':\n'; for (let i = 0; i < a.length; i += per) s += '  .byte ' + a.slice(i, i + per).map(hex).join(',') + '\n'; return s; };
-const freq = [0, ...Array.from({ length: 95 }, (_, i) => Math.min(65535, Math.round(440 * 2 ** ((i + 1 + LOW - 69) / 12) * 16777216 / PAL)))];
-// The speed of the four beats of a bar, low and high byte each: every different bar once, bar_speed says which (times 8).
-const speeds = new Map(), barSpeed = S.SONG.bars.map((_, b) => {
-  const k = [0, 1, 2, 3].flatMap((i) => { const f = Math.round(65536 * S.SONG.tempo * S.rateAt(b * 4 + i) / 60 * TICKS / CALLS); return [f & 255, f >> 8]; }).join();
-  if (!speeds.has(k)) speeds.set(k, speeds.size * 8); return speeds.get(k);
-});
-if (speeds.size > 32) throw Error(`${speeds.size} bars with different speeds, the player can handle 32`);
-if (patterns.size > 256) throw Error(`${patterns.size} different patterns, the player can handle 256`);
+const used = [...order.keys()].flatMap((v) => rows[v].flatMap((p) => { const n = []; for (let i = 0; i < p.length; i += p[i] & 128 ? 3 : 2) if (p[i] & 127) n.push(p[i] & 127); return n; }));
+const LOWEST = Math.min(...used), freq = Array.from({ length: Math.max(...used) - LOWEST + 1 }, (_, i) => Math.min(65535, Math.round(440 * 2 ** ((i + LOWEST + LOW - 69) / 12) * 16777216 / PAL)));
+// Bars that follow each other with the same feeling and the same speed are a run: only its first bar is stored. In the run
+// RISE_KIND every beat is faster than the one before by the same amount; in the bar where everything falls each beat has its own speed.
+const speedOf = (beat) => Math.round(65536 * S.SONG.tempo * S.rateAt(beat) / 60 * TICKS / CALLS);
+const runs = [], falling = [0, 1, 2, 3].map((i) => speedOf(swallow * 4 + i)); let rise = 0, riseKind = 255, riseFrom = 0;
+for (let b = 0; b < bars; b++) {
+  const kind = S.FEELS.indexOf(S.sectionOf(b).feel) + (b === swallow ? 128 : 0), beats = [0, 1, 2, 3].map((i) => speedOf(b * 4 + i)), last = runs[runs.length - 1];
+  if (last && last.kind === kind && (kind === riseKind || beats.every((f) => f === last.speed))) continue;
+  const run = { bar: b, kind, speed: beats[0] }; runs.push(run);
+  if (kind < 128 && beats.some((f) => f !== beats[0])) { // a run that gets faster: which 24-bit step gives exactly these speeds?
+    if (riseKind !== 255) throw Error('only one kind of section may get faster'); riseKind = kind; let n = 0; while (S.sectionOf(b + (n >> 2)).feel === S.sectionOf(b).feel) n++;
+    const all = Array.from({ length: n }, (_, i) => speedOf(b * 4 + i)), about = Math.round((all[n - 1] - all[0]) / (n - 1) * 256);
+    for (let d = about - 64; d <= about + 64 && !rise; d++) for (let f = 0; f < 256 && !rise; f++) if (all.every((v, i) => (all[0] * 256 + f + i * d) >> 8 === v)) { rise = d; riseFrom = all[0] * 256 + f - d; }
+    if (!rise || rise > 65535) throw Error('this section does not get faster steadily'); run.speed = riseFrom >> 8; }
+}
 let o = `; GENERATED by tools/song2sid.js from tools/song.js - do not edit by hand.
-.export freq_lo, freq_hi, speeds, bar_speed, bar_section, order_v1, order_v2, order_v3, shift_v1, shift_v2, shift_v3
-.export pattern_lo, pattern_hi, part_bar, part_loop, part_end, section_bar
-.exportzp SONG_BARS, SECTION_KINDS
+.export freq_lo, freq_hi, run_bar, run_kind, run_lo, run_hi, fall_lo, fall_hi, bar_lo1, bar_lo2, bar_lo3, bar_hi1, bar_hi2, bar_hi3
+.export patterns, plain_len, event_note, event_len, part_bar, part_loop, part_end, section_bar
+.exportzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISE_KIND, RISE_LO, RISE_HI, RISE_FROM
 SONG_BARS = ${S.MAIN_BARS}                  ; the piece itself; the tunes of victory and of the menu lie behind it
 SECTION_KINDS = ${S.FEELS.length}
+FIRST_SPECIAL = ${FIRST_SPECIAL}
+GOTO = ${GOTO}
+LOWEST = ${LOWEST}
+RUNS = ${runs.length}
+RISE_KIND = ${riseKind}
+RISE_LO = ${rise & 255}
+RISE_HI = ${rise >> 8}
+RISE_FROM = ${riseFrom & 255}
 ; sections: ${S.SONG.sections.map((s, i) => `${i} ${s.feel} from bar ${s.from}`).join(', ')}
 .segment "MUSIC"
 `;
-o += list('freq_lo', freq) + list('freq_hi', freq.map((f) => f >> 8)) + list('speeds', [...speeds.keys()].flatMap((k) => k.split(',').map(Number)), 8) + list('bar_speed', barSpeed);
-o += '; kind of section of every bar, + $80: everything falls\n' + list('bar_section', S.SONG.bars.map((_, b) => S.FEELS.indexOf(S.sectionOf(b).feel) + (b === swallow ? 128 : 0)));
-o += '; first bar of every part, where it goes on after its end, its end; first bar of every kind of section\n';
-o += list('part_bar', S.PARTS.map((p) => p.from)) + list('part_loop', S.PARTS.map((p) => p.loop)) + list('part_end', S.PARTS.map((p) => p.end)) + list('section_bar', S.FEELS.map(firstBar));
-o += '; pattern number and transposition of every bar, one table each per voice\n' + order.map((r, v) => list('order_v' + (v + 1), r.map((x) => x[0])) + list('shift_v' + (v + 1), r.map((x) => x[1]))).join('');
-o += `pattern_lo: .lobytes ${[...patterns.values()].map((i) => 'p' + i).join(',')}\npattern_hi: .hibytes ${[...patterns.values()].map((i) => 'p' + i).join(',')}\n`;
-for (const [k, i] of patterns) o += `p${i}: .byte ${k.split(',').map((x) => hex(+x)).join(',')}\n`;
+o += list('freq_lo', freq) + list('freq_hi', freq.map((f) => f >> 8));
+o += '; runs of bars: the first one, kind of section (+ $80: everything falls), speed; and the speed of the four beats of the bar that falls\n';
+o += list('run_bar', runs.map((r) => r.bar)) + list('run_kind', runs.map((r) => r.kind)) + list('run_lo', runs.map((r) => r.speed)) + list('run_hi', runs.map((r) => r.speed >> 8)) + list('fall_lo', falling) + list('fall_hi', falling.map((f) => f >> 8));
+o += '; first bar of every part, where it goes on after its end, its end\n';
+o += list('part_bar', S.PARTS.map((p) => p.from)) + list('part_loop', S.PARTS.map((p) => p.loop)) + list('part_end', S.PARTS.map((p) => p.end));
+const exprs = (name, a) => { let t = name + ':\n'; for (let i = 0; i < a.length; i += 8) t += '  .byte ' + a.slice(i, i + 8).join(', ') + '\n'; return t; };
+const page = (at) => `>(patterns+${at})->patterns`;
+o += '; where the pattern of every bar begins, for each voice: low byte; then page + 4 * transposition\n' + order.map((r, v) => exprs('bar_lo' + (v + 1), r.map((x) => `<(patterns+${x[0]})`)) + exprs('bar_hi' + (v + 1), r.map((x) => `${x[1] * 4}+${page(x[0])}`))).join('');
+o += '; length - 1 (+$80 slide, +$40 tie, +$20 drum) of the plain events and of the special ones; note + $40 * drum\n' + list('plain_len', PLAIN);
+const table = [...special.keys()].map((k) => k.split(',').map(Number)); o += list('event_note', table.map((x) => x[0])) + list('event_len', table.map((x) => x[1]));
+o += `.assert >(patterns + ${stream.length - 1}) - >patterns < 4, lderror, "the patterns are too long for the player"\n`;
+o += exprs('patterns', stream.map((x, i) => (!Array.isArray(x) ? hex(x) : !Array.isArray(stream[i - 1]) || stream.slice(0, i).reverse().findIndex((y) => !Array.isArray(y)) % 2 === 0 ? `GOTO+${page(x[0])}` : `<(patterns+${x[0]})`)));
+o += '; first bar of every kind of section: only for the stand-alone music program\n.segment "MUSICMORE"\n' + list('section_bar', S.FEELS.map(firstBar));
 process.stdout.write(o);

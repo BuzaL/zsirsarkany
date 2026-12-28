@@ -4,8 +4,6 @@
 ; address in it: about 45 bytes and 35 cycles each. NUM_STARS may be anything.
 ; ---------------------------------------------------------------------------
 .segment "BSS"
-star_speed:   .res 3            ; of the three layers
-near_char:    .res 1            ; added to the pictures of near stars: 0 or CH_STREAK - CH_STAR
 
 .macro star n, row                      ; the row's layer is known, only its speed may change
         .local cell, hidden, line, layer
@@ -45,6 +43,25 @@ hidden:
         .endif
         .endrepeat
 .endmacro
+
+; Pictures by the fraction of the place, for the pebbles as well
+.segment "BOOT3"
+.proc star_table
+        ldx #0
+:       txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        eor #7
+        clc
+        adc #CH_STAR
+        sta star_char,x
+        inx
+        bne :-
+        jmp make_touched
+.endproc
 
 .segment "CODE"
 .proc stars_init

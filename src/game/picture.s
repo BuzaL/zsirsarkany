@@ -6,8 +6,10 @@
 ; ---------------------------------------------------------------------------
 LONG_BITS  = 3                  ; the packer's settings, see src/unpack.s
 SHORT_BITS = 3
+.ifndef TAPE
 .include "title.inc"
 .include "../decrunch.inc"
+.endif
 FIXED_CHARS  = $4000 + SPR_LIVE * 64 ; the first DYN characters, while the picture is there
 MENU_FRAMES  = 752              ; 15 seconds without anybody: from the menu back to the picture
 SHOW_FRAMES  = 251              ; 5 seconds for the picture
@@ -17,7 +19,9 @@ FADE_FRAMES  = 1023 / CELLS + 1 + LAG
 .assert FADE_FRAMES < 128, error, "the fade takes too long"
 
 .segment "PACKED"
+.ifndef TAPE                            ; (from tape the picture comes before the game: src/tape2.s)
 picture_packed: .incbin "title.bin"
+.endif
 
 .segment "ZEROPAGE"
 fade:         .res 1            ; frames of the running fade, 0 = none
@@ -32,6 +36,7 @@ idle:         .res 2            ; frames without anybody touching anything
 dark: .byte 0, 12, 9, 14, 6, 11, 0, 8, 9, 0, 2, 0, 11, 5, 6, 12
 
 .segment "CODE"
+.ifndef TAPE
 ; --- unpacking ----------------------------------------------------------------------
 .proc unpack                            ; src, dst and the offset tables are set
 .segment "ZEROPAGE"
@@ -67,9 +72,9 @@ getbyte:                                ; the packed data lies in the RAM behind
         inc src + 1
 :       rts
 .endproc
-offset_width: .res 16
-offset_lo:    .res 16
-offset_hi:    .res 16
+offset_width  = bm_path         ; nothing is shot while the picture is there
+offset_lo     = offset_width + 16
+offset_hi     = offset_lo + 16
 tables0: picture_tables0
 tables1: picture_tables1
 
@@ -141,6 +146,21 @@ tables1: picture_tables1
         jmp fade_start
 .endproc
 
+.else
+.proc picture_open                      ; only once, at the start: the menu
+        ldx #0
+:       .repeat 4, i
+        lda CHARSET + i*$100,x
+        sta FIXED_CHARS + i*$100,x
+        .endrepeat
+        inx
+        bne :-
+        lda #S_PICTURE
+        sta state
+        jmp menu_open
+.endproc
+.endif
+
 .proc blank                             ; dark, no sprites, borders closed
         lda #$0b
         sta screen_mode
@@ -157,6 +177,7 @@ tables1: picture_tables1
         rts
 .endproc
 
+.ifndef TAPE
 .proc caption                           ; its colour follows the picture's fade
         lda fade
         ldx fade_out
@@ -206,6 +227,10 @@ leave:  ldx #1
         jsr fade_start
 out:    jmp frame_done
 .endproc
+
+.else
+picture_frame = table_frame
+.endif
 
 ; --- the menu -------------------------------------------------------------------------
 ; From anywhere: builds up the menu in the dark and lets it fade in.

@@ -63,9 +63,9 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | Fájl | Mi ez |
 |---|---|
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
-| `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül, például kazettáról indítva magyarul szól |
+| `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi tömörítve, 4 blokk; a loader a `$0348` címre tölti a játék előtt |
-| `build/zsirsarkany.tap` | kazettakép: kis indító a szokásos formában, utána a játék gyorsítva; az egész szalag kb. 1 perc 45 másodperc |
+| `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a magyar szövegekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2 perc. Más nyelven: `make tape LANGUAGE=de` |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész, 6 = győzelem, 7 = menü |
 | `out/*.sid`, `out/*.mp3` | az összes zenei változat és robbanás (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 

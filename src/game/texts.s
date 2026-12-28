@@ -16,7 +16,12 @@ texts:   .res TEXT_BYTES
 ; where the sprites are that are drawn while the game runs, so it costs no memory later.
 .segment "SPRITES"
 .assert * = $4000 + SPR_LIVE * 64, error, "the reserve must lie on the live sprites"
+.ifndef TAPE
 reserve: .incbin "reserve.bin"
+.else
+reserve: .incbin "reserve.bin", 0, 4    ; the language always comes with the picture
+        .res TEXT_BYTES
+.endif
 .assert * <= $8000, error, "the reserve is too long"
 
 .segment "BOOT3"
@@ -34,21 +39,15 @@ reserve: .incbin "reserve.bin"
         sta lz_src
         lda #>(LANGUAGE + 4)
         sta lz_src+1
-        lda #<(CHARSET + CH_SLOT*8)
-        sta lz_dst
+        ldx #<(CHARSET + CH_SLOT*8)
         lda #>(CHARSET + CH_SLOT*8)
-        sta lz_dst+1
-:       jsr lz_token
-        bcc :-
-        lda #<(reserve + 4)
-        sta lz_dst
+        jsr one
+        ldx #<(reserve + 4)
         lda #>(reserve + 4)
-        sta lz_dst+1
-:       jsr lz_token
-        bcc :-
-        lda #<name_text
-        sta lz_dst
+        jsr one
+        ldx #<name_text
         lda #>name_text
+one:    stx lz_dst
         sta lz_dst+1
 :       jsr lz_token
         bcc :-

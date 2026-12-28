@@ -18,7 +18,7 @@ MINE_STAYS  = 100               ; double frames a mine waits; before that it fli
 PIERCES     = $80
 HOLE_ROW    = 12
 
-.segment "BSS"
+.segment "PAGE2"
 orb_waited:   .res 1
 ob_dive:      .res 1            ; the seeker's whole rows for a step
 hit_kind:     .res 1            ; what an orb has hit
@@ -48,38 +48,39 @@ o_glow:         .byte 7,     0,     0,     0,     0,    5                       
 ; one stops it, but bursts at once if it still had its full strength.
 o_next:         .byte 0,     O_FAINT, 0,   0,     0,    0,              O_DIM,  $ff,    $ff
 o_shape:        .byte sh_rocket - shapes, sh_plasma - shapes, sh_pellet - shapes, sh_seeker - shapes, sh_tap - shapes, sh_mine - shapes, sh_big - shapes, sh_faint - shapes, sh_dim - shapes
-; The pictures, row by row: how far up or down the row is, then its characters from the front backwards, NEXT for
-; another row or STOP. 0 wipes what the orb has just left: as many as it takes columns in one step.
-; Below, in the same order: how far in front the row's first character is, and the colours.
-DENSE = CH_SPARKS
-THIN  = CH_SPARKS + 2
-EMBER = CH_SPARKS + 4
-NEXT  = $80
+; The pictures, row by row: 4 * (rows up or down + 2) + how far in front the row's first character is; then its characters
+; from the front backwards, each with its colour. ROW is added where another row begins, STOP ends it all. 0 wipes what
+; the orb has just left: as many as it takes columns in one step.
+EMBER = $10
+DENSE = $20
+THIN  = $30
+BALL  = $40
+FULL  = $50
+ROW   = $80
 STOP  = $ff
+orb_chars:       .byte CH_SPARKS + 4, CH_SPARKS, CH_SPARKS + 2, CH_DISC, CH_BLOCK
 shapes:
-sh_rocket:       .byte 255, EMBER, DENSE, THIN, 0, 0, NEXT, 0, CH_DISC, CH_BLOCK, CH_BLOCK, DENSE, THIN, 0, 0, NEXT, 1, EMBER, DENSE, THIN, 0, 0, STOP
-sh_plasma:       .byte 255, EMBER, DENSE, EMBER, 0, NEXT, 0, DENSE, CH_BLOCK, DENSE, 0, NEXT, 1, EMBER, DENSE, EMBER, 0, STOP
-sh_pellet:       .byte 0, CH_DISC, EMBER, 0, 0, STOP
-sh_seeker:       .byte 0, CH_DISC, DENSE, THIN, EMBER, 0, 0, STOP
-sh_tap:          .byte 0, CH_DISC, THIN, 0, 0, STOP
-sh_mine:         .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
-sh_alarm:        .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
-sh_big:          .byte 254, EMBER, THIN, EMBER, 0, 0, NEXT, 255, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 0, THIN, CH_BLOCK, CH_BLOCK, CH_BLOCK, THIN, 0, 0, NEXT, 1, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 2, EMBER, THIN, EMBER, 0, 0, STOP
-sh_faint:       .byte 0, EMBER, CH_DISC, EMBER, 0, STOP
-sh_dim:         .byte 255, EMBER, THIN, EMBER, 0, 0, NEXT, 0, DENSE, CH_DISC, DENSE, 0, 0, NEXT, 1, EMBER, THIN, EMBER, 0, 0, STOP
-SHAPES = * - shapes
-inks:
-                .byte 1, 7, 8, 10, 0, 0, 0, 2, 1, 1, 7, 8, 10, 0, 0, 0, 1, 7, 8, 10, 0, 0, 0
-                .byte 1, 14, 4, 14, 0, 0, 1, 14, 1, 14, 0, 0, 1, 14, 4, 14, 0, 0
-                .byte 0, 1, 15, 0, 0, 0
-                .byte 0, 1, 3, 14, 6, 0, 0, 0
-                .byte 0, 1, 10, 0, 0, 0
-                .byte 1, 5, 13, 5, 0, 0, 0
-                .byte 1, 2, 2, 2, 0, 0, 0
-                .byte 1, 10, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 2, 10, 10, 1, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0
-                .byte 1, 4, 14, 4, 0, 0
-                .byte 1, 10, 10, 10, 0, 0, 0, 1, 10, 1, 10, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0
-.assert * - inks = SHAPES, error, "every character needs a colour"
+sh_rocket:       .byte 4 + 1, EMBER + 7, DENSE + 8, THIN + 10, 0, 0
+                 .byte ROW + 8 + 2, BALL + 1, FULL + 1, FULL + 7, DENSE + 8, THIN + 10, 0, 0
+                 .byte ROW + 12 + 1, EMBER + 7, DENSE + 8, THIN + 10, 0, 0, STOP
+sh_plasma:       .byte 4 + 1, EMBER + 14, DENSE + 4, EMBER + 14, 0
+                 .byte ROW + 8 + 1, DENSE + 14, FULL + 1, DENSE + 14, 0
+                 .byte ROW + 12 + 1, EMBER + 14, DENSE + 4, EMBER + 14, 0, STOP
+sh_pellet:       .byte 8 + 0, BALL + 1, EMBER + 15, 0, 0, STOP
+sh_seeker:       .byte 8 + 0, BALL + 1, DENSE + 3, THIN + 14, EMBER + 6, 0, 0, STOP
+sh_tap:          .byte 8 + 0, BALL + 1, THIN + 10, 0, 0, STOP
+sh_mine:         .byte 8 + 1, EMBER + 5, BALL + 13, EMBER + 5, 0, 0, STOP
+sh_alarm:        .byte 8 + 1, EMBER + 2, BALL + 2, EMBER + 2, 0, 0, STOP
+sh_big:          .byte 0 + 1, EMBER + 10, THIN + 10, EMBER + 10, 0, 0
+                 .byte ROW + 4 + 2, EMBER + 10, DENSE + 10, FULL + 10, DENSE + 10, EMBER + 10, 0, 0
+                 .byte ROW + 8 + 2, THIN + 10, FULL + 10, FULL + 1, FULL + 10, THIN + 10, 0, 0
+                 .byte ROW + 12 + 2, EMBER + 10, DENSE + 10, FULL + 10, DENSE + 10, EMBER + 10, 0, 0
+                 .byte ROW + 16 + 1, EMBER + 10, THIN + 10, EMBER + 10, 0, 0, STOP
+sh_faint:        .byte 8 + 1, EMBER + 4, BALL + 14, EMBER + 4, 0, STOP
+sh_dim:          .byte 4 + 1, EMBER + 10, THIN + 10, EMBER + 10, 0, 0
+                 .byte ROW + 8 + 1, DENSE + 10, BALL + 1, DENSE + 10, 0, 0
+                 .byte ROW + 12 + 1, EMBER + 10, THIN + 10, EMBER + 10, 0, 0, STOP
+.assert * - shapes < 256, error, "the shapes are too long"
 
 ; Dragon Y shoots with weapon X = W_ROCKET or more; carry set: not possible now. Keeps Y.
 .proc orbs_fire
@@ -349,7 +350,8 @@ red:    lda #sh_alarm - shapes
 :       sta shape
 row:    ldy shape
         inc shape
-        lda inks,y                      ; its first column
+        lda shapes,y
+        and #3                          ; its first column
         ldx save_x
         pha
         lda ob_dir,x
@@ -361,17 +363,21 @@ row:    ldy shape
 :       clc
         adc ob_col,x
         sta column
-        lda shapes,y
+        lda shapes,y                    ; and its row
+        and #$7f
+        lsr
+        lsr
         clc
         adc ob_row,x
+        sec
+        sbc #2
         cmp #25
         bcc :+
         lda #99                         ; outside: nothing of it is drawn
         sta column
         lda #24
 :       tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldy column
 cell:   ldx shape
         inc shape
@@ -388,11 +394,17 @@ wipes:  bcs still                       ; or bcc, which never happens here
         cmp #CH_PEBBLE_END
         bcs :+
         jsr pebble_shot
-:       lda inks,x
+:       lda shapes,x                    ; (only four bits of a colour count)
         sta (r),y
         lda (bk),y                      ; in front of the planet and the hole only its light can be seen
         bmi onward
         lda shapes,x
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda orb_chars-1,x
         sta (p),y
 onward: dey
         jmp cell
@@ -401,9 +413,11 @@ still:  lda (bk),y
         lda (bc),y
         sta (r),y
         jmp onward
-ended:  cmp #STOP
-        bne row
-        ldx save_x
+ended:  dec shape
+        cmp #STOP
+        beq :+
+        jmp row
+:       ldx save_x
         rts
 .endproc
 orb_draw = orb_wipe::start_draw
@@ -490,7 +504,7 @@ hit:    txa
         lda o_next,y
         bmi shoot
         beq shoot
-        ldy slot_pair,x
+        jsr slot_pair
         lda #0
         sta big_flash,y
         lda #1

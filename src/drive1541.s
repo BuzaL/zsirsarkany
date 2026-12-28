@@ -169,7 +169,22 @@ next_command:
         tax
         bne :+
         jmp quit
+.ifdef BACKGROUND                       ; (src/game/disk.s)
+:       bpl :+
+        lda HEAD                        ; $ff: motor and LED off until the next command
+        and #$f3
+        sta HEAD
+        lda #$08                        ; busy, for a moment
+        sta BUS
+        jsr rest
+        jmp next_command
+:       lda HEAD
+        ora #$0c
+        sta HEAD
+        jsr getbyte
+.else
 :       jsr getbyte
+.endif
         sta need
         lda #$08
         sta BUS                         ; busy

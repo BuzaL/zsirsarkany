@@ -17,7 +17,7 @@ const DYN = 128;              // characters from here on are loaded when needed 
 const SPRITE_BASE = 144;      // sprite pointer of the first sprite ($6400)
 // -----------------------------------------------------------------------------
 const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-const consts = [], low = [], late = [], late2 = [], globals = ['bar_tempo, wobble, orbit_x, orbit_y']; const def = (n, v) => consts.push(`${n} = ${v}`);
+const consts = [], low = [], late = [], late2 = [], globals = ['tempo_bar, tempo_is, wobble, orbit_x, orbit_y']; const def = (n, v) => consts.push(`${n} = ${v}`);
 const bytes = (a) => { let s = ''; for (let i = 0; i < a.length; i += 24) s += '        .byte ' + a.slice(i, i + 24).join(',') + '\n'; return s; };
 
 // ---- sprites ------------------------------------------------------------------
@@ -71,7 +71,7 @@ def('CH_STAR_END', chars.length);
   const peb = (x, y, a) => { const dx = x - 2.5, dy = y - 2.5, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx) - a; if (d > 2.75 + 0.55 * Math.sin(an * 3 + 0.5)) return false; const px = dx * Math.cos(a) + dy * Math.sin(a), py = -dx * Math.sin(a) + dy * Math.cos(a); return !(Math.abs(px - 0.9) < 0.75 && Math.abs(py + 0.4) < 0.75) && !(dx + dy > 2.2 && (x + y) % 2); };
   def('CH_PEBBLE', chars.length); const cells = [[], []];
   for (let ph = 0; ph < 8; ph++) for (let cx = 0; cx < 2; cx++) { const c = rows((x, y) => { const X = cx * 8 + x - ph, Y = y - 1; return X >= 0 && X < 6 && Y >= 0 && Y < 6 && peb(X, Y, -ph * Math.PI / 12); }); cells[cx].push(c.some((v) => v) ? put(c) : 0); }
-  def('CH_PEBBLE_END', chars.length); low.push(`.export pebble_left, pebble_right\npebble_left:\n${bytes(cells[0])}pebble_right:\n${bytes(cells[1])}`); globals.push('pebble_left, pebble_right'); }
+  def('CH_PEBBLE_END', chars.length); low.push(`.export pebble_left, pebble_right\npebble_left:\n${bytes(cells[0].reverse())}pebble_right:\n${bytes(cells[1].reverse())}`); globals.push('pebble_left, pebble_right'); }
 const beam = (x, y, w) => y >= 0 && y < 4 && (y === 1 || y === 2 || (((x >> 1) + w + (y === 3 ? 1 : 0)) & 1) === 0);
 def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y - o, w)));
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));
@@ -106,7 +106,8 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   const parts = data.map((d) => d.flat()); parts[frames > 1 ? 1 : 0].push(...map); parts[frames > 1 ? 2 : 0].push(...col);
   if (parts.some((p) => p.length > 1024)) throw new Error(`${name}: too long for a character set`);
   globals.push(`${name}_packed`); const packed = lz.pack(parts); packedBytes.push(`${name} ${parts.flat().length} -> ${packed.length}`);
-  (name === 'hole3' ? late2 : late).push(`.export ${name}_packed\n${name}_packed:\n${bytes(packed)}`);  // where there is room, see cfg/game.cfg
+  const own = name.startsWith('hole'), last = name === 'hole3' ? 'LATE2' : 'LATE';                      // (BACKGROUND: a file of their own, see src/game/disk.s)
+  (name === 'hole3' ? late2 : late).push(`${own ? '.ifdef BACKGROUND\n.segment "HOLES"\n.endif\n' : ''}.export ${name}_packed\n${name}_packed:\n${bytes(packed)}${own ? `.segment "${last}"\n` : ''}`);  // where there is room, see cfg/game.cfg
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
 { const S = 3, word = [...LOGO], lit = (x, y) => { const c = Math.floor(x / 8); return y >= 0 && y < 8 && x >= 0 && c < word.length && !!(letters.glyph(word[c])[y] >> (7 - x + c * 8) & 1); };
   const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }
@@ -146,9 +147,10 @@ while (front.length < SLOTS * 8) front.push(0);
 names.forEach((n, i) => def('t_' + n, i)); def('TEXT_COUNT', names.length); def('TEXT_BYTES', ROOM);
 // ---- tables taken from the song: tempo of every bar ---------------------------------
 const S = require('./song.js'); const tempo = Array.from({ length: S.GRID.length / 4 | 0 }, (_, b) => { const e = S.GRID[Math.min(S.GRID.length - 1, b * 4 + 4)] - S.GRID[b * 4]; return e > 0 ? Math.min(255, Math.round(240 / e)) : 160; });
-low.push(`.export bar_tempo\nbar_tempo:\n${bytes(tempo)}`);
-// wobble: 32 steps each for none, medium, small (lines)
-const wob = [0, 5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
+const change = tempo.map((t, b) => b).filter((b) => !b || tempo[b] !== tempo[b - 1]); // bars from which on it is another one
+low.push(`.export tempo_bar, tempo_is\ntempo_bar:\n${bytes(change)}tempo_is:\n${bytes(change.map((b) => tempo[b]))}`); def('TEMPOS', change.length); def('FIRST_TEMPO', tempo[0]);
+// wobble: 32 steps each for medium, small (lines)
+const wob = [5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
 low.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);
 fs.writeFileSync(OUT + 'gfx.inc', '; generated by tools/gfx.js\n' + consts.join('\n') + '\n' + globals.map((s) => '.import ' + s + '\n').join(''));
 const boot = `.segment "BOOT2"\n.import DRAGON_DATA, SPRITE_DATA\n.export sprite_groups\nsprite_groups:\n${groups.map((g) => `        .byte ${g}\n`).join('')}        .byte 0, 0\n`;

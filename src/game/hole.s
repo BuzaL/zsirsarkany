@@ -17,8 +17,8 @@ SCREEN_BITS = ((SCREEN & $3c00) >> 6)
 set_bits:  .byte SCREEN_BITS, SCREEN_BITS | 2, SCREEN_BITS | 4, SCREEN_BITS | 6
 
 .segment "BSS"
-hole_x:    .res 1                       ; its middle in 2-pixel units
 hole_turn: .res 1
+hole_edge: .res 1               ; the first column on its right that it has never covered
 
 .segment "CODE"
 .proc hole_reset
@@ -29,6 +29,7 @@ hole_turn: .res 1
         sta load_step
         sta hole_turn
         sta hole_wait
+        sta hole_edge
         lda set_bits
         sta charset_bits
         rts
@@ -45,9 +46,26 @@ hole_turn: .res 1
         lda hole_column,x
         sta hole_to
         lda hole_size,x
-load:   sta hole_next
+load:   ldx hole_next
+        sta hole_next
         cmp hole_shown
         beq hole_draw                   ; same size: just a step closer
+        ldy load_step                   ; when time is short, loading takes longer than a bar:
+        beq begin
+        cpx hole_next                   ; it goes on, only its place is a new one
+        beq no
+        cpy #4                          ; or the set that we would have to show is not complete: "finished" sees to it
+        beq no
+begin:
+.ifdef BACKGROUND
+        lda disk_have                   ; not here yet: hole_update looks again in every frame
+        cmp #FILE_HOLE
+        beq start
+        lda #$80
+        sta load_step
+        rts
+start:
+.endif
         lda set_bits+3                  ; hold still on the last set while loading the others
         sta charset_bits
         lda #1                          ; load_step = 1, 2, 3, 4 fills sets 0, 1, 2, 3
@@ -112,13 +130,20 @@ no:     rts
         tax
         ldy hole_to
         jsr draw_map
-        ldx hole_shown                  ; wipe the column it has left
+        ldx hole_shown                  ; wipe the columns it has left; more than one if a step was left out
         lda hole_to
         clc
         adc h_size,x
-        cmp #40
-        bcs :+
         tay
+        ldx hole_edge
+        sta hole_edge
+        stx tmp
+next_column:
+        cpy #40
+        bcs :+
+        cpy tmp
+        bcs :+
+        ldx hole_shown
         lda h_size,x
         sta tmp+1
         lsr
@@ -126,20 +151,29 @@ no:     rts
         sec
         adc #12
         tax
-wipe:   jsr set_row
-        jsr other_pointers
+wipe:   jsr row_pointers
         lda #0
         sta (p),y
         sta (bk),y
         inx
         dec tmp+1
         bne wipe
+        iny
+        bne next_column
 :       rts
 .endproc
 
 .proc hole_update                       ; every frame
         lda load_step
         beq turn
+.ifdef BACKGROUND
+        bpl :+
+        lda disk_have
+        cmp #FILE_HOLE
+        bne done
+        jmp hole_bar::start
+:
+.endif
         lda #LOAD_BYTES
         sta count
 more:   jsr lz_token
@@ -149,7 +183,10 @@ more:   jsr lz_token
         adc count
         sta count
         beq done
-        bcs more
+        bcc done
+        lda #LOAD_END                   ; not longer than there is time
+        jsr too_late
+        bcc more
 done:   rts
 set_done:
         inc load_step
@@ -165,7 +202,10 @@ set_done:
 finished:
         lda #0
         sta load_step
-        rts
+        lda hole_next                   ; another size became due in the meantime?
+        cmp hole_shown
+        beq done
+        jmp hole_bar::begin
 turn:   lda hole_shown
         bmi done
         lda bar                         ; faster and faster

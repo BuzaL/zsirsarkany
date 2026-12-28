@@ -229,7 +229,7 @@ freeze: lda #3
         sta sound
         sec
         rts
-big:    ldy slot_pair,x
+big:    jsr slot_pair
         lda big_flash,y                 ; one beam counts once
         bne normal
         lda #3

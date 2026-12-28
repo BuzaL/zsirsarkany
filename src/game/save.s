@@ -89,19 +89,8 @@ no:     rts
         rts
 .endproc
 
-.proc save_game                         ; takes a few seconds; the music is silent for that long
-        lda unsaved
-        bne :+
-out:    rts
-:       lda #0
-        sta unsaved
-        lda save_device
-        cmp #8
-        bcc out
-        ldx #24
-        jsr clear_row
-        print t_saving, 24, 0, 1
-        sei
+; --- the KERNAL needs its place: around everything it does for us. Interrupts are off ---
+.proc kernal_begin
         ldx #0
         stx $d01a                       ; the picture stays, but no sprites and no sound
         stx $d015
@@ -122,69 +111,25 @@ out:    rts
         sta $00,x
 :       inx
         bne :--
-        ldx #2                          ; the file
-:       lda save_magic,x
-        sta SAVED,x
-        lda high,x
-        sta SAVED+3,x
-        dex
-        bpl :-
-        ldx #SETTINGS-1
-:       lda custom,x
-        sta SAVED+6,x
-        dex
-        bpl :-
-        ldx #SAVE_SUM1-1
-        jsr save_sum
-        sta SAVED + SAVE_SUM1
-        ldx #TABLE_SIZE-1
-:       lda table,x
-        sta SAVED + SAVE_TABLE,x
-        dex
-        bpl :-
-        ldx #SAVE_SIZE-2
-        jsr save_sum
-        sta SAVED + SAVE_SIZE - 1
+        rts
+.endproc
+.proc kernal_on
         lda #$37                        ; the KERNAL comes back
         sta $01
         jsr K_RESTOR
+.ifdef BACKGROUND
+        jsr disk_wait_dos
+.endif
         lda #<nmi                       ; the RESTORE key does nothing
         sta $0318
         lda #>nmi
         sta $0319
         lda #3
         sta $9a
-        lda #15                         ; the old file goes
-        tay
-        ldx save_device
-        jsr K_SETLFS
-        lda #SAVE_NAME_LEN + 3
-        ldx #<save_wipe
-        ldy #>save_wipe
-        jsr K_SETNAM
-        jsr K_OPEN
-        php
-        lda #15
-        jsr K_CLOSE
-        plp
-        bcs :+                          ; no drive
-        lda #1                          ; the new one comes
-        tay
-        ldx save_device
-        jsr K_SETLFS
-        lda #SAVE_NAME_LEN
-        ldx #<save_name
-        ldy #>save_name
-        jsr K_SETNAM
-        lda #<SAVED
-        sta SAVE_FROM
-        lda #>SAVED
-        sta SAVE_FROM+1
-        lda #SAVE_FROM
-        ldx #<(SAVED + SAVE_SIZE)
-        ldy #>(SAVED + SAVE_SIZE)
-        jsr K_SAVE
-:       sei
+        rts
+.endproc
+.proc kernal_end
+        sei
         lda #$35
         sta $01
         ldx #2                          ; and ours back
@@ -216,4 +161,82 @@ out:    rts
         sta $d01a
         cli
         rts
+.endproc
+
+.proc save_game                         ; takes a few seconds; the music is silent for that long
+        lda unsaved
+        bne :+
+out:    rts
+:       lda #0
+        sta unsaved
+        lda save_device
+        cmp #8
+        bcc out
+        ldx #24
+        jsr clear_row
+        print t_saving, 24, 0, 1
+        sei
+.ifdef BACKGROUND
+        jsr disk_quit                   ; the drive needs its own DOS now
+.endif
+        jsr kernal_begin
+        ldx #2                          ; the file
+:       lda save_magic,x
+        sta SAVED,x
+        lda high,x
+        sta SAVED+3,x
+        dex
+        bpl :-
+        ldx #SETTINGS-1
+:       lda custom,x
+        sta SAVED+6,x
+        dex
+        bpl :-
+        ldx #SAVE_SUM1-1
+        jsr save_sum
+        sta SAVED + SAVE_SUM1
+        ldx #TABLE_SIZE-1
+:       lda table,x
+        sta SAVED + SAVE_TABLE,x
+        dex
+        bpl :-
+        ldx #SAVE_SIZE-2
+        jsr save_sum
+        sta SAVED + SAVE_SIZE - 1
+        jsr kernal_on
+        lda #15                         ; the old file goes
+        tay
+        ldx save_device
+        jsr K_SETLFS
+        lda #SAVE_NAME_LEN + 3
+        ldx #<save_wipe
+        ldy #>save_wipe
+        jsr K_SETNAM
+        jsr K_OPEN
+        php
+        lda #15
+        jsr K_CLOSE
+        plp
+        bcs :+                          ; no drive
+        lda #1                          ; the new one comes
+        tay
+        ldx save_device
+        jsr K_SETLFS
+        lda #SAVE_NAME_LEN
+        ldx #<save_name
+        ldy #>save_name
+        jsr K_SETNAM
+        lda #<SAVED
+        sta SAVE_FROM
+        lda #>SAVED
+        sta SAVE_FROM+1
+        lda #SAVE_FROM
+        ldx #<(SAVED + SAVE_SIZE)
+        ldy #>(SAVED + SAVE_SIZE)
+        jsr K_SAVE
+:
+.ifdef BACKGROUND
+        jsr disk_install
+.endif
+        jmp kernal_end
 .endproc

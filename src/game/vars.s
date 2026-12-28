@@ -71,7 +71,6 @@ front:        .res 1            ; which half of the sprite buffers is on screen,
 back:         .res 1
 ready:        .res 1            ; a finished frame waits for its turn
 frame:        .res 1
-lost:         .res 1            ; frames that were not ready in time
 sound:        .res 1            ; effect wanted, $ff = none
 shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
 booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big, 8 = a vacuum bomb
@@ -86,7 +85,6 @@ waited:       .res 1
 closed:       .res 1            ; 1 = leave the borders closed
 input:        .res 2            ; both players: up 1, down 2, left 4, right 8, fire 16; 1 = pressed
 pressed:      .res 2            ; went down in this frame
-old_input:    .res 2
 stop_key:     .res 1            ; not 0: RUN/STOP is down
 state:        .res 1
 msb:          .res 1
@@ -102,26 +100,9 @@ shift:        .res 1
 plain:        .res 1
 along:        .res 1
 along_from:   .res 1
-; the settings of the chosen mode, see level.s (same order there)
-m_step:       .res 1
-m_pebbles:    .res 1
-m_speed:      .res 1
-m_extra:      .res 1
-m_fast:       .res 1
-m_cross:      .res 1
-m_hunter:     .res 1
-m_heal:       .res 1
-m_low:        .res 1
-m_drop:       .res 1
-m_shield:     .res 1
-m_bomb:       .res 1
-m_damage:     .res 3            ; small, medium, big
-m_front:      .res 1
-m_tempo:      .res 1
 m_factor:     .res 1            ; points, two decimal digits (not in the table)
 hidden:       .res 1            ; 1 = only the still picture is drawn, not the screen
 tempo_push:   .res 1            ; rocks are that much faster now, because the song is
-bomb_key:     .res 4            ; not 0 = down, for both players: bombs, turning round
 bomb_hit:     .res 2            ; went down in this frame
 turn_hit:     .res 2            ; (behind bomb_hit)
 by_stick:     .res 1            ; 1 = the first player uses the joystick: the space bar is free
@@ -142,7 +123,6 @@ ship_time:    .res 2            ; frames since the mode changed
 safe:         .res 2
 face:         .res 2            ; 0 = looks right, 1 = left
 turning:      .res 2            ; frames left of a turn
-flick_way:    .res 2            ; the last push to the side: 4 left, 8 right
 flick_time:   .res 2            ; frames left for the push to the other side
 flicked:      .res 2            ; both done: frames left to press fire
 hp:           .res 2            ; 0 = out of the game
@@ -178,9 +158,58 @@ until_pebble: .res 1
 big_wanted:   .res 1            ; pair of bands waiting for a big rock, $ff = none
 new_kind:     .res 1
 band:         .res 1
-busy:         .res 2            ; raster line on which the last frame was finished
 
-.segment "BSS"
+; --- used in many places: here an instruction with one of them is a byte shorter and a cycle faster ---
+blast_step:   .res 1            ; 0 = none
+hole_x:    .res 1                       ; its middle in 2-pixel units
+hole_shown:   .res 1            ; size on screen, $ff = none
+hole_to:      .res 1
+menu_line:    .res 1
+planet_at:    .res 1            ; first of its ten columns, signed; $80 = gone
+blast_turn:   .res 1            ; which rows this frame
+blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
+blast_side:   .res 1            ; 0 = all around, 1 = a cone to the right, 2 = to the left
+round:        .res 1
+hole_wait:    .res 1            ; stage 3: frames until its next column, 0 = it does not move yet
+blast_column: .res 1
+table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
+saved_count:  .res 1
+line_no:      .res 1
+blast_row:    .res 1
+load_step:    .res 1            ; 0 = idle, 1.. = charsets being filled
+over_time:    .res 2
+over_pick:    .res 1            ; 0 = one more round, 1 = main menu
+star_speed:   .res 3            ; of the three layers
+blast_size:   .res 1            ; radius at the end
+blast_from:   .res 1            ; rows it can touch at all
+set_line:     .res 1
+page_slide:   .res 1            ; steps to do + 1, 0 = nothing slides
+arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
+hole_mid:     .res 1            ; column of its middle
+front_x:      .res 1            ; 2-pixel units
+hole_rows:    .res 1            ; rows still to be drawn at its new place
+front_on:     .res 1
+front_col:    .res 1
+blast_turns:  .res 1            ; frames for one step
+blast_reach:  .res 1            ; rows from the middle that this step touches
+blast_colour: .res 1            ; of the glow behind the white front
+eaten_count:  .res 1            ; how it ended
+planet_step:  .res 1
+line_pos:     .res 1
+over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
+near_char:    .res 1            ; added to the pictures of near stars: 0 or CH_STREAK - CH_STAR
+wave_at:      .res 1            ; place in "waves"
+blast_to:     .res 1
+table_at:     .res 1                    ; the letter it is at
+typed:        .res 1                    ; a key that has just gone down: its place in type_keys + 1
+crash_count:  .res 1
+; beams: two for each player
+NUM_BEAMS = 4
+bm_on:        .res NUM_BEAMS    ; steps left, 0 = free
+bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
+bm_dir:       .res NUM_BEAMS    ; 1 or $ff
+
+.segment "PAGE2"                        ; cleared at the start, when the saved settings have been read. Not for save.s: it puts these pages aside
 ; two halves of 32: one shown by the interrupts, one being written
 b_x:          .res 64
 b_y:          .res 64
@@ -200,6 +229,32 @@ la_ptr:       .res 3
 la_col:       .res 3
 live_shown:   .res 4            ; for both halves of both dragons: which of the two sprites
 live_id:      .res 4            ; and the picture in it
+.segment "BSS"
+; --- used in few places ---
+lost:         .res 1            ; frames that were not ready in time
+old_input:    .res 2
+bomb_key:     .res 4            ; not 0 = down, for both players: bombs, turning round
+ship_l:       .res 2            ; hit boxes of the dragons: a rock touches one if its
+ship_t:       .res 2
+ship_b:       .res 2
+flick_way:    .res 2            ; the last push to the side: 4 left, 8 right
+busy:         .res 2            ; raster line on which the last frame was finished
+; the settings of the chosen mode, see level.s (same order there)
+m_step:       .res 1
+m_pebbles:    .res 1
+m_speed:      .res 1
+m_extra:      .res 1
+m_fast:       .res 1
+m_cross:      .res 1
+m_hunter:     .res 1
+m_heal:       .res 1
+m_low:        .res 1
+m_drop:       .res 1
+m_shield:     .res 1
+m_bomb:       .res 1
+m_damage:     .res 3            ; small, medium, big
+m_front:      .res 1
+m_tempo:      .res 1
 ; rocks
 r_kind:       .res ROCKS
 r_xl:         .res ROCKS
@@ -221,14 +276,11 @@ r_ptr:        .res ROCKS
 r_col:        .res ROCKS
 r_dir:        .res ROCKS        ; 0 = stays in its band, 1 = down, $ff = up
 r_link:       .res ROCKS        ; 1 = between two bands, both hold it
+.segment "PAGE1"                        ; below the stack; not cleared at the start
 big_hp:       .res 3
 big_flash:    .res 3
 big_col:      .res 3
 ; beams: two for each player
-NUM_BEAMS = 4
-bm_on:        .res NUM_BEAMS    ; steps left, 0 = free
-bm_dir:       .res NUM_BEAMS    ; 1 or $ff
-bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
 bm_tip:       .res NUM_BEAMS    ; 0 = the tip has gone, the rest follows
 bm_yl:        .res NUM_BEAMS    ; height of the tip in pixels from the top of the picture
 bm_yh:        .res NUM_BEAMS
@@ -262,16 +314,10 @@ pb_hi:        .res NUM_PEBBLES
 ; score and clock
 last_name:    .res 6            ; as somebody entered it into the table, see table.s
 score:        .res 3            ; BCD, low byte first (directly behind the name)
-round:        .res 1
 clock_frac:   .res 1
 clock:        .res 4            ; tenths, seconds, tens of seconds, minutes
-eaten_count:  .res 1            ; how it ended
-crash_count:  .res 1
-saved_count:  .res 1
 ; menu
-menu_line:    .res 1
 shows:        .res 1            ; counts what the menu has made room for
-arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
 set_players:  .res 1            ; 0 or 1: one or two
 set_colour:   .res 2            ; numbers in the colour list
 set_level:    .res 1
@@ -279,30 +325,17 @@ set_shot:     .res 1
 set_stage:    .res 1            ; the round that a game from the menu begins with
 ship_colour:  .res 2
 ; hole
-hole_shown:   .res 1            ; size on screen, $ff = none
 hole_next:    .res 1
-hole_to:      .res 1
-load_step:    .res 1            ; 0 = idle, 1.. = charsets being filled
-hole_mid:     .res 1            ; column of its middle
-planet_at:    .res 1            ; first of its ten columns, signed; $80 = gone
 planet_line:  .res 1
-planet_step:  .res 1
 planet_row:   .res 1            ; its upper row
 planet_top:   .res 1            ; the first height of a shot that touches it
 planet_wait:  .res 1            ; until the next one comes, in steps of 8 frames
 planet_ink:   .res 1            ; where its colours begin in planet_palette
 rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
-front_on:     .res 1
-front_x:      .res 1            ; 2-pixel units
 front_xl:     .res 1
-front_col:    .res 1
 ; game over screen
-line_no:      .res 1
-line_pos:     .res 1
-over_time:    .res 2
 new_high:     .res 1
-over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
-over_pick:    .res 1            ; 0 = one more round, 1 = main menu
+.segment "PAGE2"
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 .segment "GAP"                          ; (not cleared at the start)
 hud_colour:   .res 16           ; of the 16 sprites
@@ -313,7 +346,4 @@ hp_shown:     .res 4            ; the bars follow the grease step by step
 
 .segment "TOP"                          ; tables made at the start, in the last page of the RAM
 star_char:    .res 256          ; st_frac (grows to the left) -> picture
-.segment "TABLES"
-left_pictures:  .res 256
-right_pictures: .res 256
 .segment "BSS"

@@ -101,8 +101,8 @@ plan_rows: .byte 15, 3
         adc #PLANET_COLUMNS             ; the last column is empty now
         jsr planet_leave
         lda planet_at
-        cmp #<-PLANET_COLUMNS
-        bne :+
+        cmp #<(-PLANET_COLUMNS - 1)     ; (one step more than it takes to be gone: then its picture has gone round exactly
+        bne :+                          ; five times)
         jsr random                      ; the next one: 2 to 12 seconds later
         and #63
         adc #11
@@ -147,8 +147,7 @@ row:    stx tmp+1
         clc
         adc planet_row
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx tmp+1
         ldy column
         lda tmp
@@ -176,8 +175,7 @@ out:    rts
         lda #PLANET_ROWS
         sta tmp+1
         ldx planet_row
-row:    jsr set_row
-        jsr other_pointers
+row:    jsr row_pointers
         ldy row_layer,x
         lda layer_colour,y
         ldy column

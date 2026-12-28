@@ -1,0 +1,1 @@
+const fs=require('fs'),{pack}=require('../lz.js');const a=fs.readFileSync(process.argv[2],'utf8').trim().split(/\s+/).map(Number);let q=2+3*a[1],P=[];for(let k=0;k<4;k++){const n=a[q++];P.push(a.slice(q,q+n));q+=n;}console.log(pack(P).length);

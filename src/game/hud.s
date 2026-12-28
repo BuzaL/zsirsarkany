@@ -14,12 +14,10 @@ HP_HIGH    = 24 + 18
 HUD_DATA   = $4000 + SPR_HUD * 64
 
 .segment "RODATA"
-hud_lo: .repeat 48, i
-        .byte <(HUD_DATA + (i / 3) * 64 + (i .mod 3) + (i < 24) * TEXT_LINE * 3)
-        .endrepeat
-hud_hi: .repeat 48, i
-        .byte >(HUD_DATA + (i / 3) * 64 + (i .mod 3) + (i < 24) * TEXT_LINE * 3)
-        .endrepeat
+hud_lo: .repeat 24, i                   ; where a letter of the upper line begins; in the lower line it is 512 bytes further
+        .byte <(HUD_DATA + (i / 3) * 64 + (i .mod 3) + TEXT_LINE * 3)
+        .endrepeat                      ; and TEXT_LINE lines higher. The first 12 lie in one page, the next in the other
+.assert <HUD_DATA = 0, error, "the score lines must begin with a page"
 hud_colours: .byte COL_HUD,COL_HUD,COL_HUD,COL_HUD, 7,7,7,7
              .byte COL_HUD2,COL_HUD2,COL_HUD2,COL_HUD2,COL_HUD2, 15,15,15
 
@@ -31,10 +29,22 @@ hud_colours: .byte COL_HUD,COL_HUD,COL_HUD,COL_HUD, 7,7,7,7
 :       sta hud_shown,x
         sty keep_y+1
         sta from+1
-        lda hud_lo,x
-        sta to+1
-        lda hud_hi,x
-        sta to+2
+        ldy #>HUD_DATA
+        txa
+        cmp #24
+        bcc :+
+        ldy #>HUD_DATA + 2
+        sbc #24
+:       cmp #12
+        bcc :+
+        iny
+:       sty to+2
+        tay
+        lda hud_lo,y
+        cpx #24
+        bcc :+
+        sbc #TEXT_LINE * 3
+:       sta to+1
         lda #0                          ; from = CHARSET + 8 * character
         asl from+1
         rol
@@ -150,38 +160,47 @@ topline: .repeat 6
         jmp draw_tempo
 .endproc
 
-.macro two_digits value                 ; BCD, at X and X+1
-        lda value
-        lsr
-        lsr
-        lsr
-        lsr
-        clc
-        adc #CH_0
-        jsr hud_put
-        inx
-        lda value
-        and #15
-        clc
-        adc #CH_0
-        jsr hud_put
-        inx
-.endmacro
 .proc draw_score
         ldx #HP_SCORE
-        two_digits score+2
-        two_digits score+1
-        two_digits score
-        rts
+        lda score+2
+        jsr two_digits
+        lda score+1
+        jsr two_digits
+        lda score
+        jmp two_digits
 .endproc
 .proc draw_high
         ldx #HP_HIGH
-        two_digits high+2
-        two_digits high+1
-        two_digits high
+        lda high+2
+        jsr two_digits
+        lda high+1
+        jsr two_digits
+        lda high
+.endproc                                ; falls through
+.proc two_digits                        ; A = two decimal digits, at X and X+1
+        pha
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr one_digit
+        pla
+        and #15
+.endproc                                ; falls through
+.proc one_digit                         ; A = 0-9, at X; then X+1
+        clc
+        adc #CH_0
+        jsr hud_put
+        inx
         rts
 .endproc
 
+.proc pebble_score                      ; the points of a pebble; keeps X and Y
+        lda #SCORE_PEBBLE
+        sta tmp
+        lda #0
+        beq add_score
+.endproc
 .proc add_kind_score                    ; Y = kind; keeps X and Y
         lda k_score_lo,y
         sta tmp
@@ -325,8 +344,9 @@ line:   tay
         sec
         sbc #TEXT_LINE * 3
         sta q
-        lda hud_hi + HP_BAR,y
-        sbc #0
+        cpy #12 - HP_BAR
+        lda #>HUD_DATA
+        adc #0
         sta q+1
         pla
         tay
@@ -380,7 +400,9 @@ next:   ldy bomb_place,x
         clc
         adc tmp+1
         sta q
-        lda hud_hi,y
+        cpy #12
+        lda #>HUD_DATA
+        adc #0
         sta q+1
         lda #0                          ; is there a bomb for this place?
         cpx tmp
@@ -415,8 +437,9 @@ times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
 
 .proc clock_update                      ; the dragon's own time, slower near the hole
         ldx part
-        lda lv_clock,x
-        bne :+
+        lda #NORMAL_CLOCK
+        cpx #HOLE_PART
+        bcc :+
         lda bar
         sec
         sbc #HOLE_BAR
@@ -440,28 +463,28 @@ carry:  inc clock,x
         cpx #4
         bne carry
 show:   lda clock+3
-        clc
-        adc #CH_0
         ldx #HP_CLOCK
-        jsr hud_put
+        jsr one_digit
+        inx                             ; (the colon)
         lda clock+2
-        clc
-        adc #CH_0
-        ldx #HP_CLOCK+2
-        jsr hud_put
+        jsr one_digit
         lda clock+1
-        clc
-        adc #CH_0
-        inx
-        jsr hud_put
-        rts
+        jmp one_digit
 done:   rts
 limit:  .byte 10, 10, 6, 10
 .endproc
 
+.proc tempo_now                         ; A = tempo of the song in this bar
+        lda bar
+        ldx #TEMPOS
+:       dex
+        cmp tempo_bar,x                 ; (the first one is bar 0)
+        bcc :-
+        lda tempo_is,x
+        rts
+.endproc
 .proc draw_tempo
-        ldx bar
-        lda bar_tempo,x
+        jsr tempo_now
         ldy #$ff
         sec
 :       iny
@@ -470,10 +493,8 @@ limit:  .byte 10, 10, 6, 10
         adc #100
         pha
         tya
-        clc
-        adc #CH_0
         ldx #HP_TEMPO
-        jsr hud_put
+        jsr one_digit
         pla
         ldy #$ff
         sec

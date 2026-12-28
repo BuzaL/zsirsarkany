@@ -564,7 +564,7 @@ paint:  sta so_col,y
         lsr
         and #31
         tax
-        lda wobble+32,x
+        lda wobble,x
         ldx player
         bne :++                         ; X = 1: always taken, X = 0 falls through with the same value
         beq :++

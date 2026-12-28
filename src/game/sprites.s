@@ -84,10 +84,18 @@ done:   rts
         ldx #0
         lda #$34
         sta $01
+.ifdef BACKGROUND
+        move_pages __LATE_LOAD__, __LATE_RUN__, 5
+.else
         move_pages __LATE_LOAD__, __LATE_RUN__, $0f
+.endif
         jsr take_texts
         ldx #0
+.ifdef BACKGROUND
+        move_pages __LATE2_LOAD__, __LATE2_RUN__, 5
+.else
         move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
+.endif
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
         lda #$35
         sta $01

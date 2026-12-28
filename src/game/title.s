@@ -466,9 +466,19 @@ show_something:                         ; in turns: the table and the picture
         inc shows
         lda shows
         lsr
+.ifndef TAPE
         bcs :+
+.ifdef BACKGROUND
+        lda disk_have                   ; the picture is not back yet: the table once more, the picture next
+        cmp #FILE_LOGO
+        beq @here
+        dec shows
+        jmp :+
+@here:
+.endif
         jsr picture_open
         jmp frame_done
+.endif
 :       ldx #$80
         jsr table_open
         jmp frame_done

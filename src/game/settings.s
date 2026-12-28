@@ -16,9 +16,9 @@ DAMAGE_SETTING = 5              ; line of row_setting
 
 .segment "BSS"
 custom:       .res SETTINGS     ; the player's own, 0-4 each
+.segment "PAGE1"
 edit:         .res SETTINGS     ; what the page shows
-set_line:     .res 1
-page_slide:   .res 1            ; steps to do + 1, 0 = nothing slides
+.segment "BSS"
 slide_way:    .res 1            ; 0 = to the left
 .segment "RODATA"
 setting_max:  .byte 4,4,4,4,4,4,4,4, 3, 4,4,4
@@ -161,8 +161,7 @@ skip:   ldx count
         jsr mode_settings
         pla
         ldx #SET_POINTS
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldy #SET_VALUE
         lda m_factor
         lsr
@@ -186,8 +185,7 @@ digit:  clc
 .proc step_boxes                        ; line X: as many full boxes as there is of it
         lda set_rows,x
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx count
         dex
         lda edit,x
@@ -297,8 +295,7 @@ page_hidden:                            ; from now on only the still picture is 
         dec page_slide
         ldx #24
 row:    stx save_x
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         lda page_slide
         beq clean
         asl

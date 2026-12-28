@@ -15,10 +15,7 @@ CH_A        = CH_0 - 26
 table:        .res TABLE_SIZE           ; the letters as characters, then the score, low byte first
 high          = table + NAME_LENGTH     ; the one to beat
 .segment "BSS"
-table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
-table_at:     .res 1                    ; the letter it is at
 naming:       .res 1                    ; 1: somebody enters a name
-typed:        .res 1                    ; a key that has just gone down: its place in type_keys + 1
 last_key:     .res 1                    ; the key that is down: its place, or $ff
 .segment "EXTRA"
 .proc find_place                        ; X = the place of "score" in the table, as an offset; TABLE_SIZE: none
@@ -103,8 +100,7 @@ row_:   stx count
         asl
         adc #TABLE_ROW
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx count
         lda step_colour,x
         sta tmp+1

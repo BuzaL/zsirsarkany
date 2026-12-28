@@ -9,6 +9,9 @@
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
+.ifdef BACKGROUND
+.import __DRV_LOAD__
+.endif
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -80,6 +83,9 @@ DRAGON_DATA:
 .include "title.s"
 .include "settings.s"
 .include "save.s"
+.ifdef BACKGROUND
+.include "disk.s"
+.endif
 .include "over.s"
 .include "table.s"
 
@@ -129,21 +135,25 @@ start:  sei
         dex
         bpl :-
         pla
+.ifndef BACKGROUND
         jsr take_save                   ; (needs $0200-$03ff as it was)
+.else
+        jsr disk_setup                  ; (calls take_save first)
+.endif
+        jsr star_table                  ; (before its own place is cleared)
         ldx #0
         move_pages __EXTRA_LOAD__, __EXTRA_RUN__, 2
         txa                             ; empty live sprites and score lines
         ldy #$7a
 :       sty clear+2
 clear:  sta $7a00,x
+        sta $0200,x                     ; and the variables in these two pages
+        sta $0300,x
         inx
         bne clear
         iny
         bpl :-
-        lda #$ff
-        sta sound
-        lda #0
-        sta $d017
+        sta $d017                       ; (A is still 0)
         sta $d01d
         sta $d01b
         lda #COL_SHADE
@@ -157,6 +167,7 @@ clear:  sta $7a00,x
         lda #32
         sta back
         lda #$ff
+        sta sound
         ldx #3
 :       sta live_id,x
         dex
@@ -165,7 +176,6 @@ clear:  sta $7a00,x
         sta set_colour+1
         sta set_level                   ; normal
         sta set_shot                    ; premix
-        jsr pebble_tables
         lda $dd00                       ; the VIC looks at $4000-$7FFF
         and #$fc
         ora #2
@@ -200,6 +210,10 @@ clear:  sta $7a00,x
 .endproc
 
 .proc to_menu                           ; from the game or the end screen
+.ifdef BACKGROUND
+        lda #FILE_LOGO
+        sta disk_want
+.endif
         jsr hide_all
         lda state                       ; (the table has it already)
         cmp #S_TABLE
@@ -212,8 +226,15 @@ clear:  sta $7a00,x
 .endproc
 
 .proc play_start
+.ifdef BACKGROUND
+        jsr disk_fetch                  ; only if it cannot come in the background
+.endif
         lda #S_PLAY
         sta state
+.ifdef BACKGROUND
+        lda #FILE_HOLE                  ; time enough: it comes after 54 seconds
+        sta disk_want
+.endif
         lda #0
         sta fade
         sta border
@@ -311,9 +332,9 @@ done:   lda won
         lda #0
         cpx #HOLE_BAR                   ; near the hole gravity does that
         bcs :+
-        lda bar_tempo,x
+        jsr tempo_now
         sec
-        sbc bar_tempo
+        sbc #FIRST_TEMPO
         bcs :+
         lda #0
 :       sta tmp                         ; times m_tempo

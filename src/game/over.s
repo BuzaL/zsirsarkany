@@ -110,6 +110,10 @@ not_yet:
 .proc over_start
         lda #S_OVER
         sta state
+.ifdef BACKGROUND
+        lda #FILE_LOGO                  ; the hole is not needed any more, the menu may be next
+        sta disk_want
+.endif
         jsr more_letters
         jsr find_place
         ldy #0

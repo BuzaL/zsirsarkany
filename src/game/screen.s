@@ -8,9 +8,6 @@ row_lo:  .repeat 25, i
 row_hi:  .repeat 25, i
          .byte >(SCREEN + i*40)
          .endrepeat
-row_chi: .repeat 25, i          ; the same in the colour memory
-         .byte >(COLOURS + i*40)
-         .endrepeat
 ; every row of the playfield has one star layer: 0 far, 1 middle, 2 near
 ; (one digit a row: stars.s picks them out while the program is assembled)
 .define ROW_LAYERS "1010201002101020010201010"
@@ -107,6 +104,8 @@ row:    jsr clear_row
         bpl row
         rts
 .endproc
+row_pointers:                           ; p = first character of row X, and the others
+        jsr set_row
 .proc other_pointers                    ; from p: r = colours, bk and bc = the still picture. Keeps X, Y
         lda p
         sta r
@@ -133,8 +132,7 @@ row:    jsr clear_row
 .endproc
 
 .proc clear_row                         ; X = row
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldy row_layer,x
         lda layer_colour,y
         sta tmp

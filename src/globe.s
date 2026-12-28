@@ -3200,6 +3200,9 @@ finish: lda #1
         sta load_from
         lda #2
         sta load_to
+.ifdef BACKGROUND
+        lda #11                         ; and look for what the game loads by itself (F_HOLE in fastload.s)
+.endif
         sta find_to
         lda fast
         beq :+

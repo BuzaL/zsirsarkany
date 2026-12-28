@@ -15,8 +15,11 @@ bend_lo:    .repeat 40, i
             .byte <(BEND / (i*i + 10))
             .endrepeat
 bend_hi:    .repeat 40, i
+            .if BEND / (i*i + 10) > 255
             .byte >(BEND / (i*i + 10))
+            .endif
             .endrepeat
+BEND_NEAR = * - bend_hi                 ; further away it is 0
 swallow_columns: .byte 1, 1, 2, 3       ; black radius of the four sizes
 swallow_lines:   .byte 7, 12, 17, 22
 
@@ -246,7 +249,8 @@ draw:   lda column
         sta r
         lda row_hi,y
         sta p+1
-        lda row_chi,y
+        clc
+        adc #>(COLOURS - SCREEN)
         sta r+1
 :       lda column
         eor tmp+1
@@ -298,8 +302,7 @@ next_cell:
         lsr
         lsr
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldy column
         jsr restore_cell
         lda height
@@ -407,8 +410,7 @@ back_x: ldx laser_rock
         lsr
         lsr
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx save_x
         lda height
         and #7
@@ -493,8 +495,7 @@ next_tip:
         lsr
         lsr
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldx save_x
 :
         ; --- the tail leaves ---
@@ -660,8 +661,7 @@ beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, 
 none:   ldx save_x
         rts
 
-row:    jsr set_row                     ; row X: "shift" = what line 0 of its cells is in beam_lines
-        jsr other_pointers
+row:    jsr row_pointers                     ; row X: "shift" = what line 0 of its cells is in beam_lines
         ldx save_x
         lda bm_head,x
         sta column
@@ -794,6 +794,11 @@ keep:   ldx #0
 :       cmp #40                         ; (it may be outside of the screen)
         bcs free
         tay                             ; distance in columns
+        lda #0
+        cpy #BEND_NEAR
+        bcs :+
+        lda bend_hi,y
+:       sta tmp+1
         lda bm_yh,x
         cmp #HOLE_Y
         bcs up
@@ -801,14 +806,14 @@ keep:   ldx #0
         adc bend_lo,y
         sta bm_vl,x
         lda bm_vh,x
-        adc bend_hi,y
+        adc tmp+1
         sta bm_vh,x
         jmp move
 up:     lda bm_vl,x
         sbc bend_lo,y
         sta bm_vl,x
         lda bm_vh,x
-        sbc bend_hi,y
+        sbc tmp+1
         sta bm_vh,x
 move:   lda bm_yl,x
         clc

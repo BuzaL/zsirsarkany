@@ -1,22 +1,21 @@
 ; ---------------------------------------------------------------------------
-; The first program on the tape (loaded by the KERNAL): shows the title and loads the game,
-; which follows in a faster format, see tools/tap.js. About 400 bytes a second, 8 times the
-; KERNAL's speed. The picture stays on: the two pulse lengths differ by more than a bad line.
+; The first program on the tape. The KERNAL loads it, slowly, so it is short: it only brings the routine that loads the rest in
+; a faster format (tools/tap.js; about 390 bytes a second, 8 times the KERNAL's speed). That is two more blocks:
+;   1. src/tape2.s: the opening picture and one language. It puts the picture on the screen and calls the routine again
+;   2. the game, while the picture stays there
+; The bar in the lower border grows over both. The two pulse lengths differ by more than a bad line, so the screen stays on.
 ; ---------------------------------------------------------------------------
-.include "loader.inc"
-SCREEN  = $c000                 ; above everything the game covers while it loads
-FONT    = $c800
-COLOURS = $d800
-RUN     = $c400                 ; the loading routine
-CH_BAR  = 64
-PULSE_LIMIT = 290               ; cycles; pulses are 224 and 384 long, see tools/tap.js
-ENTRY   = $080d
+.include "tape.inc"
+PULSE_LIMIT = 316               ; cycles; pulses are 224 and 408 long, see tools/tap.js
 p       = $fb
-start_  = $a7                   ; free now: BASIC's and the tape's variables
-end_    = $a9
-byte    = $ab
-sum     = $ac
-step    = $ad                   ; bytes until the bar grows
+start_  = $a7                   ; free now: BASIC's and the tape's variables. These six come from the tape
+end_    = $a9                   ; (the address behind the last one)
+rate    = $ab                   ; how much the bar grows for each page, in 1/256 steps
+last    = $ac                   ; bit 7: this is the game
+byte    = $ad
+sum     = $ae
+grown   = $af
+bar     = $f7
 .segment "LOADADDR"
         .word $0801
 .segment "CODE"
@@ -24,52 +23,76 @@ step    = $ad                   ; bytes until the bar grows
         .byte $9e, "2061", 0            ; SYS 2061
 next:   .word 0
         sei
+        ldx #0
+        stx $d020
+        stx $d021
+        stx $d01c
+        stx $d017
+        stx $d01d
+        stx grown
+        lda #$7b                        ; a mode that does not exist: a black screen, whatever the memory holds
+        sta $d011
+:       lda routine,x
+        sta LOADER,x
         lda #0
-        sta $d020
-        sta $d021
-        tax
-:       lda #0
-        sta SCREEN,x
-        sta SCREEN+$100,x
-        sta SCREEN+$200,x
-        sta SCREEN+$2e8,x
-        lda font,x
-        sta FONT,x
-        lda font+$100,x
-        sta FONT+$100,x
-        lda routine,x
-        sta RUN,x
+        sta SPRITES,x
+        sta SPRITES+$100,x
+        lda #$7b
+        sta LINES,x
         inx
         bne :-
-        lda #$ff                        ; a character for the bar
-        ldx #3
-:       sta FONT + CH_BAR*8 + 2,x
+        lda #$73                        ; at the end of line 247 the VIC sees a high screen, at the end of 251 a low one: no border
+        sta LINES+248
+        sta LINES+249
+        sta LINES+250
+        sta LINES+251
+        ldx #7
+:       txa
+        ora #<(SPRITES / 64)
+        sta SCREEN+$3f8,x
+        lda #15
+        sta $d027,x
         dex
         bpl :-
-        ldx #0
-:       lda t_title,x
-        cmp #$ff
-        beq :+
-        sta SCREEN + 10*40 + (40 - LEN_TITLE) / 2,x
-        lda #5
-        sta COLOURS + 10*40 + (40 - LEN_TITLE) / 2,x
-        inx
-        bne :-
-:       lda $dd00                       ; the VIC looks at $c000-$ffff
+        ldx #14                         ; 24 letters in the middle
+        lda #0                          ; the last one begins at 256
+:       sta $d000,x
+        pha
+        lda #253
+        sta $d001,x
+        pla
+        sec
+        sbc #24
+        dex
+        dex
+        bpl :-
+        lda #$80
+        sta $d010
+        asl
+        sta $d01b
+        lda #$ff
+        sta $d015
+        lda #<BAR
+        sta bar
+        lda #>BAR
+        sta bar+1
+        lda $dd00
         and #$fc
         sta $dd00
-        lda #$02
+        lda #$38                        ; screen at $cc00, bitmap at $e000
         sta $d018
-        jmp RUN
+        jmp LOADER
 
-routine: .org RUN
+routine: .org LOADER
         lda #$7f
         sta $dc0d                       ; no interrupts, only their flags
         sta $dd0d
-        lda $dd0d
+        lda #0                          ; stop the timers of CIA 1: pulse looks at their flags as well
+        sta $dc0e
+        sta $dc0f
         lda #$2f
         sta 0
-        lda #$07                        ; motor on
+        lda #$05                        ; motor on; RAM instead of the ROMs
         sta 1
         lda #<PULSE_LIMIT
         sta $dd06
@@ -91,26 +114,13 @@ pilot:  jsr get
         bne find
         dex
         bne :--
-:       jsr get                         ; first address, address after the last
+:       jsr get                         ; first address, address after the last, rate, last
         sta start_,x
         inx
-        cpx #4
+        cpx #6
         bne :-
-        lda end_+1                      ; pages for one step of the bar: 32 steps at most
-        sec
-        sbc start_+1
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        tax
-        inx
-        stx pages+1
-        stx step
         ldy #0
         sty sum
-        sty p
 load:   jsr get
         sta (start_),y
         eor sum
@@ -118,16 +128,26 @@ load:   jsr get
         inc start_
         bne same
         inc start_+1
-        dec step
+        lda grown
+        clc
+        adc rate
+        sta grown
+        bcc same
+        lda #$ff                        ; 8 pixels more, two lines
+        sta (bar),y
+        ldy #3
+        sta (bar),y
+        ldy #0
+        inc bar
+        lda bar
+        and #$3f
+        cmp #(<BAR & $3f) + 3
         bne same
-pages:  lda #0
-        sta step
-        ldx p
-        inc p
-        lda #CH_BAR
-        sta SCREEN + 13*40 + 7,x
-        lda #14
-        sta COLOURS + 13*40 + 7,x
+        lda bar                         ; the next sprite
+        adc #64 - 3 - 1                 ; carry is set
+        sta bar
+        bcc same
+        inc bar+1
 same:   lda start_
         cmp end_
         lda start_+1
@@ -136,9 +156,13 @@ same:   lda start_
         jsr get
         cmp sum
         bne wrong
+        bit last
+        bpl :+
+        lda #$0b                        ; dark: the game unpacks itself all over the memory
+        sta $d011
         lda #$37                        ; motor off
         sta 1
-        jmp ENTRY
+:       jmp ENTRY
 wrong:  lda #$37
         sta 1
         lda #2                          ; red border: the tape could not be read
@@ -154,9 +178,11 @@ get:    sty keep+1                      ; next byte; keeps X and Y
 keep:   ldy #0
         lda byte
         rts
-pulse:  lda #$10                        ; next pulse; carry = the long one
-:       bit $dc0d
-        beq :-
+pulse:  ldy $d012                       ; next pulse; carry = the long one. Meanwhile the border is opened
+        lda LINES,y
+        sta $d011
+        bit $dc0d                       ; (LINES: bit 4 is always set, bit 2, the alarm clock, never)
+        beq pulse
         lda $dd0d                       ; has timer B run out in the meantime?
         ldy #$19                        ; start it again, once
         sty $dd0f
@@ -165,6 +191,4 @@ pulse:  lda #$10                        ; next pulse; carry = the long one
         rts
         .reloc
 .assert * - routine <= 256, error, "the routine is copied as one page"
-        loader_texts
-font:   .incbin "loaderfont.bin"
-        .res 512 - (* - font), 0
+        .res 256 - (* - routine), 0

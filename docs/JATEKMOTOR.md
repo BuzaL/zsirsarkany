@@ -105,7 +105,8 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 
 | Cím | Tartalom |
 |---|---|
-| `$0200` | a kavicsok táblái (indításkor `$0334` a mentett beállítások, `$0375` a nyelvi fájl) |
+| `$0100` | ritkán használt változók `$017F`-ig, felette a verem |
+| `$0200` | változók (indításkor `$0334` a mentett beállítások, `$0375` a nyelvi fájl) |
 | `$0400` | a választott nyelv szövegei |
 | `$0801` | főciklus; `$0858`-tól az indítókód helyén a lövések útja és a kavicsok (`OLDVARS`); `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
@@ -113,12 +114,12 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$8000` | program, szövegek |
 | `$C000` | mutatók a szövegekhez, a vége szabad `$C0FF`-ig |
 | `$C100` | változók (`$C160`-tól a játéké) |
-| `$C670` | a toplista programja (`EXTRA`, a fájlban a pontsor sprite-jainak helyén jön) |
+| `$C4E0` | a toplista programja (`EXTRA`, a fájlban a pontsor sprite-jainak helyén jön) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A programnak szánt hely betelt: 12 bájt a `$8000`-es terület végén, 1 a `$3FFF`-nél, 37 az `$E2DB`-nél, 25 a `$C0E7`-nél, 40 az `$F1D8`-nál (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+Szabad (2026-12-28, a memória átvizsgálása után): 2398 bájt `$36A2`-től, 564 `$BDCC`-től, 427 `$C655`-től (csak futás közben), 105 `$FE95`-től, 37 `$E2DB`-től, 25 `$C0E7`-től, 40 `$F1D8`-tól. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
@@ -161,3 +162,11 @@ A nevek görgetője (`wheel`) földrészváltáskor három nevet lép. Addig, am
 Rajzoláskor (`one_row`) minden bájtot összevet az éppen láthatóval, és csak a különbözőket írja ki. Egy nézet így kb. egy képkocka, fordulás közben két képkockánként jön egy új. Addig a sárkányok, a nevek és a töltés áll (`turning`). A földrész sárga színe csak megérkezéskor gyullad ki.
 
 A kép felső fele bitkép (gömb, zászló), az alsó karakter. A botkormányt a megszakítás figyeli, így a rövid lökés sem vész el.
+
+## Kazetta
+
+Három darab van a szalagon. (1) `src/tape.s`: a KERNAL tölti, lassú, ezért csak a gyors töltőrutin van benne. (2) `src/tape2.s`: a nyitókép és egy nyelv; kirakja a képet a `$C000`-`$FFFF` területre, a szövegeket a helyükre, és visszahívja a töltőrutint. (3) A játék, amíg a kép látszik; a sáv az alsó keretben nő.
+
+Egy impulzus egy bit: 224 vagy 408 ciklus, a határ 316. A különbség nagyobb, mint amennyit egy rossz sor és a sprite-ok elvesznek, ezért maradhat bekapcsolva a kép. Az alsó keretet az impulzusra váró ciklus nyitja ki.
+
+A játékból a `TAPE` változat megy a szalagra: nincs benne se nyitókép, se tartalék nyelv, a `$D000`-`$E2DA` terület szabad. A menü a toplistával váltakozik.

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Makes a tape image: node tools/tap.js build/tape.prg build/game.prg out.tap
-// First the small loader in the KERNAL's own format, then the game in the faster one that src/tape.s reads.
+// Makes a tape image: node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg out.tap
+// First the small loader in the KERNAL's own format, then the picture and the game in the faster one that src/tape.s reads.
 'use strict';
 const fs = require('fs');
-const [boot, game, out] = process.argv.slice(2);
+const [boot, picture, game, out] = process.argv.slice(2);
 const pulses = [];                                                        // lengths in units of 8 cycles
 const put = (p, n = 1) => { for (; n; n--) pulses.push(p); };
 const pause = (seconds) => { const c = Math.round(seconds * 985248); pulses.push(0, c & 255, c >> 8 & 255, c >> 16 & 255); };
@@ -14,13 +14,17 @@ const block = (data, lead) => { const sum = data.reduce((a, b) => a ^ b, 0);
   for (const copy of [0x80, 0]) { put(S, copy ? lead : 0x4f); for (let i = 9; i; i--) byte(copy | i); data.forEach(byte); byte(sum); put(L); put(S); } put(S, 0x4e); };
 const b = fs.readFileSync(boot), start = b.readUInt16LE(0), body = [...b.subarray(2)], end = start + body.length;
 const header = new Array(192).fill(0x20); header.splice(0, 5, 1, start & 255, start >> 8, end & 255, end >> 8); [...'ZSIRSARKANY'].forEach((c, i) => { header[5 + i] = c.charCodeAt(0); });
-block(header, 0x6a00); pause(0.4); block(body, 0x1a00); pause(1.5);
+block(header, 0x4800); pause(0.4); block(body, 0x1a00); pause(1.5);
 // --- the fast format: one pulse is one bit, highest bit first ---
-const fast = (v) => { for (let i = 7; i >= 0; i--) put(v >> i & 1 ? 384 / 8 : 224 / 8); };
-const g = fs.readFileSync(game), from = g.readUInt16LE(0), data = [...g.subarray(2)], to = from + data.length;
-for (let i = 0; i < 900; i++) fast(2); for (let i = 9; i; i--) fast(i);
-[from & 255, from >> 8, to & 255, to >> 8, ...data, data.reduce((a, c) => a ^ c, 0)].forEach(fast); put(224 / 8, 200); pause(1);
+const SHORT = 224 / 8, LONG = 408 / 8, STEPS = 24, fast = (v) => { for (let i = 7; i >= 0; i--) put(v >> i & 1 ? LONG : SHORT); };
+const blocks = [picture, game].map((f) => { const g = fs.readFileSync(f), from = g.readUInt16LE(0), data = [...g.subarray(2)]; return { from, data, to: from + data.length }; });
+const pages = blocks.reduce((a, b) => a + (b.to >> 8) - (b.from >> 8), 0), rate = Math.ceil(STEPS * 256 / pages);     // one bar for both
+if (Math.floor(rate * pages / 256) > STEPS) throw new Error('the bar would become too long');
+blocks.forEach(({ from, to, data }, k) => { const last = k === blocks.length - 1;                                      // the second pilot tone gives the picture time to unpack
+  for (let i = 0; i < (last ? 1700 : 700); i++) fast(2); for (let i = 9; i; i--) fast(i);
+  [from & 255, from >> 8, to & 255, to >> 8, rate, last ? 128 : 0, ...data, data.reduce((a, c) => a ^ c, 0)].forEach(fast); put(SHORT, 50); });
+put(SHORT, 200); pause(1);
 const head = Buffer.alloc(20); head.write('C64-TAPE-RAW', 0, 'latin1'); head[12] = 1; head.writeUInt32LE(pulses.length, 16);
 fs.writeFileSync(out, Buffer.concat([head, Buffer.from(pulses)]));
 let t = 0; for (let i = 0; i < pulses.length; i++) if (pulses[i]) t += pulses[i] * 8; else { t += pulses[i + 1] | pulses[i + 2] << 8 | pulses[i + 3] << 16; i += 3; }
-console.log(`${out}: ${Math.round(t / 985248)} seconds of tape, ${data.length} bytes in the fast format`);
+console.log(`${out}: ${Math.round(t / 985248)} seconds of tape, ${blocks.map((b) => b.data.length).join(' + ')} bytes in the fast format`);

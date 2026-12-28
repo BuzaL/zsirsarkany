@@ -1,21 +1,20 @@
 ; ---------------------------------------------------------------------------
 ; What comes when. The game follows the song, so one column here is one kind of section
-; of the song (FEELS in tools/song.js); the last two, victory and menu, are not played in.
+; of the song (FEELS in tools/song.js). From the silence on nobody flies any more: only lv_stars has columns for that.
 ; ---------------------------------------------------------------------------
+NORMAL_CLOCK = 51               ; the dragon's own time; near the hole see hole_clock
 .segment "LEVEL"
 ;                    start  field  dodge  dense  hole  horizon silence end     victory menu
-lv_step:        .byte 24,    12,    8,     6,     10,   9,      0,      0,      0,      0   ; 32nd notes between new rocks, 0 = none
-lv_big:         .byte 0,     38,    44,    30,    0,    0,      0,      0,      0,      0   ; chance of a big rock (of 256)
-lv_small:       .byte 128,   90,    110,   140,   200,  220,    0,      0,      0,      0   ; chance of a small one, the rest is medium
-lv_aim:         .byte 0,     60,    90,    70,    40,   40,     0,      0,      0,      0   ; chance to come at the dragon's height
-lv_speed_lo:    .byte $b0,   $b0,   $d0,   $e0,   $20,  $30,    0,      0,      0,      0   ; slowest rock (2 pixels / 256)
-lv_speed_hi:    .byte 0,     0,     0,     0,     0,    0,      0,      0,      0,      0
-lv_speed_rand:  .byte $3f,   $7f,   $7f,   $9f,   $3f,  $3f,    0,      0,      0,      0   ; random extra, and-mask
-lv_pebbles:     .byte 18,    10,    7,     4,     5,    5,      0,      0,      0,      0   ; 32nd notes between new pebbles, 0 = none
+lv_step:        .byte 24 , 12 , 8  , 6  , 10 , 9     ; 32nd notes between new rocks, 0 = none
+lv_big:         .byte 0  , 38 , 44 , 30 , 0  , 0     ; chance of a big rock (of 256)
+lv_small:       .byte 128, 90 , 110, 140, 200, 220     ; chance of a small one, the rest is medium
+lv_aim:         .byte 0  , 60 , 90 , 70 , 40 , 40     ; chance to come at the dragon's height
+lv_speed_lo:    .byte $b0, $b0, $d0, $e0, $20, $30     ; slowest rock (2 pixels / 256)
+lv_speed_rand:  .byte $3f, $7f, $7f, $9f, $3f, $3f     ; random extra, and-mask
+lv_pebbles:     .byte 18 , 10 , 7  , 4  , 5  , 5     ; 32nd notes between new pebbles, 0 = none
 lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0,      3,      0   ; star speed
-lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0,      0,      0   ; own time: 51 = normal, 0 = see hole_clock
-
-.assert lv_big - lv_step = SECTION_KINDS, error, "one column per kind of section, please"
+lv_end:
+.assert lv_end - lv_stars = SECTION_KINDS && lv_big - lv_step = S_VOID, error, "one column per kind of section, please"
 
 ; The settings, five steps each. The modes are three of them: easy is step 1 everywhere, normal 2, hard 3;
 ; with the player's own settings (settings.s) every line may be on another step. mode_settings copies the
@@ -81,7 +80,7 @@ F_ITEM   = $01
 k_flags:        .byte 0, $c0,  $c0, $c0, $c0,$c0,$c0,$c0,          0,   0,   F_ITEM, F_ITEM, F_ITEM
 k_base:         .byte 0, SPR_SMALL, SPR_MEDIUM1, SPR_MEDIUM2, 0,0,0,0, 0, SPR_EXPLOSION, SPR_GREASE, SPR_SHIELD, SPR_BOMB
 k_span:         .byte 1, SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, 0,0,0,0, 0, EXPLOSION_FRAMES, 1, 1, 1
-k_wobble:       .byte 0, 64,   32,  32,  0,0,0,0,                  0,   0,   64, 64, 64
+k_wobble:       .byte 0, 32,   0,   0,   0,0,0,0,                  0,   0,   32, 32, 32  ; what keeps its height has r_wob = r_wobv = 0
 ; hit boxes: left edge and width in 2-pixel units, top and height in lines
 k_left:         .byte 0, 3,    2,   2,   4, 0, 4, 0,                0,   0,   2, 2, 2
 k_width:        .byte 0, 6,    8,   8,   8, 8, 8, 8,                0,   0,   9, 9, 9

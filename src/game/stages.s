@@ -18,13 +18,10 @@ HOLE_ROWS   = 2                 ; so many of its rows are drawn in one frame
 stage:        .res 1
 fall_way:     .res 1            ; where rocks fall to: 0 = nowhere (they fly left), 1 = right, 2 = left
 .segment "BSS"
-wave_at:      .res 1            ; place in "waves"
 wave_flip:    .res 1            ; bit 7: upside down
 wave_speed:   .res 2
 wave_colour:  .res 1
 wave_kind:    .res 1
-hole_wait:    .res 1            ; stage 3: frames until its next column, 0 = it does not move yet
-hole_rows:    .res 1            ; rows still to be drawn at its new place
 
 .segment "RODATA"
 ; Lanes of one row of rocks after the other: bit 0 = the top lane; ME = the lane of a dragon; 0 = none. END ends a wave.
@@ -138,6 +135,8 @@ lane:   sty band
         sta r_col,x
         lda #0
         sta r_amp,x
+        sta r_wob,x
+        sta r_wobv,x
         sta r_xl,x
 next:   ldy band
         dey
@@ -229,8 +228,7 @@ row:    lda #12 - HOLE3_H/2 + HOLE3_H
         sec
         sbc hole_rows
         tax
-        jsr set_row
-        jsr other_pointers
+        jsr row_pointers
         ldy row_layer,x
         lda layer_colour,y
         sta tmp

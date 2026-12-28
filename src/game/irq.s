@@ -9,6 +9,7 @@ EV_TOP   = $a0
 EV_DRAGONS = $e0
 EV_SPLIT = $90
 EV_SHOW  = $98
+EV_DISK  = $88                  ; (disk.s)
 TOP_LINE    = 8                 ; the upper score line is prepared here
 SHOW_LINE   = 22                ; and here it gets its pictures: until now the lower line's sprites
                                 ; are still running (they match line 2 as well), but empty
@@ -21,7 +22,13 @@ ev_line: .byte TOP_LINE, SHOW_LINE, SPLIT_LINE, PLAY_LINE_A, DRAGON_LINE
          .byte BAND_TOP + i * BAND_H
          .endrepeat
          .byte PLAY_LINE_B, BAND_TOP + 5 * BAND_H, FRAME_LINE
+.ifdef BACKGROUND
+         .byte <DISK_LINE
+.endif
 ev_what: .byte EV_TOP, EV_SHOW, EV_SPLIT, EV_MUSIC, EV_DRAGONS, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
+.ifdef BACKGROUND
+         .byte EV_DISK
+.endif
 EVENTS = * - ev_what
 .assert BAND_TOP + 4 * BAND_H + 7 < PLAY_LINE_B, error, "band and music interrupts are too close"
 
@@ -66,6 +73,7 @@ bands:  ora front
         lda b_col+i,x
         sta SPR_COL + 3 + i
         .endrepeat
+irq_done:
         next_event
         pla
         tax
@@ -82,6 +90,19 @@ special:
 :       cmp #EV_TOP
         bne :+
         jmp top
+.ifdef BACKGROUND
+:       cmp #EV_DISK
+        bne :+
+        lda $d011                       ; the other lines are below 256
+        and #$7f
+        sta $d011
+        tya
+        pha
+        jsr disk_frame
+        pla
+        tay
+        jmp irq_done
+.endif
 :       cmp #EV_SPLIT
         bne dragons
         lda split_colour
@@ -90,11 +111,7 @@ special:
         sta SPR_COL + BAR_SPRITE + i
         .endrepeat
 no_split:
-        next_event
-        pla
-        tax
-        pla
-        rti
+        jmp irq_done
 
 dragons:
         cmp #EV_SHOW
@@ -103,11 +120,7 @@ dragons:
         lda #SPR_HUD + i
         sta SPR_PTR + i
         .endrepeat
-        next_event
-        pla
-        tax
-        pla
-        rti
+        jmp irq_done
 ships:
         ; --- the dragons ---
         ldx #2
@@ -129,14 +142,13 @@ ships:
         sta SPR_X+2
         lda la_x+2
         sta SPR_X+4
+        ldx front                       ; the ninth bits as well, else a dragon that flies high on the right shows its
+        lda b_msb,x                     ; first line on the left
+        sta SPR_MSB
         lda #$fe                        ; the flame is the only sprite with fine pixels
         ora first_slot
         sta $d01c
-        next_event
-        pla
-        tax
-        pla
-        rti
+        jmp irq_done
 
 music:  next_event
         tya
@@ -175,9 +187,7 @@ silent: jsr music_play
 
 .macro score_line row, line             ; eight sprites side by side
         lda #line
-        .repeat 8, i
-        sta SPR_X+1 + i*2
-        .endrepeat
+        jsr side_by_side
         ldx #7
 :       lda hud_colour + row*8,x
         sta SPR_COL,x
@@ -189,6 +199,11 @@ silent: jsr music_play
         .endif
         dex
         bpl :-
+.endmacro
+side_by_side:                           ; at line A
+        .repeat 8, i
+        sta SPR_X+1 + i*2
+        .endrepeat
         .repeat 8, i
         lda #<(HUD_LEFT + i*24)
         sta SPR_X + i*2
@@ -197,7 +212,7 @@ silent: jsr music_play
         sta SPR_MSB
         lda #0
         sta $d01c
-.endmacro
+        rts
 HUD_LEFT = 24 + (320 - 192) / 2
 HUD_MSB  = %10000000                    ; 88 + 24 * i passes 255 at i = 7
 .assert HUD_LEFT + 6*24 < 256 && HUD_LEFT + 7*24 >= 256, error, "HUD_MSB is wrong"
@@ -207,11 +222,7 @@ top:    lda screen_mode                 ; back to 25 rows, for the next opening
         lda sprites_top
         sta $d015
         score_line 0, TOP_Y
-        next_event
-        pla
-        tax
-        pla
-        rti
+        jmp irq_done
 
 new_frame:
         lda closed
@@ -219,7 +230,13 @@ new_frame:
         lda screen_mode                 ; 24 rows now: the VIC misses the line where the border closes
         eor #8
         sta $d011
-:       lda sprites_low
+:
+.ifdef BACKGROUND
+        lda $d011                       ; DISK_LINE is beyond 255
+        ora #$80
+        sta $d011
+.endif
+        lda sprites_low
         sta $d015
         score_line 1, BOTTOM_Y
         lda ready
@@ -247,8 +264,4 @@ new_frame:
         beq :+
 late:   inc lost
 :       inc frame
-        next_event
-        pla
-        tax
-        pla
-        rti
+        jmp irq_done
