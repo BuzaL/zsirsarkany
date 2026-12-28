@@ -263,23 +263,6 @@ more:   inc hp_shown,x
 done:   rts
 .endproc
 
-.proc check_high                        ; carry set: a new high score
-        lda score
-        cmp high
-        lda score+1
-        sbc high+1
-        lda score+2
-        sbc high+2
-        bcc :+
-        ldx #2
-        stx unsaved
-copy:   lda score,x
-        sta high,x
-        dex
-        bpl copy
-        sec
-:       rts
-.endproc
 
 ; The bars, drawn straight into the sprites.
 .segment "RODATA"

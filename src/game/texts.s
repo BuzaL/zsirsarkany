@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
-LANGUAGE = $0348                ; where the loader leaves a language file: the mark, then packed (tools/lz.js) its letters and its texts
+LANGUAGE = $0375                ; where the loader leaves a language file: the mark, then packed (tools/lz.js) its letters and its texts
         .assert SAVED + SAVE_SIZE <= LANGUAGE, error, "the saved settings lie in front of it"
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
@@ -17,7 +17,7 @@ texts:   .res TEXT_BYTES
 reserve: .incbin "reserve.bin"
 .assert * <= $8000, error, "the reserve is too long"
 
-.segment "CODE"
+.segment "BOOT3"
 .proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve
         lda #<(LANGUAGE + 4)
         sta lz_src
@@ -90,7 +90,7 @@ text:   lda p                           ; here it begins
         jmp take_rest
 .endproc
 
-.segment "CODE"
+.segment "BOOT3"
 .proc take_rest                         ; start-up code too: what comes behind the texts, up to the end of the page
         ldy #0
 @next:  lda (q),y
@@ -110,6 +110,7 @@ text:   lda p                           ; here it begins
 ; The language's further letters, the last one first. The byte behind them says how many of their 8 rows are there (7: the
 ; top one is empty) and in its upper half how many more letters follow, which replace Latin ones (spare_letters). The number
 ; of the others is not known: what lies in front of them, parts of the texts, becomes characters that nobody uses.
+.segment "CODE"
 LETTER_ROWS = texts + TEXT_BYTES - 1
 .proc more_letters
         lda #<(LETTER_ROWS - 8)

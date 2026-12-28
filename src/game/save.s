@@ -1,11 +1,13 @@
 ; ---------------------------------------------------------------------------
-; Keeps the high score and the player's own settings on the disk, in the file MENTES. The
+; Keeps the table of high scores and the player's own settings on the disk, in the file MENTES. The
 ; loader puts it at SAVED before the game starts. Writing needs the KERNAL: its variables
 ; (pages 0, 2 and 3) are ours while the game runs, so ours are put aside for that time.
 ; Nothing happens when the program did not come from a disk drive.
 ; ---------------------------------------------------------------------------
 SAVED      = $0334              ; free for programs, and the unpacker does not touch it
-SAVE_SIZE  = 3 + 3 + SETTINGS + 1
+SAVE_SUM1  = 3 + 3 + SETTINGS     ; up to here as in the first versions, which had no table
+SAVE_TABLE = SAVE_SUM1 + 1
+SAVE_SIZE  = SAVE_TABLE + TABLE_SIZE + 1
 ASIDE      = CHARSET + $800 + DYN*8     ; a hole's pictures: not in use outside of a round
 K_RESTOR   = $ff8a
 K_SETLFS   = $ffba
@@ -38,8 +40,9 @@ SAVE_NAME_LEN = * - save_name
         bne no
         dex
         bpl :-
+        ldx #SAVE_SUM1-1
         jsr save_sum
-        cmp SAVED + SAVE_SIZE - 1
+        cmp SAVED + SAVE_SUM1
         bne no
         ldx #SETTINGS-1
 :       lda SAVED+6,x
@@ -58,12 +61,31 @@ SAVE_NAME_LEN = * - save_name
         sta high,x
         dex
         bpl :-
+        jmp take_table
+no:     rts
+.endproc
+.segment "BOOT3"
+.proc vic_lines                         ; so that the VIC can be told where to look
+        lda $dd02
+        ora #3
+        sta $dd02
+        rts
+.endproc
+.proc take_table
+        ldx #SAVE_SIZE-2
+        jsr save_sum
+        cmp SAVED + SAVE_SIZE - 1
+        bne no
+        ldx #TABLE_SIZE-1
+:       lda SAVED + SAVE_TABLE,x
+        sta table,x
+        dex
+        bpl :-
 no:     rts
 .endproc
 
 .segment "CODE2"
-.proc save_sum                          ; A = the check byte
-        ldx #SAVE_SIZE-2
+.proc save_sum                          ; A = the check byte of what is there up to X
         lda #$a5
         clc
 :       eor SAVED,x
@@ -118,6 +140,15 @@ out:    rts
         sta SAVED+6,x
         dex
         bpl :-
+        ldx #SAVE_SUM1-1
+        jsr save_sum
+        sta SAVED + SAVE_SUM1
+        ldx #TABLE_SIZE-1
+:       lda table,x
+        sta SAVED + SAVE_TABLE,x
+        dex
+        bpl :-
+        ldx #SAVE_SIZE-2
         jsr save_sum
         sta SAVED + SAVE_SIZE - 1
         lda #$37                        ; the KERNAL comes back

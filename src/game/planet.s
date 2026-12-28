@@ -3,12 +3,17 @@
 ; the picture in them is shifted a few lines per frame. When it has moved by a whole
 ; character, the ring's window on the screen moves by one column.
 ; ---------------------------------------------------------------------------
-PLANET_LINES = 10               ; lines shifted per frame: 40 / 10 = 4 frames per pixel
+PLANET_LINES = 10               ; lines shifted per frame: 40 / 10 = 4 frames per pixel; the fast ones 2
 PLANET_START = 40               ; just outside
 RING = CHARSET + DYN*8
+PLANET_SLOW = HOLE_BAR - 23     ; the last bar for a slow one: it needs half a minute, and the hole needs its characters
+PLANET_LAST = HOLE_BAR - 12     ; and for a fast one
+.segment "LATE"
+; five neighbours, one for each row of characters
+planet_palette: .byte 4, 10, 7, 8, 10, 2, 4, 14, 3, 13, 5, 13
 
 .segment "CODE"
-.proc planet_start
+.proc planet_start                      ; none yet, but its picture is ready
         ldx #0                          ; the picture into columns 0-8 of the ring, column 9 is empty
 :       lda planet_data,x
         sta RING,x
@@ -24,21 +29,64 @@ RING = CHARSET + DYN*8
 :       sta RING+360,x
         dex
         bpl :-
+        jsr random                      ; the first one after a bar or two
+        and #31
+        ora #16
+wait:   sta planet_wait
+        lda #PLANET_GONE
+        sta planet_at
+no:     rts
+.endproc
+.segment "CODE2"
+.proc planet_comes                      ; a new one: another height, other colours. On its way its picture has gone round
+        ldy first_slot                  ; the ring five times, so it is all there again
+        lda bar
+        cmp plan_last,y
+        bcs no
+        jsr random                      ; two dragons keep the computer busy: high up they shoot over it less,
+        and plan_rows,y                 ; and it is slow
+        clc
+        adc #1
+        sta planet_row
+        asl
+        asl
+        asl
+        sbc #3 - 1                      ; (carry is clear) a shot from here on touches it
+        sta planet_top
+        jsr random
+        and #7
+        cpy #1
+        bcs slow
+        ldx bar
+        cpx #PLANET_SLOW
+        bcc :+
+        and #6                          ; an even number: a fast one
+        .byte $2c                       ; skips the next instruction
+slow:   ora #1
+:       sta planet_ink
         lda #7                          ; the first pixel comes with the first step
         sta planet_step
         lda #40
         sta planet_line
-        lda #PLANET_START
         sta planet_at
-        rts
+no:     rts
+plan_last: .byte PLANET_LAST, PLANET_SLOW
+plan_rows: .byte 15, 3
 .endproc
-.assert PLANET_START .mod PLANET_COLUMNS = 0, error, "PLANET_START must be a multiple of ten"
+.segment "CODE"
+.assert PLANET_START = 40, error, "see planet_comes"
+.assert (PLANET_START + PLANET_COLUMNS) .mod PLANET_COLUMNS = 0, error, "PLANET_START must be a multiple of ten"
 
 .proc planet_update                     ; every frame
         lda planet_at
         cmp #PLANET_GONE
         bne :+
-        rts
+        lda frame
+        and #7
+        bne planet_start::no
+        dec planet_wait
+        bne planet_start::no
+        jmp planet_comes
 :       ldx planet_line
         cpx #40
         bcc shift
@@ -55,13 +103,18 @@ RING = CHARSET + DYN*8
         lda planet_at
         cmp #<-PLANET_COLUMNS
         bne :+
-        lda #PLANET_GONE
-        sta planet_at
-        rts
+        jsr random                      ; the next one: 2 to 12 seconds later
+        and #63
+        adc #11
+        jmp planet_start::wait
 :       jsr planet_column
         ldx #0
-shift:  lda #PLANET_LINES
-        sta count
+shift:  lda planet_ink
+        lsr
+        lda #PLANET_LINES
+        bcs :+
+        asl                             ; every other one is twice as fast
+:       sta count
 :       lda RING,x                      ; a ring: what leaves on the left comes back on the right
         asl
         .repeat ::PLANET_COLUMNS, i
@@ -92,7 +145,7 @@ shift:  lda #PLANET_LINES
 row:    stx tmp+1
         txa
         clc
-        adc #PLANET_ROW
+        adc planet_row
         tax
         jsr set_row
         jsr other_pointers
@@ -102,9 +155,14 @@ row:    stx tmp+1
         sta (p),y
         sta (bk),y
         inc tmp
-        lda planet_colours,x
+        txa
+        clc
+        adc planet_ink
+        tax
+        lda planet_palette,x
         sta (r),y
         sta (bc),y
+        ldx tmp+1
         inx
         cpx #PLANET_ROWS
         bne row
@@ -115,7 +173,9 @@ out:    rts
         cmp #40
         bcs out
         sta column
-        ldx #PLANET_ROW
+        lda #PLANET_ROWS
+        sta tmp+1
+        ldx planet_row
 row:    jsr set_row
         jsr other_pointers
         ldy row_layer,x
@@ -127,7 +187,7 @@ row:    jsr set_row
         sta (p),y
         sta (bk),y
         inx
-        cpx #PLANET_ROW + PLANET_ROWS
+        dec tmp+1
         bne row
 out:    rts
 .endproc

@@ -79,7 +79,7 @@ A `level.s` `modes` táblájában minden beállításnak öt fokozata van. A kö
 
 A beállítások lapja először csak az állóképbe rajzolódik (`hidden`), aztán `slide_step` négy oszloponként csúsztatja be.
 
-A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli és újraírja a `MENTES` fájlt (21 bájt), majd mindent visszatesz. A loader a játék előtt a `$0334` címre tölti; ha nincs ilyen fájl vagy hibás az ellenőrző bájtja, az alapértékek maradnak.
+A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli és újraírja a `MENTES` fájlt (67 bájt: beállítások, régi ellenőrző bájt, toplista, új ellenőrző bájt; a régi, 21 bájtos fájlból a csúcs és a beállítások megmaradnak), majd mindent visszatesz. A loader a játék előtt a `$0334` címre tölti; ha nincs ilyen fájl vagy hibás az ellenőrző bájtja, az alapértékek maradnak.
 
 ## Szövegek és írások
 
@@ -105,19 +105,20 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 
 | Cím | Tartalom |
 |---|---|
-| `$0200` | a kavicsok táblái (indításkor `$0334` a mentett beállítások, `$0348` a nyelvi fájl) |
+| `$0200` | a kavicsok táblái (indításkor `$0334` a mentett beállítások, `$0375` a nyelvi fájl) |
 | `$0400` | a választott nyelv szövegei |
-| `$0801` | indítás és főciklus; `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
+| `$0801` | főciklus; `$0858`-tól az indítókód helyén a lövések útja és a kavicsok (`OLDVARS`); `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
 | `$8000` | program, szövegek |
 | `$C000` | mutatók a szövegekhez, a vége szabad `$C0FF`-ig |
 | `$C100` | változók (`$C160`-tól a játéké) |
+| `$C670` | a toplista programja (`EXTRA`, a fájlban a pontsor sprite-jainak helyén jön) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-A programnak szánt helyből kb. 15 bájt szabad egyben, a `$8000`-es terület végén (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+A programnak szánt helyből alig maradt valami: 12 bájt a `$8000`-es terület végén, 29 a `$3FE3`-nál, 38 az `$E2DB`-nél, 90 az `$F1A5`-nél (2026-12-28). A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
@@ -131,9 +132,13 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 - **Olvasás:** a meghajtó olvasás közben szétszedi a GCR-bájtokat nyolc táblaindexre, küldés közben alakítja bitpárokká. Külön dekódolás nincs.
 - **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
 - **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
-- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0348-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
+- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0375-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
 - **A menü alatt** a meghajtó programja tovább fut, és szektoronként küldi a zászlókat, amikor a képen nincs sprite: sprite és badline alatt a VIC megállítja a processzort, és elcsúszna a bitek időzítése. Ilyenkor a kért szektort akkor is elküldi, ha az egy másik fájllal együtt egyszer már átjött (`$20`-as bit).
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.
+
+## Bolygók
+
+`planet.s`. Amíg nincs bolygó, a `planet_wait` számol vissza (8 képkockánként egyet), aztán a `planet_comes` új magasságot, színt és sebességet sorsol. Mire egy bolygó átér, a képe pontosan ötször fordul körbe a gyűrűben, ezért nem kell újra bemásolni. Páros `planet_ink` a gyors bolygó. A lyuk előtt már nem indul olyan, amelyik nem érne át. Két játékosnál csak lassú jön és csak felül, mert a lövések előtte sok időbe kerülnek. Ha kevés az idő, egy képkockára megáll (`PLANET_LINE`). A kövek színét a `rock_tint` tolja el, a dal minden szakaszában újrasorsolva.
 
 ## Billentyűk
 

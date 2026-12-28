@@ -35,7 +35,6 @@ SFX_CLANK  = 13
 BOOM_VACUUM = 8
 
 ; the planet, see planet.s
-PLANET_ROW   = 3
 PLANET_ROWS  = 5
 PLANET_COLUMNS = 10             ; 9 for the picture, 1 to move into
 PLANET_GONE  = $80
@@ -44,6 +43,20 @@ HP_BAR     = 7                  ; ten positions wide: two pixels for one unit of
 BAR_CELLS  = HP_MAX / 4
 BAR_SPRITE = HP_BAR / 3         ; the sprites the bars lie in
 BAR_SPRITES = (HP_BAR + BAR_CELLS - 1) / 3 - BAR_SPRITE + 1
+
+.macro move_pages from, to, pages
+        ldy #pages
+        .local loop, source, target
+loop:
+source: lda from,x
+target: sta to,x
+        inx
+        bne loop
+        inc source+2
+        inc target+2
+        dey
+        bne loop
+.endmacro
 
 .segment "ZEROPAGE": zeropage
 p:            .res 2            ; pointers for the main program
@@ -227,23 +240,28 @@ bm_under:     .res NUM_BEAMS          ; which pebbles it shoots: lines below its
 bm_wide:      .res NUM_BEAMS          ; ... and how many in all
 bm_phase:     .res NUM_BEAMS    ; of the wave
 bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
+.segment "OLDVARS"                      ; not cleared at the start
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 ; stars
 st_col:       .res NUM_STARS
 st_frac:      .res NUM_STARS
+.segment "BSS"
 ; pebbles
 pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right
+.segment "OLDVARS"
 pb_at:        .res NUM_PEBBLES  ; column
 pb_frac:      .res NUM_PEBBLES  ; 32 = one pixel
 pb_v:         .res NUM_PEBBLES
 pb_y:         .res NUM_PEBBLES  ; in sprite lines
 pb_col:       .res NUM_PEBBLES
 pb_sky:       .res NUM_PEBBLES  ; colour of the stars in its row
+.segment "POINTERS"
 pb_lo:        .res NUM_PEBBLES  ; its row on the screen
 pb_hi:        .res NUM_PEBBLES
+.segment "BSS"
 ; score and clock
-score:        .res 3            ; BCD, low byte first
-high:         .res 3
+last_name:    .res 6            ; as somebody entered it into the table, see table.s
+score:        .res 3            ; BCD, low byte first (directly behind the name)
 round:        .res 1
 clock_frac:   .res 1
 clock:        .res 4            ; tenths, seconds, tens of seconds, minutes
@@ -252,6 +270,7 @@ crash_count:  .res 1
 saved_count:  .res 1
 ; menu
 menu_line:    .res 1
+shows:        .res 1            ; counts what the menu has made room for
 arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
 set_players:  .res 1            ; 0 or 1: one or two
 set_colour:   .res 2            ; numbers in the colour list
@@ -268,6 +287,11 @@ hole_mid:     .res 1            ; column of its middle
 planet_at:    .res 1            ; first of its ten columns, signed; $80 = gone
 planet_line:  .res 1
 planet_step:  .res 1
+planet_row:   .res 1            ; its upper row
+planet_top:   .res 1            ; the first height of a shot that touches it
+planet_wait:  .res 1            ; until the next one comes, in steps of 8 frames
+planet_ink:   .res 1            ; where its colours begin in planet_palette
+rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
 front_on:     .res 1
 front_x:      .res 1            ; 2-pixel units
 front_xl:     .res 1
@@ -279,9 +303,11 @@ over_time:    .res 2
 new_high:     .res 1
 over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
 over_pick:    .res 1            ; 0 = one more round, 1 = main menu
-digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24
+.segment "GAP"                          ; (not cleared at the start)
 hud_colour:   .res 16           ; of the 16 sprites
+digits:       .res 7
+.segment "BSS"
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 4            ; the bars follow the grease step by step
 

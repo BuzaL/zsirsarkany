@@ -111,10 +111,12 @@ not_yet:
         lda #S_OVER
         sta state
         jsr more_letters
-        jsr check_high
-        lda #0
-        rol
-        sta new_high
+        jsr find_place
+        ldy #0
+        txa                             ; the first place?
+        bne :+
+        iny
+:       sty new_high
         lda #OV_BACK
         sta $d021
         lda #OV_INK
@@ -224,7 +226,16 @@ other:  lda line_no                     ; the mark can move when it is there
         lda #1
         sta over_fast
         bne out
-:       jsr save_game
+:       lda over_pick
+        bne ends
+        lda saved_count                 ; who has survived and goes on goes on collecting
+        bne leave
+ends:   jsr enter_score
+        cpx #TABLE_SIZE
+        beq leave
+        jsr table_open                  ; which comes back to "leave"
+        jmp frame_done
+leave:  jsr save_game
         lda over_pick
         beq :+
         jmp to_menu

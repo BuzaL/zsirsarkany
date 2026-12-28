@@ -479,13 +479,13 @@ next_tip:
         dec count
         bne tip
         ; --- in front of the planet ---
-        lda planet_at                   ; rows 3-7 may show it
+        lda planet_at                   ; the planet's rows
         cmp #PLANET_GONE
         beq :+
         lda height
-        cmp #(PLANET_ROW - 1) * 8 + 5
-        bcc :+
-        cmp #(PLANET_ROW + PLANET_ROWS) * 8
+        sec
+        sbc planet_top
+        cmp #PLANET_ROWS * 8 + 3
         bcs :+
         jsr beam_on_planet
         lda height

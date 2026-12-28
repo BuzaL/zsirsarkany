@@ -90,4 +90,8 @@ k_height:       .byte 0, 10,   15,  15,  16,16,16,16,              0,   0,   14,
 k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM, 0,0,0,0, 0, 0, <SCORE_ITEM, <SCORE_ITEM, <SCORE_ITEM
 k_score_hi:     .byte 0, >SCORE_SMALL, >SCORE_MEDIUM, >SCORE_MEDIUM, 0,0,0,0, 0, 0, >SCORE_ITEM, >SCORE_ITEM, >SCORE_ITEM
 k_damage:       .byte 0, 0,    1,   1,   2, 2, 2, 2,                0,   0,   0, 0, 0 ; line of df_damage
-rock_colours:   .byte 12, 8, 15, 14, 12, 10, 8, 15   ; not 9: darker than the shared grey
+.segment "LATE2"
+; Every part of the song takes eight neighbours of these: grey and brown, blue and violet, green, red.
+; Not 9 or 11: darker than the shared grey. 3 and 7 are frozen rocks and grease.
+rock_colours:   .byte 12, 8, 15, 14, 12, 10, 8, 15, 14, 4, 15, 14, 12, 4, 13, 5, 15, 12, 5, 8, 10, 2, 8
+.assert * - rock_colours = 16 + 7, error, "rock_tint is 0 to 15"

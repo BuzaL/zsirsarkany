@@ -866,7 +866,7 @@ globe:  lda redraw                      ; light the continent, compute further v
 
 ; It turns: everything else waits. One view in two pictures.
 TURN_PICTURES = 2
-STAR_RUSH = 60                  ; 1/32 pixels for the farthest stars, the nearest ones three times as much
+STAR_RUSH = 96                  ; 1/32 pixels for the farthest stars, the nearest ones three times as much
 STAR_DRIFT = 3
 turning:
         lda silent

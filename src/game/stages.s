@@ -157,10 +157,7 @@ new:    lda #WAVE_PAUSE                      ; time to breathe
         bcs :+
         lda #K_MED1
 :       sta wave_kind
-        jsr random
-        and #7
-        tay
-        lda rock_colours,y
+        jsr rock_colour
         sta wave_colour
         jsr random                      ; 2 pixels per frame and more
         and #$3f

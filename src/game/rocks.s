@@ -953,10 +953,7 @@ found:  clc
         sbc #1
         beq :+
         sta r_step,x
-:       jsr random
-        and #7
-        tay
-        lda rock_colours,y
+:       jsr rock_colour
         ldy new_kind
         cpy #K_GREASE
         bcc :+
@@ -971,6 +968,16 @@ found:  clc
         lda #0
         sta r_dir,x
         sta r_link,x
+        rts
+.endproc
+
+.proc rock_colour                       ; A = one of the eight colours of this part of the song; keeps X
+        jsr random
+        and #7
+        clc
+        adc rock_tint
+        tay
+        lda rock_colours,y
         rts
 .endproc
 
@@ -996,10 +1003,9 @@ no:     rts
         ldy big_wanted
         lda #BIG_HP
         sta big_hp,y
-        jsr random
-        and #7
-        tax
-        lda rock_colours,x
+        sty tmp
+        jsr rock_colour
+        ldy tmp
         sta big_col,y
         sta tmp+3
         lda pair_slot,y

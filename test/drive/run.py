@@ -23,7 +23,7 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
         s = l.finish(seconds); errors, fast = v.byte('errors'), v.byte('fast')
         if not want:
             border = v.byte(0xd020) & 15; say(s is None and border == 2, '%s: no hang, red border %s' % (what, border)); return None
-        wrong = [x for x in l.compare() if x[1] is not None]; n = len(files(l.disk)['LANG.' + LANGS[l.line].upper()][1]) - 2 - 0xb8
+        wrong = [x for x in l.compare() if x[1] is not None]; n = len(files(l.disk)['LANG.' + LANGS[l.line].upper()][1]) - 2 - (0x400 - 0x375)
         rest = n >= 0x400 or v.mem(0x400 + n, 0x400 - n) == bytes([0x55]) * (0x400 - n)
         ok = s is not None and not wrong and rest and fast == expect_fast and v.byte(1) == 0x37 and v.byte(0xdd00) & 3 == 0
         say(ok, '%s: %s s, %s, damaged sectors %d%s%s' % (what, '%.3f' % s if s else 'never', 'fast' if fast else 'KERNAL', errors, ', wrong: %s' % wrong if wrong else '', '' if rest else ', $0400-$07ff touched'))
@@ -54,7 +54,7 @@ def placed(blocks):
 def big():
     """the largest files: 1 KB of texts, a game of 30 KB, both of random bytes"""
     random.seed(2); out = WORK + '/big.d64'; a = list(MENU)
-    for n, at, size in (('lang.hu', 0x348, 1208), ('game', 0x801, 30000)):
+    for n, at, size in (('lang.hu', 0x375, 1163), ('game', 0x801, 30000)):
         open('%s/%s' % (WORK, n), 'wb').write(at.to_bytes(2, 'little') + bytes(random.randrange(256) for _ in range(size))); a += ['-write', '%s/%s' % (WORK, n), n]
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out] + a, stdout=subprocess.DEVNULL)
     s = run('30 KB', disk=out); print('%.0f KB/s' % (31 / s) if s else '')
@@ -136,7 +136,7 @@ def picture():
 def again():
     """after a fast load the DOS is back: the same files once more, by KERNAL LOAD"""
     l = Load(wait=READY); v = l.v; l.choose(); a = l.finish(12); drive = drive_mem(v, 0x1c00)[0]
-    v.poke(ENTRY, b'\x4c\x0d\x08'); v.run_frames(150); v.poke(0x801, bytes(0x7800)); v.poke(0x348, bytes(0x4b8))
+    v.poke(ENTRY, b'\x4c\x0d\x08'); v.run_frames(150); v.poke(0x801, bytes(0x7800)); v.poke(0x375, bytes(0x48b))
     regs = {n: i for i, n in v._regnames.items()}
     v._cmd(0x32, struct.pack('<BH', 0, 1) + struct.pack('<BBH', 3, regs['PC'], l.lbl['slow'])); l.t0 = v.clock(); b = l.finish(240)
     say(b is not None and all(x[1] is None for x in l.compare()), 'second load after %.2f s: KERNAL %s s' % (a, b and round(b, 1)))

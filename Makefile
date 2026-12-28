@@ -61,7 +61,7 @@ build/zsirsarkany.sid: $(MUSIC) build/sidheader.o cfg/sid.cfg
 build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
 	ld65 -C cfg/c64.cfg -o $@ -m build/prg.map -Ln build/prg.lbl build/main.o $(MUSIC)
 
-build/mentes.prg: tools/mentes.js
+build/mentes.prg: tools/mentes.js build/gfx.inc
 	node tools/mentes.js $@
 build/zsirsarkany.d64: build/loader.prg build/menu.prg build/game.prg build/zene.prg build/mentes.prg
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/game.prg "game" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(lastword $(subst -, ,$(l)))") -write build/zene.prg "zene"

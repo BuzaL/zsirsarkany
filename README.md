@@ -12,7 +12,9 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
 
-**Mentés:** a csúcs és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
+**Toplista:** az öt legjobb pont, hatbetűs névvel. Ha beleférsz, a játék vége után írhatod be: fel-le a betű, bal-jobb vagy tűz a következő hely, a hatodik után kész. A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
+
+**Mentés:** a toplista és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
@@ -24,7 +26,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
  Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
-**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: Shift, vagy csak joystickkal: gyors bal-jobb vagy jobb-bal a bottal (1 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
+**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: Shift, vagy csak joystickkal: gyors előre-hátra és tűz (ha jobbra néz: jobb, bal, tűz; ha balra: bal, jobb, tűz; 1 másodpercen belül, vízszintesen). A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 
 A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülnek.
 
@@ -82,6 +84,8 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | A játék nevének jelentése a nyitókép alatt | `src/texts/*.txt`, `name` sor (legfeljebb 24 betű, üres is lehet) |
 | A nyelvválasztó listája: név, fájl, zászló, ország | `gfx/languages.txt`; a zászlók rajza: `tools/flags.js`, a térkép: `gfx/world.txt` |
 | Más írások betűi | `gfx/font-*.txt` és `gfx/font-*.hex`, az összerakásuk szabályai: `tools/letters.js` |
+| Bolygók és kövek színei | `planet_palette` (`src/game/planet.s`), `rock_colours` (`src/game/level.s`) |
+| Toplista induló nevei | `tools/mentes.js` |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
 | Nyitókép | `gfx/title/`, csere: `tools/title.js` |
@@ -114,6 +118,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 
 ## Próbák (Python, numpy, VICE)
 
+    python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért

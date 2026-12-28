@@ -736,8 +736,8 @@ name_at: .byte 0, name_save - names, name_game - names, name_menu - names
         .endrepeat
 name_length: .byte 7, 6, 4, 4
 dots:   .byte CH_DOT
-from_lo: .lobytes $0348 - 3, $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0348 - 3, $0334 - 3, $0801 - 3, $0801 - 3
+from_lo: .lobytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"

@@ -78,19 +78,6 @@ done:   rts
 
 ; Everything to its place: the packed picture behind the I/O chips, the pictures of planet
 ; and holes behind the KERNAL.
-.macro move_pages from, to, pages
-        ldy #pages
-        .local loop, source, target
-loop:
-source: lda from,x
-target: sta to,x
-        inx
-        bne loop
-        inc source+2
-        inc target+2
-        dey
-        bne loop
-.endmacro
 .segment "BOOTCODE"
 .proc arrange_memory                    ; interrupts are off
         jsr unfold_sprites
@@ -102,14 +89,6 @@ target: sta to,x
         ldx #0
         move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
-        txa                             ; X = 0: empty live sprites
-        ldy #$7a
-:       sty clear+2
-clear:  sta $7a00,x
-        inx
-        bne clear
-        iny
-        bpl :-
         lda #$35
         sta $01
         rts

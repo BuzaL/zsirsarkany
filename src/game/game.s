@@ -8,7 +8,7 @@
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
-.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__
+.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -19,6 +19,33 @@
 @next:  .word 0
 .segment "BOOTCODE"
         jmp start
+; --- one turn per frame ----------------------------------------------------------------
+main:   lda ready                       ; wait until the last frame is on screen
+        bne main
+        lda front
+        eor #32
+        sta back
+        lda #COL_BORDER
+        sta border
+        jsr read_input
+        ldx state
+        lda state_hi,x
+        pha
+        lda state_lo,x
+        pha
+        rts                             ; to the state's routine
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+
+frame_done:
+        lda $d012                       ; when it was done, for test/load.py
+        sta busy
+        lda $d011
+        sta busy+1
+        inc ready                       ; the frame is complete
+        jmp main
+
+.assert * <= $0858, error, "OLDBOOT (cfg/game.cfg) must begin behind this"
 .segment "CHARSET"
         .incbin "chars.bin"
 .segment "SPRITES"
@@ -54,6 +81,7 @@ DRAGON_DATA:
 .include "settings.s"
 .include "save.s"
 .include "over.s"
+.include "table.s"
 
 S_TITLE = 0
 S_PLAY  = 1
@@ -61,6 +89,7 @@ S_QUIET = 2
 S_OVER  = 3
 S_PICTURE = 4
 S_SETTINGS = 5
+S_TABLE = 6
 
 .segment "BOOTCODE"
 .export start
@@ -95,9 +124,23 @@ start:  sei
         inc p+1
         dex
         bne :-
-        lda $dd02                       ; the VIC looks at $4000-$7fff
-        ora #3
-        sta $dd02
+        ldx #TABLE_SIZE-1
+:       sta table,x
+        dex
+        bpl :-
+        jsr vic_lines
+        pla
+        jsr take_save                   ; (needs $0200-$03ff as it was)
+        ldx #0
+        move_pages __EXTRA_LOAD__, __EXTRA_RUN__, 2
+        txa                             ; empty live sprites and score lines
+        ldy #$7a
+:       sty clear+2
+clear:  sta $7a00,x
+        inx
+        bne clear
+        iny
+        bpl :-
         lda #$ff
         sta sound
         lda #0
@@ -112,8 +155,6 @@ start:  sei
         sta rnd
         lda $d012
         sta rnd+1
-        lda #$05
-        sta high+1                      ; 500 points to beat
         lda #32
         sta back
         lda #$ff
@@ -125,8 +166,6 @@ start:  sei
         sta set_colour+1
         sta set_level                   ; normal
         sta set_shot                    ; premix
-        pla
-        jsr take_save                   ; (needs $0200-$03ff as it was)
         jsr pebble_tables
         lda $dd00                       ; the VIC looks at $4000-$7FFF
         and #$fc
@@ -150,30 +189,6 @@ start:  sei
         cli
         jsr picture_open
 
-; --- one turn per frame ----------------------------------------------------------------
-main:   lda ready                       ; wait until the last frame is on screen
-        bne main
-        lda front
-        eor #32
-        sta back
-        lda #COL_BORDER
-        sta border
-        jsr read_input
-        ldx state
-        lda state_hi,x
-        pha
-        lda state_lo,x
-        pha
-        rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1
-
-frame_done:
-        lda $d012                       ; when it was done, for test/load.py
-        sta busy
-        lda $d011
-        sta busy+1
-        inc ready                       ; the frame is complete
         jmp main
 
 .segment "CODE"
@@ -187,8 +202,11 @@ frame_done:
 
 .proc to_menu                           ; from the game or the end screen
         jsr hide_all
-        jsr check_high
-        jsr save_game
+        lda state                       ; (the table has it already)
+        cmp #S_TABLE
+        beq :+
+        jsr enter_score
+:       jsr save_game
         jsr menu_music
         jsr menu_open
         jmp frame_done
@@ -365,8 +383,11 @@ early:  clc
         lda flying
         beq :+
         jsr clock_update
-:       jsr planet_update
-        jsr hud_update
+:       lda #PLANET_LINE                ; a planet that stands still for a frame is not noticed either
+        jsr too_late
+        bcs :+
+        jsr planet_update
+:       jsr hud_update
         jsr orbs_move
         jsr background_waits
         bcs :+
@@ -529,6 +550,10 @@ playing:
         cpx part
         beq :+
         stx part
+        jsr random
+        and #15
+        sta rock_tint
+        ldx part
         lda lv_stars,x
         jsr stars_speed
         lda #1

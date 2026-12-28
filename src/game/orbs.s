@@ -277,8 +277,8 @@ flies:  jsr orb_bend
         adc ob_col,x
         sta ob_col,x
         clc
-        adc #4
-        cmp #40 + 8
+        adc #6                          ; so far outside that its tail has gone, too
+        cmp #40 + 12
         bcs gone
         jmp orb_draw
 gone:   jmp orb_free

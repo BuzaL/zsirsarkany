@@ -245,7 +245,7 @@ trigger:
         jmp ship_draw
 .endproc
 
-; Turning round: the key for it, or a quick left-right or right-left with the stick, and fire. Fire may be held
+; Turning round: the key for it, or a quick push forwards and one back with the stick, and fire. Fire may be held
 ; all the time or follow a moment later.
 .proc turn_round                        ; keeps X
         lda turning,x
@@ -270,6 +270,9 @@ trigger:
         beq first
         cmp flick_way,x
         beq first                       ; the same side again
+        ldy face,x                      ; first forwards, then back: 4 when it looks to the right, else 8
+        cmp back_way,y
+        bne first
         ldy #TURN_FIRE
         sty flicked,x
 first:  sta flick_way,x
@@ -299,6 +302,7 @@ no_flick:
         lda #TURN_FRAMES
         sta turning,x
 no:     rts
+back_way: .byte 4, 8
 .endproc
 
 .proc hole_speed                        ; tmp = wanted x speed of dragon X near the hole

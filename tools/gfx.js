@@ -122,7 +122,7 @@ HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4)
 // All texts of a language in one block, one after the other; bit 7 marks the last letter of each. The game
 // knows only their numbers: when it starts it copies one block into place and looks up where every text
 // begins (take_texts in src/game/texts.s). The first language travels inside the game as the reserve, all
-// of them are written to build/lang-xx.prg, which the loader puts at $0348:
+// of them are written to build/lang-xx.prg, which the loader puts at $0375:
 // first its accented letters, from $0400 on the texts.
 // Behind them, at the end of the file, a language with many letters brings those that have no place in front.
 const names = TEXTS[LANGS[0]].map((t) => t[0]).filter((n) => n !== 'name'), sizes = [], fileSizes = [];
@@ -138,8 +138,8 @@ for (const l of LANGS) {
 while (front.length < SLOTS * 8) front.push(0);
   const title = pics.name.map((p) => codes[p]); if (title.length > 24) throw new Error(`${l}.txt: name: more than 24 letters`); title.unshift(...new Array((24 - title.length) >> 1).fill(0)); title.push(title.pop() | 128); // under the opening picture; empty: blanks
   const packed = [...lz.pack([front]), ...lz.pack([file.slice(4)]), ...lz.pack([title])]; // (each for itself: they do not lie $800 apart)
-  if (4 + packed.length > 0x800 - 0x348) throw new Error(`${l}.txt: ${4 + packed.length} bytes packed, ${0x800 - 0x348} fit between $0348 and $07FF`); fileSizes.push(packed.length + 6);
-  fs.writeFileSync(`${OUT}lang-${l}.prg`, Buffer.from([0x48, 3, ...file.slice(0, 4), ...packed])); if (l === LANGS[0]) fs.writeFileSync(OUT + 'reserve.bin', Buffer.from(file));
+  if (4 + packed.length > 0x800 - 0x375) throw new Error(`${l}.txt: ${4 + packed.length} bytes packed, ${0x800 - 0x375} fit between $0375 and $07FF`); fileSizes.push(packed.length + 6);
+  fs.writeFileSync(`${OUT}lang-${l}.prg`, Buffer.from([0x75, 3, ...file.slice(0, 4), ...packed])); if (l === LANGS[0]) fs.writeFileSync(OUT + 'reserve.bin', Buffer.from(file));
 }
 names.forEach((n, i) => def('t_' + n, i)); def('TEXT_COUNT', names.length); def('TEXT_BYTES', ROOM);
 // ---- tables taken from the song: tempo of every bar ---------------------------------

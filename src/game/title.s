@@ -452,6 +452,16 @@ skip_line:                              ; wrap around; no second dragon for one 
         jmp menu_draw
 .endproc
 
+show_something:                         ; in turns: the table and the picture
+        inc shows
+        lda shows
+        lsr
+        bcs :+
+        jsr picture_open
+        jmp frame_done
+:       ldx #$80
+        jsr table_open
+        jmp frame_done
 .proc title_frame
         lda fade
         beq steady
@@ -469,10 +479,8 @@ leaving:
         jsr menu_open                   ; somebody is back
         jmp frame_done
 :       lda fade
-        bne :+
-        jsr picture_open
-        jmp frame_done
-:       and #15
+        beq show_something
+        and #15
         bne :+
         jsr hud_darken
 :       jmp float
