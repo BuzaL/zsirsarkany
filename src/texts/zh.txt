@@ -89,3 +89,5 @@ stage2   = "3. 石洪"
 stage3   = "4. 黑洞视界"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "油龙"
+# Over the table of the five best scores (at most 24 letters)
+best     = "高分"

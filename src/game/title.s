@@ -153,7 +153,7 @@ two:    print t_control2, 24, 0, 14
 .endproc
 
 .proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
-        ldx #1                          ; behind the number of players; black = not there
+        ldx #1                          ; behind the number of players; 0 = not there
         lda set_players
         beq show
 look:   ldy set_colour,x
@@ -169,11 +169,20 @@ show:   pha
         ldx #t_cpu
         jsr text_from
         pla
+        pha
         ldx #MENU_ROW
         ldy #WEAPON
-        jmp print_at
+        jsr print_at
+        pla
+        bne :++
+:       sta (p),y                       ; not now: blanks, or something would shine through behind black letters
+        sta (bk),y
+        dey
+        bpl :-
+:       rts
 .endproc
 
+.segment "CODE2"
 .proc line_colour                       ; A = colour of line "count"
         lda #14
         ldx count
@@ -187,6 +196,7 @@ show:   pha
         lda #1
 :       rts
 .endproc
+.segment "CODE"
 
 .proc show_value                        ; the setting of line "count"
         ldx count

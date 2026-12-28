@@ -89,3 +89,5 @@ stage2   = "3. DAAD DHAGAX AH"
 stage3   = "4. XADKA DHACDADA"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "MASDUULAA DUFAN"
+# Over the table of the five best scores (at most 24 letters)
+best     = "5-TA UGU SARREEYA"

@@ -65,12 +65,6 @@ SAVE_NAME_LEN = * - save_name
 no:     rts
 .endproc
 .segment "BOOT3"
-.proc vic_lines                         ; so that the VIC can be told where to look
-        lda $dd02
-        ora #3
-        sta $dd02
-        rts
-.endproc
 .proc take_table
         ldx #SAVE_SIZE-2
         jsr save_sum

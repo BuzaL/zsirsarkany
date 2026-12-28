@@ -23,7 +23,7 @@ let player = text('web/player.js'); const queue = /const QUEUE = `([\s\S]*?)`;/.
 player = player.replace('@QUEUE@', () => queue);
 /* where the game keeps its state (1 = flying) and the number of players, for the keyboard; from the label file beside the disk image */
 const labels = fs.readFileSync(path.join(path.dirname(game), 'game.lbl'), 'utf8');
-for (const n of ['state', 'players']) { const l = new RegExp('^al (\\S+) \\.' + n + '$', 'm').exec(labels); if (!l) throw new Error(`no label "${n}"`); player = `const ${n.toUpperCase()} = 0x${l[1]};\n` + player; }
+for (const n of ['state', 'players', 'naming']) { const l = new RegExp('^al (\\S+) \\.' + n + '$', 'm').exec(labels); if (!l) throw new Error(`no label "${n}"`); player = `const ${n.toUpperCase()} = 0x${l[1]};\n` + player; }
 const parts = { TITLE: esc(title), PLAYER: player, COREJS: coreAsScript(), WASM: fs.readFileSync(here('build/core.wasm')).toString('base64'), PROGRAM: image.toString('base64'),
   SEARCH: esc(title + ': egy Commodore 64-es ügyességi játék a böngészőben, emulátorral. Érintőképernyőn botkormány és tűzgomb, gépen billentyűzet vagy kontroller. Retro 8 bites űrjáték, lövöldözős, C64 game with an emulator, dark page with a pixel picture.') };
 const html = text('web/page.html').replace(/@([A-Z]+)@/g, (m, n) => parts[n] ?? m);

@@ -89,3 +89,5 @@ stage2   = "3. DILÚVIO DE ROCHAS"
 stage3   = "4. HORIZONTE DE EVENTOS"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "DRAGÃO DE BANHA"
+# Over the table of the five best scores (at most 24 letters)
+best     = "OS 5 MELHORES"

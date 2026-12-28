@@ -89,3 +89,5 @@ stage2   = "3. 바위 홍수"
 stage3   = "4. 사건의 지평선"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "기름의 용"
+# Over the table of the five best scores (at most 24 letters)
+best     = "점수판"

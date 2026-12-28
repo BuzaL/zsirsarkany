@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The five best: a name of six letters and a score each. It comes when a game has got a place in
-; it (up and down change a letter, left and right move, fire goes on to the next letter), and by itself when
-; nobody touches the menu. Kept on the disk by save.s.
+; it, and by itself when nobody touches the menu. Names are typed: delete erases, return is the end
+; (or fire: the name as it stands there, at first the last one). Kept on the disk by save.s.
 ; ---------------------------------------------------------------------------
 TABLE_LINES = 5
 NAME_LENGTH = 6
@@ -17,6 +17,9 @@ high          = table + NAME_LENGTH     ; the one to beat
 .segment "BSS"
 table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
 table_at:     .res 1                    ; the letter it is at
+naming:       .res 1                    ; 1: somebody enters a name
+typed:        .res 1                    ; a key that has just gone down: its place in type_keys + 1
+last_key:     .res 1                    ; the key that is down: its place, or $ff
 .segment "EXTRA"
 .proc find_place                        ; X = the place of "score" in the table, as an offset; TABLE_SIZE: none
         ldx #0
@@ -63,23 +66,32 @@ out:    rts
         stx table_place
         lda #S_TABLE
         sta state
+        lda #TYPE_SPACE                 ; (it may still be down)
+        sta last_key
+        jsr latin_letters
+        ldx #0
+        lda table_place
+        bmi :+
+        inx
+:       stx naming
         lda #1
         sta closed
         sta fade_picture                ; (it stays as long as the picture)
         lda #0
         sta table_at
+        sta typed
         sta $d021
         jmp fill_screen
 .endproc
 
 .proc table_draw                        ; every frame
-        lda #<top
+        lda #<best_text
         sta q
-        lda #>top
+        lda #>best_text
         sta q+1
         lda #1
         ldx #TABLE_ROW - 4
-        ldy #17
+        ldy #8
         jsr print_at
         lda table_place                 ; the letter that blinks
         clc
@@ -150,7 +162,6 @@ cell:   sta (p),y
         sta (r),y
         iny
         rts
-top:    .byte CH_A + 'T' - 'A', CH_A + 'O' - 'A', CH_A + 'P' - 'A', 0, CH_0 + TABLE_LINES + $80
 times_9: .byte 0, 9, 18, 27, 36
 .endproc
 
@@ -165,36 +176,45 @@ times_9: .byte 0, 9, 18, 27, 36
         bcc out
 :       jsr menu_open
 out:    jmp frame_done
-edit:   jsr menu_stick
-        tay
-        lda stick_time                  ; held: faster than in the menu
-        cmp #REPEAT - REPEAT_GAP
-        bne :+
-        lda #REPEAT - 4
-        sta stick_time
-:       lda table_at
+edit:   lda pressed                     ; a joystick can only say yes
+        ora pressed+1
+        and #16
+        bne done
+        lda table_at                    ; X = which letter, Y = its place in the table
         tax
         clc
         adc table_place
-        sta tmp
-        tya
-        ldy tmp                         ; the letter
-        lsr
-        bcs up
-        lsr
-        bcs down
-        lsr
-        bcs left
-        bne on                          ; right
-        lda pressed
-        ora pressed+1
-        and #16
+        tay
+        lda typed
         beq out
-on:     inx
-        cpx #NAME_LENGTH
-        bcc at
-        ldx table_place                 ; that was the last one: the next time the name is there already
-        ldy #0
+        cmp #TYPE_DELETE + 1
+        beq erase
+        bcs done                        ; return
+        cmp #TYPE_SPACE + 1
+        bne :+
+        lda #<(1 - CH_A)
+        clc
+:       adc #CH_A - 1                   ; carry is clear
+        sta table,y
+        cpx #NAME_LENGTH - 1            ; the last one may be typed again
+        bcs used
+        inx
+at:     stx table_at
+used:   lda #0
+        sta typed
+        beq out
+erase:  lda table,y                     ; this letter, or the one before
+        bne :+
+        dex
+        bmi used
+        dey
+:       lda #0
+        sta table,y
+        beq at
+done:   lda #0
+        sta naming
+        ldx table_place                 ; the next time the name is there already
+        tay
 :       lda table,x
         sta last_name,y
         inx
@@ -202,27 +222,45 @@ on:     inx
         cpy #NAME_LENGTH
         bne :-
         jmp over_frame::leave
-left:   dex
-        bmi out
-at:     stx table_at
-        bpl out
-up:     ldx table,y
-        inx
-        cpx #1
-        bne :+
-        ldx #CH_A
-:       cpx #CH_0 + 10
-        bne set
-        ldx #0
-        beq set
-down:   ldx table,y
-        dex
-        bpl :+
-        ldx #CH_0 + 9
-:       cpx #CH_A - 1
-        bne set
-        ldx #0
-set:    txa
-        sta table,y
-        jmp out
 .endproc
+
+; Which key is down? typed = its place in type_keys + 1, once. Called by read_input, when no joystick is in the way.
+.segment "CODE2"
+.proc type_key
+        lda #$fe
+        sta tmp
+        ldx #0                          ; 8 * column + row
+col:    lda tmp
+        jsr keys_down
+        sta tmp+1
+row:    lsr tmp+1
+        bcc no
+        txa
+        ldy #TYPE_RETURN
+:       cmp type_keys,y
+        beq found
+        dey
+        bpl :-
+no:     inx
+        txa
+        and #7
+        bne row
+        sec
+        rol tmp
+        bcs col
+        ldy #$ff                        ; none
+found:  cpy last_key
+        beq same
+        sty last_key
+        iny
+        sty typed
+same:   rts
+.endproc
+.segment "RODATA"
+type_keys: .byte $0a, $1c, $14, $12, $0e, $15, $1a, $1d, $21, $22, $25, $2a, $24, $27, $26, $29 ; A-P
+        .byte $3e, $11, $0d, $16, $1e, $1f, $09, $17, $19, $0c                  ; Q-Z
+        .byte $23, $38, $3b, $08, $0b, $10, $13, $18, $1b, $20                  ; 0-9
+        .byte $3c, $00, $01                                                    ; space, delete, return
+TYPE_SPACE  = 36
+TYPE_DELETE = 37
+TYPE_RETURN = 38

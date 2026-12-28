@@ -128,7 +128,6 @@ start:  sei
 :       sta table,x
         dex
         bpl :-
-        jsr vic_lines
         pla
         jsr take_save                   ; (needs $0200-$03ff as it was)
         ldx #0

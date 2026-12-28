@@ -89,3 +89,5 @@ stage2   = "3. PËRMBYTJE GURËSH"
 stage3   = "4. HORIZONTI I NGJARJEVE"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "DRAGOI I YNDYRSHËM"
+# Over the table of the five best scores (at most 24 letters)
+best     = "5 MË TË MIRËT"

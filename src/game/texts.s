@@ -6,7 +6,9 @@ LANGUAGE = $0375                ; where the loader leaves a language file: the m
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
 text_hi: .res TEXT_COUNT
-name_text: .res 24               ; what the game's name means, for the opening picture
+.segment "TITLES"
+name_text: .res 24              ; what the game's name means, for the opening picture
+best_text: .res 24              ; what stands over the table (directly behind it)
 .segment "TEXTS"                ; the same
 texts:   .res TEXT_BYTES
 
@@ -18,6 +20,15 @@ reserve: .incbin "reserve.bin"
 .assert * <= $8000, error, "the reserve is too long"
 
 .segment "BOOT3"
+.proc no_titles
+        lda #$80                        ; (without a file: nothing but one blank)
+        sta name_text
+        sta best_text
+        lda $dd02                       ; and so that the VIC can be told where to look
+        ora #3
+        sta $dd02
+        rts
+.endproc
 .proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve
         lda #<(LANGUAGE + 4)
         sta lz_src
@@ -45,8 +56,7 @@ reserve: .incbin "reserve.bin"
 .endproc
 .segment "BOOT2"
 .proc take_texts                        ; start-up code
-        lda #$80                        ; (without a file: nothing but one blank)
-        sta name_text
+        jsr no_titles
         ldx #3
 :       lda LANGUAGE,x
         cmp reserve,x
@@ -156,7 +166,7 @@ next:   txa                             ; p = its character
         bcs @less
         dec q+1
 @less:  inx
-        lda LETTER_ROWS
+check:  lda LETTER_ROWS
         lsr
         lsr
         lsr
@@ -168,6 +178,14 @@ next:   txa                             ; p = its character
         bcc next
         rts
 .endproc
+
+.segment "CODE2"
+.proc latin_letters                     ; the page with the names needs the Latin ones: they lie behind those that replace them
+        jsr more_letters
+        ldx #EXTRA_LETTERS
+        jmp more_letters::check
+.endproc
+.segment "CODE"
 
 .proc text_from                         ; q = text number X; keeps X and Y
         lda text_lo,x

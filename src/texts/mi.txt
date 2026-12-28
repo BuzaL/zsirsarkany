@@ -89,3 +89,5 @@ stage2   = "3. WAIPUKE TOKA"
 stage3   = "4. PAE TAKAHANGA"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "TE TARĀKONA HINU"
+# Over the table of the five best scores (at most 24 letters)
+best     = "NGĀ TAPEKE TEITEI"

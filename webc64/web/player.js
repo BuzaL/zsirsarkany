@@ -198,10 +198,17 @@ const ALONE_KEYS = { KeyE: LSHIFT }, TOGETHER_KEYS = { KeyB: BOMB[0], KeyE: TURN
 const MATRIX = {};                               // letters and signs are keys of the C64 as well
 ('Backspace Enter - F7 F1 F3 F5 -|Digit3 KeyW KeyA Digit4 KeyZ KeyS KeyE ShiftLeft|Digit5 KeyR KeyD Digit6 KeyC KeyF KeyT KeyX|Digit7 KeyY KeyG Digit8 KeyB KeyH KeyU KeyV|Digit9 KeyI KeyJ Digit0 KeyM KeyK KeyO KeyN|Equal KeyP KeyL Minus Period Semicolon BracketLeft Comma|'
   + 'Backslash BracketRight Quote Home ShiftRight - - Slash|Digit1 Backquote Tab Digit2 Space AltLeft KeyQ Escape').split('|').forEach((row, a) => row.split(' ').forEach((k, b) => { MATRIX[k] = [a, b]; }));
+/* A name for the table: letters are typed then, one after the other, so that none gets lost. By the letter on the key, not by its place. */
+const typist = { on: false, queue: [], busy: false,
+  key(k) { if (k) { this.queue.push(k); if (!this.busy) this.next(); } },
+  next() { const k = this.queue.shift(); if (!k || !this.on) { this.queue = []; this.busy = false; return; } this.busy = true; matrix.press('typist', k); setTimeout(() => { matrix.drop('typist'); setTimeout(() => this.next(), 45); }, 65); },
+  of(name) { const c = name.normalize('NFD')[0].toUpperCase(); return name === 'Enter' ? [0, 1] : name === 'Backspace' || name === 'Delete' ? [0, 0] : name === ' ' ? [7, 4] : name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').length !== 1 ? null : /[A-Z]/.test(c) ? MATRIX['Key' + c] : /[0-9]/.test(c) ? MATRIX['Digit' + c] : null; },
+  look() { const on = core.peek(NAMING) === 1; if (on === this.on) return; this.on = on; document.body.classList.toggle('naming', on); if (on) { pads.clear(); board.clear(); layout(); } } };
 const held = new Map();                          // physical key -> the joystick line it holds since it went down, or null
 function key(e, down) {
   const c = e.code; if (!started || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
-  if (down && e.repeat) { if (held.has(c)) e.preventDefault(); return; }
+  if (down && e.repeat && !(typist.on && c === 'Backspace')) { if (held.has(c) || typist.on) e.preventDefault(); return; }
+  if (down && running && typist.on) { const k = typist.of(e.key); if (k) { e.preventDefault(); typist.key(k); return; } }
   if (down && !running) { if (c === 'Escape' || c === 'KeyP') go(); return; }
   if (down) { const t = two(), j = (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
   else { if (!held.has(c)) return; held.delete(c); matrix.release(c); }
@@ -218,6 +225,7 @@ function gamepads() {
 }
 const buttons = [0, 0];                          // what they did in the last frame
 function input() {
+  typist.look();
   const p = gamepads(), beside = p.length === 1 && touched;                  // a pad beside the touch screen is player 2
   core.set_joy(2, pads.touch | pads.keys[0] | (beside ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (beside ? p[0] || 0 : p[1] || 0));
   const now = beside ? [0, extra[0]] : [extra[0] || 0, extra[1] || 0];
@@ -253,7 +261,7 @@ const stick = {
   /* Two fingers must never zoom, turn or close the page: the second one is always ours, wherever it is */
   for (const n of ['touchstart', 'touchmove']) window.addEventListener(n, (e) => { if (e.cancelable && e.touches.length > 1) e.preventDefault(); }, { passive: false, capture: true });
   /* Safari: no scrolling, zooming, magnifier or selection */
-  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f, z2, z3, $('keys')]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f, z2, z3, $('keys'), $('abc')]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   for (const n of ['contextmenu', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'selectstart']) document.addEventListener(n, (e) => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
 
@@ -271,13 +279,19 @@ const board = { on: false, fingers: new Map(), locked: false,
   show(k) { const on = [...this.fingers.values()].includes(k) || (k[0] === 'SPACE' && this.locked); if (on === !!k.on) return; k.on = on; k.el.classList.toggle('on', on);
     if (!on) matrix.release(k.id); else matrix.press(k.id, !two() ? k[1] : k[0] === 'B' ? BOMB[0] : k[0] === 'SHIFT' ? TURN[0] : k[1]); },
   clear() { this.fingers.clear(); this.locked = false; for (const k of this.list) { k.on = false; if (k.el) k.el.classList.remove('on'); } },
-  layout(vw, vh, top, safe, wide) { const room = vw - safe.l - safe.r - 12, u = Math.min(room / 7.8, wide ? 84 : 76), h = Math.min(wide ? 62 : 72, (vh - top - safe.b) / 3.4, u * 1.25), gap = 5, left = safe.l + 6 + (room - 7.8 * u) / 2;
+  layout(vw, vh, top, safe, wide) { const split = document.body.classList.contains('side'); $('abc').style.setProperty('--mid', $('screen').getBoundingClientRect().width * .5 + 'px');   // on its side: the table stays free in the middle
+    const a = split ? Math.min(330, vh * .74) : wide ? Math.min(240, vh * .56) : Math.min(300, vh - top - safe.b - 12); Object.assign($('abc').style, { left: safe.l + 6 + 'px', right: safe.r + 6 + 'px', height: a + 'px', top: (wide ? vh - safe.b - a - 4 : top + (vh - safe.b - top - a) / 2) + 'px' });
+    const room = vw - safe.l - safe.r - 12, u = Math.min(room / 7.8, wide ? 84 : 76), h = Math.min(wide ? 62 : 72, (vh - top - safe.b) / 3.4, u * 1.25), gap = 5, left = safe.l + 6 + (room - 7.8 * u) / 2;
     // on its side the two halves move apart, to where the thumbs are; the space bar joins them
     const apart = wide ? Math.max(0, (room - 7.8 * u) / 2) : 0, y0 = wide ? vh - safe.b - 3 * h - 6 : top + (vh - safe.b - top - 3 * h) / 2;
     for (const k of this.list) { const [, , , x, row, w] = k, lean = x < 3.5 ? -apart : x > 4.5 ? apart : 0, l = k[0] === 'SPACE' ? left + x * u - apart : left + x * u + lean, r = k[0] === 'SPACE' ? w * u + 2 * apart : w * u;
       Object.assign(k.el.style, { left: l + gap / 2 + 'px', width: r - gap + 'px', top: y0 + row * h + gap / 2 + 'px', height: h - gap + 'px' }); } },
   toggle() { this.on = !this.on; pads.clear(); this.clear(); document.body.classList.toggle('board', this.on); const b = $('mode'); b.querySelector('span').textContent = this.on ? 'Joystick' : 'Billenty\u0171k'; b.setAttribute('aria-label', this.on ? 'V\u00e1lt\u00e1s joystickra' : 'V\u00e1lt\u00e1s a C64 billenty\u0171ire'); layout(); } };
-board.make(); $('mode').onclick = () => board.toggle();
+board.make();
+{ const box = $('abc'); for (const row of ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL<', 'ZXCVBNM _!']) { const r = document.createElement('div'); for (const c of row) { if (c === ' ') continue;
+    const b = document.createElement('button'), n = { '<': 'Backspace', _: ' ', '!': 'Enter' }[c] || c; b.textContent = { '<': '\u232b', _: '\u2423', '!': 'K\u00c9SZ' }[c] || c; b.setAttribute('aria-label', { '<': 'T\u00f6rl\u00e9s', _: 'Sz\u00f3k\u00f6z', '!': 'K\u00e9sz' }[c] || c); if (c === '!') b.className = 'wide';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); touched = true; typist.key(typist.of(n)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }); r.append(b); if (r.children.length === 5) { const m = document.createElement('span'); m.className = 'mid'; r.append(m); } } box.append(r); } }
+$('mode').onclick = () => board.toggle();
 $('more').onclick = () => document.body.classList.toggle('open');
 $('bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'more') document.body.classList.remove('open'); });
 

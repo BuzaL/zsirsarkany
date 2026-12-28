@@ -31,3 +31,13 @@ v = V(1)                                         # turning with the stick alone:
 for first, second, turns in ((RIGHT, LEFT, 1), (RIGHT, LEFT, 0), (LEFT, RIGHT, 1), (LEFT, RIGHT, 0)):
     v.hold(frames=60); f = v.byte('face'); v.hold((), first, 0, 5); v.hold((), 0, 0, 2); v.hold((), second, 0, 5); v.hold((), FIRE, 0, 5); expect(f'stick {first} {second}', v.byte('face') ^ f, turns)
 print('with the stick:', keys_lib.bad, 'wrong')
+v = V(1); v.poke('score', 0x50, 0x04, 0x01)       # a name for the table: every key once, then delete, blank, return
+while v.byte('state') == 1: v.poke('hp', 1, 1); v.poke('safe', 0, 0); v.c.run_frames(2)
+while v.byte('state') != 3: v.c.run_frames(1)
+v.c.run_frames(60); v.hold((), FIRE, 0, 4); v.hold(); v.c.run_frames(300); v.hold(('space',)); v.hold(('space',), frames=30)
+expect('blank held from the page before', [v.byte('state'), v.byte('table_at')], [6, 0]); v.hold(); name = lambda: [v.byte('table', i) for i in range(6)]
+for i, k in enumerate('abcdefghijklmnopqrstuvwxyz0123456789'): v.hold((k,)); v.hold(); expect('letter ' + k, v.byte('table', min(i, 5)), 65 + i)
+for n in (5, 4, 3, 2, 1, 0, 0): v.hold(('del',)); v.hold(); expect(f'deleted to {n}', name()[n:], [0] * (6 - n))
+for k in ('b', 'l', 'z', 'space', '6', '4', 'return'): last = name(); v.hold((k,)); v.hold()
+expect('name', last, [66, 76, 90, 0, 97, 95]); v.c.run_frames(10); expect('done', [v.byte('naming'), [v.byte('last_name', i) for i in range(6)]], [0, last])
+print('names:', keys_lib.bad, 'wrong')

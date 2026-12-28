@@ -89,3 +89,5 @@ stage2   = "3. POTOP DE ROCI"
 stage3   = "4. ORIZONT EVENIMENTE"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "DRAGONUL GRAS"
+# Over the table of the five best scores (at most 24 letters)
+best     = "CEI MAI BUNI 5"

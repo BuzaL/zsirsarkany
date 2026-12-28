@@ -39,7 +39,7 @@ SPLIT_CHANCE    = 110           ; of 256: a medium rock leaves a small one behin
 FRONT_SPEED     = $58           ; the red front: 2 pixels / 256 per frame
 .define FRONT_PERCENT 40, 50, 60, 70, 80 ; how much of the screen it takes before who still flies has survived
 SCORE_SAVED     = $1000
-NUM_STARS       = 22
+NUM_STARS       = 20
 NUM_PEBBLES     = 13            ; seven of them with two players
 PEBBLES_TWO     = 7
 ORB_LINE        = 180           ; the same for orbs (orbs.s)

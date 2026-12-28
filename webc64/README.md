@@ -27,6 +27,7 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
 
 - Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz. Lila gomb: bomba, kék: megfordulás (ez a C64 bal Shift gombja).
 - A „Billentyűk” gomb a C64 billentyűit teszi ki a gépen megszokott helyükön (csak a játékhoz kellőket). Ezek valódi C64-gombok a mátrixban. Az ujj át is csúszhat egyikről a másikra; a SPACE dupla koppintásra beragad.
+- Névbeíráskor telefonon betűk jönnek a joystick helyére, gépen a rendes billentyűzet ír (Backspace, Enter).
 - Fekvő telefonon a kép kitölti a képernyőt, a gombok félig átlátszóan rajta vannak, a menüsor a bal felső gombbal nyílik. Ahol a böngésző engedi, az első érintés teljes képernyőre vált.
 - Gép, egyedül: nyilak, W A S D vagy a C64-kiosztás (Z X, é/á helyén ; és mellette /), tűz: szóköz vagy Enter, megfordulás: Shift vagy E, bomba: B vagy Q.
 - Gép, ketten: 1. játékos W A S D, szóköz, bal Shift (vagy E), Q (vagy B); 2. játékos nyilak, Enter, jobb Shift, bomba a mellette lévő gomb vagy Backspace. Ctrl szándékosan nincs: W-vel együtt bezárná a lapot.

@@ -12,7 +12,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
 
-**Toplista:** az öt legjobb pont, hatbetűs névvel. Ha beleférsz, a játék vége után írhatod be: fel-le a betű, bal-jobb vagy tűz a következő hely, a hatodik után kész. A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
+**Toplista:** az öt legjobb pont, hatbetűs névvel. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név). A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
 
 **Mentés:** a toplista és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
@@ -85,6 +85,7 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | A nyelvválasztó listája: név, fájl, zászló, ország | `gfx/languages.txt`; a zászlók rajza: `tools/flags.js`, a térkép: `gfx/world.txt` |
 | Más írások betűi | `gfx/font-*.txt` és `gfx/font-*.hex`, az összerakásuk szabályai: `tools/letters.js` |
 | Bolygók és kövek színei | `planet_palette` (`src/game/planet.s`), `rock_colours` (`src/game/level.s`) |
+| A toplista fejléce | `src/texts/*.txt`, `best` sor (legfeljebb 24 betű) |
 | Toplista induló nevei | `tools/mentes.js` |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |

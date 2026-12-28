@@ -31,7 +31,11 @@
         bne done
         lda input
         bne done
-        ldx #KEYS-1                     ; keyboard
+        lda naming                      ; somebody enters a name: letters, no directions
+        beq :+
+        jsr type_key
+        jmp keys
+:       ldx #KEYS-1                     ; keyboard
 :       lda key_col,x
         jsr keys_down
         and key_row,x

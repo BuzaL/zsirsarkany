@@ -1,7 +1,7 @@
 # Every key and joystick together: what does the game make of it?   used by keys.py and leftover.py
 # In the emulator of the web version (native, see webc64/test/native.py): VICE's monitor cannot hold a joystick and leave the
 # keyboard alone. The keyboard has no diodes: three keys at the corners of a rectangle look like all four; "wires" adds that.
-import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE + '/vicetools', os.environ.get('WEBC64', HERE + '/../../webc64') + '/test']
+import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE + '/vicetools', (os.environ.get('WEBC64') or next((d for d in (HERE + '/../webc64', HERE + '/../../webc64') if os.path.isdir(d)), '')) + '/test']
 from native import Core
 from play import KEYS
 UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16; ROOT = os.path.dirname(HERE)

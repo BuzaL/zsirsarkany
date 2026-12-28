@@ -64,8 +64,10 @@ const compose = (lang, key, text) => names(lang, key, text).map((n) => picture(l
 // texts of a round itself (DURING) must do without them. They travel behind the texts, with 7 rows each if none uses the top row.
 // A few more can replace the letters of SPARE.
 const DURING = ['hole', 'turn', 'topline', 'lowline'];
+const PAGE = ['best', 'saving'];                                                      // on the page where names are entered
 const assign = (common, lines) => { const need = new Map(); for (const [k, line] of lines) for (const p of line) if (!(p in common)) { const n = need.get(p) || { p, during: false, tall: +p.split(',')[0] > 0, count: 0 }; n.count++; if (DURING.includes(k)) n.during = true; need.set(p, n); }
   const all = [...need.values()], first = all.filter((n) => n.during), few = all.length <= SLOTS, rest = all.filter((n) => !n.during).sort((a, b) => b.tall - a.tall || 0), slots = few ? all : [...first, ...rest].slice(0, SLOTS), extra = few ? [] : [...first, ...rest].slice(SLOTS);
+  if (all.length > SLOTS + EXTRA) { const page = new Set(lines.filter(([k]) => PAGE.includes(k)).flatMap(([, l]) => l)); extra.sort((a, b) => page.has(b.p) - page.has(a.p)); } // these must not replace Latin letters
   const used = new Set(lines.flatMap(([, l]) => l)); let spare = 0; while (spare < SPARE.length && !used.has(glyph(SPARE[spare]).join())) spare++;
-  return { slots: slots.map((n) => n.p), extra: extra.slice(0, EXTRA).map((n) => n.p), instead: extra.slice(EXTRA).map((n) => n.p), spare, size: extra.some((n) => n.tall) ? 8 : 7, during: first.length, count: all.length }; };
+  return { slots: slots.map((n) => n.p), extra: extra.slice(0, EXTRA).map((n) => n.p), instead: extra.slice(EXTRA).map((n) => n.p), spare, latin: extra.slice(EXTRA).map((_, i) => glyph(SPARE[i]).join()), size: extra.some((n) => n.tall) || (extra.length > EXTRA && [...SPARE].some((c) => glyph(c)[0])) ? 8 : 7, during: first.length, count: all.length }; };
 module.exports = { SPARE, CENTRED, BLANKS, order, BASE, SLOTS, EXTRA, ROOM, DURING, glyph, compose, names, picture, assign, G };

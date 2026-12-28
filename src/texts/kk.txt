@@ -89,3 +89,5 @@ stage2   = "3. ТАС ТАСҚЫНЫ"
 stage3   = "4. ОҚИҒАЛАР КӨКЖИЕГІ"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "МАЙЛЫ АЙДАҺАР"
+# Over the table of the five best scores (at most 24 letters)
+best     = "ҮЗДІК 5"

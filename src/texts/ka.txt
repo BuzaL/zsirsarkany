@@ -89,3 +89,5 @@ stage2   = "3. ქვის ნიაღვარი"
 stage3   = "4. მოვლენათა ჰორიზონტი"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "ქონის დრაკონი"
+# Over the table of the five best scores (at most 24 letters)
+best     = "საუკეთესო 5"

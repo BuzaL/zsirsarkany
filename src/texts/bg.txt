@@ -89,3 +89,5 @@ stage2   = "3. КАМЕНЕН ПОТОП"
 stage3   = "4. ХОРИЗОНТ НА СЪБИТИЯТА"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "МАЗЕН ДРАКОН"
+# Over the table of the five best scores (at most 24 letters)
+best     = "НАЙ-ДОБРИТЕ 5"

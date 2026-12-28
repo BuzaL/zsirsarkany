@@ -89,3 +89,5 @@ stage2   = "3. পাথরের ঢল"
 stage3   = "4. ঘটনা দিগন্ত"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "ঘি ড্রাগন"
+# Over the table of the five best scores (at most 24 letters)
+best     = "সেরা 5"

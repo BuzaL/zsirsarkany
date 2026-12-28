@@ -89,3 +89,5 @@ stage2   = "3. DILYW CREIGIAU"
 stage3   = "4. GORWEL DIGWYDDIAD"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "Y DDRAIG SAIM"
+# Over the table of the five best scores (at most 24 letters)
+best     = "Y 5 UCHAF"
