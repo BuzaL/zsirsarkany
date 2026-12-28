@@ -199,6 +199,16 @@ next:   lda ob_on,x
         rts
 .endproc
 
+.proc orbs_end                          ; all of them go at once, with their pictures
+        ldx #NUM_ORBS-1
+:       stx save_x
+        lda ob_on,x
+        beq :+
+        jsr orb_end
+:       dex
+        bpl :--
+        rts
+.endproc
 .proc orb_end                           ; X = save_x = orb
         jsr orb_wipe
 .endproc                                ; falls through
@@ -215,15 +225,25 @@ next:   lda ob_on,x
         dec ob_on,x
         beq orb_end
         cpy #O_MINE
-        bne :+
+        bne not_mine
         lda ob_on,x                     ; a mine soon stays where it is and blinks
         cmp #MINE_STAYS
         bcs flies
-        and #3
+        ldy state                       ; in the menu it does not wait for long: it shows its ring
+        bne :+
+        cmp #MINE_STAYS - 18
+        bcs :+
+        ldy blast_step
+        bne :+
+        lda #5
+        jsr orb_ring
+        jmp orb_end
+:       and #3
         bne quiet
         jmp orb_draw
 quiet:  rts
-:       cpy #O_SEEKER
+not_mine:
+        cpy #O_SEEKER
         bne flies
         jsr steer
 flies:  jsr orb_bend

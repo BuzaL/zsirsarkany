@@ -37,7 +37,7 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | ezüst | Sörét: három golyó legyezőben, rövid hatótávval |
 | égkék | Célkövető: a legközelebbi, előtte lévő kő felé fordul, legfeljebb 45 fokban |
 | rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy golyót lő, ami úgy veszti az erejét, mint a plazma |
-| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban |
+| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban (a menüben 1 másodperc után magától) |
 
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
@@ -45,10 +45,10 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 
 **A négy pálya** (a menü PÁLYA sorában választható; a menü megjegyzi, meddig jutottál):
 
-1. Porfelhő: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
+1. Csillagpor: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
 2. Kőzápor: sűrűbb, szórtabb, ferdén is repülő kövek. A lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz; itt még 15%-kal kevesebbet), a pálya kész.
-3. Hullámok: gyors kősorozatok szűk sávokban, fal réssel, lépcső, alagút. A vége olyan, mint a 2. pályán.
-4. Menekülés: a lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
+3. Kőáradat: gyors kősorozatok szűk sávokban, fal réssel, lépcső, alagút. A vége olyan, mint a 2. pályán.
+4. Eseményhorizont: a lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
 
 Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elvesztél, a „Még egy kör?” ugyanazt a pályát indítja újra, nulla ponttal. A negyedik után a 2., 3. és 4. ismétlődik, egyre sűrűbben és gyorsabban.
 

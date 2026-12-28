@@ -81,9 +81,9 @@ weapon9  = "CÉLKÖVETŐ"
 weapon10 = "TÖLTÖTT"
 weapon11 = "AKNA"
 cpu      = "CPU"
-# The rounds: their line in the menu, and their names; at most 14 letters
+# The rounds: their line in the menu, and their names; at most 15 letters after the number
 stage    = "PÁLYA"
-stage0   = "1. PORFELHŐ"
+stage0   = "1. CSILLAGPOR"
 stage1   = "2. KŐZÁPOR"
-stage2   = "3. HULLÁMOK"
-stage3   = "4. MENEKÜLÉS"
+stage2   = "3. KŐÁRADAT"
+stage3   = "4. ESEMÉNYHORIZONT"
