@@ -259,6 +259,8 @@ new_frame:
         sta $d018
         lda border
         sta $d020
+        lda #COL_BORDER                 ; who wants another one says so in every frame
+        sta border
         lda #0
         sta ready
         beq :+

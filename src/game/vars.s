@@ -210,6 +210,7 @@ bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
 bm_dir:       .res NUM_BEAMS    ; 1 or $ff
 
 .segment "PAGE2"                        ; cleared at the start, when the saved settings have been read. Not for save.s: it puts these pages aside
+handed:       .res 1            ; 1 = the sprites of this turn have been handed over, but its work goes on
 ; two halves of 32: one shown by the interrupts, one being written
 b_x:          .res 64
 b_y:          .res 64

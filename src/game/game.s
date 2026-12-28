@@ -28,8 +28,6 @@ main:   lda ready                       ; wait until the last frame is on screen
         lda front
         eor #32
         sta back
-        lda #COL_BORDER
-        sta border
         jsr read_input
         ldx state
         lda state_hi,x
@@ -366,7 +364,18 @@ done:   rts
 
 .proc too_late                          ; carry set: the raster beam is already behind line A
         sta tmp
-        lda $d011
+        lda handed
+        beq strict
+        lda ready                       ; the sprites are done. As long as they are not even on the screen, there is time
+        bne early
+        lda $d011                       ; the next turn should have begun already: it needs about 170 lines
+        bmi early
+        lda $d012
+        cmp #FRAME_LINE
+        bcs early
+        cmp #OVERTIME
+        rts
+strict: lda $d011
         bmi early                       ; lines 256-311: the frame has just begun
         lda $d012
         cmp #FRAME_LINE
@@ -386,16 +395,19 @@ early:  clc
         jsr follow_song
         lda state
         cmp #S_PLAY
-        bne out
-        jsr ships_update
-        jsr cool_down
-        jsr beams_update
+        beq :+
+        jmp frame_done
+:       jsr ships_update
         jsr big_spawn
         lda fall_way
         beq :+
         jsr rocks_gravity
 :       jsr attract
         jsr rocks_update
+        inc handed                      ; the sprites of this frame are complete and may be shown. Everything below only
+        inc ready                       ; changes characters and variables: it may take longer than the frame does
+        jsr cool_down
+        jsr beams_update
         jsr rocks_hits
         jsr orbs_hits
         jsr bomb_keys
@@ -421,7 +433,7 @@ early:  clc
         lda waited
         bne :+                          ; but not twice in a row
         inc waited
-        jmp frame_done
+        bne out                         ; always
 :       lda #0
         sta waited
         jsr hole_update
@@ -432,7 +444,13 @@ early:  clc
         jsr background_waits
         bcs out
         jsr pebbles_update
-out:    jmp frame_done
+out:    lda $d012                       ; when it was done, for test/load.py
+        sta busy
+        lda $d011
+        sta busy+1
+        lda #0
+        sta handed
+        jmp main
 .endproc
 
 ; What the music does decides what the game does.

@@ -46,6 +46,7 @@ ORB_LINE        = 180           ; the same for orbs (orbs.s)
 PLANET_LINE     = 170           ; the same for the planet: it stands still for a frame
 STAR_LINE       = 215           ; behind this raster line there is no time left for the stars in a frame
 PEBBLE_LINE     = 165           ; behind this raster line there is no time left for them in a frame
+OVERTIME        = 8            ; so far into the next frame the rest of a turn may take its time
 LOAD_LINE       = 205           ; the same for loading the next size of the hole: it does not begin behind this line
 LOAD_END        = 215           ; and stops at this one
 PEBBLE_HURTS    = 2             ; from this round on they cost grease, before that they only push

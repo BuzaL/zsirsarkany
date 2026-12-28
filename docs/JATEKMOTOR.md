@@ -30,6 +30,8 @@ A főprogram (`game.s`) közben a következő képkockát írja a pufferek rejte
 
 A számolás egy része kétfelé van osztva, és csak minden második képkockán fut: sziklák lebegése és forgása, ütközések, lövedékek, kavicsok.
 
+**Túlfutás (2026-12-28):** a sárkányok és a kövek sprite-jai készülnek el először, és rögtön át is adjuk őket (`handed`, `ready`). Ami utána jön (lövések, találatok, bolygó, csillagok, a lyuk betöltése, kavicsok), csak karaktert és változót ír, ezért átnyúlhat a következő képkockába, a 8. sorig (`OVERTIME`). Így a könnyű képkockák ideje kisegíti a nehezeket. Két játékosnál a késő képkockák aránya 11-16%-ról 3-5%-ra esett.
+
 ## Karakterekből készül
 
 - Csillagok (`stars.s`): soronként egy sebesség és egy szín, képpontonként mozognak 8 előre rajzolt karakterrel.
@@ -119,7 +121,7 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
 | `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
-Szabad (2026-12-28, a memória átvizsgálása után): 2398 bájt `$36A2`-től, 564 `$BDCC`-től, 427 `$C655`-től (csak futás közben), 105 `$FE95`-től, 37 `$E2DB`-től, 25 `$C0E7`-től, 40 `$F1D8`-tól. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+Szabad (2026-12-28, a memória átvizsgálása után): kb. 2200 bájt a `$3FFF`-ig, 564 `$BDCC`-től, 427 `$C655`-től (csak futás közben), 105 `$FE95`-től, 37 `$E2DB`-től, 25 `$C0E7`-től, 40 `$F1D8`-tól. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
 ## Nem dokumentált utasítások
 
