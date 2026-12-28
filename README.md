@@ -60,6 +60,7 @@ A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: 
     make          # minden: játék, zeneprogram, .sid, .d64
     make run      # indítás VICE-ban
     make test     # a zene lemérése emulált 6581-en
+    make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
     python3 tools/variants.py        # minden változat: out/*.sid és .mp3
     python3 tools/verify_tunes.py    # az új zenék ellenőrzése hangról hangra
     python3 tools/verify_booms.py    # a robbanások: külön, zenében, egymás ellen

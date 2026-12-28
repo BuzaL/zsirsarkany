@@ -62,4 +62,11 @@ run: all
 	x64sc -sidenginemodel 256 -autostart build/zsirsarkany.d64
 clean:
 	rm -rf build/* src/music/data.s
-.PHONY: all test run clean
+# The same program with undocumented instructions (tools/undoc.js) in build/undoc/build; the sources stay as they are
+undoc:
+	rm -rf build/undoc
+	node tools/undoc.js src build/undoc/src
+	cp -r Makefile cfg gfx tools build/undoc/
+	mkdir -p build/undoc/build
+	$(MAKE) -C build/undoc all
+.PHONY: undoc all test run clean

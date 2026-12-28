@@ -81,6 +81,10 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 
 A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
+## Nem dokumentált utasítások
+
+A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az eredeti érintetlen marad. Csak a minden NMOS 6510-en és 8500-on egyformán működő utasításokat használja (`lax`, `alr`, `anc`, `axs`), és csak ott, ahol bizonyíthatóan ugyanazt teszik. Eredmény: 18 bájttal kisebb program, mérhető gyorsulás nincs, mert a forró ciklusok indexelt betöltésből és tárolásból állnak, azokra nincs rövidebb nem dokumentált alak.
+
 ## Gyorstöltő
 
 `src/fastload.s` a C64-en, `src/drive1541.s` az 1541-ben fut. A loader sima KERNAL-hívásokkal megnézi, 1541-es-e a meghajtó (`$1802` = `$1A`, `$1C02` = `$6F`), és ha igen, `M-W` és `M-E` paranccsal elindít benne egy 81 bájtos darabot, az veszi át a többit.
