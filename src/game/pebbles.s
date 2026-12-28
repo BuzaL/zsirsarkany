@@ -93,7 +93,7 @@ free:   jsr random
 pebble_colours: .byte 15, 12, 8, 10
 .endproc
 
-; Pictures by the fraction of the place: tables in the RAM behind the KERNAL
+; Pictures by the fraction of the place, for the stars as well
 .proc pebble_tables
         ldx #0
 :       txa
@@ -107,6 +107,11 @@ pebble_colours: .byte 15, 12, 8, 10
         sta left_pictures,x
         lda pebble_right,y
         sta right_pictures,x
+        tya
+        eor #7
+        clc
+        adc #CH_STAR
+        sta star_char,x
         inx
         bne :-
         rts

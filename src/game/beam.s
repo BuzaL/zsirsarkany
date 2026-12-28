@@ -434,6 +434,14 @@ mixed_first:  .repeat NUM_BEAMS, i
 beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, the beam, dark
 .segment "CODE"
 .proc beam_on_planet                    ; X = save_x = beam; height, path_at are set
+        lda planet_step                 ; all of it when the planet has just moved on by a character,
+        and #7                          ; and every fourth time: it is slower than the shot
+        beq :+
+        lda frame
+        and #6
+        beq :+
+        lda #BEAM_LENGTH - BEAM_STEP    ; else only the four new columns
+:       sta along_from
         lda planet_at                   ; the copy of column c is the first one + 2 * (c - planet_at),
         asl                             ; and one more for the lower row
         eor #$ff
@@ -557,9 +565,11 @@ next:   ldx save_x
         sbc bm_dir,x
         sta column
         inc along
-        lda along
+        lda along_from                  ; what is there already is not drawn anew every time
+        clc
+        adc along
         cmp #BEAM_LENGTH
-        beq :+
+        bcs :+
         jmp cell
 :       rts
 .endproc

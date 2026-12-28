@@ -2,23 +2,29 @@
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
 
-**Menü:** fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Játék közben a RUN/STOP visz vissza ide. 15 másodperc tétlenség után megjelenik a nyitókép, aztán újra a menü.
+**Menü:** fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Játék közben a RUN/STOP visz vissza ide. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü.
 
-**Gyorstöltő:** a nyelv kiválasztása után a loader saját programot küld az 1541-es meghajtóba, és kb. 5 másodperc alatt tölti be a nyelvi fájlt és a játékot (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja. Az első programot (13 blokk) még a gép rendes, lassú töltője hozza be.
+**Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
+
+**Mentés:** a csúcs és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
+
+**Gyorstöltő:** a nyelv kiválasztása után a loader saját programot küld az 1541-es meghajtóba, és kb. 6 másodperc alatt tölti be a nyelvi fájlt és a játékot (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja. Az első programot (13 blokk) még a gép rendes, lassú töltője hozza be.
 
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
 **Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (0,7 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 
-**Pontok:** könnyűn egyszeres, normálon kétszeres, nehézen négyszeres. A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
+**Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
-**A vége:** a fekete lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 75%-át, a pálya kész, és jön a következő, nehezebb kör.
+**Pontok:** könnyűn egyszeres, normálon kétszeres, nehézen négyszeres, egyéni módban az összes beállítás átlaga dönt. A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
+
+**A vége:** a fekete lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz), a pálya kész, a sárkány tűzijátékkal ünnepel, és jön a következő, nehezebb kör.
 
 | Fájl | Mi ez |
 |---|---|
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül, például kazettáról indítva magyarul szól |
-| `build/lang-hu.prg`, `-en`, `-de`, `-fr`, `-es`, `-it` | a szövegek nyelvenként, kb. 0,6 KB; a loader a `$0400` címre tölti a játék előtt |
+| `build/lang-hu.prg`, `-en`, `-de`, `-fr`, `-es`, `-it` | a szövegek nyelvenként, kb. 0,9 KB; a loader a `$0400` címre tölti a játék előtt |
 | `build/zsirsarkany.tap` | kazettakép: kis indító a szokásos formában, utána a játék gyorsítva; az egész szalag kb. 1 perc 45 másodperc |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész, 6 = győzelem, 7 = menü |
 | `out/*.sid`, `out/*.mp3` | az összes zenei változat és robbanás (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
@@ -30,7 +36,8 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 | Mit | Hol |
 |---|---|
 | Sebesség, HP, sebzés, lövés, pontok, vonal | `src/game/settings.inc` |
-| Mi mikor jön, a három nehézség, a lyuk mérete, helye, húzóereje | `src/game/level.s` |
+| Mi mikor jön, a nehézségek (minden sorban öt fokozat), a lyuk mérete, helye, húzóereje | `src/game/level.s` |
+| Beállítások lapja, mentés, vákuumbomba és tűzijáték | `src/game/settings.s`, `src/game/save.s`, `src/game/blast.s` |
 | Szövegek nyelvenként | `src/texts/hu.txt` és társai; új nyelv: új fájl, plusz a kódja a `Makefile` `LANGS` sorába és a `tools/loaderfont.js`-be. A szövegek hossza szabadon változhat (egy sor legfeljebb 40 betű) |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |

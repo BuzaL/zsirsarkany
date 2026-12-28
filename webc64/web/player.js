@@ -22,7 +22,7 @@ async function loadCore() {
   const e = core.boot(p.length); if (e) throw new Error('a program nem indítható (' + e + ')');
   const pal = new Uint32Array(core.memory.buffer, core.palette(), 16);
   PALETTE.forEach((c, i) => { pal[i] = 0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16; });
-  picture = new Uint8ClampedArray(core.memory.buffer, core.picture(), W * H * 4);
+  picture = new Uint8ClampedArray(core.memory.buffer, core.picture(), W * H * 4); kept.open();
 }
 /* Runs ahead without a sound until something has been drawn, and starts from there later: a packed program unpacks first. */
 async function findStart() {
@@ -37,7 +37,13 @@ async function findStart() {
   if (some) start0 = some;
   restore();
 }
-function restore() { heap.set(start0); core.audio_take(); if (sound.ctx) core.audio_rate(sound.ctx.sampleRate); }
+/* What the game saves on its disk (high score, own settings) goes into the browser's memory, if there is one. */
+const kept = { key: 'zsirsarkany-c64-mentes', data: null, seen: 0,
+  open() { try { const t = localStorage.getItem(this.key); if (t && t.length < 1400) this.data = Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); } catch (e) { /* no storage here: it lasts until the page is closed */ } },
+  apply() { if (this.data) { heap.set(this.data, core.kept_file()); core.kept_restore(this.data.length); } this.seen = core.kept_changes(); },
+  look() { const n = core.kept_changes(); if (n === this.seen) return; this.seen = n; const a = core.kept_file(); this.data = heap.slice(a, a + core.kept_length());
+    try { localStorage.setItem(this.key, btoa(String.fromCharCode(...this.data))); } catch (e) { /* as above */ } } };
+function restore() { heap.set(start0); kept.apply(); core.audio_take(); if (sound.ctx) core.audio_rate(sound.ctx.sampleRate); }
 
 /* ---- the picture ---- */
 const screen = $('screen'), g = screen.getContext('2d', { alpha: false });
@@ -61,6 +67,7 @@ function layout() {
   Object.assign(screen.style, { width: w + 'px', height: h + 'px', left: (vw - w) / 2 + 'px', top: top + (wide || !touch ? (vh - top - safe.b - h) / 2 : Math.min(18, (vh - top - h) / 8)) + 'px' });
   const f = $('fire'), below = !wide && parseFloat(screen.style.top) + h, fy = wide ? vh * .62 : below + (vh - safe.b - below) * .5, side = wide ? Math.max(76, (vw - w) / 4 + safe.r / 2) : vw * .24;
   f.style.left = vw / 2 - side + 'px'; f.style.top = fy + 'px';
+  { const b = $('bomb'), up = wide || vh - safe.b - below > 300; b.style.left = vw / 2 - side + (up ? 34 : -96) + 'px'; b.style.top = fy + (up ? -102 : -30) + 'px'; }
   stick.home = { x: wide ? Math.max(84, (vw - w) / 4 + safe.l / 2) : vw * .26, y: fy }; if (!stick.id) stick.show(stick.home, 0, 0);
   if (core) draw();
 }
@@ -122,7 +129,7 @@ let running = false, started = false, last = 0, owed = 0, raf = 0;
 const stats = { frames: 0, ms: 0, draws: 0, draw: 0, skipped: 0 };   // for the tests
 function step() {
   input(); const t = performance.now(); const reset = core.run_frame(); const n = core.audio_take();
-  stats.ms += performance.now() - t; stats.frames++;
+  stats.ms += performance.now() - t; stats.frames++; kept.look();
   if (reset) restore(); else sound.push(n);
 }
 function loop(now) {
@@ -169,6 +176,9 @@ const JOY = { ArrowUp: [0, UP], ArrowDown: [0, DOWN], ArrowLeft: [0, LEFT], Arro
   KeyI: [1, UP], KeyK: [1, DOWN], KeyJ: [1, LEFT], KeyL: [1, RIGHT], ShiftRight: [1, FIRE],
   Numpad8: [1, UP], Numpad2: [1, DOWN], Numpad5: [1, DOWN], Numpad4: [1, LEFT], Numpad6: [1, RIGHT], Numpad7: [1, UP | LEFT], Numpad9: [1, UP | RIGHT], Numpad1: [1, DOWN | LEFT], Numpad3: [1, DOWN | RIGHT],
   Numpad0: [1, FIRE], NumpadEnter: [1, FIRE], NumpadAdd: [1, FIRE] };
+const BOMB = [[7, 6], [4, 5]];                   // the C64 keys Q and K throw the bombs
+const BOMB_KEYS = { KeyB: 0, Enter: 0, ShiftLeft: 0, KeyU: 1, KeyO: 1, NumpadDecimal: 1, NumpadMultiply: 1 };
+const bomb = (who, down) => { if (core && started) core.set_key(BOMB[who][0], BOMB[who][1], down ? 1 : 0); };
 const MATRIX = {};                               // letters and signs are keys of the C64 as well
 ('Backspace Enter - F7 F1 F3 F5 -|Digit3 KeyW KeyA Digit4 KeyZ KeyS KeyE ShiftLeft|Digit5 KeyR KeyD Digit6 KeyC KeyF KeyT KeyX|Digit7 KeyY KeyG Digit8 KeyB KeyH KeyU KeyV|Digit9 KeyI KeyJ Digit0 KeyM KeyK KeyO KeyN|Equal KeyP KeyL Minus Period Semicolon BracketLeft Comma|'
   + 'Backslash BracketRight Quote Home ShiftRight - - Slash|Digit1 Backquote Tab Digit2 Space AltLeft KeyQ Escape').split('|').forEach((row, a) => row.split(' ').forEach((k, b) => { MATRIX[k] = [a, b]; }));
@@ -176,23 +186,25 @@ function key(e, down) {
   if (!started || e.metaKey) return;
   if (down && e.repeat) { if (JOY[e.code] || MATRIX[e.code]) e.preventDefault(); return; }
   if (down && !running) { if (e.code === 'Escape' || e.code === 'KeyP') go(); return; }
-  const j = JOY[e.code], m = MATRIX[e.code]; if (!j && !m) return;
-  e.preventDefault();
+  const j = JOY[e.code], b = BOMB_KEYS[e.code], m = j ? null : MATRIX[e.code]; if (!j && !m && b === undefined) return;
+  e.preventDefault(); if (b !== undefined) bomb(b, down);
   if (down) held.set(e.code, 1); else held.delete(e.code);
   if (j) { pads.keys = [0, 0]; for (const k of held.keys()) if (JOY[k]) pads.keys[JOY[k][0]] |= JOY[k][1]; }
   if (m) core.set_key(m[0], m[1], down ? 1 : 0);
 }
 addEventListener('keydown', (e) => key(e, true)); addEventListener('keyup', (e) => key(e, false));
 addEventListener('blur', () => pads.clear());
+let bombs = [], thrown = [false, false];         // the pads' bomb buttons, now and before
 function gamepads() {
-  const out = []; let list = []; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* forbidden here */ }
+  const out = []; bombs = []; let list = []; try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* forbidden here */ }
   for (const p of list) { if (!p || !p.connected) continue; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = (i) => p.buttons[i] && p.buttons[i].pressed;
-    out.push((y < -.45 || b(12) ? UP : 0) | (y > .45 || b(13) ? DOWN : 0) | (x < -.45 || b(14) ? LEFT : 0) | (x > .45 || b(15) ? RIGHT : 0) | ([0, 1, 2, 3, 5, 7].some(b) ? FIRE : 0)); }
+    out.push((y < -.45 || b(12) ? UP : 0) | (y > .45 || b(13) ? DOWN : 0) | (x < -.45 || b(14) ? LEFT : 0) | (x > .45 || b(15) ? RIGHT : 0) | ([0, 2, 5, 7].some(b) ? FIRE : 0)); bombs.push([1, 3, 4, 6].some(b)); }
   return out;
 }
 function input() {
   const p = gamepads(), two = pads.touch || !document.body.classList.contains('notouch') && p.length === 1 && touched;   // a pad beside the touch screen is player 2
   core.set_joy(2, pads.touch | pads.keys[0] | (two ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (two ? p[0] || 0 : p[1] || 0));
+  const now = two ? [false, bombs[0]] : bombs; for (let i = 0; i < 2; i++) if (!!now[i] !== thrown[i]) { thrown[i] = !!now[i]; bomb(i, thrown[i]); }
 }
 let touched = false;
 const stick = {
@@ -217,8 +229,11 @@ const stick = {
   const fire = () => { pads.touch = pads.touch & ~FIRE | (fires.size ? FIRE : 0); $('fire').classList.toggle('on', fires.size > 0); };
   f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { f.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } fires.add(e.pointerId); fire(); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(n, (e) => { fires.delete(e.pointerId); fire(); });
+  const z2 = $('bomb'), hit = (on) => { clearTimeout(hit.t); z2.classList.toggle('on', on); if (on) bomb(0, true); else hit.t = setTimeout(() => bomb(0, false), 80); };   // a quick tap lasts for a few frames too
+  z2.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z2.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } hit(true); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z2.addEventListener(n, () => hit(false));
   /* Safari: no scrolling, zooming, magnifier or selection */
-  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  for (const n of ['touchstart', 'touchmove', 'touchend']) for (const el of [z, f, z2]) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   for (const n of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) document.addEventListener(n, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
 

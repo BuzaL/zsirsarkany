@@ -17,7 +17,7 @@ Egyetlen HTML-fájl: benne a C64-emulátor, a játék és a vezérlés. Hálóza
 | `core/sid.c` | 6581: hullámformák, burkológörbék, szűrő, átmintavételezés |
 | `core/cia.c` | két CIA: portok, billentyűzet, két joystick, időzítők |
 | `core/chars.js`, `core/font.txt` | saját betűk a karakter-ROM helyén |
-| `core/kernal.c` | indítás és a KERNAL-hívások pótlása: SETNAM, SETLFS, LOAD, CHROUT, GETIN, STOP, PLOT... |
+| `core/kernal.c` | indítás és a KERNAL-hívások pótlása: SETNAM, SETLFS, LOAD, SAVE, CHROUT, GETIN, STOP, PLOT... |
 | `web/player.js`, `web/page.html` | az oldal |
 | `build.js` | összerakja az egészet |
 
@@ -25,7 +25,9 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
 
 ## Vezérlés
 
-- Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz.
+- Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz. A kisebb lila gomb a bomba.
+- Bomba billentyűzeten: Q, B vagy Enter, a 2. játékosnak U vagy O; kontrolleren a B és az Y gomb.
+- Amit a játék a lemezére mentene (csúcs, egyéni beállítások), az a böngésző tárhelyére kerül, ha van ilyen.
 - Gép, 1. játékos (2-es port): nyilak vagy W A S D, tűz: szóköz vagy Ctrl. 2. játékos (1-es port): I J K L és jobb Shift, vagy számbillentyűk (tűz: 0, Enter, +).
 - Kontroller: az első az 1. játékosé, a második a 2.-é. Ha közben az érintőképernyőn is játszanak, egyetlen kontroller a 2. játékosé.
 - A betűk és számok a C64 billentyűi is, F1, F3, F5, F7 szintén.

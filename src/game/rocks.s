@@ -16,9 +16,6 @@ slot_pair: .repeat ROCKS, i
 band_slot: .repeat BANDS, i
            .byte i * SLOTS
            .endrepeat
-band_top:  .repeat BANDS, i
-           .byte BAND_TOP + i * BAND_H
-           .endrepeat
 pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 
 .segment "CODE"

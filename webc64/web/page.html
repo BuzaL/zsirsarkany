@@ -28,7 +28,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #knob{width:62px;height:62px;margin:-31px 0 0 -31px;background:#ffffff4d}
 #fire{width:124px;height:124px;margin:-62px 0 0 -62px;background:var(--fire);opacity:.62;display:grid;place-items:center;font-weight:700;font-size:18px;color:#fff}
 #fire.on{opacity:1;transform:scale(.94)}
-.notouch #stickzone,.notouch #firezone{display:none}
+#bomb{position:absolute;z-index:3;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:#8a5cc7;opacity:.72;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;touch-action:none}
+#bomb.on{opacity:1;transform:scale(.92)}
+.notouch #stickzone,.notouch #firezone,.notouch #bomb{display:none}
 #cover{position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;text-align:center;background:linear-gradient(#0b0b1200 30%,#0b0b12e6 72%);
   padding:calc(var(--t) + 16px) calc(var(--r) + 16px) calc(var(--b) + 26px) calc(var(--l) + 16px)}
 #go{min-width:230px;min-height:72px;padding:0 34px;border-radius:20px;background:var(--go);color:#06140a;font-size:27px;font-weight:750;box-shadow:0 5px 0 #38702a}
@@ -49,7 +51,7 @@ kbd{font:inherit;font-weight:650}
 <body>
 <canvas id="screen" width="336" height="264" aria-label="A játék képe"></canvas>
 <div id="stickzone" aria-label="Botkormány"><div id="base" hidden></div><div id="knob" hidden></div></div>
-<div id="firezone" aria-label="Tűzgomb"><div id="fire">TŰZ</div></div>
+<div id="firezone" aria-label="Tűzgomb"><div id="fire">TŰZ</div><div id="bomb" aria-label="Vákuumbomba">BOMBA</div></div>
 <div id="bar">
   <button id="sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="currentColor" stroke-width="2" fill-rule="evenodd"/></svg><span>Hang ki</span></button>
   <button id="pause" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span>Szünet</span></button>
@@ -60,8 +62,8 @@ kbd{font:inherit;font-weight:650}
 <div id="cover">
   <button id="go" disabled>Betöltés…</button>
   <div id="help">
-    <p id="touchhelp">Bal hüvelykujj: bárhol húzd, ez a botkormány. Jobb hüvelykujj: tűz. Megfordulás: gyors bal-jobb, közben tűz.</p>
-    <p id="keyhelp">1. játékos: nyilak vagy <kbd>W A S D</kbd>, tűz: szóköz vagy <kbd>Ctrl</kbd>. 2. játékos: <kbd>I J K L</kbd> és jobb <kbd>Shift</kbd>, vagy számbillentyűk. <kbd>Esc</kbd>: főmenü. Kontroller is jó.</p>
+    <p id="touchhelp">Bal hüvelykujj: bárhol húzd, ez a botkormány. Jobb hüvelykujj: tűz, a kisebb lila gomb a bomba. Megfordulás: gyors bal-jobb, közben tűz.</p>
+    <p id="keyhelp">1. játékos: nyilak vagy <kbd>W A S D</kbd>, tűz: szóköz vagy <kbd>Ctrl</kbd>, bomba: <kbd>Q</kbd> vagy <kbd>B</kbd>. 2. játékos: <kbd>I J K L</kbd> és jobb <kbd>Shift</kbd>, vagy számbillentyűk, bomba: <kbd>U</kbd>. <kbd>Esc</kbd>: főmenü. Kontroller is jó.</p>
     <p class="small" id="hint">Ha iPhone-on nincs hang, kapcsold ki a néma módot az oldalán.</p>
   </div>
 </div>

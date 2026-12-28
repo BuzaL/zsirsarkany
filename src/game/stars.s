@@ -7,11 +7,6 @@
 star_speed:   .res 3            ; of the three layers
 near_char:    .res 1            ; added to the pictures of near stars: 0 or CH_STREAK - CH_STAR
 
-.segment "RODATA"
-star_char:    .repeat 256, i    ; st_frac (grows to the left) -> picture
-              .byte CH_STAR + 7 - i / 32
-              .endrepeat
-
 .macro star n, row                      ; the row's layer is known, only its speed may change
         .local cell, hidden, line, layer
 line  = SCREEN + (row) * 40
@@ -40,6 +35,15 @@ cell:   lda line,y                      ; only empty space may show a star
         .endif
         sta line,y
 hidden:
+.endmacro
+
+; the stars of one layer, every other one of them, spread over the 25 rows
+.macro stars_of layer, half
+        .repeat ::NUM_STARS, n
+        .if .strat(ROW_LAYERS, (n * 7) .mod 25) - '0' = layer .and (n & 1) = half
+        star ::NUM_STARS - 1 - n, (n * 7) .mod 25
+        .endif
+        .endrepeat
 .endmacro
 
 .segment "CODE"
@@ -80,15 +84,23 @@ done:   sta star_speed,x
         lda #CH_STREAK - CH_STAR        ; near stars get a tail when we are fast
 :       sta near_char
         rts
-layer_speed: .byte 10, 24, 56           ; 32 = 1 pixel per frame
+layer_speed: .byte 20, 24, 56           ; 32 = 1 pixel per frame; the first one per two frames
 .endproc
 
 .segment "CODE2"
 .proc stars_update
         clc
-        .repeat ::NUM_STARS, n
-        star ::NUM_STARS - 1 - n, (n * 7) .mod 25  ; spread over the 25 rows
-        .endrepeat
+        lda frame                       ; the far ones move so little that every other frame is
+        and #1                          ; enough: half of them now, twice as far
+        beq :+
+        jmp odd
+:       stars_of 0, 0
+        jmp near
+odd:    stars_of 0, 1
+near:   stars_of 1, 0
+        stars_of 1, 1
+        stars_of 2, 0
+        stars_of 2, 1
         rts
 .endproc
 .segment "CODE"

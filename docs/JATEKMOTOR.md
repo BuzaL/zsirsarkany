@@ -34,7 +34,8 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 - Csillagok (`stars.s`): soronként egy sebesség és egy szín, képpontonként mozognak 8 előre rajzolt karakterrel.
 - Lövedék (`beam.s`): 13 karakter hosszú, 8 függőleges helyzetben előre rajzolva. Minden oszlopban külön magassága van (`bm_path`), ezért tudja a lyuk elgörbíteni.
-- A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó megtartja a színeit.
+- A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó egy cellájához mindig ugyanaz a másolat tartozik, ezért semmi sem ugrál. A cella a lövés színét kapja, a színezés pedig egyetlen menetben megy végig az egész lövésen.
+- Vákuumbomba és tűzijáték (`blast.s`): szikrakarakterekből rajzolt gyűrű az állókép fölött. Egy lépés 4 képkocka, mindegyikben minden negyedik sor. Közben a csillagok és a kavicsok lassabban mozognak, így jut rá idő.
 - Ami a lövés és a vonal mögött van, arról másolat él `$C000`-tól, onnan áll vissza a kép.
 - Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`PEBBLE_LINE`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.
@@ -51,6 +52,14 @@ A nyitókép tömörítve végig a memóriában van (`tools/titlepic.js`, 10 000
 
 A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jobbra-balra csak rövid tartás után hat, így az érintős botkormány sem állít el semmit.
 
+## Beállítások és mentés
+
+A `level.s` `modes` táblájában minden beállításnak öt fokozata van. A könnyű mindenhol az 1., a normál a 2., a nehéz a 3. (0-tól számolva), az egyéni módban soronként más lehet. A `mode_settings` a játék elején egyszer átmásolja a kiválasztott értékeket az `m_...` változókba, menet közben senki nem nézi a módot.
+
+A beállítások lapja először csak az állóképbe rajzolódik (`hidden`), aztán `slide_step` négy oszloponként csúsztatja be.
+
+A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli és újraírja a `MENTES` fájlt (21 bájt), majd mindent visszatesz. A loader a játék előtt a `$02A7` címre tölti; ha nincs ilyen fájl vagy hibás az ellenőrző bájtja, az alapértékek maradnak.
+
 ## Szövegek
 
 Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó betűjükben a 7-es bit 1. A program csak a sorszámukat ismeri (`t_...`). Indításkor a `take_texts` (`texts.s`) a helyére másolja a blokkot, és közben felépíti a mutatótáblát. Ha a loader nem hagyott nyelvet a `$0400` címen, a játékban utazó tartalék magyar szöveg jön. Ez az élő sprite-ok helyén fekszik, ezért később nem foglal helyet. A jel azt ellenőrzi, hogy a nyelvfájl ugyanahhoz a játékhoz készült-e.
@@ -65,10 +74,10 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
 | `$8000` | program, szövegek; a vége szabad `$C0FF`-ig |
-| `$C100` | változók |
+| `$C100` | változók (`$C160`-tól a játéké) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
-| `$E300`, `$F200` | bolygó és a nagyobb lyukak képei (a KERNAL mögötti RAM) |
+| `$E300`, `$F200` | bolygó és a nagyobb lyukak képei (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
 A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 
@@ -80,5 +89,5 @@ A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén.
 - **Olvasás:** a meghajtó olvasás közben szétszedi a GCR-bájtokat nyolc táblaindexre, küldés közben alakítja bitpárokká. Külön dekódolás nincs.
 - **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
 - **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
-- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0400-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet.
+- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0400-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.

@@ -82,7 +82,7 @@ start:  sei
         sta p
         lda #>__BSS_RUN__
         sta p+1
-        ldx #>(__BSS_SIZE__ + 255)
+        ldx #>(__BSS_RUN__ + __BSS_SIZE__ + 255) - >__BSS_RUN__     ; (from the start of the page)
         ldy #0
         tya
 :       sta (p),y

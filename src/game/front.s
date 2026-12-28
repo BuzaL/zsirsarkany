@@ -84,14 +84,30 @@ done:   rts
 :       rts
 .endproc
 
-.proc front_wipe                        ; the still picture back into its column
-        ldy front_col
-        .repeat 25, i
-        lda STILL + i*40,y
-        sta SCREEN + i*40,y
-        lda STILL_COLOURS + i*40,y
-        sta COLOURS + i*40,y
+; A column of 25 characters: five rows apart in the code, the index goes through the other four.
+.macro column_cells
+        .local rows
+        clc
+rows:
+        .repeat 5, i
+        column_cell i * 200
         .endrepeat
+        tya
+        adc #40                         ; carry stays clear: at most 39 + 160
+        tay
+        cpy #200
+        bcc rows
+.endmacro
+
+.proc front_wipe                        ; the still picture back into its column
+.macro column_cell at
+        lda STILL + at,y
+        sta SCREEN + at,y
+        lda STILL_COLOURS + at,y
+        sta COLOURS + at,y
+.endmacro
+        ldy front_col
+        column_cells
         rts
 .endproc
 
@@ -123,14 +139,23 @@ done:   rts
         lsr
         tax
         lda glow,x
+        sta tmp
+        ldx #CH_FRONT
         ldy front_col
-        .repeat 25, i
-        sta COLOURS + i*40,y
+        clc
+:       lda tmp
+        .repeat 5, i
+        sta COLOURS + i*200,y
         .endrepeat
-        lda #CH_FRONT
-        .repeat 25, i
-        sta SCREEN + i*40,y
+        txa
+        .repeat 5, i
+        sta SCREEN + i*200,y
         .endrepeat
+        tya
+        adc #40                         ; as above
+        tay
+        cpy #200
+        bcc :-
         rts
 bits:   .byte %11000000, %00110000, %00001100, %00000011
 glow:   .byte 10, 2

@@ -108,12 +108,26 @@ static int load_file(int o, int to, u16 *start) {
     o = sector_at(more, image[o + 1]); }
   return 0;
 }
+/* SAVE keeps one file beside the disk image: the page puts it into the browser's memory and back (player.js) */
+#define KEPT 512
+static u8 kept[KEPT], kept_name[16]; static int kept_size, kept_len, kept_count;
+static void do_save(void) {
+  int len = ram[0xb7], at = ram[0xbb] | ram[0xbc] << 8, k = 0, from = ram[A] | ram[(u8)(A + 1)] << 8, end = X | Y << 8, n = 2;
+  fC = 1; ram[0x90] = 0; if (ram[0xba] < 8 || !len) { A = ram[0xba] < 8 ? 9 : 8; return; }
+  if (end - from <= 0 || end - from > KEPT - 2) { A = 7; return; }
+  for (int i = 0; i < len && k < 16; i++) { kept_name[k++] = bus_read(at + i); if (kept_name[k - 1] == ':') k = 0; }
+  kept_len = k; kept[0] = from; kept[1] = from >> 8; while (from < end) kept[n++] = bus_read(from++);
+  kept_size = n; kept_count++; A = 0; fC = 0;
+}
 static void do_load(void) {
   u8 name[24]; int len = ram[0xb7], at = ram[0xbb] | ram[0xbc] << 8, k = 0; u16 start;
   for (int i = 0; i < len && k < 20; i++) { name[k++] = bus_read(at + i); if (name[k - 1] == ':') k = 0; }
   fC = 1; ram[0x90] = 0;
   if (A) { ram[0x90] = 0x10; A = 28; return; }                              /* VERIFY: not here */
   if (!k) { A = 8; return; }
+  if (kept_size && k == kept_len && !memcmp(name, kept_name, k)) {          /* saved before: that one */
+    int to = ram[0xb9] ? kept[0] | kept[1] << 8 : X | Y << 8, i = 2; while (i < kept_size) store(to++, kept[i++]);
+    ram[0x90] = 0x40; ram[0xae] = X = to; ram[0xaf] = Y = to >> 8; A = 0; fC = 0; return; }
   int o = is_disk ? find_file(name, k) : -1; if (o < 0) { A = 4; return; }   /* file not found */
   int end = load_file(o, ram[0xb9] ? -1 : X | Y << 8, &start);
   if (!end) { A = 4; return; }
@@ -139,6 +153,8 @@ static int kernal_trap(u16 a) {
     case 0xffba: ram[0xb8] = A; ram[0xba] = X; ram[0xb9] = Y; return 1;     /* SETLFS */
     case 0xffbd: ram[0xb7] = A; ram[0xbb] = X; ram[0xbc] = Y; return 1;     /* SETNAM */
     case 0xffd5: do_load(); return 1;
+    case 0xffd8: do_save(); return 1;
+    case 0xffc0: fC = 0; return 1;               /* OPEN, only used to delete the old file */
     case 0xffb1: case 0xffb4: ram[0x90] |= 0x80; fC = 1; return 1;          /* LISTEN, TALK: no drive processor here, */
     case 0xffa5: ram[0x90] |= 0x42; A = 0; NZ(0); fC = 0; return 1;         /* "device not present"; ACPTR: nothing comes */
     case 0xffd2: chrout(A); fC = 0; return 1;

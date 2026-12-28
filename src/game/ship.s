@@ -119,6 +119,7 @@ next:   lda #0
         sta so_msb,x
         dex
         bpl :-
+        sta copied
         inc flap                        ; wing beat
         lda flap
         cmp #FLAP_FRAMES
@@ -614,6 +615,7 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
 ; Picture A into sprite Y. Every half of every dragon has two sprites: one on screen, and
 ; one to copy the next picture into. Keeps X and Y.
 .proc show_picture
+        sty pic_y
         sta tmp+3
         stx tmp+2
         tya                             ; which half: player * 2 + (right half)
@@ -625,6 +627,16 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
         lda tmp+3
         cmp live_id,x
         beq ready_
+        lda copied                      ; one picture per frame: the others wait for the next one or two,
+        beq :+                          ; that is not visible, but four at once cost too much time
+        ldy live_id,x
+        iny                             ; (nothing in it yet?)
+        php
+        ldy pic_y
+        plp
+        bne ready_
+:       inc copied
+        lda tmp+3
         sta live_id,x
         lda live_shown,x
         eor #1

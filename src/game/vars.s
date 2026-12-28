@@ -86,6 +86,7 @@ offset:       .res 1
 shift:        .res 1
 plain:        .res 1
 along:        .res 1
+along_from:   .res 1
 ; the settings of the chosen mode, see level.s (same order there)
 m_step:       .res 1
 m_pebbles:    .res 1
@@ -135,6 +136,8 @@ first_slot:   .res 1            ; 0, or 1 when the second dragon needs a slot in
 flying:       .res 1            ; dragons still under control
 player:       .res 1            ; the one being worked on
 ship_msb:     .res 1
+copied:       .res 1            ; pictures copied in this frame
+pic_y:       .res 1
 flap:         .res 1
 flap_step:    .res 1
 part:         .res 1            ; part of the song, 0-7
@@ -260,7 +263,9 @@ hud_colour:   .res 16           ; of the 16 sprites
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 2            ; the bars follow the grease step by step
 
-.segment "TABLES"                       ; made when the opening picture has gone
+.segment "TOP"                          ; tables made at the start, in the last page of the RAM
+star_char:    .res 256          ; st_frac (grows to the left) -> picture
+.segment "TABLES"
 left_pictures:  .res 256
 right_pictures: .res 256
 .segment "BSS"

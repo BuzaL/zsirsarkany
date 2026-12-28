@@ -20,6 +20,7 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t 
 #ifdef __wasm__
 void *memset(void *d, int c, __SIZE_TYPE__ n) { u8 *p = d; while (n--) *p++ = c; return d; }
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { u8 *p = d; const u8 *q = s; while (n--) *p++ = *q++; return d; }
+static int memcmp(const void *a, const void *b, __SIZE_TYPE__ n) { const u8 *p = a, *q = b; while (n--) if (*p++ != *q++) return 1; return 0; }
 #else
 #include <string.h>
 #endif
@@ -58,6 +59,10 @@ API(picture) u32 *picture(void) { return rgba; }
 API(palette) u32 *palette(void) { return rgb_of; }
 API(set_joy) void set_joy(int port, int bits) { joy[(port - 1) & 1] = bits & 31; }
 API(set_key) void set_key(int pa, int pb, int down) { if (down) keys[pa & 7] |= 1 << (pb & 7); else keys[pa & 7] &= ~(1 << (pb & 7)); }
+API(kept_file) u8 *kept_file(void) { return kept; }           /* what the program has saved, address first */
+API(kept_length) int kept_length(void) { return kept_size; }
+API(kept_changes) int kept_changes(void) { return kept_count; }
+API(kept_restore) void kept_restore(int size) { static const u8 n[] = "MENTES"; for (kept_len = 0; n[kept_len]; kept_len++) kept_name[kept_len] = n[kept_len]; kept_size = size; }
 API(audio_buffer) f32 *audio_buffer(void) { return sid_out; }
 API(audio_take) int audio_take(void) { int n = sid_out_n; sid_out_n = 0; return n; }
 API(audio_rate) void audio_rate(f32 hz) { sid_set_rate(hz); }
