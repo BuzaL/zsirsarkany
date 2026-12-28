@@ -1348,7 +1348,11 @@ shot:   sta shot_beam
         tay
         lda bm_weapon,y
         sta shot_weapon
-        txa
+        cmp #W_LASER
+        bne :+
+        jsr laser_meets
+        bcs unhurt
+:       txa
         pha
         ldy r_kind,x
         cpy #K_BIG
@@ -1357,7 +1361,7 @@ shot:   sta shot_beam
 :       jsr rock_shot
         pla
         tax
-        jmp skip
+unhurt: jmp skip
 
 ; Rock X against dragon Y. A = the rock's left edge, already left of the dragon's right one.
 ; tmp+3 = 1 if they met.

@@ -60,6 +60,8 @@ A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, sz
 
 A rakétától kezdve a fegyverek golyók (`orbs.s`): sárkányonként legfeljebb három, két karaktert lépnek minden második képkockán. A képük egy lista (`shapes`, `inks`), a tulajdonságaik egy-egy oszlop: élettartam, találati szélesség és magasság, átüt-e, mekkora gyűrűvel ér véget. A bolygó előtt csak a színük látszik. Ha kevés az idő, egy képkockát várnak (`ORB_LINE`).
 
+Az átütő golyók (`o_does` = PIERCES) ereje maga a fajta: `o_next` mondja meg, mivé lesz egy közepes kő után (`O_FAINT`, `O_DIM`, vagy vége). A nagy kő mindig megállítja őket; teljes erőnél a kő `big_hp` értéke előbb 1-re esik, ezért egy találattól szétrobban. A célkövető (`steer`) minden lépésben újraszámolja a meredekségét: sor / távolság, 8 bites osztással, a kő közeledése miatt negyeddel többet, legfeljebb 45 fokig. A lézer (`laser_meets`, `beam.s`) az első közepes vagy nagy kőben ér véget: ami a sugárból azon túl már kint van, azt azonnal letörli.
+
 ## Pályák
 
 A `stages.s` a kör számából kapja a pályát (`stage`): 0 bevezető, 1 szórt, 2 hullámok, 3 átrepülő lyuk, utána 1, 2, 3 ismétlődik. A `fall_way` mondja meg, merre zuhannak a kövek (0 sehova, 1 jobbra, 2 balra), ettől függ az is, honnan jönnek és merre szabad fordulni.

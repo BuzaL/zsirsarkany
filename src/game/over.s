@@ -231,13 +231,8 @@ other:  lda line_no                     ; the mark can move when it is there
         beq fresh
         inc round                       ; survived: on to a harder round
         bne again
-fresh:  lda #0
-        sta round
-        sta hp
-        sta hp+1
-        sta bombs
-        sta bombs+1
-        jsr new_score
+fresh:  jsr same_round                  ; lost: once more, not from the first round
+        jmp frame_done
 again:  jsr play_start
 out:    jmp frame_done
 .endproc

@@ -3,23 +3,24 @@
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
 ARRIVE_FROM = 114               ; how far left of its place a dragon starts (2-pixel units)
-MENU_ROW    = 12                ; first line, the others follow every second row
+MENU_ROW    = 10                ; first line, the others follow every second row
 MENU_COLUMN = 2
 VALUE       = MENU_COLUMN + 13
 WEAPON      = VALUE + 10        ; the name of the weapon that belongs to a colour
 COLOUR_COUNT = 12
 
-.segment "RODATA"
+.segment "CODE"                 ; (RODATA is full)
 ; the dragons' colours, in the order of colour0, colour1... in texts.txt; any of the 16 will do
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
 ; menu lines
-item_text:  .byte t_players, t_dragon1, t_dragon2, t_mode, t_shot
-value_text: .byte 0, t_colour0, t_colour0, t_mode0, t_shot0        ; + value
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 4, 2
-item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_level - set_players, set_shot - set_players
-ITEMS = 5
-MODE_LINE = 3
-SHOT_LINE = 4
+item_text:  .byte t_players, t_dragon1, t_dragon2, t_stage, t_mode, t_shot
+value_text: .byte 0, t_colour0, t_colour0, t_stage0, t_mode0, t_shot0        ; + value
+item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2
+item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players
+ITEMS = 6
+STAGE_LINE = 3
+MODE_LINE = 4
+SHOT_LINE = 5
 
 .segment "CODE"
 .proc title_start
@@ -68,10 +69,10 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         sta tmp
         lda #LOGO_H
         sta tmp+1
-        ldx #3
+        ldx #1
         ldy #(40 - LOGO_W) / 2
         jsr draw_map
-        print t_author, 8, 0, 15
+        print t_author, 6, 0, 15
         jsr menu_draw
         jsr hud_colour_reset
         ldx #t_toptitle
@@ -97,7 +98,7 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         sta ship_mode,x
 :       lda #0
         sta safe,x
-        lda #120
+        lda #104
         sta ship_y,x
         dex
         bpl :--
@@ -241,8 +242,11 @@ put_at: pha
         ldx #9                          ; blanks over the rest of what was there before
         lda column
         cmp #WEAPON
+        beq long
+        lda count
+        cmp #STAGE_LINE
         bne :+
-        ldx #15
+long:   ldx #15
 :       stx tmp
 :       iny
         cpy tmp
@@ -548,9 +552,12 @@ float:  jsr beams_update
 out:    jmp frame_done
 .endproc
 
-.proc new_game
-        lda #0
+.proc new_game                          ; from the menu
+        lda set_stage
         sta round
+.endproc                                ; falls through
+.proc same_round                        ; again from the start of this round, without points
+        lda #0
         sta hp
         sta hp+1
         sta bombs

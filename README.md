@@ -30,27 +30,27 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | piros | Tűzkúp: 45 fokos, rövid robbanás előre |
 | kék | Jégsugár: negyedére lassítja, amit nem tör össze; a közepes kő másodjára törik |
 | sárga | Géppuska: hármas sorozatok, kicsit szór |
-| fehér | Lézer: négyszer olyan gyors és hosszabb, a közepes kőből nem marad szilánk, de melegít |
+| fehér | Lézer: négyszer olyan gyors és hosszabb, a kicsi köveken átmegy, a közepesben és a nagyban elakad; a közepes kőből nem marad szilánk, de melegít |
 | narancs | Zsírrakéta: 2-3 sáv szélesen talál, a gyűrűje a szomszédokat is viszi |
 | türkiz | Hullám: fel-le kígyózik |
-| lila | Plazmagolyó: lassú, mindenen átmegy, amit összetör |
+| lila | Plazmagolyó: lassú. A kicsi köveken átmegy; egy közepes elveszi az ereje felét (kisebb golyó lesz), a második megállítja; a nagyot teljes erővel egyszerre szétrobbantja, de ott véget ér |
 | ezüst | Sörét: három golyó legyezőben, rövid hatótávval |
-| égkék | Célkövető: a legközelebbi kő felé fordul |
-| rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy, átütő golyót lő |
+| égkék | Célkövető: a legközelebbi, előtte lévő kő felé fordul, legfeljebb 45 fokban |
+| rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy golyót lő, ami úgy veszti az erejét, mint a plazma |
 | almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban |
 
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
 **Pontok:** a pontszorzó 1 és 50 közötti szám, a pontok ennek a tizedével szorzódnak: könnyű 10, normál 20, nehéz 40, egyéni módban a beállítások döntenek (a súlyuk a `step_points` táblában, `settings.s`). A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
 
-**A négy pálya:**
+**A négy pálya** (a menü PÁLYA sorában választható; a menü megjegyzi, meddig jutottál):
 
-1. Bevezető: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
-2. Sűrűbb, szórtabb, ferdén is repülő kövek. A lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz; itt még 15%-kal kevesebbet), a pálya kész.
+1. Porfelhő: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
+2. Kőzápor: sűrűbb, szórtabb, ferdén is repülő kövek. A lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz; itt még 15%-kal kevesebbet), a pálya kész.
 3. Hullámok: gyors kősorozatok szűk sávokban, fal réssel, lépcső, alagút. A vége olyan, mint a 2. pályán.
-4. A lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
+4. Menekülés: a lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
 
-Minden túlélt pálya után tűzijáték jön, aztán a következő. A negyedik után a 2., 3. és 4. ismétlődik, egyre sűrűbben és gyorsabban.
+Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elvesztél, a „Még egy kör?” ugyanazt a pályát indítja újra, nulla ponttal. A negyedik után a 2., 3. és 4. ismétlődik, egyre sűrűbben és gyorsabban.
 
 | Fájl | Mi ez |
 |---|---|

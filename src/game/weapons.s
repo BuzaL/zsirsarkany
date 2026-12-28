@@ -26,8 +26,8 @@ HEAT_TIME = 3                   ; frames for cooling down by one
 .segment "RODATA"
 ;                    fire cone ice gun laser wave rocket plasma shot seek charge mine
 w_length:       .byte 13, 0,   13, 12, 20,   13                                     ; characters, only beams; less than 6 jumps over rocks
-w_pause:        .byte 13, 24,  13, 7,  20,   18,  28,    38,    22,  15,  10,    32 ; frames between two shots
-w_heat:         .byte 6,  12,  5,  5,  10,   8,   13,    17,    8,   6,   4,     13
+w_pause:        .byte 13, 24,  13, 7,  20,   18,  32,    38,    22,  15,  10,    32 ; frames between two shots
+w_heat:         .byte 6,  12,  5,  5,  10,   8,   15,    17,    8,   9,   4,     13
 CHARGE_HEAT     = 11                                                                ; and more for the big one
 w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour
 ; colours from the tip backwards

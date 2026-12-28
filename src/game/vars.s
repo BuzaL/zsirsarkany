@@ -138,6 +138,8 @@ cooling:      .res 1
 bomb_wait:    .res 2            ; 1 = goes off as soon as the ring of a weapon has gone
 shot_weapon:  .res 1            ; what has hit a rock
 shot_beam:    .res 1
+laser_rock:   .res 1
+laser_at:     .res 1            ; column of the rock that the laser hits
 beam_len:     .res 1            ; of the beam being moved
 beam_ink:     .res 1            ; its first colour in beam_colour
 ink_end:      .res 1
@@ -252,6 +254,7 @@ set_players:  .res 1            ; 0 or 1: one or two
 set_colour:   .res 2            ; numbers in the colour list
 set_level:    .res 1
 set_shot:     .res 1
+set_stage:    .res 1            ; the round that a game from the menu begins with
 ship_colour:  .res 2
 ; hole
 hole_shown:   .res 1            ; size on screen, $ff = none

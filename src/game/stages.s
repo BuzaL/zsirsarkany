@@ -51,6 +51,7 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
         cmp #STAGES
         bcs :-
 :       sta stage
+        sta set_stage                   ; the menu will offer the round that was reached
         lda #0
         sta fall_way
         sta hole_wait

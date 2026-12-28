@@ -259,6 +259,15 @@ frame_done:
         lda set_shot
         sta shot_mode
         jsr hud_draw
+        lda stage                       ; the name of the round
+        clc
+        adc #t_stage0
+        tax
+        jsr text_from
+        lda #7
+        ldx #9
+        ldy #16
+        jsr print_at
         print t_ready, 11, 16, 13
         rts
 .endproc
@@ -530,6 +539,8 @@ playing:
         lda bar
         cmp #1
         bne :+
+        ldx #9
+        jsr clear_row
         ldx #11
         jsr clear_row
 :       lda bar

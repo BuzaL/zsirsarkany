@@ -12,12 +12,16 @@ O_SEEKER    = W_SEEK - W_ROCKET
 O_TAP       = W_CHARGE - W_ROCKET       ; the charged weapon when fire was only tapped ...
 O_MINE      = W_MINE - W_ROCKET
 O_BIG       = O_MINE + 1                ; ... and when it was held long enough
+O_FAINT     = O_BIG + 1                 ; the plasma ball when a medium rock has weakened it
+O_DIM       = O_BIG + 2                 ; the same for the big charged one
 MINE_STAYS  = 100               ; double frames a mine waits; before that it flies
 PIERCES     = $80
 HOLE_ROW    = 12
 
 .segment "BSS"
 orb_waited:   .res 1
+ob_dive:      .res 1            ; the seeker's whole rows for a step
+hit_kind:     .res 1            ; what an orb has hit
 ob_on:        .res NUM_ORBS     ; steps left, 0 = free
 ob_kind:      .res NUM_ORBS
 ob_wait:      .res NUM_ORBS     ; frames until its next step
@@ -33,14 +37,17 @@ ob_aim:       .res NUM_ORBS     ; the seeker's rock, $ff = none
 shape:        .res 1            ; where we are in "shapes"
 
 .segment "LATE2"
-;                     rocket plasma pellet seeker tap   mine            big
-o_step:         .byte 2,     1,     2,     2,     2,    2,              2       ; columns for every second frame
+;                     rocket plasma pellet seeker tap   mine            big     faint   dim
+o_step:         .byte 2,     1,     2,     2,     2,    2,              2,      1,      2       ; columns for every second frame
 o_life:         .byte 30,    60,    10,    30,    30,   MINE_STAYS + 7, 30      ; steps
-o_wide:         .byte 3,     3,     2,     2,     2,    3,              4       ; it hits rocks less than this many columns away ...
-o_high:         .byte 28,    18,    12,    13,    12,   16,             22      ; ... and this many lines (a lane has 33)
-o_does:         .byte 4,     PIERCES, 0,   0,     0,    5,              PIERCES ; the ring at the end of it; or it flies on
-o_glow:         .byte 7,     0,     0,     0,     0,    5,              0       ; colour of that ring
-o_shape:        .byte sh_rocket - shapes, sh_plasma - shapes, sh_pellet - shapes, sh_seeker - shapes, sh_tap - shapes, sh_mine - shapes, sh_big - shapes
+o_wide:         .byte 3,     3,     2,     2,     2,    3,              4,      2,      3       ; it hits rocks less than this many columns away ...
+o_high:         .byte 28,    18,    12,    13,    12,   16,             22,     13,     18      ; ... and this many lines (a lane has 33)
+o_does:         .byte 4,     PIERCES, 0,   0,     0,    5,              PIERCES, PIERCES, PIERCES ; the ring at the end of it; or it flies on
+o_glow:         .byte 7,     0,     0,     0,     0,    5                       ; colour of that ring
+; What pierces breaks small rocks and flies on. A medium one makes it weaker: it becomes this, or ends ($ff). A big
+; one stops it, but bursts at once if it still had its full strength.
+o_next:         .byte 0,     O_FAINT, 0,   0,     0,    0,              O_DIM,  $ff,    $ff
+o_shape:        .byte sh_rocket - shapes, sh_plasma - shapes, sh_pellet - shapes, sh_seeker - shapes, sh_tap - shapes, sh_mine - shapes, sh_big - shapes, sh_faint - shapes, sh_dim - shapes
 ; The pictures, row by row: how far up or down the row is, then its characters from the front backwards, NEXT for
 ; another row or STOP. 0 wipes what the orb has just left: as many as it takes columns in one step.
 ; Below, in the same order: how far in front the row's first character is, and the colours.
@@ -58,6 +65,8 @@ sh_tap:          .byte 0, CH_DISC, THIN, 0, 0, STOP
 sh_mine:         .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
 sh_alarm:        .byte 0, EMBER, CH_DISC, EMBER, 0, 0, STOP
 sh_big:          .byte 254, EMBER, THIN, EMBER, 0, 0, NEXT, 255, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 0, THIN, CH_BLOCK, CH_BLOCK, CH_BLOCK, THIN, 0, 0, NEXT, 1, EMBER, DENSE, CH_BLOCK, DENSE, EMBER, 0, 0, NEXT, 2, EMBER, THIN, EMBER, 0, 0, STOP
+sh_faint:       .byte 0, EMBER, CH_DISC, EMBER, 0, STOP
+sh_dim:         .byte 255, EMBER, THIN, EMBER, 0, 0, NEXT, 0, DENSE, CH_DISC, DENSE, 0, 0, NEXT, 1, EMBER, THIN, EMBER, 0, 0, STOP
 SHAPES = * - shapes
 inks:
                 .byte 1, 7, 8, 10, 0, 0, 0, 2, 1, 1, 7, 8, 10, 0, 0, 0, 1, 7, 8, 10, 0, 0, 0
@@ -68,6 +77,8 @@ inks:
                 .byte 1, 5, 13, 5, 0, 0, 0
                 .byte 1, 2, 2, 2, 0, 0, 0
                 .byte 1, 10, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 2, 10, 10, 1, 10, 10, 0, 0, 0, 2, 10, 10, 10, 10, 10, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0
+                .byte 1, 4, 14, 4, 0, 0
+                .byte 1, 10, 10, 10, 0, 0, 0, 1, 10, 1, 10, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0
 .assert * - inks = SHAPES, error, "every character needs a colour"
 
 ; Dragon Y shoots with weapon X = W_ROCKET or more; carry set: not possible now. Keeps Y.
@@ -450,21 +461,46 @@ hit:    txa
         lda tmp
         pha                             ; the orb
         ldy r_kind,x
+        sty hit_kind
         cpy #K_BIG
         bcs :+
         jsr unlink
-:       jsr rock_shot
+        jmp shoot
+:       ldy tmp+1                       ; with full strength: the next hit is its last one
+        lda o_next,y
+        bmi shoot
+        beq shoot
+        ldy slot_pair,x
+        lda #0
+        sta big_flash,y
+        lda #1
+        sta big_hp,y
+shoot:  jsr rock_shot
         pla
         tax
+        stx save_x
         ldy ob_kind,x
         lda o_does,y
-        bmi flies_on
-        beq :+
+        bmi pierces
+        beq ends
         ldy blast_step
-        bne :+
+        bne ends
         jsr orb_ring
-:       stx save_x
-        jsr orb_end
+        stx save_x
+ends:   jsr orb_end
+        jmp flies_on
+pierces:
+        lda hit_kind
+        cmp #K_BIG
+        bcs ends
+        cmp #K_SMALL
+        beq flies_on
+        lda o_next,y
+        bmi ends
+        pha
+        jsr orb_wipe                    ; weaker, and another picture
+        pla
+        sta ob_kind,x
 flies_on:
         pla
         tax
@@ -495,35 +531,21 @@ flies_on:
         rts
 .endproc
 
-.segment "LATE2"
-; The seeker turns to the nearest rock in front of it.
+.segment "CODE"
+; The seeker flies towards the nearest rock in front of it: every step it aims anew.
 .proc steer                             ; X = save_x = orb
         ldy ob_aim,x
         bmi find
         jsr in_front
-        bcs lost
-        lda #0
+        bcc aim
+        lda #0                          ; it has gone: straight on, until there is another one
         sta ob_vl,x
         sta ob_vh,x
-        lda tmp+1                       ; lines to it
-        cmp #5
-        bcc done
-        lda #$40                        ; a bit more than half a row for each column
-        ldy #1
-        bit tmp+2
-        bmi :+
-        lda #$c0                        ; up: minus as much
-        ldy #$fe
-:       sta ob_vl,x
-        tya
-        sta ob_vh,x
-done:   rts
-lost:   lda #$ff
+        lda #$ff
         sta ob_aim,x
-find:   txa                             ; looking for one takes time: not in every frame
-        eor frame
-        and #3
-        bne done
+find:   lda ob_on,x                     ; looking for one takes time: every second step, but at once in the first one
+        lsr
+        bcc done
         lda #$ff
         sta tmp+3
         ldy #ROCKS-1
@@ -540,9 +562,55 @@ next:   jsr in_front
         sta ob_aim,x
 :       dey
         bpl next
-        rts
+        ldy ob_aim,x
+        bmi done
+        jsr in_front
+aim:    lda tmp+1                       ; rows for each step = lines / distance: in one step it flies 8 units and the
+        lsr                             ; rock comes nearer as well, so a quarter more
+        lsr
+        adc tmp+1
+        ldy #0                          ; Y = whole rows, at most 2
+:       cmp tmp
+        bcc :+
+        sbc tmp
+        iny
+        cpy #2
+        bcc :-
+        lda #0                          ; 45 degrees is the most
+:       sta tmp+1
+        sty ob_dive
+        ldy #8                          ; and the fraction
+:       asl tmp+1
+        bcs :+
+        lda tmp+1
+        cmp tmp
+        bcc :++
+:       lda tmp+1
+        sbc tmp                         ; carry is set
+        sta tmp+1
+        sec
+:       rol tmp+3
+        dey
+        bne :---
+        lda tmp+3
+        ldy ob_dive
+        bit tmp+2
+        bmi :+
+        eor #$ff                        ; up: minus as much
+        clc
+        adc #1
+        pha
+        tya
+        eor #$ff
+        adc #0
+        tay
+        pla
+:       sta ob_vl,x
+        tya
+        sta ob_vh,x
+done:   rts
 ; Carry clear: orb X could reach rock Y; tmp = how far in front of it (2-pixel units), tmp+1 = lines up or down,
-; tmp+2 bit 7 = up. Keeps X, Y.
+; tmp+2 bit 7 = down. Keeps X, Y.
 in_front:
         stx keep+1
         ldx r_kind,y
@@ -580,8 +648,10 @@ lines:  lda r_cy,y
         sec
         sbc ob_line,x
         ror tmp+2                       ; the carry: bit 7 = down
-        bcs :+
+        bit tmp+2
+        bmi :+
         eor #$ff
+        clc
         adc #1
 :       sta tmp+1
         sbc #8                          ; too steep?

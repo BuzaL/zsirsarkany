@@ -207,24 +207,7 @@ wipe:   lda column
         sta height
         lda #0
         sta bm_path,y
-        lda height
-        lsr
-        lsr
-        lsr
-        tax
-        jsr set_row
-        jsr other_pointers
-        ldy column
-        jsr restore_cell
-        lda height
-        and #7
-        cmp #5
-        bcc :+
-        tya
-        adc #39                         ; carry is set: the row below
-        tay
-        jsr restore_cell
-:       ldx save_x
+        jsr wipe_column
 next_wipe:
         lda column
         sec
@@ -306,6 +289,112 @@ next_cell:
         cpx ink_end
         bne draw
         ldx save_x
+        rts
+.endproc
+
+.proc wipe_column                       ; a beam's cell in "column" at "height" goes; X = save_x afterwards
+        lda height
+        lsr
+        lsr
+        lsr
+        tax
+        jsr set_row
+        jsr other_pointers
+        ldy column
+        jsr restore_cell
+        lda height
+        and #7
+        cmp #5
+        bcc :+
+        tya
+        adc #39                         ; carry is set: the row below
+        tay
+        jsr restore_cell
+:       ldx save_x
+        rts
+.endproc
+
+; The laser ends in the first rock that is not small. X = the rock it is about to hit, "column" = where; carry set:
+; there is another one in its way, so this one is not hit. Keeps X.
+.proc laser_meets
+        stx laser_rock
+        lda column
+        sta laser_at
+        ldy #ROCKS-1
+look:   ldx r_kind,y
+        cpx #K_MED1
+        bcc no
+        lda k_flags,x
+        asl                             ; F_SHOT
+        bpl no
+        lda r_xh,y                      ; the same sums as in rocks_hits
+        clc
+        adc k_left,x
+        sec
+        sbc #8
+        bcc no
+        lsr
+        lsr
+        cmp #40
+        bcs no
+        sta tmp
+        sec
+        sbc laser_at
+        beq no
+        ldx shot_beam
+        eor bm_dir,x                    ; bit 7: nearer to the mouth
+        bpl no
+        lda tmp
+        clc
+        adc beam_base,x
+        tax
+        lda bm_path,x
+        beq no
+        clc
+        adc #50
+        sta tmp+1
+        ldx r_kind,y
+        lda r_cy,y
+        clc
+        adc k_top,x
+        sta tmp
+        adc k_height,x
+        cmp tmp+1
+        bcc no
+        beq no
+        lda tmp+1
+        adc #4 - 1                      ; carry is set
+        cmp tmp
+        bcs back_x                      ; carry is set
+no:     dey
+        bpl look
+        ldx laser_rock
+        lda r_kind,x
+        cmp #K_MED1
+        bcc back_x                      ; small: it flies on
+        ldx shot_beam                   ; everything in front of it goes
+        stx save_x
+        lda #0
+        sta bm_tip,x
+        lda laser_at
+        sta column
+wipe:   lda column
+        clc
+        adc bm_dir,x
+        sta column
+        cmp #40
+        bcs gone
+        adc beam_base,x                 ; carry is clear
+        tay
+        lda bm_path,y
+        beq wipe
+        sta height
+        lda #0
+        sta bm_path,y
+        jsr wipe_column
+        jmp wipe
+gone:   clc
+back_x: ldx laser_rock
         rts
 .endproc
 

@@ -5,7 +5,7 @@
 ; Each setting has up to five steps, the columns of "modes" in level.s.
 ; ---------------------------------------------------------------------------
 CUSTOM      = 3
-SET_TOP     = 7                 ; rows of the screen that slide: from here on
+SET_TOP     = 6                 ; rows of the screen that slide: from here on
 SET_POINTS  = 23
 SET_COLUMN  = 6
 SET_VALUE   = 28
@@ -272,7 +272,7 @@ put:    sta (p),y
         lda #ARRIVE_FROM                ; and they come back
         sta arrive
         jsr page_hidden
-        print t_author, 8, 0, 15
+        print t_author, 6, 0, 15
         jsr menu_draw
         lda #1
 .endproc                                ; falls through
