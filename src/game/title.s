@@ -4,8 +4,9 @@
 ; ---------------------------------------------------------------------------
 ARRIVE_FROM = 114               ; how far left of its place a dragon starts (2-pixel units)
 MENU_ROW    = 12                ; first line, the others follow every second row
-MENU_COLUMN = 9
+MENU_COLUMN = 2
 VALUE       = MENU_COLUMN + 13
+WEAPON      = VALUE + 10        ; the name of the weapon that belongs to a colour
 COLOUR_COUNT = 12
 
 .segment "RODATA"
@@ -39,6 +40,11 @@ SHOT_LINE = 4
         jsr pebbles_clear
         jsr beams_clear
         jsr stars_init
+        lda #PLANET_GONE
+        sta planet_at
+        lda #0
+        sta blast_step
+        jsr choose_weapons
         lda #<logo_packed
         sta lz_src
         lda #>logo_packed
@@ -178,14 +184,51 @@ two:    print t_control2, 24, 0, 14
         beq show                        ; no second dragon: grey like its line
 dye:    ldy tmp
         lda dragon_colours,y
-show:   pha
+show:   jsr put_value
+        ldx count                       ; and its weapon
+        dex
+        cpx #2
+        bcs :+
+        lda set_colour,x
+        tay
+        lda colour_weapon,y
+        clc
+        adc #t_weapon0
+        tax
+        jsr text_from
+        jsr line_colour
+        cmp #14
+        bne :++
+        lda #12
+        bne :++
+:       rts
+:       ldy #WEAPON
+        bne put_at
+put_value:
+        ldy #VALUE
+put_at: pha
+        sty column
         lda count
         asl
         adc #MENU_ROW
         tax
-        ldy #VALUE
+        ldy column
         pla
-        jmp print_at
+        jsr print_at
+        ldx #9                          ; blanks over the rest of what was there before
+        lda column
+        cmp #WEAPON
+        bne :+
+        ldx #15
+:       stx tmp
+:       iny
+        cpy tmp
+        bcs :+
+        lda #0
+        sta (p),y
+        sta (bk),y
+        beq :-
+:       rts
 number: tya
         clc
         adc #CH_0 + 1
@@ -308,7 +351,18 @@ set:    sta set_players,y
         sta shots
         lda #$ff
 :       sta sound
-        jmp menu_draw
+        txa                             ; another colour: the dragon shows its weapon
+        pha
+        jsr menu_draw
+        jsr choose_weapons
+        pla
+        tay
+        dey
+        cpy #2
+        bcs none
+        lda blast_step
+        bne none
+        jmp weapon_fire
 right:  lda set_players,y
         clc
         adc #1
@@ -449,7 +503,9 @@ move:   lda page_slide                       ; the settings page is leaving
 :       lda page_slide
         bne float
         jsr menu_input
-float:  jsr ships_update
+float:  jsr beams_update
+        jsr blast_update
+        jsr ships_update
         jsr rocks_update
         jsr stars_update
         lda fade                        ; the menu must have been seen

@@ -1003,6 +1003,18 @@ each_beam:
         lda touched - SHIP_MIN_Y,y
         ldy bm_y0,x                     ; a bent beam: also where it began, and all between
         ora touched - SHIP_MIN_Y,y
+        sta tmp
+        lda bm_weapon,x                 ; the wave goes further up and down
+        cmp #W_WAVE
+        bne :+
+        lda bm_y0,x
+        sbc #WAVE_HIGH                  ; carry is set
+        tay
+        lda touched - SHIP_MIN_Y,y
+        ora touched - SHIP_MIN_Y + 2*WAVE_HIGH,y
+        ora tmp
+        sta tmp
+:       lda tmp
         lsr
         lsr
         tay
@@ -1104,12 +1116,18 @@ shootable:
         bcs :+
         adc #4
         cmp tmp
-        bcs shot
+        bcc :+
+        lda #i
+        jmp shot
 :
         .endrepeat
         ldy r_kind,x
         jmp no_beam
-shot:   txa
+shot:   sta shot_beam
+        tay
+        lda bm_weapon,y
+        sta shot_weapon
+        txa
         pha
         ldy r_kind,x
         cpy #K_BIG
@@ -1188,7 +1206,11 @@ no:     lda #0
         rts
 .endproc
 
-.proc rock_shot                         ; X = slot, keeps X
+.proc rock_shot                         ; X = slot, keeps X; shot_weapon says by what
+        jsr special_hit
+        bcc :+
+        rts
+:
         ldy r_kind,x
         cpy #K_BIG
         bcs big

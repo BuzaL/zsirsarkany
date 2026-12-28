@@ -2,14 +2,11 @@
 ; The dragons' breath: long beams made of characters. A beam has its own height in
 ; every column (bm_path), so the black hole can bend it. It moves every second frame.
 ; ---------------------------------------------------------------------------
-BEAM_LIFE = (40 + BEAM_LENGTH) / BEAM_STEP + 2
+BEAM_LIFE = (40 + 20) / BEAM_STEP + 2    ; at most; a beam ends when it has left the screen
 HOLE_Y    = 98                  ; the hole's middle, pixels from the top of the picture
 BEND      = 9000                ; strength of the hole's pull on beams
 
 .segment "RODATA"
-; colours from the tip backwards
-beam_colour: .byte 1,1,1,7,7,7,7,8,8,10,8,2,2,2,9,9,9,9,9,9,9,9,9,9
-.assert BEAM_LENGTH + BEAM_STEP < 24, error, "beam_colour is too short"
 beam_base:  .repeat NUM_BEAMS, i
             .byte i * 40
             .endrepeat
@@ -24,7 +21,7 @@ swallow_columns: .byte 1, 1, 2, 3       ; black radius of the four sizes
 swallow_lines:   .byte 7, 12, 17, 22
 
 .segment "CODE"
-.proc fire_beam                         ; Y = player; keeps Y
+.proc fire_beam                         ; Y = player, with a weapon that is a beam; keeps Y; carry set: not possible now
         tya
         asl
         tax
@@ -33,14 +30,33 @@ swallow_lines:   .byte 7, 12, 17, 22
         inx
         lda bm_on,x
         beq free
+        sec
         rts
-free:   lda part
-        cmp #HOLE_PART
-        lda #BEAM_PAUSE
-        bcc :+
-        lda #BEAM_PAUSE_HOLE
-:       sta beam_pause,y
+free:   jsr mouth
+        sta bm_head,x
         lda ship_y,y                    ; the mouth is 11 lines below the sprite's top
+        sta tmp
+        lda weapon,y
+        sta bm_weapon,x
+        cmp #W_GUN
+        bne :+
+        jsr random                      ; its shots scatter
+        and #7
+        adc tmp                         ; carry is set: 1 to 8 lines lower ...
+        sbc #4                          ; ... or up to 4 higher (carry clear: one more)
+        sta tmp
+        lda #W_GUN
+:       cmp #W_WAVE
+        bne height
+        lda tmp                         ; the wave needs room
+        cmp #39 + WAVE_HIGH + 2
+        bcs :+
+        lda #39 + WAVE_HIGH + 2
+:       cmp #39 + 192 - WAVE_HIGH
+        bcc :+
+        lda #39 + 191 - WAVE_HIGH
+:       sta tmp
+height: lda tmp
         sta bm_y0,x
         sec
         sbc #39
@@ -49,33 +65,21 @@ free:   lda part
         sta bm_yl,x
         sta bm_vl,x
         sta bm_vh,x
+        sta bm_phase,x
+        lda #$ff
+        sta bm_hit,x
         lda #1
         sta bm_tip,x
-        lda face,y
-        bne left
-        lda ship_xh,y
-        clc
-        adc #6
-        lsr
-        lsr
-        sta bm_head,x
-        lda #1
-        bne go
-left:   lda ship_xh,y
-        sec
-        sbc #8
-        lsr
-        lsr
-        sta bm_head,x
-        lda #$ff
-go:     sta bm_dir,x
+        lda face,y                      ; 0, 1 -> 1, $ff
+        beq :+
+        lda #$fe
+:       clc
+        adc #1
+        sta bm_dir,x
         lda #BEAM_LIFE
         sta bm_on,x
-        lda shots
-        ora shot_bit,y
-        sta shots
+        clc
         rts
-shot_bit: .byte 1, 2
 .endproc
 
 .proc beams_update
@@ -87,12 +91,19 @@ shot_bit: .byte 1, 2
         bpl :--
         ldx #NUM_BEAMS-1
 next:   lda bm_on,x
-        beq :+
-        txa                             ; every second frame
+        beq :++
+        lda bm_weapon,x
+        cmp #W_LASER                    ; four times as fast
+        bne :+
+        jsr move_beam
+        lda bm_on,x
+        beq :++
+        bne go
+:       txa                             ; every second frame
         eor frame
         lsr
         bcs :+
-        jsr move_beam
+go:     jsr move_beam
 :       dex
         bpl next
         rts
@@ -103,6 +114,32 @@ next:   lda bm_on,x
         lda beam_base,x
         sta path_at
         dec bm_on,x
+        ldy bm_weapon,x
+        lda w_length,y
+        sta beam_len
+        lda w_ink,y
+        sta beam_ink
+        clc
+        adc beam_len
+        sta ink_end
+        lda bm_head,x                   ; has all of it left the screen? (its last step wipes it)
+        ldy bm_dir,x
+        bpl :+
+        eor #$ff
+        clc
+        adc #40                         ; as if it flew to the right: 39 - head
+:       cmp #100                        ; (it may begin a little outside)
+        bcs :+
+        sbc #39                         ; carry is clear: 40
+        bcc :+
+        cmp beam_len
+        bcc :+
+        lda #1                          ; this is the last step
+        sta bm_on,x
+        dec bm_on,x
+:       lda bm_weapon,x
+        cmp #W_WAVE
+        beq :+
         ldy hole_shown
         bpl :+
         jmp move_straight
@@ -141,10 +178,10 @@ next_step:
         ldy bm_dir,x
         bmi :+
         sec
-        sbc #BEAM_LENGTH
+        sbc beam_len
         jmp :++
 :       clc
-        adc #BEAM_LENGTH
+        adc beam_len
 :       sta column
         lda #BEAM_STEP
         sta count
@@ -193,7 +230,7 @@ next_wipe:
         sta column
         lda bm_dir,x
         sta tmp+2
-        ldx #0
+        ldx beam_ink
 draw:   lda column
         cmp #40
         bcs next_cell
@@ -247,7 +284,7 @@ next_cell:
         sbc tmp+2
         sta column
         inx
-        cpx #BEAM_LENGTH
+        cpx ink_end
         bne draw
         ldx save_x
         rts
@@ -290,7 +327,7 @@ tip:    lda bm_head,x
         lda height
         sta bm_path,x
         ldx save_x
-        lda beam_colour                 ; colour first: the raster beam may be just here
+        lda #1                          ; colour first: the raster beam may be just here
         sta (r),y
         lda (bk),y                      ; the planet needs more work, see below
         bmi :+
@@ -304,7 +341,7 @@ tip:    lda bm_head,x
         tya
         adc #39
         tay
-        lda beam_colour
+        lda #1
         sta (r),y
         lda (bk),y
         bmi next_tip
@@ -339,10 +376,10 @@ next_tip:
         ldy bm_dir,x
         bmi :+
         sec
-        sbc #BEAM_LENGTH
+        sbc beam_len
         jmp :++
 :       clc
-        adc #BEAM_LENGTH
+        adc beam_len
 :       sta column
         lda #BEAM_STEP
         sta count
@@ -379,12 +416,14 @@ next_tail:
         sbc bm_on,x
         asl
         asl
-        cmp #BEAM_LENGTH
+        cmp beam_len
         bcc :+
-        lda #BEAM_LENGTH
-:       sta count
+        lda beam_len
+:       clc
+        adc beam_ink
+        sta count
         ldy bm_head,x
-        ldx #0
+        ldx beam_ink
 colour: cpy #40
         bcs back1
         lda beam_colour,x
@@ -405,7 +444,7 @@ back1:  dey
         inc bk+1
 :       ldx save_x
         ldy bm_head,x
-        ldx #0
+        ldx beam_ink
 colour2: cpy #40
         bcs back2
         lda beam_colour,x
@@ -440,7 +479,11 @@ beam_lines:   .byte 0, $cc, $ff, $ff, $33, 0, 0, 0, 0, 0, 0, 0, 0, 0    ; dark, 
         lda frame
         and #6
         beq :+
-        lda #BEAM_LENGTH - BEAM_STEP    ; else only the four new columns
+        lda beam_len                    ; else only the four new columns
+        sec
+        sbc #BEAM_STEP
+        bcs :+
+        lda #0
 :       sta along_from
         lda planet_at                   ; the copy of column c is the first one + 2 * (c - planet_at),
         asl                             ; and one more for the lower row
@@ -568,7 +611,7 @@ next:   ldx save_x
         lda along_from                  ; what is there already is not drawn anew every time
         clc
         adc along
-        cmp #BEAM_LENGTH
+        cmp beam_len
         bcs :+
         jmp cell
 :       rts
@@ -584,7 +627,19 @@ next:   ldx save_x
 
 ; One column further: the hole bends beam X. Carry set = it has been swallowed.
 .proc bend
-        lda hole_shown
+        lda bm_weapon,x
+        cmp #W_WAVE
+        bne :+
+        ldy bm_phase,x
+        lda bm_yh,x
+        clc
+        adc wave_step,y
+        sta bm_yh,x
+        iny
+        tya
+        and #15
+        sta bm_phase,x
+:       lda hole_shown
         bpl :+
         clc
         rts

@@ -14,6 +14,19 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 
 **Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (0,7 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 
+**Fegyverek:** minden sárkányszínnek más a fegyvere, a neve a menüben a szín mellett van. Színváltáskor a sárkány meg is mutatja. A fegyver melegszik (vékony vonal a zsírcsík alatt); ha betelik, a sárkány izzik, és 1-2 másodpercig nem tud lőni.
+
+| Szín | Fegyver |
+|---|---|
+| zöld | Sárkánytűz: kiegyensúlyozott |
+| piros | Tűzkúp: 45 fokos, rövid robbanás előre |
+| kék | Jégsugár: lelassítja, amit nem tör össze; a közepes kő másodjára törik |
+| sárga | Géppuska: hármas sorozatok, kicsit szór |
+| fehér | Lézer: négyszer olyan gyors és hosszabb, de nagyon melegít |
+| narancs | Zsírrakéta: találatkor kis gyűrű, a szomszédokat is viszi |
+| türkiz | Hullám: fel-le kígyózik |
+| lila, rózsaszín, almazöld, égkék, ezüst | egyelőre Sárkánytűz (terv: Plazmagolyó, Töltött, Akna, Célkövető, Sörét) |
+
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető. Az 1. játékosé Q-ra robban (ha egyedül, botkormánnyal játszik, szóközre is), a 2. játékosé K-ra. A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
 **Pontok:** könnyűn egyszeres, normálon kétszeres, nehézen négyszeres, egyéni módban az összes beállítás átlaga dönt. A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
@@ -37,6 +50,7 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 |---|---|
 | Sebesség, HP, sebzés, lövés, pontok, vonal | `src/game/settings.inc` |
 | Mi mikor jön, a nehézségek (minden sorban öt fokozat), a lyuk mérete, helye, húzóereje | `src/game/level.s` |
+| Fegyverek: hossz, ütem, melegedés, színek, melyik színé melyik | `src/game/weapons.s` |
 | Beállítások lapja, mentés, vákuumbomba és tűzijáték | `src/game/settings.s`, `src/game/save.s`, `src/game/blast.s` |
 | Szövegek nyelvenként | `src/texts/hu.txt` és társai; új nyelv: új fájl, plusz a kódja a `Makefile` `LANGS` sorába és a `tools/loaderfont.js`-be. A szövegek hossza szabadon változhat (egy sor legfeljebb 40 betű) |
 | Sziklák, robbanás, bolygó, lyuk, forduló sárkány | `gfx/sheets/*.png`, bármelyik rajzprogrammal, lásd ott a `NOTES.md`-t |

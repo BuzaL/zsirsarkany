@@ -204,6 +204,9 @@ box:    lda #CH_BOX
         sta ship_time,x
 :       dex
         bpl :--
+        jsr beams_clear                 ; (a shot from the menu may still be flying)
+        lda #0
+        sta blast_step
         jsr page_hidden
         jsr settings_draw
         lda #0

@@ -217,11 +217,13 @@ speed_set:
         beq :+
         lda beam_pause,x
         ora turning,x
-        ora blast_step                  ; nothing flies through a vacuum
+        ora hot,x
         bne :+
+        jsr vacuum                      ; nothing flies through it
+        bcs :+
         txa
         tay
-        jsr fire_beam
+        jsr weapon_fire
         ldx player
 :       jsr check_hole
         jmp ship_draw
@@ -484,7 +486,14 @@ dance:  .byte 10, 10, 10, 5, 10, 10, 10, 15     ; steps of a turn: 10 = from the
         lda shield_colour,y
         ldy tmp
         jmp paint
-plain:  lda ship_colour,x
+plain:  lda hot,x                       ; too hot: it glows
+        beq :+
+        lda frame
+        and #8
+        beq :+
+        lda #10
+        bne paint
+:       lda ship_colour,x
 paint:  sta so_col,y
         sta so_col+1,y
         jsr choose_pictures
@@ -592,7 +601,7 @@ straight:
         ldx tmp+2
         sta tmp
         lda beam_pause,x
-        cmp #BEAM_PAUSE - 9
+        cmp #5 
         lda #DR_HEAD_R
         adc #0                          ; + 1: open mouth
         sta tmp+1

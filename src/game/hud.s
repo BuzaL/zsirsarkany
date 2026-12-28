@@ -217,7 +217,11 @@ keep:   ldy #0
         beq :+
         bcs done
 :       tax
-        lda hp_shown,x
+        jsr run
+        txa                             ; and the heat below it
+        ora #2
+        tax
+run:    lda hp_shown,x
         cmp hp,x
         beq done
         bcc more
@@ -228,7 +232,11 @@ more:   inc hp_shown,x
 :       lsr
         lsr
         tay
-        jmp bar_cell
+        txa
+        pha
+        jsr bar_cell
+        pla
+        tax
 done:   rts
 .endproc
 
@@ -252,11 +260,11 @@ copy:   lda score,x
 
 ; The bars, drawn straight into the sprites.
 .segment "RODATA"
-;                    alone     two: first, second
-bar_first:      .byte 3 * 3,   0 * 3, 12 * 3     ; upper line of the frame, as a byte in the sprite
-bar_last:       .byte 16 * 3,  7 * 3, 19 * 3     ; lower line
-bar_fill:       .byte 5 * 3,   2 * 3, 14 * 3     ; first line of the grease
-bar_lines:      .byte 10,      4,     4          ; and how many
+;                    grease: alone, two: first, second   heat: the same
+bar_first:      .byte 3 * 3,   0 * 3, 12 * 3                            ; upper line of the frame, as a byte in the sprite
+bar_last:       .byte 16 * 3,  6 * 3, 18 * 3                            ; lower line
+bar_fill:       .byte 5 * 3,   2 * 3, 14 * 3,    18 * 3,  8 * 3, 20 * 3 ; first line of the grease
+bar_lines:      .byte 10,      3,     3,         2,       1,     1      ; and how many
 filled:         .byte $00, $c0, $f0, $fc, $ff
 .segment "CODE"
 .proc draw_bars                         ; all of them, as they are now
@@ -269,7 +277,16 @@ next:   lda hp,x
         jsr line
         lda bar_last,x
         jsr line
-        ldx player
+        lda player                      ; the heat
+        ora #2
+        tax
+        lda hp,x
+        sta hp_shown,x
+        ldy column
+        jsr bar_cell
+        lda player
+        and #1
+        tax
         ldy column
         dey
         bpl :-
@@ -309,10 +326,15 @@ line:   tay
         tay
         lda filled,y
         sta tmp
-        lda first_slot
-        beq :+
-        inx
-        txa
+        txa                             ; which line of the tables?
+        ldy first_slot
+        bne :+
+        lsr                             ; 0, 2 -> 0, 3
+        beq :++
+        lda #3
+        bne :++
+:       cmp #2                          ; 0, 1, 2, 3 -> 1, 2, 4, 5
+        adc #1
 :       tax
         lda bar_lines,x
         sta tmp+1

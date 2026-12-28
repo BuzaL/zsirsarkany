@@ -98,8 +98,12 @@ layer_speed: .byte 20, 24, 56           ; 32 = 1 pixel per frame; the first one 
         jmp near
 odd:    stars_of 0, 1
 near:   stars_of 1, 0
-        stars_of 1, 1
         stars_of 2, 0
+        lda first_slot                  ; two players: fewer stars, there is enough to see and to do
+        lsr
+        bcc :+
+        rts
+:       stars_of 1, 1
         stars_of 2, 1
         rts
 .endproc

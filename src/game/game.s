@@ -35,6 +35,7 @@ DRAGON_DATA:
 .include "screen.s"
 .include "texts.s"
 .include "stars.s"
+.include "weapons.s"
 .include "beam.s"
 .include "rocks.s"
 .include "pebbles.s"
@@ -213,6 +214,7 @@ frame_done:
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
+        jsr choose_weapons
         jsr pebbles_clear
         jsr clock_reset
         ldx #1                          ; full after the menu, else a bonus for the new round
@@ -262,6 +264,7 @@ frame_done:
 next:   dex
         bmi done
         lda bomb_hit,x
+        ora bomb_wait,x
         beq next
         lda ship_mode,x
         bne next
@@ -334,6 +337,7 @@ early:  clc
         cmp #S_PLAY
         bne out
         jsr ships_update
+        jsr cool_down
         jsr beams_update
         jsr big_spawn
         lda part

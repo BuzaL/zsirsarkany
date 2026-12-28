@@ -52,6 +52,14 @@ A nyitókép tömörítve végig a memóriában van (`tools/titlepic.js`, 10 000
 
 A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jobbra-balra csak rövid tartás után hat, így az érintős botkormány sem állít el semmit.
 
+## Fegyverek
+
+A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt a sugár fekete, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp és a rakéta a `blast.s` gyűrűje (`blast_breaks` = 2), a kúp a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről és a rakétáról.
+
+## Tömörített képek
+
+A felirat és a lyuk képei a `tools/lz.js` bájtos formátumában vannak, az `unlz.s` játék közben bontja ki őket, képkockánként kb. 80 bájtot. Egy lyukméret négy darab, készletenként egy; a térkép a második, a színek a harmadik készlet karakterei mögé kerülnek. Töltés közben az utolsó készlet látszik.
+
 ## Beállítások és mentés
 
 A `level.s` `modes` táblájában minden beállításnak öt fokozata van. A könnyű mindenhol az 1., a normál a 2., a nehéz a 3. (0-tól számolva), az egyéni módban soronként más lehet. A `mode_settings` a játék elején egyszer átmásolja a kiválasztott értékeket az `m_...` változókba, menet közben senki nem nézi a módot.
@@ -77,7 +85,7 @@ Egy nyelv egyetlen blokk: 4 bájt jel, utána a szövegek sorban, az utolsó bet
 | `$C100` | változók (`$C160`-tól a játéké) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
-| `$E300`, `$F200` | bolygó és a nagyobb lyukak képei (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
+| `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
 
 A szabad hely két darabban van: a `$1000`-es és a `$8000`-es terület végén. A pontos számot a `build/game.map` mutatja. Az indítókód a `$CE80` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
 

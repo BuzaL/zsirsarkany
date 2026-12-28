@@ -29,18 +29,16 @@ SHIP_MAX_X      = 146
 SHIP_MIN_Y      = 50
 SHIP_MAX_Y      = 230
 FLAP_FRAMES     = 7             ; wing beat
-BEAM_LENGTH     = 13            ; characters
 BEAM_STEP       = 4             ; characters every second frame
-BEAM_PAUSE      = 13            ; frames between two shots while fire is held
-BEAM_PAUSE_HOLE = 27            ; near the hole beams are bent, which costs time: one per dragon
+; The weapons: length, rhythm, heat: see the tables in weapons.s
 BIG_HP          = 3             ; shots needed for a big rock
 SPLIT_CHANCE    = 110           ; of 256: a medium rock leaves a small one behind
 FRONT_SPEED     = $58           ; the red front: 2 pixels / 256 per frame
 .define FRONT_PERCENT 40, 50, 60, 70, 80 ; how much of the screen it takes before who still flies has survived
 SCORE_SAVED     = $1000
 NUM_STARS       = 24
-NUM_PEBBLES     = 13            ; nine of them with two players
-PEBBLES_TWO     = 9
+NUM_PEBBLES     = 13            ; seven of them with two players
+PEBBLES_TWO     = 7
 PEBBLE_LINE     = 185           ; behind this raster line there is no time left for them in a frame
 LOAD_LINE       = 205           ; the same for loading the next size of the hole
 PEBBLE_HURTS    = 2             ; from this round on they cost grease, before that they only push

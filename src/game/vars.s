@@ -129,6 +129,16 @@ flick_way:    .res 2            ; the last push to the side: 4 left, 8 right
 flick_time:   .res 2            ; frames left for the push to the other side
 flicked:      .res 2            ; both done: frames left to press fire
 hp:           .res 2            ; 0 = out of the game
+heat:         .res 2            ; of the weapon (directly behind hp, see hud.s)
+hot:          .res 2            ; 1 = too hot to shoot
+weapon:       .res 2            ; W_...
+cooling:      .res 1
+bomb_wait:    .res 2            ; 1 = goes off as soon as the ring of a weapon has gone
+shot_weapon:  .res 1            ; what has hit a rock
+shot_beam:    .res 1
+beam_len:     .res 1            ; of the beam being moved
+beam_ink:     .res 1            ; its first colour in beam_colour
+ink_end:      .res 1
 shield:       .res 2            ; time left, in steps of 2 frames
 beam_pause:   .res 2
 players:      .res 1            ; 1 or 2
@@ -205,6 +215,9 @@ bm_yh:        .res NUM_BEAMS
 bm_y0:        .res NUM_BEAMS    ; the dragon's height when it left the mouth
 bm_vl:        .res NUM_BEAMS    ; pixels per column, up is negative
 bm_vh:        .res NUM_BEAMS
+bm_weapon:    .res NUM_BEAMS
+bm_phase:     .res NUM_BEAMS    ; of the wave
+bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 ; stars
 st_col:       .res NUM_STARS
@@ -260,7 +273,7 @@ digits:       .res 7
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 hud_colour:   .res 16           ; of the 16 sprites
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
-hp_shown:     .res 2            ; the bars follow the grease step by step
+hp_shown:     .res 4            ; the bars follow the grease step by step
 
 .segment "TOP"                          ; tables made at the start, in the last page of the RAM
 star_char:    .res 256          ; st_frac (grows to the left) -> picture

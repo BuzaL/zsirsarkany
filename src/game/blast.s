@@ -14,7 +14,12 @@ blast_turn:   .res 1            ; which rows this frame
 blast_size:   .res 1            ; radius at the end
 blast_column: .res 1
 blast_row:    .res 1
-blast_breaks: .res 1            ; 0 = only fireworks
+blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
+blast_side:   .res 1            ; 0 = all around, 1 = a cone to the right, 2 = to the left
+blast_turns:  .res 1            ; frames for one step
+blast_from:   .res 1            ; rows it can touch at all
+blast_to:     .res 1
+blast_reach:  .res 1            ; rows from the middle that this step touches
 blast_colour: .res 1            ; of the glow behind the white front
 part_circle:  .res 4            ; the parts drawn in this step: where their circles are, $ff = none
 part_char:    .res 4
@@ -29,6 +34,7 @@ ring_char:    .res 1            ; 0 = the still picture comes back
 ring_ink:     .res 1
 ring_flip:    .res 1            ; exclusive or: the other picture of the same kind
 ring_last:    .res 1
+step:         .res 1            ; every how manieth rock
 ring_base:    .res 1            ; where the circle is that breaks things
 .segment "RODATA"
 ; half the width of a filled circle: radius -1 to BLAST_MAX, each for 0 to BLAST_MAX rows from
@@ -55,15 +61,43 @@ circle_at:                              ; where a radius begins in it
 spark_chars:  .byte CH_SPARKS, CH_SPARKS + 2, CH_SPARKS + 4, 0
 spark_flips:  .byte CH_SPARKS ^ (CH_SPARKS + 1), (CH_SPARKS + 2) ^ (CH_SPARKS + 3), (CH_SPARKS + 4) ^ (CH_SPARKS + 5), 0
 
+; the cone of 45 degrees: where it begins in a row, counted from the middle; and for hits, a little wider
+cone_from:    .byte 0, 2, 5, 7, 10, 12, 15, 17, 20, 22, 25
+cone_hits:    .byte 0, 0, 2, 4, 7, 9, 12, 14, 17, 19, 22
+
 .segment "CODE2"
+.proc vacuum                            ; carry set: a bomb is going off; keeps X, Y
+        lda blast_step
+        cmp #1
+        bcc :+
+        lda blast_breaks                ; 1 = the bomb
+        lsr
+:       rts
+.endproc
+
 .proc bomb_fire                         ; X = player: a bomb goes off, if there is one; keeps X
         lda bombs,x
-        beq no
+        beq nothing
         lda blast_step
         beq :+
-        lda blast_breaks                ; not two at once
-        bne no
-:       dec bombs,x
+        jsr vacuum                      ; not two at once
+        bcs nothing
+        lda #1                          ; the ring of a weapon is over in a moment
+        sta bomb_wait,x
+        rts
+nothing:
+        lda #0
+        sta bomb_wait,x
+        rts
+:       sta bomb_wait,x
+        sta blast_side
+        lda #BLAST_TURNS
+        sta blast_turns
+        lda #0
+        sta blast_from
+        lda #25
+        sta blast_to
+        dec bombs,x
         jsr draw_bombs
         lda ship_xh,x                   ; the dragon's middle
         lsr
@@ -92,9 +126,8 @@ spark_flips:  .byte CH_SPARKS ^ (CH_SPARKS + 1), (CH_SPARKS + 2) ^ (CH_SPARKS + 
 no:     rts
 .endproc
 
-.proc background_waits                  ; carry set: a ring needs the time, stars and pebbles go slowly
-        lda blast_step
-        cmp #1
+.proc background_waits                  ; carry set: the bomb needs the time, stars and pebbles go slowly
+        jsr vacuum
         bcc :+
         lda blast_turn
         eor #2                          ; only 2 has time
@@ -113,6 +146,10 @@ no:     rts
         beq :+
         jsr blast_rocks
 :       ldx blast_turn
+        txa
+        clc
+        adc blast_from
+        tax
 row:    stx save_x
         txa
         sec
@@ -120,7 +157,7 @@ row:    stx save_x
         bcs :+
         eor #$ff
         adc #1
-:       cmp #BLAST_MAX + 1
+:       cmp blast_reach
         bcs next_row
         sta ring_dy
         jsr set_row
@@ -139,7 +176,17 @@ part_:  ldy part_circle,x
         clc
         adc #1
         sta ring_from
-        lda part_flip,x
+        lda blast_side
+        beq :+
+        ldy ring_dy                     ; only a cone of it
+        lda cone_from,y
+        cmp ring_from
+        bcc :+
+        sta ring_from
+        lda ring_to
+        cmp ring_from
+        bcc next_part
+:       lda part_flip,x
         sta ring_flip
         lda part_char,x
         sta ring_char
@@ -152,13 +199,13 @@ next_part:
 next_row:
         lda save_x
         clc
-        adc #BLAST_TURNS
+        adc blast_turns
         tax
-        cpx #25
+        cpx blast_to
         bcc row
         ldx blast_turn
         inx
-        cpx #BLAST_TURNS
+        cpx blast_turns
         bcc :+
         ldx #0
         inc blast_step
@@ -167,6 +214,9 @@ next_row:
 .endproc
 
 .proc ring_piece                        ; the columns ring_from to ring_to on both sides; keeps X
+        lda blast_side
+        cmp #2
+        beq left
         lda blast_column                ; right
         clc
         adc ring_to
@@ -180,7 +230,10 @@ next_row:
         cmp #40
         bcs left
         jsr run
-left:   lda blast_column
+left:   lda blast_side
+        cmp #1
+        beq done
+        lda blast_column
         sec
         sbc ring_from
         bcc done
@@ -214,6 +267,8 @@ still:  lda (bk),y
 .endproc
 
 .proc blast_plan                        ; a new step: what is to be drawn?
+        lda #BLAST_MAX + 1
+        sta blast_reach
         lda #$ff
         ldx #3
 :       sta part_circle,x
@@ -272,9 +327,12 @@ beyond: lda spark_chars,x
         bne done
         lda #$ff
         sta blast_step
-done:   lda ring_at                     ; a wide ring has much to draw: the glow stays until it goes
+done:   lda blast_side                  ; a wide ring has much to draw: the glow stays until it goes;
+        bne :+                          ; the cone comes often
+        lda ring_at
         cmp #BLAST_MAX - 3
-        bcc :+
+        bcc :++
+:
         lda #$ff
         sta part_circle+2
 :       lda #1
@@ -290,12 +348,26 @@ done:   lda ring_at                     ; a wide ring has much to draw: the glow
         ldy blast_size
 :       lda circle_at,y
         sta ring_base
+        iny
+        sty blast_reach
         rts
 .endproc
 
 .proc blast_rocks                       ; everything within the ring breaks
         lda ring_base
         bmi done
+        lda blast_breaks
+        lsr
+        bcs :+
+        lda #4                          ; a weapon: a quarter of the rocks in every frame, and no pebbles
+        sta step
+        lda frame
+        and #3
+        adc #ROCKS-4                    ; carry is clear
+        tax
+        bne each                        ; always
+:       lda #2
+        sta step
         lda blast_turn
         cmp #2
         beq pebbles
@@ -329,9 +401,14 @@ each:   ldy r_kind,x
         jsr break_rock
         pla
         tax
-next:   dex
-        dex
+next:   txa
+        sec
+        sbc step
+        tax
         bpl each
+        lda blast_breaks
+        lsr
+        bcc done
         lda booms                       ; no noise of their own: the bomb is louder than all of them
         and #BOOM_VACUUM
         sta booms
@@ -356,20 +433,35 @@ pebble: lda pb_on,x
 :       dex
         bpl pebble
         rts
-within: sec                             ; column A, row Y: carry clear = inside; keeps X
-        sbc blast_column
-        bcs :+
-        eor #$ff
-        adc #1
-:       sta tmp
-        tya
+within: sta tmp                         ; column A, row Y: carry clear = inside; keeps X
+        tya                             ; the row first: that settles most of them
         sec
         sbc blast_row
         bcs :+
         eor #$ff
         adc #1
-:       cmp #BLAST_MAX + 1
+:       cmp blast_reach
         bcs no
+        sta tmp+1
+        ldy #2                          ; the side on which it must not be
+        lda tmp
+        sec
+        sbc blast_column
+        bcs :+
+        eor #$ff
+        adc #1
+        dey
+:       sta tmp
+        cpy blast_side
+        beq outside
+        ldy tmp+1
+        lda blast_side
+        beq :+
+        lda tmp
+        cmp cone_hits,y
+        bcc outside
+:       tya
+        clc
         adc ring_base
         tay
         lda circle,y
@@ -381,7 +473,18 @@ no:     rts
 outside: sec
         rts
 break_rock:
-        ldy r_kind,x
+        lda blast_breaks
+        lsr
+        bcs :+
+        ldy r_kind,x                    ; a weapon's ring hits like a shot
+        cpy #K_BIG
+        bcs one_shot
+        jsr unlink
+one_shot:
+        lda #W_CONE
+        sta shot_weapon
+        jmp rock_shot
+:       ldy r_kind,x
         cpy #K_BIG
         bcs big
         jsr unlink
@@ -419,6 +522,13 @@ big:    lda slot_pair,x
         lda #0
         sta blast_breaks
         sta blast_turn
+        sta blast_side
+        lda #BLAST_TURNS
+        sta blast_turns
+        lda #0
+        sta blast_from
+        lda #25
+        sta blast_to
         lda #BLAST_SUCK + 1             ; it only grows
         sta blast_step
         lda #1
