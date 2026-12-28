@@ -3,28 +3,20 @@
 ; live in four copies of the character set, so turning costs nothing. A new size is
 ; loaded a little every frame behind the scenes.
 ; ---------------------------------------------------------------------------
-LOAD_BYTES = 80                 ; per frame; the last piece must end inside the character set
-.assert DYN*8 + (HOLE3_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES*LOAD_BYTES <= 2048, error, "LOAD_BYTES spills over"
+LOAD_BYTES = 80                 ; per frame, a little more
 
 .segment "RODATA"
-h_data_lo: .lobytes hole0_data, hole1_data, hole2_data, hole3_data
-h_data_hi: .hibytes hole0_data, hole1_data, hole2_data, hole3_data
-h_map_lo:  .lobytes hole0_map, hole1_map, hole2_map, hole3_map
-h_map_hi:  .hibytes hole0_map, hole1_map, hole2_map, hole3_map
-h_col_lo:  .lobytes hole0_col, hole1_col, hole2_col, hole3_col
-h_col_hi:  .hibytes hole0_col, hole1_col, hole2_col, hole3_col
+h_packed_lo: .lobytes hole0_packed, hole1_packed, hole2_packed, hole3_packed
+h_packed_hi: .hibytes hole0_packed, hole1_packed, hole2_packed, hole3_packed
+; where the unpacked map lies: behind the characters of the second set; the colours: of the third
+MAPS = CHARSET + $800 + DYN*8
+h_map_lo:  .lobytes MAPS + HOLE0_CHARS*8, MAPS + HOLE1_CHARS*8, MAPS + HOLE2_CHARS*8, MAPS + HOLE3_CHARS*8
+h_map_hi:  .hibytes MAPS + HOLE0_CHARS*8, MAPS + HOLE1_CHARS*8, MAPS + HOLE2_CHARS*8, MAPS + HOLE3_CHARS*8
 h_size:    .byte HOLE0_W, HOLE1_W, HOLE2_W, HOLE3_W
-h_bytes_lo: .byte <(HOLE0_CHARS*8), <(HOLE1_CHARS*8), <(HOLE2_CHARS*8), <(HOLE3_CHARS*8)
-h_bytes_hi: .byte >(HOLE0_CHARS*8), >(HOLE1_CHARS*8), >(HOLE2_CHARS*8), >(HOLE3_CHARS*8)
-h_chunks:  .byte (HOLE0_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES, (HOLE1_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES
-           .byte (HOLE2_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES, (HOLE3_CHARS*8+LOAD_BYTES-1)/LOAD_BYTES
 SCREEN_BITS = ((SCREEN & $3c00) >> 6)
 set_bits:  .byte SCREEN_BITS, SCREEN_BITS | 2, SCREEN_BITS | 4, SCREEN_BITS | 6
-load_set:  .byte 0, 1, 2, 3, 0          ; set 0 stays on screen until the others are ready
 
 .segment "BSS"
-load_src:  .res 2
-load_dst:  .res 2
 hole_x:    .res 1                       ; its middle in 2-pixel units
 hole_turn: .res 1
 
@@ -55,40 +47,23 @@ hole_turn: .res 1
         sta hole_next
         cmp hole_shown
         beq hole_draw                   ; same size: just a step closer
-        lda set_bits                    ; hold still on set 0 while loading
+        lda set_bits+3                  ; hold still on the last set while loading the others
         sta charset_bits
-        ldx #1
-        stx load_step
-start:  ldx hole_next                   ; load_step = 1, 2, 3, 4 fills sets 1, 2, 3, 0
-        lda h_chunks,x
-        sta load_pages
-        lda h_data_lo,x
-        sta load_src
-        lda h_data_hi,x
-        sta load_src+1
-        lda load_step
-        cmp #4
-        bcs first
-        tay                             ; skip the pictures before this one
-:       clc
-        lda load_src
-        adc h_bytes_lo,x
-        sta load_src
-        lda load_src+1
-        adc h_bytes_hi,x
-        sta load_src+1
-        dey
-        bne :-
-first:  ldx load_step
-        lda load_set,x
+        lda #1                          ; load_step = 1, 2, 3, 4 fills sets 0, 1, 2, 3
+        sta load_step
+        ldx hole_next
+        lda h_packed_lo,x
+        sta lz_src
+        lda h_packed_hi,x
+        sta lz_src+1
+to_set: lda load_step
         asl
         asl
         asl
-        clc
-        adc #>(CHARSET + DYN*8)
-        sta load_dst+1
+        adc #>(CHARSET + DYN*8) - 8     ; carry is clear
+        sta lz_dst+1
         lda #<(CHARSET + DYN*8)
-        sta load_dst
+        sta lz_dst
 no:     rts
 .endproc
 
@@ -116,9 +91,11 @@ no:     rts
         sta q
         lda h_map_hi,x
         sta q+1
-        lda h_col_lo,x
+        lda q
         sta u
-        lda h_col_hi,x
+        lda q+1
+        clc
+        adc #8
         sta u+1
         lda h_size,x
         lsr
@@ -156,50 +133,32 @@ wipe:   jsr set_row
 .proc hole_update                       ; every frame
         lda load_step
         beq turn
-        lda load_src
-        sta q
-        lda load_src+1
-        sta q+1
-        lda load_dst
-        sta p
-        lda load_dst+1
-        sta p+1
-        ldy #LOAD_BYTES-1
-:       lda (q),y
-        sta (p),y
-        dey
-        lda (q),y
-        sta (p),y
-        dey
-        bpl :-
-        lda load_src
-        clc
-        adc #LOAD_BYTES
-        sta load_src
-        bcc :+
-        inc load_src+1
-:       lda load_dst
-        clc
-        adc #LOAD_BYTES
-        sta load_dst
-        bcc :+
-        inc load_dst+1
-:       dec load_pages
-        bne done
+        lda #LOAD_BYTES
+        sta count
+more:   jsr lz_token
+        bcs set_done
+        eor #$ff
+        sec
+        adc count
+        sta count
+        beq done
+        bcs more
+done:   rts
+set_done:
         inc load_step
         lda load_step
         cmp #5
         beq finished
         cmp #4
         bne :+
-        lda set_bits+1                  ; sets 1-3 are ready: change over
+        lda set_bits                    ; sets 0-2 are ready: change over
         sta charset_bits
         jsr hole_draw
-:       jmp hole_bar::start
+:       jmp hole_bar::to_set
 finished:
         lda #0
         sta load_step
-done:   rts
+        rts
 turn:   lda hole_shown
         bmi done
         lda bar                         ; faster and faster

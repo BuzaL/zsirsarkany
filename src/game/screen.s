@@ -29,10 +29,6 @@ layer_colour: .byte 11, 12, 1
         ldy #column
         jsr print_at
 .endmacro
-print_from:
-        sta q
-        stx q+1
-        rts
 .proc print_at                          ; A = colour, X = row, Y = column, q = text
         sta colour+1
         jsr set_row
@@ -136,35 +132,6 @@ row:    jsr clear_row
         sta COLOURS+$2e8,x
         inx
         bne :-
-        rts
-.endproc
-
-; Copy X bytes-pages... of character data: q = source, A = number of characters
-.proc load_picture_chars
-        sta count
-        lda #<(CHARSET + DYN*8)
-        sta p
-        lda #>(CHARSET + DYN*8)
-        sta p+1
-next:   ldy #7
-:       lda (q),y
-        sta (p),y
-        dey
-        bpl :-
-        lda p
-        clc
-        adc #8
-        sta p
-        bcc :+
-        inc p+1
-:       lda q
-        clc
-        adc #8
-        sta q
-        bcc :+
-        inc q+1
-:       dec count
-        bne next
         rts
 .endproc
 

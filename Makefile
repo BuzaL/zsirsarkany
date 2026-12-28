@@ -15,7 +15,7 @@ build/song.inc: $(SONG) tools/song2sid.js
 	node tools/song2sid.js --inc $@
 build/title.bin: tools/titlepic.js tools/pack.js $(wildcard gfx/title/*.bin)
 	node tools/titlepic.js
-build/gfx.inc: $(LANGS:%=src/texts/%.txt) tools/gfx.js tools/png.js $(wildcard gfx/sheets/*.png) $(SONG) $(wildcard gfx/*.txt)
+build/gfx.inc: $(LANGS:%=src/texts/%.txt) tools/gfx.js tools/lz.js tools/png.js $(wildcard gfx/sheets/*.png) $(SONG) $(wildcard gfx/*.txt)
 	node tools/gfx.js $(subst $(space),$(comma),$(LANGS))
 build/pictures.o: build/gfx.inc
 	ca65 -o $@ build/pictures.s

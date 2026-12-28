@@ -241,7 +241,6 @@ hole_shown:   .res 1            ; size on screen, $ff = none
 hole_next:    .res 1
 hole_to:      .res 1
 load_step:    .res 1            ; 0 = idle, 1.. = charsets being filled
-load_pages:   .res 1
 hole_mid:     .res 1            ; column of its middle
 planet_at:    .res 1            ; first of its ten columns, signed; $80 = gone
 planet_line:  .res 1

@@ -41,6 +41,7 @@ DRAGON_DATA:
 .include "ship.s"
 .include "picture.s"
 .include "sprites.s"
+.include "unlz.s"
 .include "hole.s"
 .include "planet.s"
 .include "front.s"

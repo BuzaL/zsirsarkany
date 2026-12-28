@@ -39,18 +39,24 @@ SHOT_LINE = 4
         jsr pebbles_clear
         jsr beams_clear
         jsr stars_init
-        lda #<logo_data
-        ldx #>logo_data
-        jsr print_from
-        lda #LOGO_CHARS
-        jsr load_picture_chars
-        lda #<logo_map
+        lda #<logo_packed
+        sta lz_src
+        lda #>logo_packed
+        sta lz_src+1
+        lda #<(CHARSET + DYN*8)
+        sta lz_dst
+        lda #>(CHARSET + DYN*8)
+        sta lz_dst+1
+:       jsr lz_token
+        bcc :-
+LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
+        lda #<LOGO_MAP
         sta q
-        lda #>logo_map
+        lda #>LOGO_MAP
         sta q+1
-        lda #<logo_col
+        lda #<(LOGO_MAP + LOGO_W*LOGO_H)
         sta u
-        lda #>logo_col
+        lda #>(LOGO_MAP + LOGO_W*LOGO_H)
         sta u+1
         lda #LOGO_W
         sta tmp
