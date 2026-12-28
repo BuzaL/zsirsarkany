@@ -48,6 +48,19 @@ const F = module.exports.flags = {
   in: { f: rows(ORANGE, WHITE, GREEN), s: [sprite(...at(48, 28), BLUE, mid((x, y) => { const d = Math.hypot(x, y), a = Math.atan2(y, x) * 6 / Math.PI; return (d < 8.6 && d > 6.8) || d < 1.6 || (d < 7 && Math.abs(a - Math.round(a)) < .16 * 6 / Math.max(d, 2)); }))] },
   au: { f: (x, y) => x < 48 && y < 28 ? jack(x, y, 48, 28) : [[24, 43, 7.5], [72, 10, 4.6], [60, 24, 4.6], [84, 21, 4.6], [72, 46, 4.6], [78, 31, 3]].some(([a, b, r]) => star((x + .5 - a) / 1.05, y + .5 - b, r)) ? WHITE : BLUE },
   nz: { f: (x, y) => { if (x < 48 && y < 28) return jack(x, y, 48, 28); let c = BLUE; for (const [a, b, r] of [[72, 11, 5.4], [61, 24, 5.4], [83, 22, 5.4], [72, 45, 6]]) { if (star((x + .5 - a) / 1.05, y + .5 - b, r)) c = WHITE; if (Math.hypot(x + .5 - a, y + .5 - b) < r * .42) c = RED; } return c; } },
+  ru: { f: rows(WHITE, BLUE, RED) }, ua: { f: rows(BLUE, YELLOW) }, bg: { f: rows(WHITE, GREEN, RED) },
+  mk: { f: (x, y) => { const u = x - 47.5, v = y - 27.5, d = Math.hypot(u, v); if (d < 8) return YELLOW; if (d < 10) return RED; const a = Math.atan2(v / H, u / W) * 4 / Math.PI, k = Math.abs(a - Math.round(a)), far = Math.hypot(u / 48, v / 28); return Math.round(a) % 2 ? (k < .1 + far * .1 ? YELLOW : RED) : Math.abs(Math.abs(u) < 12 ? u : v) < 1 + 5 * Math.max(Math.abs(u) / 48, Math.abs(v) / 28) && (Math.abs(u) < 7 || Math.abs(v) < 7) ? YELLOW : RED; } },
+  gr: { f: (x, y) => { const k = Math.floor(y * 9 / H); if (x < 32 && k < 5) return Math.abs(x - 15.5) < 3.5 || k === 2 ? WHITE : BLUE; return k & 1 ? WHITE : BLUE; } },
+  il: { f: (x, y) => (y >= 5 && y < 13) || (y >= 43 && y < 51) ? BLUE : WHITE, s: [sprite(...at(48, 28), BLUE, mid((x, y) => { const t = (s) => { const v = y * s; return Math.max(-v * 2 - 0, Math.abs(x) * 1.732 + v) / 1.0; }, a = t(1), b = t(-1), q = (d) => d < 10.2 && d > 6.6; return q(a) || q(b); }))] },
+  eg: { f: rows(RED, WHITE, BLACK), s: [sprite(...at(48, 28), BROWN, (i, j) => (EAGLE2[j] || '')[i] === '#' && Math.abs(i - 11.5) < 9 && j > 0 && j < 19)] },
+  ae: { f: (x, y) => x < 24 ? RED : rows(GREEN, WHITE, BLACK)(x, y) },
+  ir: { f: rows(GREEN, WHITE, RED), s: [sprite(...at(48, 28), RED, mid((x, y) => { const d = Math.hypot(x, y); return Math.abs(y) < 8 && ((Math.abs(x) < 1.1) || (d < 7.6 && d > 5.2 && y > -5.5) || (Math.hypot(Math.abs(x) - 1.5, y) < 5 && Math.hypot(Math.abs(x) - .2, y) > 4)); }))] },
+  jp: { f: (x, y) => Math.hypot(x - 47.5, y - 27.5) < 16.8 ? RED : WHITE },
+  kr: { f: (x, y) => { const u = x - 47.5, v = y - 27.5, d = Math.hypot(u, v); if (d < 14) { const k = v - u * .55; if (Math.hypot(u + 6, v + 3.4) < 7) return RED; if (Math.hypot(u - 6, v - 3.4) < 7) return BLUE; return k < 0 ? RED : BLUE; }
+    for (const [a, b, m] of [[17, 11, 7], [79, 11, 2], [17, 44, 5], [79, 44, 0]]) { const s = (a < 48) === (b < 28) ? 1 : -1, p = (x - a) * .55 + (y - b) * .84 * s, q = (x - a) * .84 - (y - b) * .55 * s, bar = [-6, 0, 6].findIndex((c) => Math.abs((q * .0 + p) - c) < 1.9); if (Math.abs(q) < 8 && bar >= 0 && ((m >> bar) & 1 || Math.abs(q) > 1.6)) return BLACK; } return WHITE; } },
+  cn: { f: () => RED, s: [sprite(4, 4, YELLOW, mid((x, y) => star(x, y, 9.4))), sprite(24, 3, YELLOW, (i, j) => [[8, 2], [14, 7], [14, 14], [8, 19]].some(([a, b]) => { const x = i - a, y = j - b; return Math.abs(x) + Math.abs(y) < 2 || (y === 0 && Math.abs(x) < 3) || (y === 2 && Math.abs(x) === 1) || (y === 1 && Math.abs(x) < 2); }))] },
+  th: { f: (x, y) => { const k = Math.floor(y * 6 / H); return k === 0 || k === 5 ? RED : k === 1 || k === 4 ? WHITE : BLUE; } },
+  vn: { f: () => RED, s: [sprite(24, 7, YELLOW, mid((x, y) => star(x, y, 10.2)), 1)] },
 };
 // -> bytes: 12 columns of 56, 12 x 7 third colours (column by column), the two common colours, how many sprites, for each: x, y, colour (+ $80: twice as big), 63 bytes
 module.exports.encode = (name) => {

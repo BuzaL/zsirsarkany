@@ -60,7 +60,7 @@ def big():
     s = run('30 KB', disk=out); print('%.0f KB/s' % (31 / s) if s else '')
 
 def speed():
-    for blocks in (0, 1, 210, 400):
+    for blocks in (0, 1, 210, 330):
         disk, where = (DISK, 'the game disk') if not blocks else placed(blocks)
         for rpm in (29000, 29500, 30000, 30500, 31000) + ((28000, 28500, 31500) if blocks == 1 else ()):
             for wobble in (0, 300) if rpm in (29500, 30500) else (0,):

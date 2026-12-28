@@ -42,8 +42,33 @@ layer_colour: .byte 11, 12, 1
         sta r
         jsr other_pointers
         ldy #0
+        lda (q),y
+        cmp #CENTRED                    ; a centred line: how many blanks come first
+        bne next
+        iny
+        lda (q),y
+        tax
+        lda q                           ; q + 2 - X, so that the first letter is at Y = X
+        clc
+        adc #2
+        sta q
+        bcc @no
+        inc q+1
+@no:    stx @x+1
+        sec
+@x:     sbc #0
+        sta q
+        bcs @blank
+        dec q+1
+@blank: lda #0
+        tay
+:       sta (p),y
+        sta (bk),y
+        iny
+        dex
+        bne :-
 next:   lda (q),y
-        and #$7f
+        jsr letter
         sta (p),y
         sta (bk),y
 colour: lda #0
@@ -54,6 +79,16 @@ colour: lda #0
         iny
         bne next
 done:   rts
+.endproc
+
+; A language with many letters keeps some of them where the pictures of a round are later: 1 ... in a text
+.proc letter                            ; the letter of a text (bit 7: the last one) -> its character
+        and #$7f
+        beq :+
+        cmp #CENTRED
+        bcs :+
+        adc #FIRST_EXTRA - 1            ; (carry is clear)
+:       rts
 .endproc
 
 .proc set_row                           ; p = first character of row X

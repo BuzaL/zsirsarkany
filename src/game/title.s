@@ -19,7 +19,7 @@ item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2
 item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players
 ITEMS = 6
 STAGE_LINE = 3
-STAGE_LONG = 24                 ; a round's name with its number has fewer letters than this
+STAGE_LONG = 25                 ; the room for a round's name with its number: up to the end of the line
 MODE_LINE = 4
 SHOT_LINE = 5
 
@@ -73,6 +73,7 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         ldx #1
         ldy #(40 - LOGO_W) / 2
         jsr draw_map
+        jsr more_letters                ; over the map, which is no longer needed
         print t_author, 6, 0, 15
         jsr menu_draw
         jsr hud_colour_reset

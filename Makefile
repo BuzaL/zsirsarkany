@@ -7,7 +7,7 @@ SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
-LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi
+LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi ru uk bg mk el he ar fa ja ko zh vi th
 empty :=
 space := $(empty) $(empty)
 comma := ,

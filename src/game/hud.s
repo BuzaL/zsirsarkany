@@ -79,7 +79,7 @@ keep_y: ldy #0
 .proc hud_text                          ; the text at q from position X on
         ldy #0
 :       lda (q),y
-        and #$7f
+        jsr letter
         jsr hud_put
         lda (q),y
         bmi done
@@ -98,10 +98,17 @@ done:   rts
         rts
 .endproc
 
+topline: .repeat 6
+        .byte CH_0                      ; the score
+        .endrepeat
+        .res 14
+        .byte CH_0, CH_COLON, CH_0, CH_0 | $80      ; and the time
 .proc hud_draw
         jsr hud_colour_reset
-        ldx #t_topline
-        jsr text_from
+        lda #<topline
+        sta q
+        lda #>topline
+        sta q+1
         ldx #0
         jsr hud_text
         ldx #t_lowline

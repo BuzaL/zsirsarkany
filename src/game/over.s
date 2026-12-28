@@ -110,6 +110,7 @@ not_yet:
 .proc over_start
         lda #S_OVER
         sta state
+        jsr more_letters
         jsr check_high
         lda #0
         rol
@@ -286,7 +287,7 @@ go:     jsr line_text
         asl
         bcs next
 :       lda (q),y
-        and #$7f
+        jsr letter
         cmp #CH_0 + 1
         bne :+
         cpx #saved_line - over_lines

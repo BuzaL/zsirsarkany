@@ -2,7 +2,7 @@
 author   = "AUTORI: BLZ I CLAUDE"
 start    = "DUGME ZA PUCANJE: START"
 open     = "DUGME ZA PUCANJE: PODEŠAVANJA"
-control1 = "BOMBA: Q, UZ DŽOJSTIK I RAZMAKNICA"
+control1 = "BOMBA: Q, A UZ DŽOJSTIK I RAZMAKNICA"
 control2 = "1: JOY 2, BOMBA: Q   2: JOY 1, BOMBA: K"
 players  = "IGRAČI"
 dragon1  = "ZMAJ 1"

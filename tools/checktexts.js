@@ -1,23 +1,26 @@
 // Is a language file fit for the game?   node tools/checktexts.js src/texts/xx.txt ...
-// Checks the names, the room for every line, the letters and the total size.
-const fs = require('fs'); let bad = 0;
+// Checks the names, the room for every line, the letters and the total size. Lengths are counted in characters of the screen
+// (tools/letters.js), so a Thai vowel above its consonant or an Arabic lam-alef does not count extra.
+const fs = require('fs'), path = require('path'), letters = require('./letters.js'); let bad = 0; const { BASE, SLOTS, EXTRA, ROOM, CENTRED, BLANKS } = letters;
 const read = (f) => fs.readFileSync(f, 'utf8').split('\n').map((x) => x.match(/^(\w+)\s*=\s"(.*)"/)).filter((m) => m).map((m) => [m[1], m[2]]);
-const model = read(__dirname + '/../src/texts/en.txt').map((t) => t[0]), BASE = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?*-/', SLOTS = 19;
-const L = fs.readFileSync(__dirname + '/../gfx/font.txt', 'utf8').split('\n').filter((l) => l[0] === '@').map((l) => l.slice(1)).join('');
-const CENTRED = ['author', 'start', 'control1', 'control2', 'open', 'saving', 'turn', 'over', 'survived'];
-const most = (n) => /^(players|dragon\d|mode|shot|stage)$/.test(n) ? 12 : /^colour/.test(n) ? 9 : /^(weapon|mode\d|cpu)/.test(n) ? 15 : /^shot\d/.test(n) ? 15 : /^set/.test(n) ? 21 : /^stage\d/.test(n) ? 23 : /^(ready|hole)$/.test(n) ? 24 : /^(yes|mainmenu)$/.test(n) ? 20 : CENTRED.includes(n) ? 40 : 36;
-for (const f of process.argv.slice(2)) { const T = read(f), H = Object.fromEntries(T), e = [];
+const model = read(__dirname + '/../src/texts/en.txt').map((t) => t[0]);
+const most = (n) => /^(players|dragon\d|mode|shot|stage)$/.test(n) ? 12 : /^colour/.test(n) ? 9 : /^(weapon|mode\d|cpu)/.test(n) ? 15 : /^shot\d/.test(n) ? 15 : /^set/.test(n) ? 21 : /^stage\d/.test(n) ? 25 : /^(ready|hole)$/.test(n) ? 24 : /^(yes|mainmenu)$/.test(n) ? 20 : CENTRED.includes(n) || BLANKS.includes(n) ? 40 : 36;
+const common = { [letters.picture('en', ' ')]: 1 }; for (const c of BASE) common[letters.glyph(c).join()] = 1;
+for (const f of process.argv.slice(2)) { const lang = path.basename(f, '.txt'), T = read(f), H = Object.fromEntries(T), e = [], S = {}, N = {};
   for (const n of model) if (!(n in H)) e.push('missing: ' + n); for (const n in H) if (!model.includes(n)) e.push('unknown: ' + n);
   if (e.length) { console.log(f, e.join('; ')); bad++; continue; }
-  for (const [n, t] of T) { const k = [...t].length; if (!k) e.push(n + ' is empty'); if (/line$|title$/.test(n)) { if (k !== 24) e.push(`${n} has ${k} letters, must have exactly 24`); } else if (k > most(n)) e.push(`${n} has ${k} letters, at most ${most(n)}`);
-    for (const c of t) if (!BASE.includes(c) && !L.includes(c)) e.push(`${n}: no such letter: ${c}`); }
+  for (const [n, t] of T) { try { S[n] = letters.compose(lang, n, t); N[n] = letters.names(lang, n, t); } catch (x) { e.push(`${n}: ${x.message}`); S[n] = []; N[n] = []; continue; }
+    const k = S[n].length; if (!k) e.push(n + ' is empty'); if (/line$|title$/.test(n)) { if (k !== 24) e.push(`${n} has ${k} letters, must have exactly 24`); } else if (k > most(n)) e.push(`${n} has ${k} letters, at most ${most(n)}`); }
+  const at = (n) => N[n].map((c) => [...c].length > 1 ? '#' : c).join(''), turned = /^(he|ar|fa)$/.test(lang);
   if (H.topline !== '000000              0:00') e.push('topline must stay as it is');
-  if (!/^.\.00 .{5} 000 ..\.000000$/u.test(H.lowline)) e.push('lowline must look like "R.00 TEMPO 000 HI.000000": 1 letter, 5 letters, 2 letters, the rest unchanged');
-  if (![...H.toptitle].slice(12).join('').startsWith('CLAUDE')) e.push('toptitle: CLAUDE must begin at the 13th place'); if ([...H.lowtitle][14] !== ' ' && [...H.lowtitle][15] !== ' ') e.push('lowtitle: the colour changes behind the 15th place, so place 15 or 16 must be a blank, the word(s) for "space bar" behind it');
-  if (!/^1\. .*/.test(H.stage0) || !/^2\. /.test(H.stage1) || !/^3\. /.test(H.stage2) || !/^4\. /.test(H.stage3)) e.push('stage0-3 begin with "1. " to "4. "');
-  if (!/999999/.test(H.holes) || !/ 1( |$)/.test(H.eaten) || !/ 1( |$)/.test(H.saved) || !/ 1( |$)/.test(H.crashed)) e.push('holes needs 999999; eaten, saved, crashed a single " 1" for the number'); if (!H.yours.endsWith(' ')) e.push('yours ends with a blank');
-  if ([...H.yours].length + 8 + [...H.newhigh].length > 38) e.push('yours and newhigh together: at most 30 letters');
-  const x = new Set(T.map((t) => t[1]).join('')); for (const c of BASE) x.delete(c); if (x.size > SLOTS) e.push(`${x.size} different letters beyond A-Z, at most ${SLOTS}: ${[...x].join('')}`);
-  const size = 4 + model.reduce((a, n) => { const k = [...H[n]].length; return a + k + (CENTRED.includes(n) ? (40 - k) >> 1 : 0); }, 0); if (size > 1024) e.push(`${size} bytes, at most 1024: ${size - 1024} letters too many (a centred line also costs the blanks in front of it: 1 letter less saves only a half)`);
-  console.log(`${f}: ${e.length ? e.join('\n    ') : 'fits, ' + size + ' bytes, letters ' + [...x].sort().join('')}`); bad += e.length ? 1 : 0; }
+  if (!/^.\.00 .{5} 000 ..\.000000$/u.test(at('lowline'))) e.push('lowline must look like "R.00 TEMPO 000 HI.000000": 1 letter, 5 letters, 2 letters, the rest unchanged');
+  if (!at('toptitle').slice(12).startsWith('CLAUDE')) e.push('toptitle: CLAUDE must begin at the 13th place'); if (N.lowtitle[14] !== ' ' && N.lowtitle[15] !== ' ') e.push('lowtitle: the colour changes behind the 15th place, so place 15 or 16 must be a blank, the word(s) for "space bar" behind it');
+  [0, 1, 2, 3].forEach((i) => { if (!H['stage' + i].startsWith(`${i + 1}. `)) e.push(`stage${i} begins with "${i + 1}. "`); });
+  if (!/999999/.test(H.holes)) e.push('holes needs 999999'); for (const n of ['eaten', 'saved', 'crashed']) if ((H[n].match(/\d/g) || []).join() !== '1') e.push(`${n} needs a single 1 for the number, and no other digit`);
+  if (!/ $/.test(at('yours'))) e.push(turned ? 'yours begins with a blank: it stands to the left of the number' : 'yours ends with a blank');
+  if (S.yours.length + 8 + S.newhigh.length > 38) e.push('yours and newhigh together: at most 30 letters');
+  const plan = letters.assign(common, Object.entries(S)), size = Object.entries(S).filter(([n]) => n !== 'topline').reduce((a, [n, s]) => a + s.length + (CENTRED.includes(n) && s.length < 39 ? 2 : BLANKS.includes(n) ? (40 - s.length) >> 1 : 0), 0) + (plan.extra.length + plan.instead.length) * plan.size + 1;
+  if (plan.during > SLOTS) e.push(`hole, turn and lowline use ${plan.during} letters beyond the common ones, at most ${SLOTS}`); if (plan.instead.length > plan.spare) e.push(`${plan.count} different letters beyond the common ones, at most ${SLOTS + EXTRA + plan.spare}`);
+  if (size > ROOM) e.push(`${size} bytes, at most ${ROOM}: ${size - ROOM} letters too many`);
+  console.log(`${f}: ${e.length ? e.join('\n    ') : `fits, ${size} bytes of ${ROOM}, ${plan.count} letters of its own`}`); bad += e.length ? 1 : 0; }
 process.exit(bad ? 1 : 0);

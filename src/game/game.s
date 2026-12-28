@@ -266,7 +266,7 @@ frame_done:
         jsr text_from
         lda #7
         ldx #9
-        ldy #16
+        ldy #13
         jsr print_at
         print t_ready, 11, 16, 13
         rts

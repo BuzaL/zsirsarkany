@@ -64,7 +64,7 @@ set6     = "YAĞ ŞANSI"
 set7     = "YAĞIN GÜCÜ"
 set8     = "QALXAN ŞANSI"
 set9     = "BOMBA ŞANSI"
-set10    = "QIRMIZI XƏTTİN YOLU"
+set10    = "QIRMIZI XƏTT UZUNLUĞU"
 set11    = "SÜRƏTLƏNMƏ"
 saving   = "YADDA SAXLANILIR..."
 # The weapons (weapons.s), at most 15 letters

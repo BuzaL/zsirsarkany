@@ -64,7 +64,7 @@ set6     = "YOG' EHTIMOLI"
 set7     = "YOG' KUCHI"
 set8     = "QALQONLAR"
 set9     = "BOMBALAR"
-set10    = "QIZIL CHIZIQ YO'LI"
+set10    = "QIZIL CHIZIQ UZUNLIGI"
 set11    = "TEZLANISH"
 saving   = "SAQLANMOQDA..."
 # The weapons (weapons.s), at most 15 letters

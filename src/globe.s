@@ -28,6 +28,7 @@ COLOURS = $d800
 SERIAL  = $dd00
 DATA_LO = $20
 
+NEAR    = $0400                 ; the continent next to each point, 32 lines of 64 half bytes
 VIEW    = $3d00                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
 ARCS    = $8700                 ; 56 lines of 56 (every 64): column of the map under each point of the globe
 MAP     = $9500                 ; the map, 8 rows in each byte; 8 pages with 128 + 64 columns
@@ -50,6 +51,7 @@ C_GLOBE = 1
 C_ABOVE = 99                    ; 10 x 2, down the columns
 C_BELOW = 119                   ; 10 x 4
 C_TOP   = 99                    ; at the end the upper half of the globe becomes characters too
+C_LAND  = 159                   ; the country: 24 x 1
 C_TITLE = 197
 C_NAME  = 208
 C_FRAME = 218
@@ -70,6 +72,7 @@ q:      .res 2
 r:      .res 2
 s:      .res 2
 tmp:    .res 4
+half:   .res 1                  ; 0 = the upper half of the picture is next or being shown
 frame:  .res 1                  ; counts pictures
 last:   .res 1
 dt:     .res 1                  ; pictures since the last turn of the main loop
@@ -87,8 +90,9 @@ idle:   .res 1                  ; pictures since the last key, up to 255
 shown_view: .res 1
 goal_view: .res 1
 draw_view: .res 1
-draw_row: .res 1                ; 14 = nothing to draw
-redraw: .res 1
+draw_row: .res 1
+redraw: .res 1                  ; row to be coloured + 1, 0 = none
+drawn:  .res 1                  ; 0 = the screen does not show shown_view
 make_view: .res 1               ; being computed
 make_line: .res 1               ; 112 = none
 made:   .res 1                  ; how many of "order" have been looked at
@@ -111,6 +115,11 @@ open:   .res 1
 thick:  .res 1
 leaving: .res 1
 turn:   .res 1
+; country
+land_is: .res 1                 ; number of its name, $ff = none
+land_pos: .res 1                ; 0 = in its place, 8 = below the screen
+land_text: .res 2
+land_length: .res 1
 ; stream
 wire:   .res 1                  ; 0 = the drive waits, 1 = it looks for the sector, 2 = it sends, $80 = given up
 pack:   .res 1                  ; continent whose flags are coming
@@ -173,6 +182,11 @@ start:  sei
         lda draw_row
         cmp #14
         bne :-
+        lda #1
+        sta redraw
+:       jsr colour_row
+        lda redraw
+        bne :-
         lda #$ff
         sta flag_is
         lda #2                          ; the first flag comes
@@ -189,7 +203,14 @@ start:  sei
         jsr slow_first
 :       jsr begin_picture
 
-main:   lda frame
+main:   lda shown_view
+        cmp goal_view
+        beq :+
+        jsr turning
+        lda frame
+        sta last
+        jmp main
+:       lda frame
         cmp last
         beq main
         sec
@@ -221,11 +242,15 @@ main:   lda frame
         jsr stream
         jsr dragons                     ; it flaps its wings
 @rest:  jsr keys
+        lda shown_view                  ; another continent: the globe first, everything else stands still
+        cmp goal_view
+        bne main
         jsr move_wheel
         lda wheel_new
         beq :+
         jsr draw_wheel
-:       lda leaving
+:       jsr move_country
+        lda leaving
         beq @globe
         lda pos
         cmp #FLY
@@ -253,6 +278,8 @@ begin_picture:
         sta $fffb
         lda #251
         sta $d012
+        lda #1
+        sta half
         lda #$3b
         sta $d011
         lda #$08
@@ -274,12 +301,14 @@ irq:    pha
         pha
         lda #1
         sta $d019
-        lda $d012
-        cmp #200
-        bcs @end
-        lda #146                        ; from here on characters: change behind the end of line 146
-:       cmp $d012
-        bne :-
+        lda half                        ; (not the line: after a burst it may be late)
+        eor #1
+        sta half
+        beq @end
+                                        ; from here on characters: change behind the end of line 146
+:       lda $d012
+        cmp #146
+        bcc :-
         ldx #9
 :       dex
         bne :-
@@ -382,6 +411,10 @@ prepare:
         sta SPRITES,x
         lda sprites+$100,x
         sta SPRITES+$100,x
+        .repeat 4, i
+        lda near + i*$100,x
+        sta NEAR + i*$100,x
+        .endrepeat
         inx
         bne :-
         stx $d020
@@ -530,10 +563,12 @@ prepare:
 :       sta slot_item,x
         dex
         bpl :-
-        lda #14
-        sta draw_row
         lda #2*RADIUS
         sta make_line
+        lda #$ff
+        sta land_is
+        lda #8
+        sta land_pos
         rts
 clear:  sta tmp                         ; pages X to A - 1; Y = 0
 @page:  stx p+1
@@ -609,10 +644,8 @@ upper_half:                             ; (also when the picture comes back afte
 @cell:  .repeat 7, i
         sta SCREEN + (GLOBE_ROW + 7 + i) * 40 + GLOBE_COL,x
         clc
-        adc #14
+        adc #1
         .endrepeat
-        sec
-        sbc #7*14 - 1
         inx
         cpx #14
         bne @cell
@@ -645,6 +678,15 @@ upper_half:                             ; (also when the picture comes back afte
         sta COLOURS + 13*40 + LIST_COL,x
         sta COLOURS + 19*40 + LIST_COL,x
         sta COLOURS + 20*40 + LIST_COL,x
+        dex
+        bpl :-
+        ldx #23
+:       txa
+        clc
+        adc #C_LAND
+        sta SCREEN + 24*40 + 8,x
+        lda #7
+        sta COLOURS + 24*40 + 8,x
         dex
         bpl :-
         ldx #19                         ; the frame of the lens
@@ -719,7 +761,7 @@ singles:
         single 23, 5, C_STAR + 1, 3
         single 22, 13, C_STAR, 6
         single 13, 20, C_STAR + 1, 1
-        single 24, 17, C_STAR, 3
+        single 24, 3, C_STAR, 3
         single 23, 37, C_STAR, 1
         single 21, 19, C_STAR + 1, 6
         single 17, 0, C_STAR + 1, 6
@@ -763,24 +805,9 @@ frame_chars:
 .segment "CODE"
 ; The globe
 ; ===========================================================================
-globe:  lda draw_row                    ; draw, compute, as long as there is time
-        cmp #14
-        bne @draw
-        lda shown_view
-        cmp goal_view
-        bne @turn
-        lda redraw
+globe:  lda redraw                      ; light the continent, compute further views, as long as there is time
         beq @make
-        lda #0
-        sta redraw
-        lda shown_view
-        jsr begin_draw
-        jmp @more
-@turn:  jsr next_view
-        bcs @make                       ; not computed yet
-        jsr begin_draw
-        jmp @more
-@draw:  jsr one_row
+        jsr colour_row
         jmp @more
 @make:  jsr make_views
         bcs @done
@@ -795,6 +822,36 @@ globe:  lda draw_row                    ; draw, compute, as long as there is tim
         cmp #251
         bcs globe
 @done:  rts
+
+; It turns: everything else waits. One view in two pictures.
+TURN_PICTURES = 2
+turning:
+        lda frame
+        sta last
+        jsr next_view
+        bcs @make
+        jsr begin_draw
+        lda #1
+        sta redraw
+@row:   jsr one_row
+        lda draw_row
+        cmp #14
+        bne @row
+@wait:  lda frame
+        sec
+        sbc last
+        cmp #TURN_PICTURES
+        bcc @wait
+@go:    lda #TURN_PICTURES
+        sta dt
+        jmp keys
+@make:  jsr make_views                  ; not computed yet: quickly now
+        lda frame
+        cmp last
+        beq @make
+        lda #1
+        sta dt
+        jmp keys
 
 next_view:                              ; the next step from shown_view to goal_view: A; carry set: there is none yet
         lda goal_view
@@ -827,87 +884,178 @@ next_view:                              ; the next step from shown_view to goal_
         clc
         rts
 
+; Drawing takes about one picture. The bytes of a view are compared with those of the view on the screen: most of them are
+; the same. One line of code for all 14 cells of a line, two for each byte of a view; Y = line of the globe.
 begin_draw:                             ; view A
         sta draw_view
+        tay
+        lda view_lo,y
+        sta p
+        lda view_hi,y
+        sta p+1
+        ldy shown_view
+        lda view_lo,y
+        sta q
+        lda view_hi,y
+        sta q+1
         lda #0
         sta draw_row
+        ldy #$f0                        ; beq
+        lda drawn
+        bne :+
+        ldy #$24                        ; the first time nothing may be left out: bit
+:       ldx #0
+@pair:  tya
+        sta pair_0 + 6,x
+        lda p
+        sta pair_0 + 1,x
+        clc
+        adc #2*RADIUS
+        sta p
+        lda p+1
+        sta pair_0 + 2,x
+        adc #0
+        sta p+1
+        lda q
+        sta pair_0 + 4,x
+        clc
+        adc #2*RADIUS
+        sta q
+        lda q+1
+        sta pair_0 + 5,x
+        adc #0
+        sta q+1
+        txa
+        clc
+        adc #PAIR
+        tax
+        cpx #7*PAIR
+        bne @pair
+        lda #<(BITMAP + GLOBE_ROW * 320 + GLOBE_COL * 8)
+        sta s
+        lda #>(BITMAP + GLOBE_ROW * 320 + GLOBE_COL * 8)
+        sta s+1
+        ldy #8
+set_target:                             ; the first cell at s, the next one Y bytes further
+        sty tmp
+        ldx #0
+@cell:  lda s
+        sta pair_0 + 19,x
+        clc
+        adc tmp
+        sta s
+        lda s+1
+        sta pair_0 + 20,x
+        adc #0
+        sta s+1
+        lda s
+        sta pair_0 + 31,x
+        clc
+        adc tmp
+        sta s
+        lda s+1
+        sta pair_0 + 32,x
+        adc #0
+        sta s+1
+        txa
+        clc
+        adc #PAIR
+        tax
+        cpx #7*PAIR
+        bne @cell
         rts
 
 one_row:                                ; one row of cells of draw_view
-        ldx draw_row
-        lda row_lo,x
-        sta s                           ; s = where to
-        lda row_hi,x
-        sta s+1
-        lda light_lo,x
-        sta q                           ; q = the sea's pattern, r = what makes it land
-        clc
-        adc #<(land - sea)
-        sta r
-        lda light_hi,x
-        sta q+1
-        adc #>(land - sea)
-        sta r+1
-        ldy draw_view
-        txa                             ; the view's bytes of this row
-        asl
-        asl
-        asl
-        clc
-        adc view_lo,y
-        sta tmp
-        lda view_hi,y
-        adc #0
-        sta tmp+1
-        lda first_cell,x
-        sta tmp+2                       ; cell
-        eor #$ff
-        clc
-        adc #14
-        sta tmp+3                       ; the last one
-@cell:  ldx tmp+2
-        lda column_lo,x
-        clc
-        adc tmp
-        sta p
-        lda column_hi,x
-        adc tmp+1
-        sta p+1
-        txa
+        lda draw_row
         asl
         asl
         asl
         tay
-        txa
-        lsr
-        bcc @left
-        .repeat 8
-        lda (p),y
-        tax
-        lda right_half,x
-        and (r),y
-        eor (q),y
-        sta (s),y
-        iny
-        .endrepeat
-        jmp @next
-@left:  .repeat 8
-        lda (p),y
+        clc
+        adc #8
+        sta last_line+1
+.macro pair k
+        lda $ffff,y                     ; the new view
+        cmp $ffff,y                     ; the one on the screen
+        beq :+
         tax
         lda left_half,x
-        and (r),y
-        eor (q),y
-        sta (s),y
-        iny
-        .endrepeat
-@next:  lda tmp+2
-        inc tmp+2
-        cmp tmp+3
-        beq :+
-        jmp @cell
+        and land + 2*k*2*RADIUS,y
+        eor sea + 2*k*2*RADIUS,y
+        sta $ffff,y
+        lda right_half,x
+        and land + (2*k+1)*2*RADIUS,y
+        eor sea + (2*k+1)*2*RADIUS,y
+        sta $ffff,y
 :
-; the colours: is the chosen continent near the middle of the cell?
-        ldx draw_row
+.endmacro
+pair_0: pair 0
+pair_1: pair 1
+        pair 2
+        pair 3
+        pair 4
+        pair 5
+        pair 6
+PAIR = pair_1 - pair_0
+        .assert PAIR = 33, error
+        iny
+last_line: cpy #0
+        beq :+
+        jmp pair_0
+:       inc draw_row
+        lda draw_row
+        cmp #7
+        beq @middle
+        bcs @lower
+        ldx #0                          ; one row down in the bitmap; the lines count on: 320 - 8
+@down:  .repeat 2, i
+        lda pair_0 + 19 + i*12,x
+        clc
+        adc #<312
+        sta pair_0 + 19 + i*12,x
+        lda pair_0 + 20 + i*12,x
+        adc #>312
+        sta pair_0 + 20 + i*12,x
+        .endrepeat
+        txa
+        clc
+        adc #PAIR
+        tax
+        cpx #7*PAIR
+        bne @down
+        rts
+@middle:                                ; from here on characters, numbered down the columns
+        lda #<(CHARS + C_GLOBE*8 - RADIUS)
+        sta s
+        lda #>(CHARS + C_GLOBE*8 - RADIUS)
+        sta s+1
+        ldy #7*8
+        jmp set_target
+@lower: cmp #14
+        bne :+
+        lda draw_view
+        sta shown_view
+        sta drawn
+        inc drawn                       ; (not 0)
+:       rts
+
+plain:                                  ; while it turns no continent is lit
+        ldx #13
+:       lda #5
+        .repeat 7, i
+        sta COLOURS + (GLOBE_ROW + i) * 40 + GLOBE_COL,x
+        .endrepeat
+        lda #13
+        .repeat 7, i
+        sta COLOURS + (GLOBE_ROW + 7 + i) * 40 + GLOBE_COL,x
+        .endrepeat
+        dex
+        bpl :-
+        rts
+
+colour_row:                             ; row "redraw" - 1: is the chosen continent near the middle of the cell?
+        ldx redraw
+        dex
         lda colour_lo,x
         sta s
         lda colour_hi,x
@@ -916,31 +1064,26 @@ one_row:                                ; one row of cells of draw_view
         sta p
         lda cells_hi,x
         sta p+1
-        lda cell_lat,x                  ; 64 bytes for each line of "near"
+        stx draw_view
+        lda cell_lat,x                  ; 32 bytes for each line of it
         lsr
-        pha
-        lda #0
-        ror
-        sta q
-        pla
         lsr
-        ror q
+        lsr
         clc
-        adc #>near
+        adc #>NEAR
         sta q+1
-        lda q
-        adc #<near                      ; (carry is clear)
+        lda cell_lat,x
+        .repeat 5
+        asl
+        .endrepeat
         sta q
-        bcc :+
-        inc q+1
-:
-        ldy draw_view
+        ldy shown_view
         lda view_rot,y
         sta tmp
         ldx cont
         lda cont_number,x
         sta tmp+1
-        ldx draw_row
+        ldx draw_view
         lda #0
         cpx #7                          ; characters: + 8
         bcc :+
@@ -953,9 +1096,16 @@ one_row:                                ; one row of cells of draw_view
         adc tmp
         and #127
         lsr
+        lsr
         sty tmp+3
         tay
         lda (q),y
+        bcs :+
+        lsr
+        lsr
+        lsr
+        lsr
+:       and #7
         ldy tmp+3
         cmp tmp+1
         beq @chosen
@@ -966,12 +1116,12 @@ one_row:                                ; one row of cells of draw_view
         sta (s),y
         dey
         bpl @colour
-        inc draw_row
-        lda draw_row
-        cmp #14
+        inc redraw
+        lda redraw
+        cmp #15
         bne :+
-        lda draw_view
-        sta shown_view
+        lda #0
+        sta redraw
 :       rts
 
 make_views:                             ; carry set: nothing left to do
@@ -1064,6 +1214,10 @@ one_line:                               ; line make_line of view make_view: abou
         lda times_112+1,x
         adc view_hi,y
         sta p+1
+        ldx tmp                         ; what lies outside is empty on both sides
+        beq @inside
+        jsr outside
+@inside:
         lda #7
         sec
         sbc tmp
@@ -1114,9 +1268,42 @@ name:   ldx ARCS,y
         ldx make_view
         inc have,x
 :       rts
+outside:                                ; X bytes in front of p, and X behind the middle ones: 0
+        ldy make_view
+        lda view_lo,y
+        clc
+        adc make_line
+        sta q
+        lda view_hi,y
+        adc #0
+        sta q+1
+        ldy #0
+        sty tmp+1                       ; column
+@next:  lda tmp+1
+        cmp tmp
+        bcc @empty
+        eor #$ff
+        clc
+        adc #7                          ; 6 - column
+        cmp tmp
+        bcs @further
+@empty: lda #0
+        sta (q),y
+@further:
+        lda q
+        clc
+        adc #2*RADIUS
+        sta q
+        bcc :+
+        inc q+1
+:       inc tmp+1
+        lda tmp+1
+        cmp #7
+        bne @next
+        rts
 bit_mask: .byte 128, 64, 32, 16, 8, 4, 2, 1
 times_112: .word 0, 112, 224, 336, 448, 560, 672
-order:  .byte 18, 20, 1, 6, 9, 3, 12, 15, 19, 21, 23, 0, 4, 7, 10, 5, 2, 8, 11, 13, 14, 16, 17, 22
+order:  .byte 6, 20, 3, 23, 5, 21, 2, 4, 0, 22, 9, 18, 8, 7, 19, 12, 15, 10, 17, 11, 13, 16, 14, 1
 have:   .res VIEWS
 view_lo: .repeat VIEWS, i
         .byte <(VIEW + i*7*2*RADIUS)
@@ -1124,41 +1311,17 @@ view_lo: .repeat VIEWS, i
 view_hi: .repeat VIEWS, i
         .byte >(VIEW + i*7*2*RADIUS)
         .endrepeat
-row_lo: .repeat 7, i
-        .byte <(BITMAP + (GLOBE_ROW + i) * 320 + GLOBE_COL * 8)
-        .endrepeat
-        .repeat 7, i
-        .byte <(CHARS + (C_GLOBE + i * 14) * 8)
-        .endrepeat
-row_hi: .repeat 7, i
-        .byte >(BITMAP + (GLOBE_ROW + i) * 320 + GLOBE_COL * 8)
-        .endrepeat
-        .repeat 7, i
-        .byte >(CHARS + (C_GLOBE + i * 14) * 8)
-        .endrepeat
 colour_lo: .repeat 14, i
         .byte <(COLOURS + (GLOBE_ROW + i) * 40 + GLOBE_COL)
         .endrepeat
 colour_hi: .repeat 14, i
         .byte >(COLOURS + (GLOBE_ROW + i) * 40 + GLOBE_COL)
         .endrepeat
-light_lo: .repeat 14, i
-        .byte <(sea + i * 112)
-        .endrepeat
-light_hi: .repeat 14, i
-        .byte >(sea + i * 112)
-        .endrepeat
 cells_lo: .repeat 14, i
         .byte <(cell_column + i * 14)
         .endrepeat
 cells_hi: .repeat 14, i
         .byte >(cell_column + i * 14)
-        .endrepeat
-column_lo: .repeat 14, i                ; Y counts the bytes of a row on the screen, so take them off again
-        .byte <((i / 2) * 2*RADIUS - i * 8)
-        .endrepeat
-column_hi: .repeat 14, i
-        .byte >((i / 2) * 2*RADIUS - i * 8)
         .endrepeat
 
 ; ===========================================================================
@@ -2056,6 +2219,106 @@ times_10: .byte 0, 10, 20, 30, 40, 50, 60, 70
 blank:  .res 10
 
 ; ===========================================================================
+; The country at the lower edge: the old name sinks out of the screen, the new one rises
+; ===========================================================================
+move_country:
+        lda item
+        clc
+        adc first
+        tax
+        lda item_country,x
+        cmp land_is
+        beq @rise
+        ldy land_pos
+        cpy #8
+        beq @new
+        inc land_pos
+        jmp draw_country
+@rise:  lda land_pos
+        bne :+
+        rts
+:       dec land_pos
+        jmp draw_country
+@new:   sta land_is
+        tax                             ; look for its name: the texts lie one after the other
+        lda #<countries
+        sta land_text
+        lda #>countries
+        sta land_text+1
+@text:  ldy #$ff
+:       iny
+        lda (land_text),y
+        bpl :-
+        iny
+        sty land_length
+        dex
+        bmi @found
+        tya
+        clc
+        adc land_text
+        sta land_text
+        bcc @text
+        inc land_text+1
+        bcs @text
+@found: rts
+
+draw_country:
+        lda land_is
+        bmi @out
+        lda #<(CHARS + C_LAND*8)
+        sta q
+        lda #>(CHARS + C_LAND*8)
+        sta q+1
+        lda #24                         ; tmp = letter of the text that stands in this cell (negative: in front of it)
+        sec
+        sbc land_length
+        lsr
+        eor #$ff
+        clc
+        adc #1
+        sta tmp
+        ldx #24
+@cell:  ldy tmp
+        lda #0
+        cpy land_length                 ; (negative: too big as well)
+        bcs :+
+        lda (land_text),y
+        and #$7f
+:       asl
+        asl
+        asl
+        clc
+        adc #<capitals
+        sta p
+        lda #>capitals
+        adc #0
+        sta p+1
+        lda p                           ; sunk by so many lines
+        sec
+        sbc land_pos
+        sta p
+        bcs :+
+        dec p+1
+:       ldy #7
+@line:  lda (p),y
+        cpy land_pos
+        bcs :+
+        lda #0
+:       sta (q),y
+        dey
+        bpl @line
+        lda q
+        clc
+        adc #8
+        sta q
+        bcc :+
+        inc q+1
+:       inc tmp
+        dex
+        bne @cell
+@out:   rts
+
+; ===========================================================================
 ; Joystick 2 or 1, cursor keys, W A S D; space, return
 ; ===========================================================================
 keys:   lda #$ff
@@ -2221,7 +2484,17 @@ enter:                                  ; continent X; the same language as befo
         stx cont
         lda cont_view,x
         sta goal_view
-        inc redraw
+        lda #1
+        sta redraw
+        lda goal_view
+        cmp shown_view
+        beq :+
+        txa
+        pha
+        jsr plain
+        pla
+        tax
+:
         lda cont_first,x
         sta first
         tay
@@ -2555,8 +2828,7 @@ slow_later:
         lda idle
         cmp #40
         bcc @out
-        lda draw_row
-        cmp #14
+        lda redraw
         bne @out
         sei
         lda #0
@@ -2565,7 +2837,17 @@ slow_later:
         ldx cont
         jsr slow_load
         jsr upper_half
-        inc redraw
+        lda #0                          ; the globe's upper half has gone: draw everything
+        sta drawn
+        lda shown_view
+        jsr begin_draw
+@row:   jsr one_row
+        lda draw_row
+        cmp #14
+        bne @row
+        lda #1
+        sta redraw
+        jsr draw_country
         inc flag_new
         inc wheel_new
         lda frame
@@ -2686,6 +2968,10 @@ freeze:                                 ; everything becomes characters, so that
         sta SCREEN + 22*40 + LIST_COL,x
         dex
         bpl :-
+        ldx #23
+:       sta SCREEN + 24*40 + 8,x        ; no country
+        dex
+        bpl :-
         sta SCREEN + 13*40 + 38         ; no arrows any more
         sta SCREEN + 19*40 + 38
         sta SCREEN + 20*40 + 7
@@ -2793,7 +3079,7 @@ lit:    .byte 0, $80, $c0, $e0, $f0, $f8, $fc, $fe, $ff
 ; ===========================================================================
 sea:    .incbin "globe-sea.bin"
 land:   .incbin "globe-land.bin"
-near:   .incbin "globe-near.bin"
 .segment "ONCE"
+near:   .incbin "globe-near.bin"
 map:    .incbin "globe-map.bin"
 sprites: .incbin "globe-sprites.bin"

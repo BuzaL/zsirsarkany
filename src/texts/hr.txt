@@ -2,7 +2,7 @@
 author   = "AUTORI: BLZ I CLAUDE"
 start    = "TIPKA ZA PUCANJE: START"
 open     = "TIPKA ZA PUCANJE: POSTAVKE"
-control1 = "BOMBA: Q, S JOYSTICKOM I RAZMAKNICA"
+control1 = "BOMBA: Q, A UZ JOYSTICK I RAZMAKNICA"
 control2 = "1: JOY 2, BOMBA: Q   2: JOY 1, BOMBA: K"
 players  = "IGRAČI"
 dragon1  = "ZMAJ 1"

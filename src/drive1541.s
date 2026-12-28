@@ -253,9 +253,12 @@ search: jsr sync                        ; any sync mark
         bcs search
         sta sector
         tax
+        lda need                        ; only one sector is wanted: again, too, if it came along with another file
+        and #$20
+        bne :+
         lda sent,x
         bne search
-        lda need                        ; (never BVS here: the disk sets V all the time)
+:       lda need                        ; (never BVS here: the disk sets V all the time)
         asl
         bmi @take                       ; most of this track is wanted: the first best
         lda need                        ; how far is the sector that is needed next?

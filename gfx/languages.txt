@@ -1,63 +1,77 @@
-# The language menu: continents from west to east. name in the menu | language file (two letters on the disk) | flag (tools/flags.js)
+# The language menu: continents from west to east. name in the menu | language file (two letters on the disk) | flag (tools/flags.js) | the country's English name, at most 24 letters
 # Several lines may use the same file. The first line marked with > is chosen when the menu opens.
 @ 2 -90
-ENGLISH | en | us
-ENGLISH | en | ca
-FRANÇAIS | fr | ca
-ESPAÑOL | es | mx
-KREYÒL | ht | ht
+ENGLISH | en | us | UNITED STATES
+ENGLISH | en | ca | CANADA
+FRANÇAIS | fr | ca | CANADA
+ESPAÑOL | es | mx | MEXICO
+KREYÒL | ht | ht | HAITI
 @ 3 -60
-ESPAÑOL | es | ar
-PORTUGUÊS | pt-br | br
+ESPAÑOL | es | ar | ARGENTINA
+PORTUGUÊS | pt-br | br | BRAZIL
 @ 1 15
-BOSANSKI | bs | ba
-CATALÀ | ca | cat
-ČEŠTINA | cs | cz
-CYMRAEG | cy | wales
-DANSK | da | dk
-DEUTSCH | de | de
-EESTI | et | ee
-ENGLISH | en | gb
-ESPAÑOL | es | es
-EUSKARA | eu | eus
-FRANÇAIS | fr | fr
-GAEILGE | ga | ie
-GALEGO | gl | gal
-HRVATSKI | hr | hr
-ÍSLENSKA | is | is
-ITALIANO | it | it
-LATVIEŠU | lv | lv
-LËTZEBUERG. | lb | lu
-LIETUVIŲ | lt | lt
-> MAGYAR | hu | hu
-MALTI | mt | mt
-NEDERLANDS | nl | nl
-NORSK | no | no
-POLSKI | pl | pl
-PORTUGUÊS | pt | pt
-ROMÂNĂ | ro | ro
-SHQIP | sq | al
-SLOVENČINA | sk | sk
-SLOVENŠČINA | sl | si
-SRPSKI | sr | rs
-SUOMI | fi | fi
-SVENSKA | sv | se
+BOSANSKI | bs | ba | BOSNIA AND HERZEGOVINA
+CATALÀ | ca | cat | CATALONIA
+ČEŠTINA | cs | cz | CZECHIA
+CYMRAEG | cy | wales | WALES
+DANSK | da | dk | DENMARK
+DEUTSCH | de | de | GERMANY
+EESTI | et | ee | ESTONIA
+ENGLISH | en | gb | UNITED KINGDOM
+ESPAÑOL | es | es | SPAIN
+EUSKARA | eu | eus | BASQUE COUNTRY
+FRANÇAIS | fr | fr | FRANCE
+GAEILGE | ga | ie | IRELAND
+GALEGO | gl | gal | GALICIA
+HRVATSKI | hr | hr | CROATIA
+ÍSLENSKA | is | is | ICELAND
+ITALIANO | it | it | ITALY
+LATVIEŠU | lv | lv | LATVIA
+LËTZEBUERG. | lb | lu | LUXEMBOURG
+LIETUVIŲ | lt | lt | LITHUANIA
+> MAGYAR | hu | hu | HUNGARY
+MALTI | mt | mt | MALTA
+NEDERLANDS | nl | nl | NETHERLANDS
+NORSK | no | no | NORWAY
+POLSKI | pl | pl | POLAND
+PORTUGUÊS | pt | pt | PORTUGAL
+ROMÂNĂ | ro | ro | ROMANIA
+SHQIP | sq | al | ALBANIA
+SLOVENČINA | sk | sk | SLOVAKIA
+SLOVENŠČINA | sl | si | SLOVENIA
+SRPSKI | sr | rs | SERBIA
+SUOMI | fi | fi | FINLAND
+SVENSKA | sv | se | SWEDEN
+БЪЛГАРСКИ | bg | bg | BULGARIA
+ΕΛΛΗΝΙΚΑ | el | gr | GREECE
+МАКЕДОНСКИ | mk | mk | NORTH MACEDONIA
+РУССКИЙ | ru | ru | RUSSIA
+УКРАЇНСЬКА | uk | ua | UKRAINE
 @ 4 15
-AFRIKAANS | af | za
-ENGLISH | en | ng
-FRANÇAIS | fr | sn
-ISIZULU | zu | za
-KISWAHILI | sw | ke
-SOOMAALI | so | so
+AFRIKAANS | af | za | SOUTH AFRICA
+ENGLISH | en | ng | NIGERIA
+FRANÇAIS | fr | sn | SENEGAL
+ISIZULU | zu | za | SOUTH AFRICA
+KISWAHILI | sw | ke | KENYA
+SOOMAALI | so | so | SOMALIA
+العربية | ar | eg | EGYPT
 @ 5 90
-AZƏRBAYCAN | az | az
-ENGLISH | en | in
-FILIPINO | tl | ph
-INDONESIA | id | id
-MELAYU | ms | my
-O'ZBEK | uz | uz
-TÜRKÇE | tr | tr
+AZƏRBAYCAN | az | az | AZERBAIJAN
+ENGLISH | en | in | INDIA
+FILIPINO | tl | ph | PHILIPPINES
+INDONESIA | id | id | INDONESIA
+MELAYU | ms | my | MALAYSIA
+O'ZBEK | uz | uz | UZBEKISTAN
+TÜRKÇE | tr | tr | TURKEY
+TIẾNG VIỆT | vi | vn | VIETNAM
+עברית | he | il | ISRAEL
+العربية | ar | ae | UNITED ARAB EMIRATES
+فارسی | fa | ir | IRAN
+ไทย | th | th | THAILAND
+한국어 | ko | kr | SOUTH KOREA
+中文 | zh | cn | CHINA
+日本語 | ja | jp | JAPAN
 @ 6 135
-ENGLISH | en | au
-ENGLISH | en | nz
-MĀORI | mi | nz
+ENGLISH | en | au | AUSTRALIA
+ENGLISH | en | nz | NEW ZEALAND
+MĀORI | mi | nz | NEW ZEALAND

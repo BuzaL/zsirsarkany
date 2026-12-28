@@ -64,7 +64,7 @@ set6     = "FETT: CHANCE"
 set7     = "FETT: WIRKUNG"
 set8     = "SCHILDE"
 set9     = "BOMBEN"
-set10    = "WEG DER ROTEN LINIE"
+set10    = "LÄNGE DER ROTEN LINIE"
 set11    = "BESCHLEUNIGUNG"
 saving   = "SPEICHERN..."
 # The weapons (weapons.s), at most 15 letters
