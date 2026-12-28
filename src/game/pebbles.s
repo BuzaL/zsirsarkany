@@ -323,10 +323,10 @@ keep_y: ldy #0
         lda bm_path + i*40,y
         beq :+
         clc
-        adc #53                         ; beam 3 above to 6 below its top
-        sec
+        adc bm_under + i                ; near enough: every pebble that would bump into the dragon
+        sec                             ; behind the beam
         sbc tmp
-        cmp #10
+        cmp bm_wide + i
         bcc shot
 :
         .endrepeat

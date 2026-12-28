@@ -37,7 +37,9 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 - A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó egy cellájához mindig ugyanaz a másolat tartozik, ezért semmi sem ugrál. A cella a lövés színét kapja, a színezés pedig egyetlen menetben megy végig az egész lövésen.
 - Vákuumbomba és tűzijáték (`blast.s`): szikrakarakterekből rajzolt gyűrű az állókép fölött. Egy lépés 4 képkocka, mindegyikben minden negyedik sor. Közben a csillagok és a kavicsok lassabban mozognak, így jut rá idő.
 - Ami a lövés és a vonal mögött van, arról másolat él `$C000`-tól, onnan áll vissza a kép.
-- Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`PEBBLE_LINE`).
+- Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`PEBBLE_LINE`). A sugár hegye összetöri azt, amelyiknek a karakterét felülírná (`pebble_shot`).
+- Vonzás (`attract` a `rocks.s`-ben): egyszerre egy tárgyat húz a közeli sárkányhoz; távolság és sebesség: `MAGNET_X`, `MAGNET_Y`, `MAGNET_SPEED`.
+- Ha kevés az idő, a csillagok is megállnak egy képkockára (`STAR_LINE`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.
 - Piros vonal (`front.s`): egyetlen karakter 25 példányban, lépésenként csak ezt az egyet kell átrajzolni.
 - Fekete lyuk (`hole.s`): 4 méret, méretenként 4 fázis. A forgás a karakterkészletek váltása, ez nem kerül processzoridőbe; az új méret képkockánként 80 bájtonként töltődik be a háttérben.
@@ -54,7 +56,7 @@ A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jo
 
 ## Fegyverek
 
-A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt a sugár fekete, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp és a rakéta a `blast.s` gyűrűje (`blast_breaks` = 2), a kúp a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről és a rakétáról.
+A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt (0-s szín) nem rajzol semmit, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp és a rakéta a `blast.s` gyűrűje (`blast_breaks` = 2), a kúp a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről és a rakétáról.
 
 ## Tömörített képek
 

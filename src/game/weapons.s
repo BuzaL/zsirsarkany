@@ -18,9 +18,9 @@ HEAT_TIME = 3                   ; frames for cooling down by one
 
 .segment "RODATA"
 ;                    fire cone ice gun laser wave rocket
-w_length:       .byte 13, 0,   13, 12, 20,   13,  3     ; characters
-w_pause:        .byte 13, 26,  13, 7,  26,   18,  24    ; frames between two shots
-w_heat:         .byte 6,  13,  5,  5,  16,   8,   13
+w_length:       .byte 13, 0,   13, 12, 20,   13,  6     ; characters; less than 6 jumps over rocks
+w_pause:        .byte 13, 26,  13, 7,  20,   18,  20    ; frames between two shots
+w_heat:         .byte 6,  13,  5,  5,  10,   8,   10
 w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour, ink_rocket - beam_colour
 ; colours from the tip backwards
 beam_colour:
@@ -29,7 +29,7 @@ ink_ice:        .byte 1,1,1,3,3,3,3,14,14,3,14,6,6
 ink_gun:        .byte 1,7,0,0,1,7,0,0,1,7,0,0           ; three shots and nothing between them
 ink_laser:      .byte 1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,3,14,14,6,6
 ink_wave:       .byte 1,1,3,3,13,13,5,5,3,3,14,14,6
-ink_rocket:     .byte 1,7,8
+ink_rocket:     .byte 1,1,7,8,8,2
 ; in the order of the colours: green, red, blue, yellow, white, purple, orange, turquoise, pink, light green, light blue, silver
 ; (purple, pink, light green, light blue and silver still wait for theirs)
 colour_weapon:  .byte W_FIRE, W_CONE, W_ICE, W_GUN, W_LASER, W_FIRE, W_ROCKET, W_WAVE, W_FIRE, W_FIRE, W_FIRE, W_FIRE
@@ -228,6 +228,7 @@ ice:    ldy r_kind,x
 freeze: lda #3
         sta r_col,x
         lsr r_spinv,x
+        jsr slower                      ; a quarter of its speed: time for the second shot
         jsr slower
         txa
         ldy shot_beam

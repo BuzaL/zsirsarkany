@@ -12,7 +12,9 @@
 
 Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játékos: a második joystick az 1-es portban. Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
 
-**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (0,7 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
+**Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: gyors bal-jobb vagy jobb-bal a bottal (1 másodpercen belül, vízszintesen), és tűz. A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
+
+A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülnek.
 
 **Fegyverek:** minden sárkányszínnek más a fegyvere, a neve a menüben a szín mellett van. Színváltáskor a sárkány meg is mutatja. A fegyver melegszik (vékony vonal a zsírcsík alatt); ha betelik, a sárkány izzik, és 1-2 másodpercig nem tud lőni.
 
@@ -20,9 +22,9 @@ Egy játékos: joystick a 2-es portban, vagy W A S D és szóköz. Két játéko
 |---|---|
 | zöld | Sárkánytűz: kiegyensúlyozott |
 | piros | Tűzkúp: 45 fokos, rövid robbanás előre |
-| kék | Jégsugár: lelassítja, amit nem tör össze; a közepes kő másodjára törik |
+| kék | Jégsugár: negyedére lassítja, amit nem tör össze; a közepes kő másodjára törik |
 | sárga | Géppuska: hármas sorozatok, kicsit szór |
-| fehér | Lézer: négyszer olyan gyors és hosszabb, de nagyon melegít |
+| fehér | Lézer: négyszer olyan gyors és hosszabb, a közepes kőből nem marad szilánk, de melegít |
 | narancs | Zsírrakéta: találatkor kis gyűrű, a szomszédokat is viszi |
 | türkiz | Hullám: fel-le kígyózik |
 | lila, rózsaszín, almazöld, égkék, ezüst | egyelőre Sárkánytűz (terv: Plazmagolyó, Töltött, Akna, Célkövető, Sörét) |

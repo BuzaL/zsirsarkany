@@ -349,16 +349,18 @@ early:  clc
         jsr rocks_hits
         jsr bomb_keys
         jsr blast_update
-        jsr background_waits
-        bcs :+
-        jsr stars_update
-:
         lda flying
         beq :+
         jsr clock_update
 :       jsr planet_update
         jsr hud_update
-        lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
+        jsr background_waits
+        bcs :+
+        lda #STAR_LINE                  ; a star that stands still for a frame is not noticed, a late frame is
+        jsr too_late
+        bcs :+
+        jsr stars_update
+:       lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
         jsr too_late                    ; that is less visible than a frame that comes late
         bcc :+
         lda waited

@@ -217,6 +217,8 @@ bm_y0:        .res NUM_BEAMS    ; the dragon's height when it left the mouth
 bm_vl:        .res NUM_BEAMS    ; pixels per column, up is negative
 bm_vh:        .res NUM_BEAMS
 bm_weapon:    .res NUM_BEAMS
+bm_under:     .res NUM_BEAMS          ; which pebbles it shoots: lines below its top ...
+bm_wide:      .res NUM_BEAMS          ; ... and how many in all
 bm_phase:     .res NUM_BEAMS    ; of the wave
 bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there

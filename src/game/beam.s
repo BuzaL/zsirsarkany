@@ -36,6 +36,10 @@ free:   jsr mouth
         sta bm_head,x
         lda ship_y,y                    ; the mouth is 11 lines below the sprite's top
         sta tmp
+        lda #54                         ; pebbles: from 4 lines below a beam's top to 11 above it
+        sta bm_under,x
+        lda #16
+        sta bm_wide,x
         lda weapon,y
         sta bm_weapon,x
         cmp #W_GUN
@@ -48,6 +52,10 @@ free:   jsr mouth
         lda #W_GUN
 :       cmp #W_WAVE
         bne height
+        lda #64                         ; it sweeps the pebbles away that it goes up and down between
+        sta bm_under,x
+        lda #36
+        sta bm_wide,x
         lda tmp                         ; the wave needs room
         cmp #39 + WAVE_HIGH + 2
         bcs :+
@@ -333,6 +341,8 @@ tip:    lda bm_head,x
         cmp #40
         bcs next_tip
         tay
+        lda bm_tip,x                    ; the rocket has hit something: only its rest leaves
+        beq next_tip
         lda (p),y
         cmp #CH_PEBBLE_END              ; is there a pebble? (between the shots of a row they break too)
         bcs :+
@@ -438,6 +448,8 @@ next_tail:
         dec count
         bne tail
         ; --- colours, all in one go: the planet's cells too ---
+        lda bm_tip,x                    ; (no tip: no new colours either)
+        beq done
         lda #BEAM_LIFE                  ; how much of it has left the mouth
         sec
         sbc bm_on,x

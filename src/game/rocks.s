@@ -333,34 +333,27 @@ no:     rts
 ; One at a time: "magnet" is its slot. It moves up and down like the rocks flying at an angle,
 ; so it may be in two bands at once; both copies are kept alike here.
 .proc attract                           ; every frame
-        lda frame                       ; look for another one, a quarter of the slots in every frame
-        and #3
-        clc
-        adc #ROCKS-4
-        tax
-:       lda r_kind,x
-        cmp #K_GREASE
-        bcs found
-        dex
-        dex
-        dex
-        dex
-        bpl :-
-        ldx magnet                      ; none: go on with the last one
-        bmi no
+        ldx magnet                      ; the one that is being pulled comes first
+        bmi :+
         lda r_kind,x
         cmp #K_GREASE
         bcs go
         lda #$ff
         sta magnet
-no:     rts
-found:  ldy magnet                      ; the one that is being pulled comes first
-        bmi go
-        lda r_kind,y
-        cmp #K_GREASE
-        bcc go
-        tya
+:       lda frame                       ; look for one, a quarter of the slots in every frame
+        and #3
+        clc
+        adc #ROCKS-4
         tax
+look:   lda r_kind,x
+        cmp #K_GREASE
+        bcs go
+more:   dex
+        dex
+        dex
+        dex
+        bpl look
+        rts
 go:     ldy players
 near:   dey
         bpl alive
@@ -450,9 +443,10 @@ level:  lda #0                          ; nobody else moves it up or down
         bne done
         sty magnet
 done:   rts
-let_go: cpx magnet                      ; out of reach: it drifts on
-        bne done
-        lda #$ff
+let_go: cpx magnet                      ; out of reach
+        beq :+
+        jmp more                        ; a new one: maybe another one is nearer
+:       lda #$ff                        ; the last one: it drifts on
         sta magnet
         lda #$50
         sta r_vl,x
@@ -1129,6 +1123,8 @@ nobody: lda #0                          ; every rock is right of it
         sta ship_r,x
 :       dex
         bpl box
+        lda #8
+        sta beside+1
         ldx #NUM_BEAMS-1
 each_beam:
         lda bm_on,x
@@ -1147,17 +1143,30 @@ each_beam:
         ldy bm_y0,x                     ; a bent beam: also where it began, and all between
         ora touched - SHIP_MIN_Y,y
         sta tmp
-        lda bm_weapon,x                 ; the wave goes further up and down
-        cmp #W_WAVE
-        bne :+
+        lda bm_weapon,x
+        cmp #W_GUN
+        bne whole
+        lda frame                       ; its rows have gaps of two columns, always the same ones, and would
+        and #2                          ; fly through rocks: test the columns left and right of the middle
+        asl                             ; in turn, 4 or 12
+        asl
+        ora #4
+        sta beside+1
+        bne add_bands                   ; always
+whole:  cmp #W_WAVE                     ; the wave goes further up and down
+        bne add_bands
         lda bm_y0,x
         sbc #WAVE_HIGH                  ; carry is set
-        tay
+        cmp #SHIP_MIN_Y                 ; at the upper edge: not in front of the table
+        bcs :+
+        lda #SHIP_MIN_Y
+:       tay
         lda touched - SHIP_MIN_Y,y
         ora touched - SHIP_MIN_Y + 2*WAVE_HIGH,y
         ora tmp
         sta tmp
-:       lda tmp
+add_bands:
+        lda tmp
         lsr
         lsr
         tay
@@ -1236,7 +1245,7 @@ shootable:
         clc
         adc k_left,y
         sec
-        sbc #8
+beside: sbc #8                          ; (4 or 12 while a row of the gun is in the air)
         bcc no_beam
         lsr
         lsr
@@ -1373,6 +1382,9 @@ no:     lda #0
         rts
 :       ldy r_kind,x
         cpy #K_SMALL
+        beq :+
+        lda shot_weapon                 ; the laser leaves nothing behind
+        cmp #W_LASER
         beq :+
         jsr random
         cmp #SPLIT_CHANCE

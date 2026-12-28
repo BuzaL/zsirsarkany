@@ -42,6 +42,7 @@ SCORE_SAVED     = $1000
 NUM_STARS       = 24
 NUM_PEBBLES     = 13            ; seven of them with two players
 PEBBLES_TWO     = 7
+STAR_LINE       = 222           ; behind this raster line there is no time left for the stars in a frame
 PEBBLE_LINE     = 185           ; behind this raster line there is no time left for them in a frame
 LOAD_LINE       = 205           ; the same for loading the next size of the hole
 PEBBLE_HURTS    = 2             ; from this round on they cost grease, before that they only push

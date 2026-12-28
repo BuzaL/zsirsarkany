@@ -12,6 +12,8 @@ bombs:        .res 2            ; how many each dragon carries
 blast_step:   .res 1            ; 0 = none
 blast_turn:   .res 1            ; which rows this frame
 blast_size:   .res 1            ; radius at the end
+blast_top:    .res 1            ; the lines a weapon's ring reaches: first ...
+blast_lines:  .res 1            ; ... and how many
 blast_column: .res 1
 blast_row:    .res 1
 blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
@@ -350,13 +352,29 @@ done:   lda blast_side                  ; a wide ring has much to draw: the glow
         sta ring_base
         iny
         sty blast_reach
+        lda blast_row                   ; the lines it reaches, to pass over the rest quickly: only
+        sec                             ; weapons use this, the bomb is too large for it
+        sbc blast_reach
+        asl
+        asl
+        asl
+        clc
+        adc #57                         ; the line above the first one that a pebble can have
+        sta blast_top
+        tya
+        asl
+        asl
+        asl
+        asl
+        sta blast_lines
         rts
 .endproc
 
 .proc blast_rocks                       ; everything within the ring breaks
         lda ring_base
-        bmi done
-        lda blast_breaks
+        bpl :+
+        rts
+:       lda blast_breaks
         lsr
         bcs bomb
         lda blast_turn                  ; a weapon: a quarter of the rocks in every frame, and the pebbles
@@ -366,7 +384,8 @@ done:   lda blast_side                  ; a wide ring has much to draw: the glow
         sta step
         lda frame
         and #3
-        adc #ROCKS-4                    ; carry is clear
+        clc                             ; (a pebble outside the ring has set it)
+        adc #ROCKS-4
         tax
         bne each                        ; always
 bomb:   lda #2
@@ -381,7 +400,16 @@ each:   ldy r_kind,x
         lda k_flags,y
         asl                             ; F_SHOT
         bpl next
-        lda r_cy,x                      ; the row and column of its middle
+        lda blast_breaks
+        lsr
+        bcs :+
+        lda r_cy,x                      ; far above or below a weapon's ring
+        adc #9                          ; (its lines are counted from 40, not from 50); carry is clear
+        sec
+        sbc blast_top
+        cmp blast_lines
+        bcs next
+:       lda r_cy,x                      ; the row and column of its middle
         sec
         sbc #40
         bcs :+
@@ -420,7 +448,15 @@ pebbles:
         ldx pebble_last                 ; pebbles are blown away
 pebble: lda pb_on,x
         beq :+
-        lda pb_y,x
+        lda blast_breaks
+        lsr
+        bcs near
+        lda pb_y,x                      ; far above or below a weapon's ring
+        sec
+        sbc blast_top
+        cmp blast_lines
+        bcs :+
+near:   lda pb_y,x
         sec
         sbc #50
         lsr
@@ -460,13 +496,20 @@ within: sta tmp                         ; column A, row Y: carry clear = inside;
         dey
 :       sta tmp
         cpy blast_side
-        beq outside
-        ldy tmp+1
+        bne :+
+        cmp #2                          ; at the mouth itself is still in front of it
+        bcs outside
+        lda #0
+        sta tmp
+:       ldy tmp+1
         lda blast_side
         beq :+
         lda tmp
         cmp cone_hits,y
         bcc outside
+        lda tmp
+        beq :+
+        dec tmp                         ; a rock is wider than its middle: the front touches it a column earlier
 :       tya
         clc
         adc ring_base
