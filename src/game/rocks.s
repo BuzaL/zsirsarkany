@@ -565,7 +565,7 @@ no:     rts
         bpl no
         jsr random
         and #47
-        adc #22
+        adc m_hunter
         sta hunter_in
         lda #K_SMALL
         sta new_kind

@@ -47,6 +47,8 @@ DRAGON_DATA:
 .include "blast.s"
 .include "hud.s"
 .include "title.s"
+.include "settings.s"
+.include "save.s"
 .include "over.s"
 
 S_TITLE = 0
@@ -54,6 +56,7 @@ S_PLAY  = 1
 S_QUIET = 2
 S_OVER  = 3
 S_PICTURE = 4
+S_SETTINGS = 5
 
 .segment "BOOTCODE"
 .export start
@@ -68,6 +71,8 @@ start:  sei
         lda $dc0d
         lda $dd0d
         jsr arrange_memory
+        lda $ba                         ; the device number, for save.s
+        pha
         lda #0
         ldx #2                          ; clear the variables
 :       sta 0,x
@@ -115,6 +120,8 @@ start:  sei
         lda #1                          ; the second dragon starts red
         sta set_colour+1
         sta set_level                   ; normal
+        pla
+        jsr take_save                   ; (needs $0200-$03ff as it was)
         jsr pebble_tables
         lda $dd00                       ; the VIC looks at $4000-$7FFF
         and #$fc
@@ -153,8 +160,8 @@ main:   lda ready                       ; wait until the last frame is on screen
         lda state_lo,x
         pha
         rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1
 
 frame_done:
         lda $d012                       ; when it was done, for test/load.py
@@ -176,6 +183,7 @@ frame_done:
 .proc to_menu                           ; from the game or the end screen
         jsr hide_all
         jsr check_high
+        jsr save_game
         jsr menu_music
         jsr menu_open
         jmp frame_done
@@ -248,22 +256,6 @@ frame_done:
         rts
 .endproc
 
-.proc mode_settings                     ; the column of the chosen mode, see level.s
-        ldy set_level
-        ldx #0
-        stx tempo_push
-:       lda modes,y
-        sta m_step,x
-        iny
-        iny
-        iny
-        inx
-        cpx #MODE_SETTINGS
-        bne :-
-        rts
-.endproc
-.assert m_front - m_step = MODE_SETTINGS - 1, error, "level.s and vars.s must have the same settings"
-
 .proc bomb_keys
         ldx players
 next:   dex
@@ -290,11 +282,14 @@ done:   lda won
         sbc bar_tempo
         bcs :+
         lda #0
-:       asl                             ; TEMPO_PUSH
-        asl
-        ldy set_level                   ; half as much in the easy mode
-        bne :+
-        lsr
+:       sta tmp                         ; times m_tempo
+        lda #0
+        ldy m_tempo
+        beq :++
+:       clc
+        adc tmp
+        dey
+        bne :-
 :       tay
         sec
         sbc tempo_push
@@ -313,7 +308,6 @@ done:   lda won
         bpl :--
 done:   rts
 .endproc
-.assert TEMPO_PUSH = 4, error, "push_rocks shifts twice"
 
 .proc too_late                          ; carry set: the raster beam is already behind line A
         sta tmp

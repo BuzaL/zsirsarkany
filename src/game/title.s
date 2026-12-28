@@ -14,9 +14,10 @@ dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
 ; menu lines
 item_text:  .byte t_players, t_dragon1, t_dragon2, t_mode, t_shot
 value_text: .byte 0, t_colour0, t_colour0, t_mode0, t_shot0        ; + value
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 3, 2
+item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, 4, 2
 item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_level - set_players, set_shot - set_players
 ITEMS = 5
+MODE_LINE = 3
 SHOT_LINE = 4
 
 .segment "CODE"
@@ -182,11 +183,16 @@ show:   pha
 number: tya
         clc
         adc #CH_0 + 1
+        sta STILL + MENU_ROW*40 + VALUE
+        ldy hidden
+        bne :+
         sta SCREEN + MENU_ROW*40 + VALUE
-        jsr line_colour
-        sta COLOURS + MENU_ROW*40 + VALUE
+:       jsr line_colour
         sta STILL_COLOURS + MENU_ROW*40 + VALUE
-        rts
+        ldy hidden
+        bne :+
+        sta COLOURS + MENU_ROW*40 + VALUE
+:       rts
 .endproc
 
 ; A touch stick is never quite straight, so in the menu one direction counts at a time: up and
@@ -401,7 +407,16 @@ steady: jsr anybody
         sta last_tick
         and #15
         bne :+
-        print t_start, 22, 0, 7
+        ldx #t_start
+        lda menu_line
+        cmp #MODE_LINE
+        bne @text
+        ldx #t_open
+@text:  jsr text_from
+        lda #7
+        ldx #22
+        ldy #0
+        jsr print_at
 :       lda last_tick
         and #15
         cmp #11
@@ -409,7 +424,10 @@ steady: jsr anybody
         ldx #22
         jsr clear_row
 :       jsr rocks_spawn
-move:   lda arrive                      ; the way still to go: fast at first, then gently
+move:   lda page_slide                       ; the settings page is leaving
+        beq :+
+        jsr slide_step
+:       lda arrive                      ; the way still to go: fast at first, then gently
         beq :+
         lsr
         lsr
@@ -422,16 +440,29 @@ move:   lda arrive                      ; the way still to go: fast at first, th
         adc arrive
         sta arrive
         jsr title_places
-:       jsr menu_input
+:       lda page_slide
+        bne float
+        jsr menu_input
 float:  jsr ships_update
         jsr rocks_update
         jsr stars_update
         lda fade                        ; the menu must have been seen
-        bne :+
+        ora page_slide
+        bne out
         lda pressed
         ora pressed+1
         and #16
+        beq out
+        lda menu_line                   ; on the mode line: the settings
+        cmp #MODE_LINE
         beq :+
+        jsr new_game
+        jmp frame_done
+:       jsr settings_open
+out:    jmp frame_done
+.endproc
+
+.proc new_game
         lda #0
         sta round
         sta hp
@@ -439,8 +470,7 @@ float:  jsr ships_update
         sta bombs
         sta bombs+1
         jsr new_score
-        jsr play_start
-:       jmp frame_done
+        jmp play_start
 .endproc
 
 .proc new_score

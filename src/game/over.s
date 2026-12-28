@@ -223,7 +223,8 @@ other:  lda line_no                     ; the mark can move when it is there
         lda #1
         sta over_fast
         bne out
-:       lda over_pick
+:       jsr save_game
+        lda over_pick
         beq :+
         jmp to_menu
 :       lda saved_count

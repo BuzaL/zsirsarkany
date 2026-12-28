@@ -17,29 +17,36 @@ lv_clock:       .byte 51,    51,    51,    51,    0,    0,      0,      0,      
 
 .assert lv_big - lv_step = SECTION_KINDS, error, "one column per kind of section, please"
 
-; The three modes. mode_settings copies the chosen column to m_... when a game begins (same order as in
-; vars.s), so nothing has to look up the mode while it runs.
-;                     easy  normal hard
-modes:
-df_step:        .byte 5,    0,    <-2   ; added to lv_step: more is fewer rocks
-df_pebbles:     .byte 5,    0,    <-1   ; the same for pebbles
-df_speed:       .byte $3f,  $ff,  $ff   ; and-mask on the random part of the speed
-df_extra:       .byte 0,    0,    $20   ; and what is added to it
-df_fast:        .byte 6,    18,   36    ; chance of a very fast rock (of 256)
-df_cross:       .byte 24,   64,   96    ; chance of a small rock flying at an angle
-df_hunter:      .byte 0,    0,    1     ; 1 = every 1-3 seconds one aims at a dragon
-df_heal:        .byte 20,   12,   6     ; what a drop of grease is worth, of HP_MAX
-df_low:         .byte 16,   10,   5     ; below this the next rock you shoot holds a drop, if there is none on screen
-df_drop:        .byte 24,   16,   9     ; chance of a drop in any other rock (of 256)
-df_shield:      .byte 10,   6,    0     ; chance of a shield
-df_bomb:        .byte 20,   14,   9     ; chance of a vacuum bomb, see BOMB_HP
-df_factor:      .byte SCORE_FACTOR
-df_damage:      .byte DAMAGE_SMALL, DAMAGE_MEDIUM, DAMAGE_BIG   ; three lines
-.macro front_ends easy, normal, hard
-        .byte 160 - 160 * easy / 100, 160 - 160 * normal / 100, 160 - 160 * hard / 100
+; The settings, five steps each. The modes are three of them: easy is step 1 everywhere, normal 2, hard 3;
+; with the player's own settings (settings.s) every line may be on another step. mode_settings copies the
+; chosen ones to m_... when a game begins (same order as in vars.s), so nothing has to look up the mode
+; while it runs.
+MODE_STEPS      = 5
+.macro front_ends s0, s1, s2, s3, s4
+        .byte 160 - 160 * s0 / 100, 160 - 160 * s1 / 100, 160 - 160 * s2 / 100, 160 - 160 * s3 / 100, 160 - 160 * s4 / 100
 .endmacro
+;                           easy normal hard
+modes:
+df_step:        .byte 10,   5,    0,    <-2,  <-4   ; added to lv_step: more is fewer rocks
+df_pebbles:     .byte 10,   5,    0,    <-1,  <-3   ; the same for pebbles
+df_speed:       .byte $1f,  $3f,  $ff,  $ff,  $ff   ; and-mask on the random part of the speed
+df_extra:       .byte 0,    0,    0,    $20,  $40   ; and what is added to it
+df_fast:        .byte 0,    6,    18,   36,   72    ; chance of a very fast rock (of 256)
+df_cross:       .byte 0,    24,   64,   96,   160   ; chance of a small rock flying at an angle
+df_hunter:      .byte 0,    0,    0,    22,   8     ; every n to n + 47 32nd notes one aims at a dragon, 0 = never
+df_heal:        .byte 30,   20,   12,   6,    3     ; what a drop of grease is worth, of HP_MAX
+df_low:         .byte 20,   16,   10,   5,    2     ; below this the next rock you shoot holds a drop, if there is none on screen
+df_drop:        .byte 40,   24,   16,   9,    4     ; chance of a drop in any other rock (of 256)
+df_shield:      .byte 20,   10,   6,    0,    0     ; chance of a shield
+df_bomb:        .byte 60,   40,   28,   18,   8     ; chance of a vacuum bomb, see BOMB_HP
+df_damage:      .byte DAMAGE_SMALL, DAMAGE_MEDIUM, DAMAGE_BIG   ; three lines
 df_front:       front_ends FRONT_PERCENT        ; where the red front stops (2-pixel units from the left)
-MODE_SETTINGS = (* - modes) / 3
+df_tempo:       .byte TEMPO_PUSH
+MODE_ROWS       = (* - modes) / MODE_STEPS
+; which setting moves which line; the numbers are those of the texts set0, set1...
+row_setting:    .byte 0, 1, 2, 2, 3, 4, 4, 7, 6, 6, 8, 9, 5, 5, 5, 10, 11
+SETTINGS        = 12
+.assert * - row_setting = MODE_ROWS, error, "one entry per line, please"
 
 ; From this part of the song on, rocks fall towards the hole (left to right).
 HOLE_PART       = 4

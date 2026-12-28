@@ -37,9 +37,9 @@ MAX_BAD = 16                    ; that many damaged sectors, then the KERNAL may
 have:   .res 32                 ; sectors of this track that are here, in PAGES
 next_t: .res 32                 ; the track and sector that follow them; track 0 = last
 next_s: .res 32                 ; of the file, then the sector is the last index in use
-first_t: .res 2                 ; per file: where it begins
-first_s: .res 2
-blocks: .res 2
+first_t: .res 3                 ; per file: where it begins
+first_s: .res 3
+blocks: .res 3
 nmi_old: .res 2
 device: .res 1
 fast:   .res 1
@@ -58,7 +58,7 @@ any:    .res 1                  ; $40: let the drive send what comes first
 begin:  .res 1                  ; index of the first byte: 4 in a file's first sector, else 2
 part:   .res 1
 bursts: .res 1
-phase:  .res 1                  ; 0 directory, 1 language file, 2 game
+phase:  .res 1                  ; 0 directory, 1 language file, 2 what the game has saved, 3 game
 errors: .res 1
 known:  .res 1                  ; 1: disk_id is valid
 disk_id: .res 1
@@ -313,9 +313,10 @@ file_end:
         lda #CH_BAR
         jsr bar
         ldx #0
-@more:  cpx #2
+@more:  cpx #3
         beq @done
         lda blocks,x
+        beq file_end                    ; nothing saved yet
         sta left
         ldy first_t,x
         lda first_s,x
@@ -368,6 +369,11 @@ slow:   lda #0                          ; "..." instead of the bar
         ldy #>names
         jsr load
         bcs failed
+        inc part
+        lda #6
+        ldx #<name_save
+        ldy #>name_save
+        jsr load                        ; (it does not matter if there is none)
         inc part
         lda #4
         ldx #<name_game
@@ -608,9 +614,9 @@ copy_sector:
         bne @step
 @done:  rts
 
-; --- look both files up in the directory, count their blocks ---
+; --- look the files up in the directory, count their blocks ---
 find_files:
-        ldx #1
+        ldx #2
 @file:  stx part
         lda #>PAGES
         sta ptr+1
@@ -647,7 +653,12 @@ find_files:
         lda ptr+1
         cmp #>PAGES + 19
         bne @page
-        jmp give_up                     ; not there; the KERNAL has the last word
+        ldx part                        ; not there
+        lda #0
+        sta blocks,x
+        dex                             ; the saved file may be missing, X = 0 then
+        beq @file
+        jmp give_up                     ; the KERNAL has the last word
 @found: ldx part
         ldy #3
         lda (ptr),y
@@ -670,12 +681,14 @@ find_files:
         rts
 
 names:  .byte "LANG.HU", 0
+name_save:
+        .byte "MENTES", 0
 name_game:
         .byte "GAME", 0
-name_at: .byte 0, name_game - names
+name_at: .byte 0, name_save - names, name_game - names
 dots:   .byte CH_DOT
-from_lo: .lobytes $0400 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0400 - 3, $0801 - 3
+from_lo: .lobytes $0400 - 3, $02a7 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0400 - 3, $02a7 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"

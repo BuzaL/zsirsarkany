@@ -241,6 +241,7 @@ done:   rts
         sbc high+2
         bcc :+
         ldx #2
+        stx unsaved
 copy:   lda score,x
         sta high,x
         dex

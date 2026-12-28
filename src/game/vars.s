@@ -99,9 +99,11 @@ m_low:        .res 1
 m_drop:       .res 1
 m_shield:     .res 1
 m_bomb:       .res 1
-m_factor:     .res 1
 m_damage:     .res 3            ; small, medium, big
 m_front:      .res 1
+m_tempo:      .res 1
+m_factor:     .res 1            ; (not in the table)
+hidden:       .res 1            ; 1 = only the still picture is drawn, not the screen
 tempo_push:   .res 1            ; rocks are that much faster now, because the song is
 bomb_key:     .res 2            ; 1 = down, for both players
 bomb_hit:     .res 2            ; went down in this frame

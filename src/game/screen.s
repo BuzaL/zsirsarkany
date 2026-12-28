@@ -91,6 +91,13 @@ row:    jsr clear_row
         sta bk+1
         adc #>(STILL_COLOURS - STILL)
         sta bc+1
+        lda hidden                      ; draw where nobody sees it?
+        bne :+
+        rts
+:       lda bk+1
+        sta p+1
+        lda bc+1
+        sta r+1
         rts
 .endproc
 

@@ -6,16 +6,17 @@
 ; ---------------------------------------------------------------------------
 HP_MAX          = 40            ; grease = life; one unit is one pixel of the bar
 DAMAGE_PEBBLE   = 1             ; the same in every mode
-; what a rock costs, of HP_MAX: easy, normal, hard
-.define DAMAGE_SMALL   4, 6, 8
-.define DAMAGE_MEDIUM  6, 9, 12
-.define DAMAGE_BIG     9, 13, 18
+; what a rock costs, of HP_MAX. Five steps: very easy, easy, normal, hard, very hard. The three modes are the ones in
+; the middle, the others are for the player's own settings. All other settings of this kind: level.s
+.define DAMAGE_SMALL   2, 4, 6, 8, 12
+.define DAMAGE_MEDIUM  4, 6, 9, 12, 18
+.define DAMAGE_BIG     6, 9, 13, 18, 27
 HP_NEXT_ROUND   = 20            ; bonus for the next round
 SAFE_FRAMES     = 50            ; blinking after a hit
 SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds
 BOMBS_MAX       = 2             ; vacuum bombs a dragon can carry
 BOMB_HP         = HP_MAX / 2    ; only who has more grease than that finds any
-TEMPO_PUSH      = 4             ; how much faster rocks fly when the song gets faster: 1/128 pixel per frame for every beat per minute
+.define TEMPO_PUSH 0, 2, 4, 5, 8        ; how much faster rocks fly when the song gets faster: 1/128 pixel per frame for every beat per minute
 SHIP_SPEED_X    = $0140         ; 2.5 pixels per frame
 SPEED_HOLE_AHEAD = $0190        ; near the hole: flying the way it looks
 SPEED_HOLE_BACK = $00a0         ; near the hole: flying backwards, not enough at the end
@@ -35,7 +36,7 @@ BEAM_PAUSE_HOLE = 27            ; near the hole beams are bent, which costs time
 BIG_HP          = 3             ; shots needed for a big rock
 SPLIT_CHANCE    = 110           ; of 256: a medium rock leaves a small one behind
 FRONT_SPEED     = $58           ; the red front: 2 pixels / 256 per frame
-.define FRONT_PERCENT 50, 60, 70        ; how much of the screen it takes before who still flies has survived: easy, normal, hard
+.define FRONT_PERCENT 40, 50, 60, 70, 80 ; how much of the screen it takes before who still flies has survived
 SCORE_SAVED     = $1000
 NUM_STARS       = 24
 NUM_PEBBLES     = 13            ; nine of them with two players
@@ -55,7 +56,7 @@ SCORE_ITEM      = $0100
 SCORE_BEAT      = $0010         ; for every beat survived
 SCORE_BEAT_HOLE = $0050         ; the same near the black hole
 .define SCORE_BRAVE $0200, $0100, $0050 ; and more, the closer the nose is to it: 32 pixels for each step
-.define SCORE_FACTOR 1, 2, 4    ; easy, normal, hard: all points count that many times
+; all points count m_factor times: 1 easy, 2 normal, 4 hard, own settings by their average (mode_settings)
 
 ; colours
 COL_BORDER      = 0

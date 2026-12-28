@@ -52,8 +52,10 @@ build/zsirsarkany.sid: $(MUSIC) build/sidheader.o cfg/sid.cfg
 build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
 	ld65 -C cfg/c64.cfg -o $@ -m build/prg.map -Ln build/prg.lbl build/main.o $(MUSIC)
 
-build/zsirsarkany.d64: build/loader.prg build/game.prg build/zene.prg
-	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(l)") -write build/game.prg "game" -write build/zene.prg "zene"
+build/mentes.prg: tools/mentes.js
+	node tools/mentes.js $@
+build/zsirsarkany.d64: build/loader.prg build/game.prg build/zene.prg build/mentes.prg
+	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(l)") -write build/mentes.prg "mentes" -write build/game.prg "game" -write build/zene.prg "zene"
 test: all
 	python3 tools/verify.py
 run: all
