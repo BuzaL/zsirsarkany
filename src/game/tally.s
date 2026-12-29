@@ -144,7 +144,7 @@ text:   lda frame                       ; the last line: what has happened, what
         tay
         cpy #2
         bne :+
-        jsr find_place
+        jsr place_of_score
         txa
         beq high_
         ldy #2
@@ -169,7 +169,7 @@ button: lda calm_time
         lda saved_count
         beq :+
         jmp quiet_start                 ; the next round
-:       jsr enter_score
+:       jsr score_entered
         cpx #TABLE_SIZE
         beq :+
         jmp table_open                  ; which goes on to the menu
@@ -235,6 +235,8 @@ place:  sta r_y,x
         rts
 one:    sta new_kind                    ; it stands still in slot X
         jsr set_kind
+        lda #15                         ; always grey, whatever colour they had in the round
+        sta r_col,x
         lda #0
         sta r_vl,x
         sta r_vh,x

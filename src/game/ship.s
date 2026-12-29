@@ -166,11 +166,7 @@ done:   ldx #3                          ; ninth bits of the x places
         jmp ship_draw
 :       cmp #M_SAD
         bne :+
-        lda state
-        cmp #S_CALM
-        bne :++
-        lda scene                       ; (the question moves it by itself)
-        cmp #SCENE_TALLY
+        jsr at_table                    ; (the question moves it by itself)
         bne :++
         jsr to_place
         jmp ship_draw
@@ -442,8 +438,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         ldy #WIN_X
         lda first_slot
         beq :+
-        lda state                       ; two: one above the other, then on both sides of the table
-        cmp #S_CALM
+        jsr at_table                    ; two: one above the other, then on both sides of the table
         bne :+
         ldy tally_x,x
 :       tya
@@ -454,8 +449,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         sta ship_xh,x
         lda first_slot
         beq :+
-        lda state
-        cmp #S_CALM
+        jsr at_table
         beq :+
         txa
         eor #1
@@ -473,6 +467,14 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         sta ship_y,x
         rts
 win_y:  .byte 90, 170
+.endproc
+.proc at_table                          ; Z: the table of the round is on the screen
+        lda state
+        cmp #S_CALM
+        bne :+
+        lda scene
+        cmp #SCENE_TALLY
+:       rts
 .endproc
 .proc win_dance                         ; keeps X
         jsr to_place
@@ -1069,6 +1071,8 @@ victory:
         lda #BAR_WIN
         sta music_bar
         cli
+        lda #SCENE_TALLY                ; the hole stands still and fades at once
+        jsr calm_start
         pla
         tax
         rts

@@ -28,9 +28,8 @@ colour8  = "ЯГААН"
 colour9  = "ЛАЙМ"
 colour10 = "ЦЭНХЭР"
 colour11 = "МӨНГӨН"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "Ү.00 ХУРД  000 РЕ.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "РЕ.000000"
 toptitle = "     BLZ БА CLAUDE 2026 "
 lowtitle = "   JOY 2, ZX;/ БА SPACE "
 ready    = "БЭЛДЭЭРЭЙ!"

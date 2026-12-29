@@ -35,36 +35,22 @@ ask:    lda #SCENE_ASK                  ; (after a silent bar the sad tune begin
 .endproc
 
 .proc go_on                             ; once more from the beginning of the part, with half of the points
-        ldx #2
-        clc
-half:   lda score,x                     ; decimal digits: what comes from the higher one is worth 5, not 8
-        ror
-        php
-        bpl :+
-        sec
-        sbc #$30
-:       bit bit_3
-        beq :+
-        sec
-        sbc #3
-:       sta score,x
-        plp
-        dex
-        bpl half
-        lda score                       ; (always a multiple of 10)
-        and #$f0
-        sta score
+        jsr behind
+        jsr half_score
+        jsr front_again
         lda #1
         sta score_new
         sta back_part
         jmp play_on
-bit_3:  .byte 8
 .endproc
 
 .proc calm_frame
         lda stop_key
         beq :+
+        lda stop_wait                   ; still down since give_up?
+        bne :++
         jmp to_menu
+:       sta stop_wait
 :       jsr ships_update
         jsr rocks_update
         jsr blast_update
@@ -96,13 +82,49 @@ down:   sty no_fire
         jmp frame_done
 :       jsr ask_frame
         jmp frame_done
-fade_:  lda blast_step                  ; the last of the fireworks
+fade_:  jsr beams_update                ; what is still on its way
+        jsr orbs_update
+        jsr pebbles_update
+        jsr behind
+        jsr ask_leave
+        jsr front_again
+        lda fired                       ; enough fireworks?
+        beq :+
+        lda calm_time
+        cmp #50
+        bcc :+
+        lda #0
+        sta won
+:       lda blast_step
         bne out
-        jsr hole_update                 ; it keeps turning
-        jsr dim
         lda dim_step
         cmp #DIM_STEPS
-        bcc out
+        bcs dark_
+        lda stage                       ; the vortex stops, but not half drawn
+        cmp #VORTEX
+        bne :+
+        lda vx_draw
+        beq :+
+        jsr vortex_draw
+        jmp out
+:       lda dim_step                    ; when the rows are wiped, nothing may draw into them any more
+        cmp #DIM_STEPS - 1
+        bcc :+
+        jsr pebbles_clear
+        jsr beams_clear
+:       jsr hole_update                 ; it keeps turning
+        jsr dim
+        jmp out
+dark_:  lda won                         ; the first bars of the victory tune are for the dance of the dragons, then
+        beq page                        ; comes the result
+        lda music_bar
+        cmp #BAR_WIN_LOOP + 2
+        bcs page
+        jsr fireworks
+        jmp out
+page:   lda ship_mode                   ; still on its way out (ask_leave)
+        cmp #M_DEMO
+        beq out
         lda #0
         sta calm_time
         jsr hole_reset
@@ -212,4 +234,29 @@ out:    jmp frame_done
 next:   inc round
         jsr play_start
         jmp frame_done
+.endproc
+
+.segment "BEHIND2"
+.proc half_score
+        ldx #2
+        clc
+half:   lda score,x                     ; decimal digits: what comes from the higher one is worth 5, not 8
+        ror
+        php
+        bpl :+
+        sec
+        sbc #$30
+:       bit bit_3
+        beq :+
+        sec
+        sbc #3
+:       sta score,x
+        plp
+        dex
+        bpl half
+        lda score                       ; (always a multiple of 10)
+        and #$f0
+        sta score
+        rts
+bit_3:  .byte 8
 .endproc

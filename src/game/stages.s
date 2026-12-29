@@ -6,7 +6,7 @@
 ;   3  the hole itself flies through the picture, from right to left: pass it above or below, and turn
 ;      round again behind it. No red front.
 ;   4  the camera whirls around the hole, rocks come from all sides: see vortex.s
-; After the last round it goes on with 1, 2, 3, 4, 1, ...
+; After the last round it begins again with the first; "lap" counts that.
 ; ---------------------------------------------------------------------------
 STAGES      = 5
 WAVE_BAR    = 4                 ; first bar with waves
@@ -42,13 +42,14 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
 .segment "CODE2"
 .proc stage_start                       ; a round begins
         lda round
-        cmp #STAGES
-        bcc :++
-        sec
-:       sbc #STAGES - 1
-        cmp #STAGES
-        bcs :-
+        ldy #0
+:       cmp #STAGES
+        bcc :+
+        sbc #STAGES
+        iny
+        bne :-                          ; always
 :       sta stage
+        sty lap
         sta set_stage                   ; the menu will offer the round that was reached
         lda #0
         sta fall_way

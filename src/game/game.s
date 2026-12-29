@@ -8,6 +8,7 @@
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .import __DRAGONS_LOAD__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
+.import __BEHIND2_LOAD__, __BEHIND2_RUN__, __BEHIND2_SIZE__, __BEHIND3_LOAD__, __BEHIND3_RUN__, __BEHIND3_SIZE__
 .import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
@@ -219,7 +220,7 @@ clear:  sta $7a00,x
         lda state                       ; (the table has it already)
         cmp #S_TABLE
         beq :+
-        jsr enter_score
+        jsr score_entered
 :       jsr save_game
 .ifndef TAPE
         lda disk_fast
@@ -332,6 +333,7 @@ clear:  sta $7a00,x
         ldx #9
         ldy #13
         jsr print_at
+        jsr print_round
         print t_ready, 11, 16, 13
         rts
 .endproc
@@ -347,10 +349,7 @@ next:   dex
         bne next
         jsr bomb_fire
         jmp next
-done:   lda won
-        beq :+
-        jmp fireworks
-:       rts
+done:   rts
 .endproc
 
 .proc push_rocks                        ; a new bar: when the song gets faster, so does every rock
@@ -420,7 +419,7 @@ early:  clc
 .proc play_frame
         lda stop_key
         beq :+
-        jmp to_menu
+        jmp give_up
         ; first, while the beam is in the border: the red front must not tear
 :       jsr front_update
         jsr follow_song
@@ -503,6 +502,32 @@ out:    lda $d012                       ; when it was done, for test/load.py
         sta handed
         jmp main
 .endproc
+
+.segment "EXTRA"
+.proc give_up                           ; RUN/STOP: the game ends here, with the table of the round and, if it is good enough,
+        jsr front_stop                  ; a name in the high scores. Once more RUN/STOP: straight to the menu
+        lda #MUSIC_SAD
+        sei
+        jsr music_part
+        cli
+        ldx #1
+next:   lda ship_mode,x
+        cmp #M_HIDDEN
+        beq :+
+        lda #M_SAD
+        sta ship_mode,x
+:       dex
+        bpl next
+        inx
+        stx saved_count
+        stx won
+        inx
+        stx stop_wait
+        lda #SCENE_TALLY
+        jsr calm_start
+        jmp frame_done
+.endproc
+.segment "CODE"
 
 ; What the music does decides what the game does.
 .proc follow_song
@@ -637,15 +662,6 @@ off:    ldx #24
 .endproc
 
 .proc new_bar
-        lda won
-        beq playing
-        lda bar                         ; the first bars of the victory tune are for the dance of the
-        cmp #BAR_WIN_LOOP + 2           ; dragons, then comes the result
-        bcc :+
-        lda #SCENE_TALLY
-        jmp calm_start
-:       rts
-playing:
         ldx music_section
         cpx part
         beq :+
@@ -665,10 +681,17 @@ playing:
         dex
         cpx ready_bar
         bne :+
-        ldx #9
-        jsr clear_row
-        ldx #11
-        jsr clear_row
+        ldx #7
+@rows:  jsr clear_row
+        inx
+        inx
+        cpx #12
+        bcc @rows
+        lda stage
+        cmp #VORTEX
+        bne :+
+        lda #VX_SIZE                    ; the picture of the hole: comes as soon as the disk has brought it
+        jsr hole_load
 :       lda bar
         cmp #HOLE_BAR + 2
         bne :+

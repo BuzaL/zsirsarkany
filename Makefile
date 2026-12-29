@@ -4,6 +4,7 @@
 MUSIC = build/player.o build/instruments.o build/data.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc
 SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
+$(shell mkdir -p build)
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---

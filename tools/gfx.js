@@ -91,7 +91,7 @@ for (const c of letters.order) if (BASE.includes(c)) { font[c] = put(letters.gly
 common[letters.picture('en', ' ')] = 0; for (const l of LANGS) { lines[l] = TEXTS[l].map(([k, t]) => { try { return [k, letters.compose(l, k, t)]; } catch (e) { throw new Error(`${l}.txt, ${k}: ${e.message}`); } }); plan[l] = letters.assign(common, lines[l]); }
 const slot = chars.length; def('CH_SLOT', slot); def('LETTER_SLOTS', SLOTS); for (let i = 0; i < SLOTS; i++) put(plan[LANGS[0]].slots[i] ? plan[LANGS[0]].slots[i].split(',').map(Number) : new Array(8).fill(0));
 def('EXTRA_LETTERS', EXTRA); def('FIRST_EXTRA', 256 - EXTRA); def('CENTRED', EXTRA + 1); def('SPARE_LETTERS', letters.SPARE.length); globals.push('spare_letters'); low.push(`.export spare_letters\nspare_letters: .byte ${[...letters.SPARE].map((c) => font[c])}\n`); // see "letter" and print_at in screen.s
-def('CH_0', font['0']); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
+def('CH_0', font['0']); for (const c of 'BDLMNOPRU') def('CH_' + c, font[c]); if (font['9'] !== font['0'] + 9) throw new Error('digits must stay in order');
 def('CH_MARK', font['*']); def('CH_COLON', font[':']); def('CH_DOT', font['.']);
 if (chars.length > DYN) throw new Error('too many fixed characters: ' + chars.length); const usedChars = chars.length; while (chars.length < DYN) chars.push(new Array(8).fill(0));
 def('DYN', DYN); fs.writeFileSync(OUT + 'chars.bin', Buffer.from(chars.flat()));

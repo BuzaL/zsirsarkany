@@ -28,9 +28,8 @@ colour8  = "ROSA"
 colour9  = "LIME"
 colour10 = "HIMMELBLÅ"
 colour11 = "SØLV"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "R.00 TEMPO 000 HI.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "HI.000000"
 toptitle = "  AV BLZ OG CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, MELLOMROM"
 ready    = "GJØR DEG KLAR!"

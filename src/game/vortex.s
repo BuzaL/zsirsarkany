@@ -89,8 +89,7 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         sta vx_moves+2
         lda #PLANET_GONE
         sta planet_at
-        lda #VX_SIZE                    ; the picture of the hole: comes as soon as the disk has brought it
-        jmp hole_load
+        rts                             ; (the hole itself comes when the name of the round has gone: new_bar)
 .endproc
 
 .segment "CODE2"
@@ -281,7 +280,8 @@ one_step:                               ; Y towards A by one; A = the new one. Z
         jsr too_late
         bcc :++
 :       rts
-:       dec vx_draw                     ; 3, 2: upper and lower half in the still picture, from which shots take what was behind
+:
+again:  dec vx_draw                     ; 3, 2: upper and lower half in the still picture, from which shots take what was behind
         lda vx_draw                     ; them, 1, 0: on the screen
         cmp #2
         bcc :+
@@ -373,7 +373,11 @@ cells:  ldy #VX_W - 1
         jmp row
 :       lda #0
         sta hidden
-        rts
+        lda vx_draw                     ; both halves on the screen in the same frame, or it would look torn
+        cmp #1
+        bne :+
+        jmp again
+:       rts
 at_column:                              ; p, r = column vx_col of row X, tmp = the colour of its stars; keeps X
         ldy row_layer,x
         lda layer_colour,y

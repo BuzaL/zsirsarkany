@@ -28,9 +28,8 @@ colour8  = "PEMBE"
 colour9  = "FISTIKİ"
 colour10 = "AÇIK MAVİ"
 colour11 = "GÜMÜŞ"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "B.00 TEMPO 000 EN.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "EN.000000"
 toptitle = "     BLZ VE CLAUDE 2026 "
 lowtitle = "JOY 2 VEYA ZX;/ BOŞLUK  "
 ready    = "HAZIR OL!"

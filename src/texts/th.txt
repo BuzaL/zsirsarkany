@@ -28,9 +28,8 @@ colour8  = "ชมพู"
 colour9  = "เขียวสด"
 colour10 = "ฟ้า"
 colour11 = "เงิน"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "ด.00 จังหวะ 000 HI.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "HI.000000"
 toptitle = "โดย BLZ และ CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX:/   SPACE   "
 ready    = "เริ่ม!"

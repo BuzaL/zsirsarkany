@@ -2,14 +2,16 @@
 ; The two score lines: 8 sprites in the upper border, 8 in the lower one, each three
 ; letters wide. Position 0-23 is the upper line, 24-47 the lower one.
 ;   upper:  score, grease, clock; with two dragons one bar above the other
-;   lower:  round, tempo, high score
+;   lower:  round, level, tempo, high score
 ; ---------------------------------------------------------------------------
 HP_SCORE   = 0
 HP_CLOCK   = 20
 TEXT_LINE  = 6                  ; letters begin on this line of an upper sprite
 .assert HP_BAR + BAR_CELLS <= 18, error, "the bar runs into the clock"
 HP_ROUND   = 24 + 2
-HP_TEMPO   = 24 + 11
+HP_LEVEL   = 24 + 6
+HP_TEMPO   = 24 + 8
+HP_LABEL   = 24 + 15            ; of the high score, the only word in the language of the game
 HP_HIGH    = 24 + 18
 HUD_DATA   = $4000 + SPR_HUD * 64
 
@@ -108,22 +110,25 @@ done:   rts
         rts
 .endproc
 
-topline: .repeat 6
-        .byte CH_0                      ; the score
-        .endrepeat
-        .res 14
-        .byte CH_0, CH_COLON, CH_0, CH_0 | $80      ; and the time
 .proc hud_draw
         jsr hud_colour_reset
+        look_behind
         lda #<topline
         sta q
         lda #>topline
         sta q+1
         ldx #0
         jsr hud_text
+        lda #<midline
+        sta q
+        lda #>midline
+        sta q+1
+        ldx #24
+        jsr hud_text
+        look_front
         ldx #t_lowline
         jsr text_from
-        ldx #24
+        ldx #HP_LABEL
         jsr hud_text
         lda ship_colour
         .repeat ::BAR_SPRITES, i
@@ -134,22 +139,23 @@ topline: .repeat 6
         beq :+
         ldx ship_colour+1
 :       stx split_colour
-       lda round
-        clc
-        adc #1
-        ldy #$ff
-        sec
-:       iny
-        sbc #10
-        bcs :-
-        adc #CH_0 + 10
-        ldx #HP_ROUND+1
-        jsr hud_put
+        ldx stage
+        inx
+        txa
+        ldx #HP_LEVEL
+        jsr one_digit
+        lda lap
+        jsr tens
+        ldx #HP_ROUND
+        cpy #0
+        beq :+
+        pha
         tya
-        clc
-        adc #CH_0
-        dex
+        adc #CH_0 - 1                   ; (carry is set)
         jsr hud_put
+        inx
+        pla
+:       jsr hud_put
         jsr draw_high
         jsr draw_score
         jsr draw_bars
@@ -160,6 +166,17 @@ topline: .repeat 6
         jmp draw_tempo
 .endproc
 
+.proc tens                              ; number A + 1: Y = its tens, A = the character of the last digit
+        clc
+        adc #1
+        ldy #$ff
+        sec
+:       iny
+        sbc #10
+        bcs :-
+        adc #CH_0 + 10
+        rts
+.endproc
 .proc draw_score
         ldx #HP_SCORE
         lda score+2
@@ -537,4 +554,45 @@ hundreds:                               ; takes them away from A (+ 256 with car
         iny
         bne :--
 :       rts
+.endproc
+
+.segment "BEHIND2"
+topline: .repeat 6
+        .byte CH_0                      ; the score
+        .endrepeat
+        .res 14
+        .byte CH_0, CH_COLON, CH_0, CH_0 | $80      ; and the time
+midline: .byte CH_R, CH_DOT, CH_0, 0, CH_L, CH_DOT, CH_0, 0, CH_0, CH_0, CH_0, CH_B, CH_P, CH_M, $80
+
+.segment "CODE3"
+.proc print_round                       ; over the name of the stage
+        jsr behind
+        jsr round_digits
+        jsr front_again
+        lda #<round_text
+        sta q
+        lda #>round_text
+        sta q+1
+        lda #13
+        ldx #7
+        ldy #16
+        jmp print_at
+round_text: .byte CH_R, CH_O, CH_U, CH_N, CH_D, 0, 0, 0
+.endproc
+.segment "BEHIND2"
+.proc round_digits
+        lda lap
+        jsr tens
+        ldx #1
+        cpy #0
+        beq :+
+        pha
+        tya
+        adc #CH_0 - 1                   ; (carry is set)
+        sta print_round::round_text + 6
+        pla
+        inx
+:       ora #$80
+        sta print_round::round_text + 5,x
+        rts
 .endproc

@@ -28,9 +28,8 @@ colour8  = "ҚЫЗҒЫЛТ"
 colour9  = "ЛАЙМ"
 colour10 = "КӨГІЛДІР"
 colour11 = "КҮМІС"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "К.00 ТЕМП  000 РЕ.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "РЕ.000000"
 toptitle = "   BLZ ЖӘНЕ CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, БОС ОРЫН "
 ready    = "ДАЙЫНДАЛ!"

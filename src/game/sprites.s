@@ -82,16 +82,24 @@ done:   rts
 .proc arrange_memory                    ; interrupts are off
         lda #$34                        ; the dragons end up behind the I/O chips
         sta $01
+        ldx #0
+        .assert __BEHIND_SIZE__ <= $500 && __BEHIND2_SIZE__ <= $200 && __BEHIND3_SIZE__ <= $100, lderror, "one more page, please"
+        move_pages __BEHIND_LOAD__, __BEHIND_RUN__, 5
+        jsr behind_code
         jsr unfold_sprites
         ldx #0
         move_pages __LATE_LOAD__, __LATE_RUN__, 5
         move_pages __LATE2_LOAD__, __LATE2_RUN__, 6
         jsr take_texts                  ; (its titles lie behind that)
         ldx #0
-        .assert __BEHIND_SIZE__ <= $500, lderror, "one more page, please"
-        move_pages __BEHIND_LOAD__, __BEHIND_RUN__, 5
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
         lda #$35
         sta $01
+        rts
+.endproc
+.segment "BOOT2"
+.proc behind_code                       ; in this order: whole pages are more than there is
+        move_pages __BEHIND3_LOAD__, __BEHIND3_RUN__, 1
+        move_pages __BEHIND2_LOAD__, __BEHIND2_RUN__, 2
         rts
 .endproc

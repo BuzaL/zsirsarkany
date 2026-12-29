@@ -368,7 +368,8 @@ ask_digit:    .res 1
 blast_owner:  .res 1            ; the dragon whose ring or bomb it is
 no_fire:      .res 1            ; frames without a button
 fired:        .res 1            ; <> 0: a button has gone down, and not by autofire
-              .res 1
+lap:          .res 1            ; how often all the stages have been played, from 0
+stop_wait:    .res 1            ; RUN/STOP has ended the game and is still down
 .segment "BSS"
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 4            ; the bars follow the grease step by step

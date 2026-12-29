@@ -28,9 +28,8 @@ colour8  = "RÓZSASZÍN"
 colour9  = "ALMAZÖLD"
 colour10 = "ÉGKÉK"
 colour11 = "EZÜST"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "K.00 TEMPÓ 000 CS.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "CS.000000"
 toptitle = "ÍRTA: BLZ ÉS CLAUDE 2026"
 lowtitle = "JOY 2 VAGY ZX;/ SZÓKÖZ  "
 ready    = "KÉSZÜLJ!"

@@ -10,9 +10,9 @@ for (const f of process.argv.slice(2)) { const lang = path.basename(f, '.txt'), 
   for (const n of model) if (!(n in H)) e.push('missing: ' + n); for (const n in H) if (!model.includes(n)) e.push('unknown: ' + n);
   if (e.length) { console.log(f, e.join('; ')); bad++; continue; }
   for (const [n, t] of T) { try { S[n] = letters.compose(lang, n, t); N[n] = letters.names(lang, n, t); } catch (x) { e.push(`${n}: ${x.message}`); S[n] = []; N[n] = []; continue; }
-    const k = S[n].length; if (!k && n !== 'name') e.push(n + ' is empty'); if (/line$|title$/.test(n)) { if (k !== 24) e.push(`${n} has ${k} letters, must have exactly 24`); } else if (k > most(n)) e.push(`${n} has ${k} letters, at most ${most(n)}`); }
+    const k = S[n].length; if (!k && n !== 'name') e.push(n + ' is empty'); if (/line$|title$/.test(n)) { const want = n === 'lowline' ? 9 : 24; if (k !== want) e.push(`${n} has ${k} letters, must have exactly ${want}`); } else if (k > most(n)) e.push(`${n} has ${k} letters, at most ${most(n)}`); }
   const at = (n) => N[n].map((c) => [...c].length > 1 ? '#' : c).join(''), turned = /^(he|ar|fa|ur)$/.test(lang);
-  if (!/^.\.00 .{5} 000 ..\.000000$/u.test(at('lowline'))) e.push('lowline must look like "R.00 TEMPO 000 HI.000000": 1 letter, 5 letters, 2 letters, the rest unchanged');
+  if (!/^..\.000000$/u.test(at('lowline'))) e.push('lowline must look like "HI.000000": 2 letters, the rest unchanged');
   if (!/^.{12} {0,2}CLAUDE 2026 *$/u.test(at('toptitle'))) e.push('toptitle: CLAUDE 2026 must begin at the 13th place, or at the 14th or 15th behind blanks'); if (N.lowtitle[14] !== ' ' && N.lowtitle[15] !== ' ') e.push('lowtitle: the colour changes behind the 15th place, so place 15 or 16 must be a blank, the word(s) for "space bar" behind it');
   [0, 1, 2, 3, 4].forEach((i) => { if (!H['stage' + i].startsWith(`${i + 1}. `)) e.push(`stage${i} begins with "${i + 1}. "`); });
   const plan = letters.assign(common, Object.entries(S)), size = Object.entries(S).filter(([n]) => n !== 'name' && n !== 'best').reduce((a, [n, s]) => a + s.length + (CENTRED.includes(n) && s.length < 39 ? 2 : BLANKS.includes(n) ? (40 - s.length) >> 1 : 0), 0) + (plan.extra.length + 2 * plan.instead.length) * plan.size + 1;

@@ -35,7 +35,7 @@ first_names:                            ; the same as in tools/mentes.js
         first_name "PETI", 50
         first_name "VILI", 40
 .assert * - first_names = TABLE_SIZE, error, "first_names is not a whole table"
-.segment "EXTRA"
+.segment "BEHIND3"                      ; (jsr behind first)
 .proc find_place                        ; X = the place of "score" in the table, as an offset; TABLE_SIZE: none
         ldx #0
 next:   lda table + NAME_LENGTH,x
@@ -75,6 +75,25 @@ put:    ldy #0
         inc unsaved
         ldx table_place
 out:    rts
+.endproc
+.segment "EXTRA"
+.proc behind                            ; look_behind and look_front, shorter
+        look_behind
+        rts
+.endproc
+.proc front_again
+        look_front
+        rts
+.endproc
+.proc place_of_score
+        jsr behind
+        jsr find_place
+        jmp front_again
+.endproc
+.proc score_entered
+        jsr behind
+        jsr enter_score
+        jmp front_again
 .endproc
 
 .proc table_open                        ; X = the line that gets a name, or $80

@@ -28,9 +28,8 @@ colour8  = "ROZ"
 colour9  = "VERNIL"
 colour10 = "AZURIU"
 colour11 = "ARGINTIU"
-# The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
-# words), then both in the menu
-lowline  = "R.00 TEMPO 000 RE.000000"
+# The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
+lowline  = "RE.000000"
 toptitle = "  DE BLZ ȘI CLAUDE 2026 "
 lowtitle = "JOY 2 SAU ZX;/ ȘI SPAȚIU"
 ready    = "PREGĂTEȘTE-TE!"

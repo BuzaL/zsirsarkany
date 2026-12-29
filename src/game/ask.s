@@ -1,13 +1,17 @@
 ; ---------------------------------------------------------------------------
-; Go on? Nine seconds to answer; who says nothing says no. The dragon itself shows the answer that is chosen: it flies there,
-; and in front of "no" it is sad. In the first second the button does not count: it may still have been meant for a rock.
+; Go on? Nine seconds to answer; who says nothing says no. The dragon itself shows the answer that is chosen: it leaves the
+; picture forwards and comes back on the other side. Behind "no" it is sad. In the first second the button does not count: it may still have been meant for a rock.
 ; ---------------------------------------------------------------------------
 ASK_ROW    = 5                  ; the question
 DIGIT_ROW  = 8                  ; the seconds, 3 x 3 characters
 DIGIT_COL  = 18
 PICK_ROW   = 17                 ; the answers
-YES_COL    = 11
-NO_COL     = 27
+YES_COL    = 9
+NO_COL     = 25
+YES_X      = 24 + 12 + (YES_COL - 7) * 4   ; the dragon in front of "yes" and behind "no", counted from outside the left edge
+NO_X       = 24 + 12 + (NO_COL + 7) * 4
+CIRCLE     = 198                ; so far it is once around: out on one side, in on the other
+ASK_FAST   = 6
 PICK_Y     = 182                ; the dragon at their height
 BIG_DIGIT  = DYN                ; its nine characters
 
@@ -20,12 +24,14 @@ BIG_DIGIT  = DYN                ; its nine characters
         lda #0
         sta pick
         sta safe
+        sta turning
+        lda #1
         sta face
         lda #PICK_Y
         sta ship_y
-        lda #<-24
+        lda #CIRCLE - 1 - 24            ; from the right
         sta ship_xh
-        lda #M_SAD
+        lda #M_DEMO
         sta ship_mode
         lda #9
         sta ask_digit
@@ -33,50 +39,9 @@ BIG_DIGIT  = DYN                ; its nine characters
 .proc draw_digit                        ; three times as large as a letter, and a tick
         lda #SFX_TICK
         sta sound
-        lda #0
-        sta p+1
-        lda ask_digit                   ; q = its eight rows
-        clc
-        adc #CH_0
-        asl
-        rol p+1
-        asl
-        rol p+1
-        asl
-        rol p+1
-        sta q
-        lda p+1
-        clc
-        adc #>CHARSET
-        sta q+1
-        ldx #0                          ; X = line in the new picture, 0-23
-line:   txa
-        jsr third
-        lda (q),y
-        sta tmp
-        lda #8                          ; 24 dots from 8: each three times
-        sta count
-bit_:   asl tmp
-        php
-        .repeat 3, i
-        plp
-        php
-        rol tmp+3
-        rol tmp+2
-        rol tmp+1
-        .endrepeat
-        plp
-        dec count
-        bne bit_
-        lda tmp+1
-        sta CHARSET + BIG_DIGIT*8,x
-        lda tmp+2
-        sta CHARSET + BIG_DIGIT*8 + 24,x
-        lda tmp+3
-        sta CHARSET + BIG_DIGIT*8 + 48,x
-        inx
-        cpx #24
-        bne line
+        jsr behind
+        jsr large_digit
+        jsr front_again
         ldy ask_digit                   ; from green to red
         lda digit_ink,y
         sta tmp+2
@@ -106,16 +71,9 @@ cell:   sta (p),y
         cmp #3
         bne row
         rts
-third:  ldy #$ff                        ; Y = A / 3
-        sec
-:       iny
-        sbc #3
-        bcs :-
-        rts
 .endproc
 .segment "RODATA"
 digit_ink:  .byte 9, 2, 2, 10, 8, 8, 7, 7, 13, 13
-pick_place: .byte 12 + (NO_COL - 7) * 4, 12 + (YES_COL - 7) * 4
 
 .segment "CODE3"
 .proc ask_frame
@@ -160,30 +118,16 @@ fire:   lda ask_digit
         lda pick
         beq no
 yes:    jmp go_on
-no:     lda #SCENE_TALLY
-        jmp calm_start
-move:   ldx pick                        ; --- the dragon on its way ---
-        lda pick_place,x
-        sec
-        sbc ship_xh
-        beq there
-        ldy #0                          ; it looks where it flies
-        bcs :+
-        iny
-:       sty face
-        jsr fall_in::eighth
-        adc ship_xh
-        sta ship_xh
-        lda #M_DEMO
-        bne :+
-there:  sta face                        ; (A is 0)
-        lda #M_DEMO
-        cpx #0
-        bne :+
-        lda #M_SAD
-:       sta ship_mode
-        lda #0
-        sta turning
+no:     lda #0                          ; it flies on to the right and out
+        jsr ask_turn
+        lda #SCENE_TALLY
+        jsr calm_start
+        lda #DIM_STEPS - 1              ; (dark it is already)
+        sta dim_step
+        rts
+move:   jsr behind
+        jsr ask_moves
+        jsr front_again
         rts
 letter_down:                            ; column A, row bits Y: Z flag clear if that key is down
         sty tmp
@@ -196,5 +140,151 @@ letter_down:                            ; column A, row bits Y: Z flag clear if 
         ldy #0
 :       tya
         and tmp
+        rts
+.endproc
+
+.segment "BEHIND2"
+.proc ask_moves                         ; the dragon on its way to the answer that is chosen
+        lda turning
+        beq :+
+        dec turning
+        rts
+:       lda ship_xh
+        clc
+        adc #24
+        sta tmp
+        ldx pick
+        cmp pick_place,x
+        beq there
+        lda #M_DEMO
+        sta ship_mode
+        txa                             ; to "yes" it flies to the right, to "no" to the left
+        eor #1
+        cmp face
+        beq :+
+        jmp ask_turn
+:       txa
+        beq left
+        lda pick_place,x
+        sec
+        sbc tmp
+        jsr step
+        clc
+        adc tmp
+        cmp #CIRCLE
+        bcc set
+        sbc #CIRCLE
+        bcs set                         ; always
+left:   lda tmp
+        sec
+        sbc pick_place,x
+        jsr step
+        eor #$ff
+        sec
+        adc tmp
+        bcs set
+        adc #CIRCLE
+set:    sec
+        sbc #24
+        sta ship_xh
+        rts
+there:  lda pick_mode,x
+        sta ship_mode
+        rts
+step:   bcs :+                          ; A = the way that is left -> the next step
+        adc #CIRCLE
+:       lsr
+        lsr
+        lsr
+        clc
+        adc #1
+        cmp #ASK_FAST
+        bcc :+
+        lda #ASK_FAST
+:       rts
+pick_place: .byte NO_X, YES_X
+pick_mode:  .byte M_SAD, M_DEMO
+.endproc
+.segment "CODE3"
+.proc ask_turn                          ; to side A
+        cmp face
+        beq :+
+        sta face
+        lda #TURN_FRAMES
+        sta turning
+:       lda #M_DEMO
+        sta ship_mode
+        rts
+.endproc
+.segment "BEHIND2"
+.proc ask_leave                         ; after "no": forwards and out to the right
+        lda ship_mode
+        cmp #M_DEMO
+        bne out
+        lda turning
+        beq :+
+        dec turning
+        rts
+:       lda ship_xh
+        clc
+        adc #ASK_FAST
+        sta ship_xh
+        cmp #CIRCLE - 24
+        bcc out
+        lda #M_HIDDEN
+        sta ship_mode
+out:    rts
+.endproc
+.proc large_digit
+        lda #0
+        sta p+1
+        lda ask_digit                   ; q = its eight rows
+        clc
+        adc #CH_0
+        asl
+        rol p+1
+        asl
+        rol p+1
+        asl
+        rol p+1
+        sta q
+        lda p+1
+        clc
+        adc #>CHARSET
+        sta q+1
+        ldx #0                          ; X = line in the new picture, 0-23
+line:   txa
+        jsr third
+        lda (q),y
+        sta tmp
+        lda #8                          ; 24 dots from 8: each three times
+        sta count
+bit_:   asl tmp
+        php
+        .repeat 3, i
+        plp
+        php
+        rol tmp+3
+        rol tmp+2
+        rol tmp+1
+        .endrepeat
+        plp
+        dec count
+        bne bit_
+        lda tmp+1
+        sta CHARSET + BIG_DIGIT*8,x
+        lda tmp+2
+        sta CHARSET + BIG_DIGIT*8 + 24,x
+        lda tmp+3
+        sta CHARSET + BIG_DIGIT*8 + 48,x
+        inx
+        cpx #24
+        bne line
+        rts
+third:  ldy #$ff                        ; Y = A / 3
+        sec
+:       iny
+        sbc #3
+        bcs :-
         rts
 .endproc
