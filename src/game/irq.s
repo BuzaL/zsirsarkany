@@ -269,8 +269,13 @@ new_frame:
         bpl :-
         lda charset_bits
         sta $d018
-        lda border
+        lda border                      ; only when it changes: the later VIC (8565) shows a grey dot wherever a colour is written
+        eor $d020
+        and #15
+        beq :+
+        eor $d020
         sta $d020
+:
         lda #COL_BORDER                 ; who wants another one says so in every frame
         sta border
         lda #0
