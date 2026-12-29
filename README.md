@@ -75,7 +75,7 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 4. Eseményhorizont: a lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
 5. Örvény: a kamera a lyuk körül kavarog, a lyuk fel-le és jobbra-balra vándorol a képen (nyolcféle mozgásból minden alkalommal három jön), a kicsi és közepes kövek minden oldalról jönnek és felé esnek. Kb. egy percig tart, közben a zene, a kövek és a lyuk is egyre gyorsabb, és egyre erősebben húz. Itt minden irányba egyformán gyors a sárkány, fordulni is mindig lehet.
 
-A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felénél már csak megfordulva lehet előle menekülni, az elsőn finomabb. A bolygók is vonzanak, a kövek pályáját láthatóan elhajlítják. A 3. pályán a kövek és a zene könnyűn 50, normálon 75, nehezen 100%-kal gyorsabbak.
+A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felénél már csak megfordulva lehet előle menekülni, az elsőn finomabb. A bolygók is vonzanak, a kövek pályáját láthatóan elhajlítják. A 3. pályán a zene, és vele együtt a kövek, az elejétől a végéig egyenletesen gyorsulnak: percenként könnyűn 185-ről 275, normálon 190-ről 325, nehezen 230-ról 366 ütésre.
 
 **A pálya vége:** győzelemkor a lyuk megáll és elhalványul, tűzijáték jön (egy másodperc után tűzgombbal átugorható), aztán a statisztika. Soronként egy kőméret (kavics, kicsi, közepes, nagy), az első oszlop az ütközés, a második a találat, legalul a halálok száma. Két játékosnál középre kerül, a jobb érték fényes. Tűzre a tévé kikapcsol, és jön a következő pálya. Az ötödik után újra az első jön, és eggyel nő a kör száma.
 
@@ -118,7 +118,7 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a szövegfájlokban |
 | **Melyik robbanás szól** | `src/config.inc` eleje: `EXPLOSIONS`, 1, 2 vagy 3 |
 | Melyik pályán melyik felvezető szól | `SONGS` a `tools/song.js` elején |
-| Mennyivel gyorsabb a harmadik pálya | `fast_scale`, `fast_again` a `src/game/stages.s`-ben |
+| Mennyivel gyorsabb a harmadik pálya | `fast_scale` (a kezdő tempó) és `faster_bar` (ütemenként ennyivel több) a `src/game/stages.s`-ben |
 | Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-sad.js`, `5-win.js`, `6-menu.js`, `7-vortex.js`; dobminta: `tools/song.js` |
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |

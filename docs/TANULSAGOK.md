@@ -283,3 +283,19 @@ Javítás: A gomb csak azután számít, hogy 14 képkockáig senki nem nyomta, 
 **65. Két játékosra váltva a menüben „DRACHE 2 TOD” állt.** *(átnézés, v33)*  
 Ok: Ugyanabban a sorban egy játékosnál hosszabb szöveg van, és a vége ott maradt.  
 Javítás: Minden sor a szöveg után letörli a maradékot.
+
+**66. Az örvényben a lyuk nem vonzotta a köveket, csak együtt mozogtak vele.** *(felhasználó, v33)*  
+Ok: A húzás gyenge volt, és semmi nem fékezte a követ, ezért körbejárt vagy elszállt mellette. Csak 36%-uk esett bele.  
+Javítás: Erősebb húzás és a lyuk közelében fékezés. Most 82-88% esik bele, a zsírnak kb. 80%-a.
+
+**67. A gyors pályák zenéje olyan volt, mintha tekernék a kazettát.** *(felhasználó, v33)*  
+Ok: Percenként 230-250 ütés fölött a dallam hangjai túl rövidek lettek.  
+Javítás: Ezeken a pályákon a dallam fele olyan gyorsan szól, és a dob is felez. A lüktetés gyorsabb lett, a dallam mégis énekelhető maradt.
+
+**68. A 3. pálya zenéjében ugrott a tempó.** *(felhasználó, v33)*  
+Ok: Minden szakasznak saját tempója volt, és erre jött még a gyorsítás.  
+Javítás: Egy alaptempó van az egész pályára, és csak a gyorsítás emeli, minden ütemben egy kicsit.
+
+**69. Némelyik fegyverrel egy helyben állva, végig lőve is nyerni lehetett.** *(mérés robottal, v33)*  
+Ok: A fegyvereket csak egyféle, jól mozgó robottal mértük, így nem látszott, hogy némelyik állva, végig lőve is nyer.  
+Javítás: Háromféle játékos (mozog, állva okosan lő, állva végig lő) és háromféle ügyesség mérése, és abból hangolva a hőt és a lövések idejét.

@@ -283,3 +283,19 @@ Fix: The button counts only after nobody has pressed it for 14 frames, and not a
 **65. With two players the menu read "DRACHE 2 TOD".** *(review, v33)*  
 Cause: With one player the same line holds a longer text, and its end stayed there.  
 Fix: Every line wipes what is left behind its text.
+
+**66. In the vortex the hole did not attract the rocks, they only moved along with it.** *(the player, v33)*  
+Cause: The pull was weak and nothing slowed a rock down, so it went round the hole or flew past. Only 36% fell in.  
+Fix: A stronger pull, and near the hole a brake. Now 82-88% fall in, and about 80% of the grease.
+
+**67. The tunes of the fast stages sounded like a tape being wound.** *(the player, v33)*  
+Cause: Above 230-250 beats a minute the notes of the melody became too short.  
+Fix: On these stages the melody goes at half speed and so do the drums. The beat is faster than before, yet the tune can still be sung.
+
+**68. The tempo of the third stage's music jumped.** *(the player, v33)*  
+Cause: Every section had a tempo of its own, and the speeding up came on top of that.  
+Fix: One tempo for the whole stage, and only the speeding up raises it, a little with every bar.
+
+**69. With some weapons one could win standing still and shooting all the time.** *(measured with a robot, v33)*  
+Cause: The weapons had been measured with one kind of player only, one who moves well.  
+Fix: Three ways of playing (moving, standing and shooting with care, standing and shooting all the time) and three levels of skill, and the heat and the pauses tuned by them.

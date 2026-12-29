@@ -41,9 +41,13 @@ A `music_bar` minden pályán 0-ról indul, de a felvezetők nem egyforma hossz�
 
 **Hosszabb pálya:** `music_again` = hányszor jöjjön *még* a 16-39. ütem a lyuk előtt. Ilyenkor a `music_bar` 39-ről 16-ra lép vissza.
 
-**Örvény:** 0-39. ütem, a szakasz száma végig `KIND_VORTEX` (10). Percenként 125 ütésről 215-re gyorsul. Három, kb. 19 másodperces része `BAR_VORTEX_1`-`3`-nál (0, 12, 24) kezdődik. A végén a `BAR_SWALLOW` jön, mint a többi pályán.
+**Örvény:** 0-59. ütem, a szakasz száma végig `KIND_VORTEX` (10). Percenként 195 ütésről 352-re gyorsul, minden ütéssel egy kicsit. Három, kb. 18 másodperces része `BAR_VORTEX_1`-`3`-nál (0, 20, 40) kezdődik. Három zenei ütem a játék két üteme (`which_bar`, `stages.s`). Csak az első 32 ütem van eltárolva, a többi ugyanaz még egyszer, részben két félhanggal feljebb (`FOLD` a `7-vortex.js`-ben). A végén a `BAR_SWALLOW` jön, mint a többi pályán.
 
-A 0-39. ütem számai itt mást jelentenek, mint a többi pályán, de a `BAR_HOLE`-t és a horizontot nem éri el.
+**Fél sebességű dallam** (`tools/song/half.js`): a 3. és az 5. pálya percenként 185 és 366 ütés között jár. Ilyen tempónál az eredeti dallam olyan, mintha tekernék a kazettát, ezért a téma és a futamok fele olyan gyorsan szólnak, így egy hang sem rövidebb nyolcadnál, és a dob is felez.
+
+**Harmadik pálya:** a mezője az örvény első 24 üteme (`HALF_SONG`, `HALF_BACK`). Az egész pályának egyetlen alaptempója van (`HALF_SPEED`), csak a `music_scale` emeli, ütemenként egy kicsit (`faster_bar`). Ha a szakaszoknak külön tempójuk volna, a határaikon ugrana a zene.
+
+Az örvény ütemszámai mást jelentenek, mint a többi pályán, de a `BAR_HOLE`-t és a horizontot nem éri el.
 
 ## Folytatás (`music_continue`)
 
@@ -57,10 +61,10 @@ A harmadik pályán a folytatás után csak a `music_scale`-t kell újra beáll�
 |---|---|
 | 1., 4. pálya | felvezető 18 s, lyuk 51 s-nál, vége 69 s |
 | 2. pálya | 13,5 s, 46,5 s, 65 s |
-| 3. pálya, +50% (könnyű), mező kétszer | 16 s, 60 s, 72 s |
-| 3. pálya, +75% (normál), mező kétszer | 14 s, 51 s, 62 s |
-| 3. pálya, +100% (nehéz), mező háromszor | 12 s, 62 s, 71 s |
-| 5. pálya | 58 s |
+| 3. pálya, könnyű: 185-ről 275-re | 20 s, 69 s, 77 s |
+| 3. pálya, normál: 190-ről 325-re | 19 s, 63 s, 70 s |
+| 3. pálya, nehéz: 230-ról 366-ra | 16 s, 54 s, 61 s |
+| 5. pálya: 195-ről 352-re | 54 s |
 | szomorú | 38 s, körbe |
 
 ## A `.sid` fájl dalai
