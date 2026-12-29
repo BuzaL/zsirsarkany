@@ -45,8 +45,9 @@ CL_STREAM  = $b200
 texts      = $0400
 text_lo    = $b800                      ; (the game makes its own)
 text_hi    = $b880
-needed     = $b700                      ; for each block of the file: <> 0 = to be read
+needed     = passing + $20              ; for each block of the file: <> 0 = to be read
 passing    = $ba00                      ; for each sector of a track: the block that has to be read there, + 1
+.assert BLOCK + 5 + 256 <= text_lo, error
 own        = $b900                      ; the language's own letters
 name_text  = LEFT_TITLES
 best_text  = LEFT_TITLES + 24
