@@ -38,9 +38,9 @@ shape:        .res 1            ; where we are in "shapes"
 .segment "LATE2"
 ;                     rocket plasma pellet seeker tap   mine            big     faint   dim
 o_step:         .byte 2,     1,     2,     2,     2,    2,              2,      1,      2       ; columns for every second frame
-o_life:         .byte 30,    60,    10,    30,    30,   MINE_STAYS + 7, 30      ; steps
+o_life:         .byte 30,    19,    10,    30,    15,   MINE_STAYS + 7, 11      ; steps
 o_wide:         .byte 3,     3,     2,     2,     2,    3,              4,      2,      3       ; it hits rocks less than this many columns away ...
-o_high:         .byte 28,    18,    12,    13,    12,   16,             22,     13,     18      ; ... and this many lines (a lane has 33)
+o_high:         .byte 28,    15,    12,    13,    12,   16,             14,     13,     11      ; ... and this many lines (a lane has 33)
 o_does:         .byte 4,     PIERCES, 0,   0,     0,    5,              PIERCES, PIERCES, PIERCES ; the ring at the end of it; or it flies on
 o_glow:         .byte 7,     0,     0,     0,     0,    5                       ; colour of that ring
 ; What pierces breaks small rocks and flies on. A medium one makes it weaker: it becomes this, or ends ($ff). A big
