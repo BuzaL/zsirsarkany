@@ -56,6 +56,7 @@ finish: rts
         decrunch_subs
 copy_literals = copy
 getbyte: lda (src),y                    ; the packed data lies behind the KERNAL, where RAM is always visible
+        sta $d020                       ; the screen is black, so the border shows that the machine is working
         inc src
         bne :+
         inc src + 1
@@ -119,6 +120,7 @@ tables1: picture_tables1
         jsr unpack
 .endif
         lda #0
+        sta $d020
         jsr fill_screen
         lda #((SCREEN & $3c00) >> 6)    ; bitmap at $4000
         sta charset_bits

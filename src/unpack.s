@@ -21,6 +21,7 @@
 ;      $FFFA (the language menu: below the picture at $C000, because the fast loader stays above it).
 ;   2. The image is unpacked from IMAGE_START upwards. The write pointer never overtakes the read pointer; pack.js
 ;      checks this for every file.
+;      Meanwhile the border shows the bytes that are read (14 cycles for 8 bits).
 ;   3. Memory is banked back to normal ($01 = $37), interrupts stay disabled, and ENTRY is called with JMP.
 ;
 ; Banking: everything runs with $01 = $34, i.e. 64 KB of plain RAM, because the packed data also lies under the I/O
@@ -305,6 +306,12 @@ bits:   lda READ,x                      ; carry is set here: the end marker goes
         jsr next_page
 :       rol a
         sta bitbuf
+.if .not INTRO                          ; the border shows the data that go by: the machine is working. (With an introduction its page is
+        inc BANK                        ; on the screen, and this code lies behind the I/O chips)
+        .assert * < $d000 || * >= $e000, lderror, "this cannot switch the I/O chips on"
+        sta BORDER
+        dec BANK
+.endif
         lda save_x
         rts
 next_page:                              ; keeps A and carry; Z = 0
@@ -335,6 +342,11 @@ finish: pla                             ; (called by "gamma")
         bne :+
         jsr INTRO_WAIT                  ; until he is through
 :
+.endif
+.if .not INTRO
+        inc BANK
+        lda #0
+        sta BORDER
 .endif
         ldx #exit_end - exit - 1        ; this lies where the ROMs come back
 :       lda exit,x
