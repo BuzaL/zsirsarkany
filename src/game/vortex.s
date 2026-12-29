@@ -19,6 +19,7 @@ VX_FALL     = 7                 ; and up or down: 1/64 pixel. It loses a 16th of
 VX_FASTEST  = 112               ; up or down: 1/64 pixel per frame
 VX_ROCKS    = 7                 ; never more of them at once, with two dragons
 VX_ROCKS_2  = 5
+VX_PAUSE    = 8                 ; between two rocks, and as many 32nd notes more as m_step says
 VX_LINE     = 185               ; drawing the hole does not begin behind this line
 VX_FLASH    = 9                 ; frames of the flash in which a rock appears at the upper or lower edge
 
@@ -730,7 +731,7 @@ out:    rts
         dec until_rock
         beq :+
 out:    rts
-:       lda #11                         ; the more the mode wants and the further it is, the more there are
+:       lda #VX_PAUSE                   ; the more the mode wants and the further it is, the more there are
         clc
         adc m_step
         sta tmp
@@ -770,17 +771,18 @@ out:    rts
 :       sty new_kind
         jsr random
         lsr
-        bcs above_below
-        pha                             ; --- from the left or the right, in any band ---
+        bcs above_below                 ; --- from the left or the right, in any band: the farther the hole is, the more often ---
 :       jsr random
         and #7
         cmp #BANDS
         bcs :-
         tay
         jsr free_slot
-        pla
         bcs none
-        lsr
+        jsr random
+        and #127
+        adc #26
+        cmp hole_x
         lda #X_RIGHT
         bcs :+
         lda #0
@@ -789,7 +791,10 @@ out:    rts
         pla
         jmp aim
 above_below:
-        lsr                             ; --- at the upper or lower edge ---
+        jsr random                      ; --- at the upper or lower edge, in the same way ---
+        lsr
+        adc #70
+        cmp hole_high
         ldy #0
         bcc :+
         ldy #BANDS-1
