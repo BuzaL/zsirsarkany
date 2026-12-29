@@ -439,7 +439,10 @@ line:   ldy times3,x
         bpl next
 keep_x: ldx #0
         rts
+.pushseg
+.segment "RODATA"
 times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
+.popseg
 .endproc
 
 .proc clock_reset
@@ -493,24 +496,25 @@ done:   rts
 limit:  .byte 10, 10, 6, 10
 .endproc
 
-.proc tempo_now                         ; A = tempo of the song as it is written, without music_scale: music_speed * 2.9375 / 256
+.proc tempo_now                         ; A = tempo of the song as it is written, without music_scale: music_speed * 2.9375 / 256; carry: + 256
+        ldx music_speed                 ; three times the low byte ...
+        lda #0
+        cpx #$55
+        adc #0
+        cpx #$ab
+        adc music_speed+1               ; ... and three times the high one, less a sixteenth of it
+        adc music_speed+1               ; (carry is clear)
+        sta tmp
         lda music_speed+1
         lsr
         lsr
         lsr
         lsr
-        eor #$ff                        ; three times the high byte, less a sixteenth of it ...
+        eor #$ff
         sec
         adc music_speed+1
         clc
-        adc music_speed+1
-        clc
-        adc music_speed+1
-        ldx music_speed                 ; ... and three times the low byte
-        cpx #$55
-        adc #0
-        cpx #$ab
-        adc #0
+        adc tmp
         rts
 .endproc
 .proc draw_tempo                        ; as it is heard

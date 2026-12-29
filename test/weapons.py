@@ -17,7 +17,7 @@ W = [0, 6, 10, 10, 12, 12, 12, 12]; H = [0, 11, 19, 19, 21, 21, 21, 21]
 s8 = lambda v: (v ^ 128) - 128
 class Game(Core):
     def __init__(self):
-        super().__init__(ROOT + '/build/zsirsarkany.d64'); self.run_frames(400); self.tap(16)
+        super().__init__(ROOT + '/build/zsirsarkany-40.d64'); self.run_frames(400); self.tap(16)
         while not (self.b('state') == 4 and not self.b('fade') and self.frame > 600): self.run_frames(1)
         self.run_frames(30); self.tap(16)
         while self.b('state') or not self.b('idle'): self.run_frames(1)

@@ -45,7 +45,7 @@ mainmenu = "ГЛАВНО МЕНЮ"
 continue = "ПРОДЪЛЖАВАШ ЛИ?"
 go_on    = "СЛЕД СМЪРТ"
 go_on0   = "ПИТАЙ"
-go_on1   = "БЕЗ КРАЙ"
+go_on1   = "ВЕЧЕН ПЛАМЪК"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "ИНТЕРВАЛ: НАЗАД"
 set_points = "МНОЖИТЕЛ НА ТОЧКИТЕ"

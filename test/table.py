@@ -40,9 +40,9 @@ def round_of(g, stage):                                     # what a new game pl
 def end(g, points):                                         # the round is lost; answers the question with no; to the table of the round
     g.poke('score', *points); g.until(lambda: not g.b('flying'), 9000, g.lose); g.until(lambda: g.b('state') == 3 and g.b('scene') == 1); g.run_frames(80); g.key((4, 7)); g.until(lambda: g.b('scene') == 2, 2000); g.run_frames(200)
 def main():
-    ref = Game(ROOT + '/build/zsirsarkany.d64'); ref.menu(); before = ref.code(); tunes = [round_of(ref, 0)]
+    ref = Game(ROOT + '/build/zsirsarkany-40.d64'); ref.menu(); before = ref.code(); tunes = [round_of(ref, 0)]
     ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before   # the game writes into some of its own instructions
-    g = Game(ROOT + '/build/zsirsarkany.d64'); g.menu(); b = g.b; code, sets = g.code(), g.sets(); same = [i for i in range(0x400) if len({x[i] for x in sets}) == 1]
+    g = Game(ROOT + '/build/zsirsarkany-40.d64'); g.menu(); b = g.b; code, sets = g.code(), g.sets(); same = [i for i in range(0x400) if len({x[i] for x in sets}) == 1]
     def whole(when):
         g.until(g.in_menu); d = sorted(g.code() - code - own); t = g.sets(); e = [i for i in same if len({x[i] for x in t}) != 1 or t[0][i] != sets[0][i]] if b('disk_have') == 0 else [i for i in same if t[0][i] != sets[0][i]]
         say(not d and not e, f'{when}: the program and the characters are as before {[hex(x) for x in d[:6]]} {[hex(x) for x in e[:6]]}')

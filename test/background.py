@@ -5,7 +5,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build')
 sys.path[:0] = [os.path.join(HERE, 'drive'), HERE]
 import drive
-drive.BUILD = BUILD; drive.DISK = os.path.join(BUILD, 'zsirsarkany.d64')
+drive.BUILD = BUILD; drive.DISK = os.path.join(BUILD, 'zsirsarkany-40.d64')
 from drive import *
 import robot
 players = 2 if '2' in sys.argv else 1; bad = 0

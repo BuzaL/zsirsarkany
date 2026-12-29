@@ -45,7 +45,7 @@ mainmenu = "תפריט ראשי"
 continue = "להמשיך?"
 go_on    = "אחרי מוות"
 go_on0   = "לשאול"
-go_on1   = "בלי הפסקה"
+go_on1   = "אש תמיד"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "רווח: חזרה"
 set_points = "מכפיל ניקוד"

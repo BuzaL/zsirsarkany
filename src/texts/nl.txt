@@ -45,7 +45,7 @@ mainmenu = "HOOFDMENU"
 continue = "DOORGAAN?"
 go_on    = "NA DE DOOD"
 go_on0   = "VRAGEN"
-go_on1   = "NON-STOP"
+go_on1   = "EEUWIGE VLAM"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "SPATIE: TERUG"
 set_points = "SCORE MAAL"

@@ -45,7 +45,7 @@ mainmenu = "PEAMENÜÜ"
 continue = "JÄTKAD?"
 go_on    = "PÄRAST SURMA"
 go_on0   = "KÜSI"
-go_on1   = "LÕPUTU"
+go_on1   = "IGAVENE LEEK"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "TÜHIK: TAGASI"
 set_points = "PUNKTIKORDAJA"

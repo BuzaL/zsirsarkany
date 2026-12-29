@@ -33,7 +33,7 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
 def languages():
     f = files(DISK); print('blocks:', {k: len(v[0]) for k, v in f.items()})
     for n, (chain, data) in f.items():
-        src = {'ZSIRSARKANY': 'loader'}.get(n, n.lower().replace('.', '-'))
+        src = {'ZSIRSARKANY': 'loader'}.get(n, n.lower().replace('f.', 'flag-'))
         if open('%s/%s.prg' % (BUILD, src), 'rb').read() != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 
@@ -43,19 +43,19 @@ def repeat(n=30):
                          for k in range(n) for w in [random.randrange(312, 312 * 11)]]
     t = [x for x in t if x]; print('%d runs: %.2f to %.2f s, mean %.2f' % (len(t), min(t), max(t), sum(t) / len(t)))
 
-MENU = ['-write', BUILD + '/menu.prg', 'menu'] + [x for n in '123456' for x in ('-write', '%s/flag-%s.prg' % (BUILD, n), 'flag.' + n)]
+MENU = ['-write', BUILD + '/menu.prg', 'menu,s', '-write', BUILD + '/intro.prg', 'intro,s'] + [x for n in '123456' for x in ('-write', '%s/flag-%s.prg' % (BUILD, n), 'f.%s,s' % n)]
 def placed(blocks):
     """the same disk with other files first, so that GAME lies on other tracks, and LANGUAGES is not where the menu expects its blocks"""
     out = '%s/at%d.d64' % (WORK, blocks); fill = WORK + '/fill'; open(fill, 'wb').write(bytes([1, 8]) + bytes(254 * blocks - 100))
-    lang = ['-write', BUILD + '/languages.prg', 'languages'] + MENU
-    subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', fill, 'fill', '-write', BUILD + '/game.prg', 'game'] + lang, stdout=subprocess.DEVNULL)
+    lang = ['-write', BUILD + '/languages.prg', 'languages,s'] + MENU
+    subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', fill, 'fill', '-write', BUILD + '/game.prg', 'game,s'] + lang, stdout=subprocess.DEVNULL)
     t = [x[0] for x in files(out)['GAME'][0]]; return out, 'GAME on tracks %d-%d' % (min(t), max(t))
 
 def big():
     """a game of 30 KB of random bytes"""
-    random.seed(2); out = WORK + '/big.d64'; a = MENU + ['-write', BUILD + '/languages.prg', 'languages']
+    random.seed(2); out = WORK + '/big.d64'; a = MENU + ['-write', BUILD + '/languages.prg', 'languages,s']
     for n, at, size in (('game', 0x801, 30000),):
-        open('%s/%s' % (WORK, n), 'wb').write(at.to_bytes(2, 'little') + bytes(random.randrange(256) for _ in range(size))); a += ['-write', '%s/%s' % (WORK, n), n]
+        open('%s/%s' % (WORK, n), 'wb').write(at.to_bytes(2, 'little') + bytes(random.randrange(256) for _ in range(size))); a += ['-write', '%s/%s' % (WORK, n), n + ',s']
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out] + a, stdout=subprocess.DEVNULL)
     s = run('30 KB', disk=out); print('%.0f KB/s' % (31 / s) if s else '')
 
@@ -68,7 +68,7 @@ def speed():
 
 def far():
     """a disk of 40 tracks: GAME on tracks 32-40"""
-    out = WORK + '/far.d64'; subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', BUILD + '/languages.prg', 'languages'] + MENU, stdout=subprocess.DEVNULL)
+    out = WORK + '/far.d64'; subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', BUILD + '/languages.prg', 'languages,s'] + MENU, stdout=subprocess.DEVNULL)
     subprocess.check_call(['node', 'tools/d64.js', out, 'game', BUILD + '/game.prg', '32'], cwd=ROOT, stdout=subprocess.DEVNULL)
     for rpm in (29500, 30000, 30500): run('GAME on tracks 32-40, %d rpm' % (rpm // 100), rpm=rpm, disk=out, raw=True, turn=1000 + rpm % 700, seconds=15)
 
@@ -119,7 +119,7 @@ def changed_stub(name, old, new):
 def fallback():
     import play
     fs = WORK + '/fs'; os.makedirs(fs, exist_ok=True)
-    for f, n in [('game', 'game'), ('menu', 'menu'), ('languages', 'languages')] + [('flag-' + k, 'flag.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
+    for f, n in [('game', 'game'), ('menu', 'menu'), ('intro', 'intro'), ('languages', 'languages')] + [('flag-' + k, 'f.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
     for rom, t in ((None, 'corrected open-roms'), (play.ROMS + '/kernal_generic.rom', 'open-roms as they are')):
         run('bus device without a drive, ' + t, true=False, expect_fast=0, seconds=480, rom=rom, extra=['-iecdevice8', '-device8', '1', '-fs8', fs])
     run('KERNAL that cannot send commands', expect_fast=0, seconds=480, rom=play.ROMS + '/kernal_generic.rom')

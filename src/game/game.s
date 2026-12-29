@@ -275,12 +275,13 @@ clear:  sta $7a00,x
         bne :+
         lda disk_state
         bne :-
-        sta table_half
-        tax
+:       ldx #0                          ; it lies where the sets are, also when its other half came or began to come after it
+        stx table_half
         jsr copy_sets
-:
-.endif
+        txa                             ; (0 again)
+.else
         lda #0
+.endif
         sta fade
         sta border
         sta $d020

@@ -45,7 +45,7 @@ mainmenu = "MAIN MENU"
 continue = "ITULOY?"
 go_on    = "PAGKAMATAY"
 go_on0   = "TANUNGIN AKO"
-go_on1   = "WALANG HINTO"
+go_on1   = "WALANG HANGGANG ALAB"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "SPACE: BUMALIK"
 set_points = "PUNTOS X"

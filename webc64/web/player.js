@@ -163,7 +163,9 @@ async function go() {
 function stop() { if (!started) return; run(false); cover('Folytatás'); }
 $('go').onclick = go;
 $('pause').onclick = () => { if (running) stop(); else if (started) go(); };
-$('menu').onclick = () => { if (!started) return; if (!running) go(); core.set_key(7, 7, 1); setTimeout(() => core.set_key(7, 7, 0), 150); };   // the RUN/STOP key
+const tapKey = (a, b) => () => { if (!started) return; if (!running) go(); core.set_key(a, b, 1); setTimeout(() => core.set_key(a, b, 0), 150); };
+$('menu').onclick = tapKey(7, 7);   // the RUN/STOP key
+$('best').onclick = tapKey(0, 3);   // F7: the high scores, from the menu
 $('again').onclick = () => { if (!started) return; sound.send({ clear: 1 }); restore(); draw(); if (!running) go(); };
 $('sound').onclick = (e) => { const m = sound.muted = !sound.muted; if (sound.volume) sound.volume.gain.value = m ? 0 : LOUD; const b = $('sound'); b.setAttribute('aria-pressed', m); b.querySelector('span').textContent = m ? 'Hang be' : 'Hang ki'; b.setAttribute('aria-label', m ? 'Hang bekapcsolása' : 'Hang kikapcsolása'); };
 { const d = document, el = d.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;

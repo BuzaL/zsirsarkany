@@ -45,7 +45,7 @@ mainmenu = "MENYU KUU"
 continue = "ENDELEA?"
 go_on    = "UKIFA"
 go_on0   = "NIULIZE"
-go_on1   = "BILA KIKOMO"
+go_on1   = "MOTO WA MILELE"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "NAFASI: RUDI"
 set_points = "ALAMA MARA"

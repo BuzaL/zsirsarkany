@@ -45,7 +45,7 @@ mainmenu = "MẸ́NÙ PÀTÀKÌ"
 continue = "TẸ̀SÍWÁJÚ?"
 go_on    = "LẸ́YÌN IKÚ"
 go_on0   = "BI MÍ"
-go_on1   = "LÁÌDÚRÓ"
+go_on1   = "INÁ ÀÌNÍPẸ̀KUN"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "SPACE: PADÀ"
 set_points = "ÀMÌ NÍ ÌLỌ́PO"

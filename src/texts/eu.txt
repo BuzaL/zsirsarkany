@@ -59,7 +59,7 @@ set6     = "KOIPEA: KOPURUA"
 set7     = "KOIPEA: INDARRA"
 set8     = "EZKUTUAK"
 set9     = "BONBAK"
-set10    = "MARRA GORRIA"
+set10    = "MARRA GORRIA: LUZERA"
 set11    = "AZELERAZIOA"
 saving   = "GORDETZEN..."
 # The weapons (weapons.s), at most 15 letters

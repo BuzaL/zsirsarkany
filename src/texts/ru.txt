@@ -45,7 +45,7 @@ mainmenu = "ГЛАВНОЕ МЕНЮ"
 continue = "ПРОДОЛЖИТЬ?"
 go_on    = "ПОСЛЕ ГИБЕЛИ"
 go_on0   = "СПРОСИТЬ"
-go_on1   = "НОН-СТОП"
+go_on1   = "ВЕЧНЫЙ ОГОНЬ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "ПРОБЕЛ: НАЗАД"
 set_points = "МНОЖИТЕЛЬ ОЧКОВ"

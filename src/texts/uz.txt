@@ -45,7 +45,7 @@ mainmenu = "BOSH MENYU"
 continue = "DAVOM ETASANMI?"
 go_on    = "O'LGANDA"
 go_on0   = "SO'RA"
-go_on1   = "TO'XTOVSIZ"
+go_on1   = "MANGU OLOV"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "PROBEL: ORQAGA"
 set_points = "BALL KO'PAYTIRGICHI"

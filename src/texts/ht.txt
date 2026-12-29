@@ -45,7 +45,7 @@ mainmenu = "MENI PRENSIPAL"
 continue = "KONTINYE?"
 go_on    = "APRE LANMÒ"
 go_on0   = "MANDE M"
-go_on1   = "SAN RETE"
+go_on1   = "FLANM ETÈNÈL"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "ESPAS: RETOUNEN"
 set_points = "PWEN MILTIPLIYE PA"

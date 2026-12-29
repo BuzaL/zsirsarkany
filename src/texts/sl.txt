@@ -45,7 +45,7 @@ mainmenu = "GLAVNI MENI"
 continue = "NADALJUJEŠ?"
 go_on    = "PO SMRTI"
 go_on0   = "VPRAŠAJ"
-go_on1   = "BREZ KONCA"
+go_on1   = "VEČNI PLAMEN"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "PRESLEDEK: NAZAJ"
 set_points = "MNOŽILNIK TOČK"

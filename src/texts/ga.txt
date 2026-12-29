@@ -45,7 +45,7 @@ mainmenu = "PRÍOMHROGHCHLÁR"
 continue = "LEAN AR AGHAIDH?"
 go_on    = "TAR ÉIS BÁIS"
 go_on0   = "FIAFRAIGH"
-go_on1   = "GAN STAD"
+go_on1   = "LASAIR SHÍORAÍ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
 set_back = "SPÁS: SIAR"
 set_points = "SCÓR FAOI"
