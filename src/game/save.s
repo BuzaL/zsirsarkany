@@ -78,7 +78,7 @@ no:     rts
 no:     rts
 .endproc
 
-.ifdef BACKGROUND
+.ifndef TAPE
 .segment "SAVEOUT"
 SAVE_OUT:     .res 65           ; the file: its own place is full of variables
 .assert SAVE_SIZE = 65, error, "SAVE_OUT has another size than the file"
@@ -92,8 +92,6 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         bpl :-
         rts
 .endproc
-.else
-new_sum = save_sum
 .endif
 .segment "CODE2"
 .proc save_sum                          ; A = the check byte of what is there up to X
@@ -106,6 +104,11 @@ new_sum = save_sum
         rts
 .endproc
 
+.ifdef TAPE
+.proc save_game                         ; there is no disk
+        rts
+.endproc
+.else
 ; --- the KERNAL needs its place: around everything it does for us. Interrupts are off ---
 .proc kernal_begin
         ldx #0
@@ -134,9 +137,7 @@ new_sum = save_sum
         lda #$37                        ; the KERNAL comes back
         sta $01
         jsr K_RESTOR
-.ifdef BACKGROUND
         jsr disk_wait_dos
-.endif
         lda #<nmi                       ; the RESTORE key does nothing
         sta $0318
         lda #>nmi
@@ -189,17 +190,8 @@ out:    rts
         lda save_device
         cmp #8
         bcc out
-.ifndef BACKGROUND
-        ldx #24
-        jsr clear_row
-        print t_saving, 24, 0, 1
-        sei
-        jsr kernal_begin
-SAVE_OUT = SAVED
-.else
-:       lda disk_save                   ; the last one is still on its way: it needs the same place
-        bne :-
-.endif
+@wait:  lda disk_save                   ; the last one is still on its way: it needs the same place
+        bne @wait
         ldx #2                          ; the file
 :       lda save_magic,x
         sta SAVE_OUT,x
@@ -223,7 +215,6 @@ SAVE_OUT = SAVED
         ldx #SAVE_SIZE-2
         jsr new_sum
         sta SAVE_OUT + SAVE_SIZE - 1
-.ifdef BACKGROUND
         lda disk_alive
         beq by_kernal
         lda disk_file_t
@@ -242,7 +233,6 @@ by_kernal:
         sta SAVED,x
         dex
         bpl :-
-.endif
         jsr kernal_on
         lda #15                         ; the old file goes
         tay
@@ -277,3 +267,4 @@ by_kernal:
 :
         jmp kernal_end
 .endproc
+.endif

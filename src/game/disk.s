@@ -1,5 +1,6 @@
 ; ---------------------------------------------------------------------------
-; Loads the big pictures from the disk while the game goes on; only with -D BACKGROUND (make background, test/background.py).
+; Loads the big pictures from the disk while the game goes on (test/background.py). Not in the tape version, which has the hole
+; from the start.
 ; The opening picture and the black hole share one place in memory (PACKED): the picture is there at the start and in the
 ; menu, the hole comes while the first bars of a round are played, the picture comes back from the end screen on.
 ; docs/HATTERTOLTES.md
@@ -18,7 +19,7 @@
 ; When the disk cannot be read or that file is not there, disk_quit gives the drive back to its DOS; from then on the KERNAL
 ; loads and saves, as with any other drive.
 ; Drives that cannot run our program: disk_fetch loads the hole with the KERNAL in front of the first round, and the picture
-; does not come back.
+; comes back only where the KERNAL has shown that it needs no time (an emulator that answers its calls itself).
 ; ---------------------------------------------------------------------------
 FILE_LOGO = 0
 FILE_HOLE = 1
@@ -45,6 +46,7 @@ out_at     = eight              ; 2 bytes: what goes out next (the drive sends n
 disk_state: .res 1              ; 0 nothing to do, 1 ask for the block, 2 wait until it is ready, 3 fetch it
 disk_want:  .res 1
 disk_have:  .res 1
+disk_fast:  .res 1              ; <> 0: the KERNAL loads in no time
 disk_file:  .res 1              ; the one that is being loaded
 disk_alive: .res 1              ; <> 0: our program is in the drive
 disk_pause: .res 1              ; frames until the next try
@@ -370,6 +372,7 @@ burst:  ldx #DATA_LO | BANK
         sta disk_have
         sta disk_pause
         sta disk_alive
+        sta disk_fast
         sta disk_save
         sta disk_dying
         sta disk_left
@@ -482,14 +485,15 @@ out:    rts
 
 K_LOAD = $ffd5
 .segment "RODATA"
-hole_name: .byte "HOLE"
+file_names: .byte "LOGOHOLE"
+.assert >file_names = >(file_names + 4), error, "names across a page"
 .segment "CODE2"
-.proc disk_fetch
-        lda disk_alive
+.proc disk_fetch                        ; A = FILE_LOGO or FILE_HOLE
+        ldx disk_alive
         bne out
-        lda disk_have
-        cmp #FILE_HOLE
+        cmp disk_have
         beq out
+        sta disk_want
         lda save_device
         cmp #8
         bcc out
@@ -506,17 +510,27 @@ hole_name: .byte "HOLE"
         tay
         ldx save_device
         jsr K_SETLFS
-        lda #4
-        ldx #<hole_name
-        ldy #>hole_name
+        ldx #<file_names
+        lda disk_want
+        beq :+
+        ldx #<(file_names + 4)
+:       lda #4
+        ldy #>file_names
         jsr K_SETNAM
         lda #NOTHING
         sta disk_have
+        sta $dd04                       ; a timer that needs 65 ms
+        sta $dd05
+        lda #$19
+        sta $dd0e
         lda #0
         jsr K_LOAD
         bcs :+                          ; not there: the next round tries again
-        lda #FILE_HOLE
+        lda disk_want
         sta disk_have
+        lda $dd0e
+        and #1                          ; still running?
+        sta disk_fast
 :       jmp kernal_end
 out:    rts
 .endproc

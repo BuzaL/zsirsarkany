@@ -54,19 +54,8 @@ class:        .res 1
         decrunch_main
 finish: rts
         decrunch_subs
-copy_literals:
-        sei
-        dec $01
-        jsr copy
-        inc $01
-        cli
-        rts
-getbyte:                                ; the packed data lies in the RAM behind the I/O chips
-        sei
-        dec $01
-        lda (src),y
-        inc $01
-        cli
+copy_literals = copy
+getbyte: lda (src),y                    ; the packed data lies behind the KERNAL, where RAM is always visible
         inc src
         bne :+
         inc src + 1

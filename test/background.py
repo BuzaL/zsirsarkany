@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The version that loads its big pictures while it runs (make background), in VICE with a true 1541.
+"""The big pictures that are loaded while the game runs, in VICE with a true 1541.
     python3 test/background.py [2 = two players] [kernal = a drive that cannot run our code]"""
 import os, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build', 'background', 'build')
+HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build')
 sys.path[:0] = [os.path.join(HERE, 'drive'), HERE]
 import drive
 drive.BUILD = BUILD; drive.DISK = os.path.join(BUILD, 'zsirsarkany.d64')

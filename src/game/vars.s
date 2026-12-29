@@ -278,6 +278,7 @@ r_col:        .res ROCKS
 r_dir:        .res ROCKS        ; 0 = stays in its band, 1 = down, $ff = up
 r_link:       .res ROCKS        ; 1 = between two bands, both hold it
 .segment "PAGE1"                        ; below the stack; not cleared at the start
+main_bank:    .res 1            ; what the main program has in $01: $35, or $34 when it reads behind the I/O chips
 big_hp:       .res 3
 big_flash:    .res 3
 big_col:      .res 3

@@ -106,8 +106,8 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   const parts = data.map((d) => d.flat()); parts[frames > 1 ? 1 : 0].push(...map); parts[frames > 1 ? 2 : 0].push(...col);
   if (parts.some((p) => p.length > 1024)) throw new Error(`${name}: too long for a character set`);
   globals.push(`${name}_packed`); const packed = lz.pack(parts); packedBytes.push(`${name} ${parts.flat().length} -> ${packed.length}`);
-  const own = name.startsWith('hole'), last = name === 'hole3' ? 'LATE2' : 'LATE';                      // (BACKGROUND: a file of their own, see src/game/disk.s)
-  (name === 'hole3' ? late2 : late).push(`${own ? '.ifdef BACKGROUND\n.segment "HOLES"\n.endif\n' : ''}.export ${name}_packed\n${name}_packed:\n${bytes(packed)}${own ? `.segment "${last}"\n` : ''}`);  // where there is room, see cfg/game.cfg
+  const own = name.startsWith('hole'), last = name === 'hole3' ? 'LATE2' : 'LATE';                      // (a file of their own on the disk, see src/game/disk.s)
+  (name === 'hole3' ? late2 : late).push(`${own ? '.segment "HOLES"\n' : ''}.export ${name}_packed\n${name}_packed:\n${bytes(packed)}${own ? `.segment "${last}"\n` : ''}`);  // where there is room, see cfg/game.cfg
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
 { const S = 3, word = [...LOGO], lit = (x, y) => { const c = Math.floor(x / 8); return y >= 0 && y < 8 && x >= 0 && c < word.length && !!(letters.glyph(word[c])[y] >> (7 - x + c * 8) & 1); };
   const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }

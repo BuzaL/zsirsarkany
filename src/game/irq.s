@@ -22,11 +22,11 @@ ev_line: .byte TOP_LINE, SHOW_LINE, SPLIT_LINE, PLAY_LINE_A, DRAGON_LINE
          .byte BAND_TOP + i * BAND_H
          .endrepeat
          .byte PLAY_LINE_B, BAND_TOP + 5 * BAND_H, FRAME_LINE
-.ifdef BACKGROUND
+.ifndef TAPE
          .byte <DISK_LINE
 .endif
 ev_what: .byte EV_TOP, EV_SHOW, EV_SPLIT, EV_MUSIC, EV_DRAGONS, 0, 5, 10, 15, 20, EV_MUSIC, 25, EV_FRAME
-.ifdef BACKGROUND
+.ifndef TAPE
          .byte EV_DISK
 .endif
 EVENTS = * - ev_what
@@ -49,6 +49,8 @@ EVENTS = * - ev_what
 irq:    pha
         txa
         pha
+        lda #$35                        ; the main program may be looking behind the I/O chips
+        sta $01
         ldx event
         lda ev_what,x
         bpl bands
@@ -75,6 +77,8 @@ bands:  ora front
         .endrepeat
 irq_done:
         next_event
+        lda main_bank
+        sta $01
         pla
         tax
         pla
@@ -90,7 +94,7 @@ special:
 :       cmp #EV_TOP
         bne :+
         jmp top
-.ifdef BACKGROUND
+.ifndef TAPE
 :       cmp #EV_DISK
         bne :+
         lda $d011                       ; the other lines are below 256
@@ -153,6 +157,10 @@ ships:
 music:  next_event
         tya
         pha
+        lda main_bank
+        pha
+        lda #$35
+        sta main_bank
         cli                             ; bands may interrupt the music
         lda shots                       ; a shot has its own ways of getting into the music
         beq no_shot
@@ -178,6 +186,10 @@ no_shot:
         lda #$ff
         sta sound
 silent: jsr music_play
+        sei
+        pla
+        sta main_bank
+        sta $01
         pla
         tay
         pla
@@ -231,7 +243,7 @@ new_frame:
         eor #8
         sta $d011
 :
-.ifdef BACKGROUND
+.ifndef TAPE
         lda $d011                       ; DISK_LINE is beyond 255
         ora #$80
         sta $d011

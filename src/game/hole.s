@@ -57,7 +57,7 @@ load:   ldx hole_next
         cpy #4                          ; or the set that we would have to show is not complete: "finished" sees to it
         beq no
 begin:
-.ifdef BACKGROUND
+.ifndef TAPE
         lda disk_have                   ; not here yet: hole_update looks again in every frame
         cmp #FILE_HOLE
         beq start
@@ -166,7 +166,7 @@ wipe:   jsr row_pointers
 .proc hole_update                       ; every frame
         lda load_step
         beq turn
-.ifdef BACKGROUND
+.ifndef TAPE
         bpl :+
         lda disk_have
         cmp #FILE_HOLE

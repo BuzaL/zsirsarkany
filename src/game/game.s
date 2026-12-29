@@ -8,6 +8,7 @@
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
+.import __DRAGONS_LOAD__
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
@@ -78,7 +79,7 @@ DRAGON_DATA:
 .include "title.s"
 .include "settings.s"
 .include "save.s"
-.ifdef BACKGROUND
+.ifndef TAPE
 .include "disk.s"
 .endif
 .include "over.s"
@@ -105,6 +106,7 @@ start:  sei
         lda $dc0d
         lda $dd0d
         jsr arrange_memory
+        sta main_bank                   ; ($35)
         lda $ba                         ; the device number, for save.s
         pha
         lda #0
@@ -130,7 +132,7 @@ start:  sei
         dex
         bpl :-
         pla
-.ifndef BACKGROUND
+.ifdef TAPE
         jsr take_save                   ; (needs $0200-$03ff as it was)
 .else
         jsr disk_setup                  ; (calls take_save first)
@@ -205,7 +207,7 @@ clear:  sta $7a00,x
 .endproc
 
 .proc to_menu                           ; from the game or the end screen
-.ifdef BACKGROUND
+.ifndef TAPE
         lda #FILE_LOGO
         sta disk_want
 .endif
@@ -215,18 +217,26 @@ clear:  sta $7a00,x
         beq :+
         jsr enter_score
 :       jsr save_game
+.ifndef TAPE
+        lda disk_fast
+        beq :+
+        lda #FILE_LOGO
+        jsr disk_fetch
+:
+.endif
         jsr menu_music
         jsr menu_open
         jmp frame_done
 .endproc
 
 .proc play_start
-.ifdef BACKGROUND
+.ifndef TAPE
+        lda #FILE_HOLE
         jsr disk_fetch                  ; only if it cannot come in the background
 .endif
         lda #S_PLAY
         sta state
-.ifdef BACKGROUND
+.ifndef TAPE
         lda #FILE_HOLE                  ; time enough: it comes after 54 seconds
         sta disk_want
 .endif

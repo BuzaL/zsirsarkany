@@ -9,7 +9,7 @@ UNFOLD = $e000                  ; free RAM for the loaded form, before other pic
 .proc unfold_sprites
         ldx #0                          ; copy both parts, the sprites behind the dragons
 :       .repeat (::DRAGON_FRAMES * 64 + 255) / 256, i
-        lda DRAGON_DATA + i * 256,x
+        lda __DRAGONS_LOAD__ + i * 256,x
         sta UNFOLD + i * 256,x
         .endrepeat
         inx
@@ -80,22 +80,14 @@ done:   rts
 ; and holes behind the KERNAL.
 .segment "BOOTCODE"
 .proc arrange_memory                    ; interrupts are off
+        lda #$34                        ; the dragons end up behind the I/O chips
+        sta $01
         jsr unfold_sprites
         ldx #0
-        lda #$34
-        sta $01
-.ifdef BACKGROUND
         move_pages __LATE_LOAD__, __LATE_RUN__, 5
-.else
-        move_pages __LATE_LOAD__, __LATE_RUN__, $0f
-.endif
         jsr take_texts
         ldx #0
-.ifdef BACKGROUND
         move_pages __LATE2_LOAD__, __LATE2_RUN__, 5
-.else
-        move_pages __LATE2_LOAD__, __LATE2_RUN__, $0d
-.endif
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
         lda #$35
         sta $01

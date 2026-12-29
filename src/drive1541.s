@@ -169,7 +169,6 @@ next_command:
         tax
         bne :+
         jmp quit
-.ifdef BACKGROUND                       ; (src/game/disk.s)
 :       bpl :++
         cpx #$fe
         bne :+
@@ -186,9 +185,6 @@ next_command:
         ora #$0c
         sta HEAD
         jsr getbyte
-.else
-:       jsr getbyte
-.endif
         sta need
         lda #$08
         sta BUS                         ; busy
@@ -522,7 +518,6 @@ first:  ldx ix_b,y
 gone:   jmp quit
 sent_all:
         jmp next_command
-.ifdef BACKGROUND
 ; ---- $fe: write one sector. Then come the track, the 325 GCR bytes of the data block and the first 5 of the sector's header ----
 WRITTEN = $0600                 ; 256 of them, the rest in RESTOF: the reading tables are not in use now
 RESTOF  = $00
@@ -594,7 +589,6 @@ write:  lda HEAD
         lda #0
         sta $1c03
 @done:  jmp next_command
-.endif
 pattern:                                ; bits 3-0: not b0, not b2, not b1, not b3
         .byte $f,$7,$d,$5,$b,$3,$9,$1,$e,$6,$c,$4,$a,$2,$8,$0
 gcr:    .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21

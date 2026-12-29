@@ -42,15 +42,10 @@ F_SAVE = 1
 F_GAME = 2
 F_MENU = 3
 F_FLAGS = 4                     ; one for each continent
-.ifdef BACKGROUND
 F_LOGO = 10                     ; these two the game loads by itself (src/game/disk.s)
 F_HOLE = 11
 FILES = 12
 FLAGS_END = 10
-.else
-FILES = 10
-FLAGS_END = FILES
-.endif
 
 .segment "SPARE" : absolute
 have:   .res 32                 ; sectors of this track that are here, in PAGES
@@ -352,7 +347,6 @@ file_end:
         jmp file
 @done:  lda load_from
         bne @menu
-.ifdef BACKGROUND
         ldx #4                          ; for the game: where its pictures begin, and which disk this is
 :       lda first_t + F_LOGO,x          ; (t, t, s, s and the ID: see below)
         cpx #2
@@ -364,13 +358,9 @@ file_end:
 :       sta HANDOVER,x
         dex
         bpl :--
-.endif
-.ifdef BACKGROUND
         lda #$ff                        ; it stays there, for the game (src/game/disk.s)
-.endif
         jsr send_byte                   ; 0: the drive may go; it restarts its DOS
         jsr hand_back
-.ifdef BACKGROUND
         lda #'B'
         sta HANDOVER+5
         lda #'G'
@@ -379,7 +369,6 @@ file_end:
         sta HANDOVER+7
         lda first_s + F_SAVE
         sta HANDOVER+8
-.endif
 @menu:  jmp ENTRY                       ; the unpacker darkens the picture
 
 ; ---------------------------------------------------------------------------
@@ -678,10 +667,8 @@ copy_sector:
 
 ; --- look the files up in the directory, count their blocks ---
 find_files:
-.ifdef BACKGROUND
         lda #0
         sta first_t + F_SAVE
-.endif
         ldx find_to
 @file:  stx part
         lda #>PAGES
@@ -766,22 +753,16 @@ name_flags:
         .repeat FLAGS_END - F_FLAGS, i
         .byte "FLAG.", '1' + i, 0
         .endrepeat
-.ifdef BACKGROUND
 name_logo: .byte "LOGO", 0
 name_hole: .byte "HOLE", 0
-.endif
         .assert * - names < 256, error
 name_at: .byte 0, name_save - names, name_game - names, name_menu - names
         .repeat FLAGS_END - F_FLAGS, i
         .byte name_flags - names + 7 * i
         .endrepeat
-.ifdef BACKGROUND
         .byte name_logo - names, name_hole - names
-.endif
 name_length: .byte 7, 6, 4, 4
-.ifdef BACKGROUND
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
-.endif
 dots:   .byte CH_DOT
 from_lo: .lobytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
 from_hi: .hibytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3

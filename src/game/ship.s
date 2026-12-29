@@ -684,7 +684,9 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
         tax
         lda tmp+3
         cmp live_id,x
-        beq ready_
+        bne :+
+near:   jmp ready_
+:
         lda copied                      ; one picture per frame: the others wait for the next one or two,
         beq :+                          ; that is not visible, but four at once cost too much time
         ldy live_id,x
@@ -692,7 +694,7 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
         php
         ldy pic_y
         plp
-        bne ready_
+        bne near
 :       inc copied
         lda tmp+3
         sta live_id,x
@@ -730,6 +732,9 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
         lda to+2
         sta to2+2
         sta to3+2
+        lda #$34                        ; the pictures lie behind the I/O chips; interrupts look after themselves
+        sta main_bank
+        sta $01
         ldy #56
 from:   lda $ffff,y
 to:     sta $ffff,y
@@ -741,6 +746,9 @@ from3:  lda $ffff,y
 to3:    sta $ffff,y
         dey
         bpl from
+        lda #$35
+        sta main_bank
+        sta $01
         pla
         tay
 ready_: txa
