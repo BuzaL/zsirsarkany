@@ -24,7 +24,6 @@ eoi:    .res 1
 n:      .res 1
 len:    .res 1                          ; of what is in cmd
 name_n: .res 1
-type:   .res 1
 tmp:    .res 1
 t:      .res 1
 s:      .res 1
@@ -41,6 +40,7 @@ hi:     .res 1
 .bss
 cmd:    .res 48                         ; $0200
 name:   .res 20
+type:   .res 1                          ; $82 PRG, $81 SEQ
 RAWBUF  = $0300                         ; 330 bytes
 HEADER  = $0450                         ; 10 bytes
 DATA    = $0500                         ; 260 bytes

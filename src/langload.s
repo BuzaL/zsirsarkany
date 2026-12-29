@@ -100,7 +100,13 @@ langs_slow:                             ; the KERNAL is there, interrupts are on
         bcc @ready
 @all:   ldx #name_all - langs_names
         jsr langs_load
-        bcc @unpack
+        bcs @side
+        cpx #<(WHOLE + LANGS_BYTES)     ; LOAD does not notice when a file breaks off
+        bne @no
+        cpy #>(WHOLE + LANGS_BYTES)
+        beq @unpack
+        bne @no
+@side:
         ldx #name_side - langs_names
         jsr langs_load
         bcs @no
