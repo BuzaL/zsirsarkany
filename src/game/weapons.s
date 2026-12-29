@@ -26,8 +26,8 @@ HEAT_TIME = 3                   ; frames for cooling down by one
 .segment "RODATA"
 ;                    fire cone ice gun laser wave rocket plasma shot seek charge mine
 w_length:       .byte 13, 0,   13, 12, 20,   13                                     ; characters, only beams; less than 6 jumps over rocks
-w_pause:        .byte 13, 24,  13, 7,  18,   18,  32,    38,    22,  14,  10,    32 ; frames between two shots
-w_heat:         .byte 8,  9,   7,  6,  5,    11,  18,    22,    10,  8,   8,     22      ; measured: test/weapons.py
+w_pause:        .byte 13, 24,  13, 7,  18,   18,  32,    30,    22,  14,  10,    32 ; frames between two shots
+w_heat:         .byte 8,  9,   7,  6,  7,    11,  18,    17,    10,  8,   8,     22      ; measured: test/weapons.py
 CHARGE_HEAT     = 11                                                                ; and more for the big one
 w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour
 ; colours from the tip backwards
