@@ -92,6 +92,7 @@ shot_bit: .byte 1, 2
 
 cone:   lda blast_step                  ; one ring at a time
         bne no
+        sty blast_owner
         jsr mouth
         sta blast_column
         ldx face,y

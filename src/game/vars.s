@@ -44,6 +44,13 @@ BAR_CELLS  = HP_MAX / 4
 BAR_SPRITE = HP_BAR / 3         ; the sprites the bars lie in
 BAR_SPRITES = (HP_BAR + BAR_CELLS - 1) / 3 - BAR_SPRITE + 1
 
+; tally: for each dragon eight numbers of two bytes: bumped into (pebbles, small, medium, big), shot (the same); then how
+; often each has fallen
+SHOT_AT     = 8
+DRAGON_AT   = 16
+FALLS       = 32
+TALLY_SIZE  = 34
+
 .macro move_pages from, to, pages
         ldy #pages
         .local loop, source, target
@@ -174,11 +181,12 @@ hole_wait:    .res 1            ; stage 3: frames until its next column, 0 = it 
 blast_column: .res 1
 table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
 saved_count:  .res 1
-line_no:      .res 1
+dim_row:      .res 1            ; calm.s: the next row that gets darker
 blast_row:    .res 1
 load_step:    .res 1            ; 0 = idle, 1.. = charsets being filled
-over_time:    .res 2
-over_pick:    .res 1            ; 0 = one more round, 1 = main menu
+calm_time:    .res 1            ; frames of a scene, stops at 255
+scene:        .res 1            ; see calm.s
+pick:         .res 1            ; the answer that is chosen: 0 = no, 1 = yes
 star_speed:   .res 3            ; of the three layers
 blast_size:   .res 1            ; radius at the end
 blast_from:   .res 1            ; rows it can touch at all
@@ -193,16 +201,16 @@ front_col:    .res 1
 blast_turns:  .res 1            ; frames for one step
 blast_reach:  .res 1            ; rows from the middle that this step touches
 blast_colour: .res 1            ; of the glow behind the white front
-eaten_count:  .res 1            ; how it ended
+shooter:      .res 1            ; the dragon whose shot it is
 planet_step:  .res 1
-line_pos:     .res 1
-over_fast:    .res 1            ; 1 = fire has been pressed: show all of it
+scene_next:   .res 1
+dim_step:     .res 1
 near_char:    .res 1            ; added to the pictures of near stars: 0 or CH_STREAK - CH_STAR
 wave_at:      .res 1            ; place in "waves"
 blast_to:     .res 1
 table_at:     .res 1                    ; the letter it is at
 typed:        .res 1                    ; a key that has just gone down: its place in type_keys + 1
-crash_count:  .res 1
+tally_row:    .res 1            ; lines of the table that are there
 ; beams: two for each player
 NUM_BEAMS = 4
 bm_on:        .res NUM_BEAMS    ; steps left, 0 = free
@@ -335,13 +343,19 @@ planet_wait:  .res 1            ; until the next one comes, in steps of 8 frames
 planet_ink:   .res 1            ; where its colours begin in planet_palette
 rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
 front_xl:     .res 1
-; game over screen
-new_high:     .res 1
+set_go_on:    .res 1            ; 1 = who falls goes on by himself
 .segment "PAGE2"
 hud_shown:    .res 48           ; characters in the score lines, two of 24
+tally:        .res TALLY_SIZE   ; what has happened in this round, see tally.s
 .segment "GAP"                          ; (not cleared at the start)
 hud_colour:   .res 16           ; of the 16 sprites
-digits:       .res 7
+back_part:    .res 1            ; the part of the song in which the last dragon has fallen
+ready_bar:    .res 1            ; the first bar of this go
+ask_digit:    .res 1
+blast_owner:  .res 1            ; the dragon whose ring or bomb it is
+no_fire:      .res 1            ; frames without a button
+fired:        .res 1            ; <> 0: a button has gone down, and not by autofire
+              .res 1
 .segment "BSS"
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 4            ; the bars follow the grease step by step

@@ -1380,7 +1380,10 @@ shot:   sta shot_beam
         cpy #K_BIG
         bcs :+
         jsr unlink
-:       jsr rock_shot
+:       lda shot_beam                   ; two for each dragon
+        lsr
+        sta shooter
+        jsr rock_shot
         pla
         tax
 unhurt: jmp skip
@@ -1424,6 +1427,8 @@ touches:
         jmp no
 :       pla
         jsr ship_hit
+        ldy r_kind,x
+        jsr tally_met
         ldy r_kind,x                    ; small ones break on the dragon
         cpy #K_BIG
         bcs :+
@@ -1467,6 +1472,7 @@ no:     lda #0
         cpy #K_BIG
         bcs big
         jsr add_kind_score
+        jsr tally_shot
         lda #1                          ; small and medium ones sound different
         cpy #K_SMALL
         beq :+
@@ -1616,6 +1622,8 @@ none:   rts
 .proc big_break                         ; X = pair
         lda #0
         sta big_flash,x
+        ldy #K_BIG
+        jsr tally_shot
         lda #<SCORE_BIG
         sta tmp
         lda #>SCORE_BIG

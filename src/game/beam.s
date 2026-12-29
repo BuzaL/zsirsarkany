@@ -122,6 +122,9 @@ go:     jsr move_beam
 
 .proc move_beam
         stx save_x
+        txa
+        lsr
+        sta shooter
         lda beam_base,x
         sta path_at
         dec bm_on,x

@@ -13,11 +13,12 @@ COLOUR_COUNT = 12
 ; the dragons' colours, in the order of colour0, colour1... in texts.txt; any of the 16 will do
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
 ; menu lines
-item_text:  .byte t_players, t_dragon1, t_dragon2, t_stage, t_mode, t_shot
-value_text: .byte 0, t_colour0, t_colour0, t_stage0, t_mode0, t_shot0        ; + value
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2
-item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players
-ITEMS = 6
+item_text:  .byte t_players, t_dragon1, t_dragon2, t_stage, t_mode, t_shot, t_go_on
+value_text: .byte 0, t_colour0, t_colour0, t_stage0, t_mode0, t_shot0, t_go_on0 ; + value
+item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2, 2
+item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players, set_go_on - set_players
+ITEMS = 6                       ; lines; the last entry takes the place of the second dragon when there is none
+GO_ON = 6
 STAGE_LINE = 3
 STAGE_LONG = 25                 ; the room for a round's name with its number: up to the end of the line
 MODE_LINE = 4
@@ -125,6 +126,7 @@ place:  .byte 50, 102
         jsr title_ships
         ldx #ITEMS-1
 next:   stx count
+        jsr item_of
         lda item_text,x
         tax
         jsr text_from
@@ -182,16 +184,20 @@ show:   pha
 :       rts
 .endproc
 
+.segment "CODE3"
+.proc item_of                           ; line X -> its place in these tables
+        cpx #2
+        bne :+
+        lda set_players
+        bne :+
+        ldx #GO_ON
+:       rts
+.endproc
 .segment "CODE2"
 .proc line_colour                       ; A = colour of line "count"
         lda #14
         ldx count
-        cpx #2
-        bne :+
-        ldy set_players                 ; no second dragon
-        bne :+
-        lda #11
-:       cpx menu_line
+        cpx menu_line
         bne :+
         lda #1
 :       rts
@@ -200,12 +206,14 @@ show:   pha
 
 .proc show_value                        ; the setting of line "count"
         ldx count
+        jsr item_of
         ldy item_value,x
         lda set_players,y
         tay
         cpx #0
-        beq number
-        sty tmp                         ; the value's text
+        bne :+
+        jmp number
+:       sty tmp                         ; the value's text
         clc
         adc value_text,x
         tax
@@ -217,11 +225,12 @@ show:   pha
         cpx #2
         bne show
         ldy set_players
-        beq show                        ; no second dragon: grey like its line
+        beq show                        ; no second dragon
 dye:    ldy tmp
         lda dragon_colours,y
 show:   jsr put_value
         ldx count                       ; and its weapon
+        jsr item_of
         dex
         cpx #2
         bcs :+
@@ -257,8 +266,12 @@ put_at: pha
         beq long
         lda count
         cmp #STAGE_LINE
+        beq @long
+        cmp #2                          ; (no weapon behind it)
         bne :+
-        ldx #STAGE_LONG
+        lda set_players
+        bne :+
+@long:  ldx #STAGE_LONG
         .byte $2c                       ; skips the next instruction
 long:   ldx #15
 :       stx tmp
@@ -365,6 +378,7 @@ no_up:  lsr
 no_down:
         beq none
         ldx menu_line
+        jsr item_of
         ldy item_value,x
         lda moved
         and #8
@@ -437,25 +451,13 @@ up:     lda set_players,y
 store:  sta set_players,y
         ldx menu_line
         rts
-skip_line:                              ; wrap around; no second dragon for one player
+skip_line:                              ; wrap around
         lda menu_line
         bpl :+
         lda #ITEMS-1
 :       cmp #ITEMS
         bcc :+
         lda #0
-:       sta menu_line
-        cmp #2
-        bne :+
-        lda set_players
-        bne :+
-        lda moved
-        lsr
-        lda #3
-        bcc :++
-        lda #1
-        bcs :++
-:       lda menu_line
 :       sta menu_line
         lda #SFX_THUD                   ; a soft tick for every step
         sta sound

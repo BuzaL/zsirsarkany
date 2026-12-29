@@ -217,7 +217,7 @@ done:   lda #0
         iny
         cpy #NAME_LENGTH
         bne :-
-        jmp over_frame::leave
+        jmp to_menu
 .endproc
 
 ; Which key is down? typed = its place in type_keys + 1, once. Called by read_input, when no joystick is in the way.

@@ -82,6 +82,7 @@ nothing:
         rts
 :       sta bomb_wait,x
         sta blast_side
+        stx blast_owner
         lda #BLAST_TURNS
         sta blast_turns
         lda #0
@@ -359,6 +360,8 @@ done:   lda blast_side                  ; a wide ring has much to draw: the glow
 .endproc
 
 .proc blast_rocks                       ; everything within the ring breaks
+        lda blast_owner
+        sta shooter
         lda ring_base
         bpl :+
         rts
@@ -457,6 +460,7 @@ near:   lda pb_y,x
         jsr wipe_pebble
         lda #0
         sta pb_on,x
+        jsr tally_dust
         jsr pebble_score
 :       dex
         bpl pebble
@@ -525,6 +529,7 @@ one_shot:
         jsr unlink
         ldy r_kind,x
         jsr add_kind_score
+        jsr tally_shot
         jsr maybe_item
         bcc :+
         jmp explode

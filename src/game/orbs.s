@@ -193,6 +193,10 @@ next:   lda ob_on,x
         dec ob_wait,x
         bne :+
         stx save_x
+        cpx #NUM_ORBS / 2
+        lda #0
+        rol
+        sta shooter
         jsr orb_step
         ldx save_x
 :       dex
@@ -509,7 +513,14 @@ hit:    txa
         sta big_flash,y
         lda #1
         sta big_hp,y
-shoot:  jsr rock_shot
+shoot:  pla                             ; the orb: the first three are those of the first dragon
+        pha
+        cmp #NUM_ORBS / 2
+        lda #0
+        rol
+        sta shooter
+        sta blast_owner                 ; (it may end in a ring)
+        jsr rock_shot
         pla
         tax
         stx save_x

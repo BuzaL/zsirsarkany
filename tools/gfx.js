@@ -37,7 +37,9 @@ dragon('TURN', png.sprites(SHEETS + 'dragon-turn.png', 5, 2, 1).slice(2, 8)); //
   const N = 10, pix = (x, y) => { const i = Math.floor(x / 2 + 12), j = Math.floor(y + 11); if (i < 0 || i > 23 || j < 0 || j > 20) return 0; return i < 12 ? ship.TAIL1[j][i] : ship.HEAD1[j][i - 12]; }, list = [];
   for (let f = 0; f < N; f++) { const a = f * 0.7, s = 1 / (0.62 * (1 - f / (N + 1))), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } list.push(px); }
   dragon('SWALLOW', list); def('SWALLOW_FRAMES', N); }
-def('DRAGON_FRAMES', dragons.length);
+{ const sad = blocks('gfx/sad.txt'), list = []; for (const [n, b] of Object.entries(sad)) { if (b.length !== 21 || b.some((r) => r.length !== 24)) throw new Error(n + ' is not 24 x 21'); for (const x of [0, 12]) list.push(b.map((r) => r.slice(x, x + 12))); }
+  dragon('SAD', list); } // left and right half of each step
+def('DRAGON_FRAMES', dragons.length); if (dragons.length > 32) throw new Error('DRAGONS in cfg/game.cfg has room for 32 pictures');
 const flame = (left) => (X, y) => { const f = X >> 8, x = left ? 23 - (X & 255) : X & 255, len = 9 + [3, 11][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); };
 here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); png.sprites(SHEETS + 'grease.png', 1).forEach(addSprite); here('SHIELD'); addSprite(small.SHIELD);

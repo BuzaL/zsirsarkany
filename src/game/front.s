@@ -47,7 +47,6 @@ next:   dex
         lda ship_xh,x                   ; the dragon's middle, 12 = left edge of the screen
         cmp front_x
         bcc next
-        inc eaten_count
         txa
         tay
         lda #M_EATEN

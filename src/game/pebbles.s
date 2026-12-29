@@ -259,6 +259,7 @@ next:   lda pb_on,x
         jsr wipe_pebble
         lda #0
         sta pb_on,x
+        jsr tally_dust
         lda tmp
         pha
         lda tmp+1
@@ -302,11 +303,15 @@ keep_y: ldy #0
         sec                             ; behind the beam
         sbc tmp
         cmp bm_wide + i
-        bcc shot
+        bcs :+
+        lda #i / 2
+        bpl shot                        ; always
 :
         .endrepeat
         jmp no_beam
-shot:   jsr pebble_score
+shot:   sta shooter
+        jsr tally_dust
+        jsr pebble_score
         sec
         rts
 no_beams:
@@ -338,6 +343,9 @@ ship:   dey
         cmp tmp+1
         bcs ship
         sty player
+        ldy #0
+        jsr tally_met
+        ldy player
         lda round
         cmp #PEBBLE_HURTS - 1
         bcc push

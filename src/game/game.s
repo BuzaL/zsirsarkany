@@ -33,8 +33,8 @@ main:   lda ready                       ; wait until the last frame is on screen
         lda state_lo,x
         pha
         rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1, table_frame-1
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, over_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
 
 frame_done:
         lda $d012                       ; when it was done, for test/load.py
@@ -82,13 +82,15 @@ DRAGON_DATA:
 .ifndef TAPE
 .include "disk.s"
 .endif
-.include "over.s"
+.include "calm.s"
+.include "ask.s"
+.include "tally.s"
 .include "table.s"
 
 S_TITLE = 0
 S_PLAY  = 1
 S_QUIET = 2
-S_OVER  = 3
+S_CALM  = 3                     ; the round is over: see calm.s
 S_PICTURE = 4
 S_SETTINGS = 5
 S_TABLE = 6
@@ -229,7 +231,16 @@ clear:  sta $7a00,x
         jmp frame_done
 .endproc
 
-.proc play_start
+.proc play_start                        ; a round from its first bar
+        lda #0
+        sta back_part
+        ldx #TALLY_SIZE-1
+:       sta tally,x
+        dex
+        bpl :-
+        jsr clock_reset
+.endproc                                ; falls through
+.proc play_on                           ; the same round, from the beginning of the part back_part of the song
 .ifndef TAPE
         lda #FILE_HOLE
         jsr disk_fetch                  ; only if it cannot come in the background
@@ -251,8 +262,6 @@ clear:  sta $7a00,x
         sta closed
         sta part
         sta bar
-        sta eaten_count
-        sta crash_count
         sta saved_count
         jsr fill_screen
         jsr clear_field
@@ -263,7 +272,6 @@ clear:  sta $7a00,x
         jsr ships_reset
         jsr choose_weapons
         jsr pebbles_clear
-        jsr clock_reset
         ldx #1                          ; full after the menu, else a bonus for the new round
 @hp:    lda hp,x
         bne @more
@@ -287,10 +295,12 @@ clear:  sta $7a00,x
         lda #0
         sta front_on
         sta won
-        lda #BAR_START
+        ldx back_part
+        lda part_bars,x
+        sta ready_bar
         sei
         jsr music_init
-        lda #BAR_START                  ; until the first music_play it would say the old bar
+        lda ready_bar                   ; until the first music_play it would say the old bar
         sta music_bar
         cli
         lda #$ff
@@ -588,7 +598,8 @@ off:    ldx #24
         lda bar                         ; the first bars of the victory tune are for the dance of the
         cmp #BAR_WIN_LOOP + 2           ; dragons, then comes the result
         bcc :+
-        jmp quiet_start
+        lda #SCENE_TALLY
+        jmp calm_start
 :       rts
 playing:
         ldx music_section
@@ -606,8 +617,9 @@ playing:
 :       jsr stage_bar
         jsr draw_tempo
         jsr push_rocks
-        lda bar
-        cmp #1
+        ldx bar
+        dex
+        cpx ready_bar
         bne :+
         ldx #9
         jsr clear_row
@@ -646,7 +658,7 @@ playing:
         lda bar
         cmp #SILENT_BAR
         bcc done
-        jmp quiet_start
+        jmp round_lost
 done:   rts
 .endproc
 

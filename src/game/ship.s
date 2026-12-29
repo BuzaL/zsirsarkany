@@ -9,6 +9,7 @@ M_HIDDEN = 3
 M_DEMO   = 4                    ; hovering on the title screen
 M_ESCAPE = 5                    ; flies away
 M_WIN    = 6                    ; survived: turns to us and dances, then flies away
+M_SAD    = 7                    ; the round is lost: looks at us, flaps slowly, a tear runs down
 WIN_X    = 40                   ; where it does that
 TURN_STEP = TURN_FRAMES / 3
 HOLE_MIDDLE = 141               ; ship_y at the height of the hole
@@ -162,6 +163,16 @@ done:   ldx #3                          ; ninth bits of the x places
 :       cmp #M_WIN
         bne :+
         jsr win_dance
+        jmp ship_draw
+:       cmp #M_SAD
+        bne :+
+        lda state
+        cmp #S_CALM
+        bne :++
+        lda scene                       ; (the question moves it by itself)
+        cmp #SCENE_TALLY
+        bne :++
+        jsr to_place
         jmp ship_draw
 :       cmp #M_EATEN
         bne :+
@@ -415,14 +426,15 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         rts
 .endproc
 
-.proc win_dance                         ; keeps X
-        lda bar
-        cmp #BAR_WIN_LOOP + 1
-        bcc :+
-        lda #0                          ; enough: away
-        sta turning,x
-        jmp fly_away
-:       lda #WIN_X                      ; gently to its place
+.proc to_place                          ; gently to where dragon X stands when a round is over; keeps X
+        ldy #WIN_X
+        lda first_slot
+        beq :+
+        lda state                       ; two: one above the other, then on both sides of the table
+        cmp #S_CALM
+        bne :+
+        ldy tally_x,x
+:       tya
         sec
         sbc ship_xh,x
         jsr fall_in::eighth
@@ -430,20 +442,28 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         sta ship_xh,x
         lda first_slot
         beq :+
+        lda state
+        cmp #S_CALM
+        beq :+
         txa
         eor #1
         tay
-        lda ship_mode,y                 ; both of them: one above the other
+        lda ship_mode,y
         cmp #M_WIN
         bne :+
         lda win_y,x
         bne :++
-:       lda #130
+:       lda #TALLY_Y
 :       sec
         sbc ship_y,x
         jsr fall_in::eighth
         adc ship_y,x
         sta ship_y,x
+        rts
+win_y:  .byte 90, 170
+.endproc
+.proc win_dance                         ; keeps X
+        jsr to_place
         lda ship_time,x                 ; looks to us and from side to side
         cmp #24
         bcc :+
@@ -456,7 +476,6 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         lda dance,y
         sta turning,x
 :       rts
-win_y:  .byte 90, 170
 dance:  .byte 10, 10, 10, 5, 10, 10, 10, 15     ; steps of a turn: 10 = from the front
 .endproc
 .assert TURN_FRAMES = 15, error, "the dance is made of the three pictures of a turn"
@@ -581,6 +600,9 @@ paint:  sta so_col,y
         lda first_slot
         ora turning,x
         bne done
+        lda ship_mode,x
+        cmp #M_SAD                      ; it does not feel like fire
+        beq done
         lda so_y,y                      ; the flame
         sta so_y
         lda face,x
@@ -611,7 +633,25 @@ flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
 
 ; tmp, tmp+1 = pictures of the left and right half of dragon X; keeps X and Y
 .proc choose_pictures
-        lda turning,x
+        lda ship_mode,x
+        cmp #M_SAD
+        bne :+
+        lda frame                       ; its three steps, there and back
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        cmp #3
+        bne @step
+        lda #1
+@step:  asl
+        adc #DR_SAD
+        sta tmp
+        adc #1
+        sta tmp+1
+        rts
+:       lda turning,x
         beq straight
         sty tmp+2
         ldy #2 * 2                      ; three steps, the other way round when turning right
@@ -884,7 +924,6 @@ target: txa                             ; to = address of sprite SPR_LIVE + 2 * 
         bcs alive
 dead:   lda #0
         sta hp,y
-        inc crash_count
         lda #M_CRASH
         jmp ship_end
 alive:  sta hp,y
@@ -976,19 +1015,27 @@ show:   rts
         cmp #52
         bcc eat
 no:     rts
-eat:    inc eaten_count
+eat:
         txa
         tay
         lda #M_EATEN
 .endproc                                ; falls through
 .proc ship_end                          ; A = new mode of dragon Y; keeps X
         sta ship_mode,y
+        cmp #M_WIN
+        beq :+
+        lda tally + FALLS,y
+        adc #1                          ; carry is clear
+        sta tally + FALLS,y
+:
         lda #0
         sta ship_time,y
         dec flying
         bne :+                          ; the other one flies on
         lda saved_count
         bne victory
+        lda part
+        sta back_part
         lda bar
         cmp #SWALLOW_BAR
         beq :+
