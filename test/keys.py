@@ -32,7 +32,7 @@ v = V(1)                                         # turning with the stick alone:
 for first, second, turns in ((RIGHT, LEFT, 1), (RIGHT, LEFT, 0), (LEFT, RIGHT, 1), (LEFT, RIGHT, 0)):
     v.hold(frames=60); f = v.byte('face'); v.hold((), first, 0, 5); v.hold((), 0, 0, 2); v.hold((), second, 0, 5); v.hold((), FIRE, 0, 5); expect(f'stick {first} {second}', v.byte('face') ^ f, turns)
 print('with the stick:', keys_lib.bad, 'wrong')
-v = V(1); v.poke('score', 0x50, 0x04, 0x01)       # a name for the table: every key once, then delete, blank, return
+v = V(1); v.poke('score', 0x50, 0x04, 0x21)       # a name for the table: every key once, then delete, blank, return
 while v.byte('state') == 1: v.poke('hp', 1, 1); v.poke('safe', 0, 0); v.c.run_frames(2)
 while v.byte('state') != 3 or v.byte('scene') != 1: v.c.run_frames(1)
 v.c.run_frames(20); v.hold(('n',)); v.hold()                              # go on? no

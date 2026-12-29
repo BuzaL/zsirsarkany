@@ -1,7 +1,6 @@
 # Every text of the game. Yoruba with tone marks (NFC); Ẹ Ọ Ṣ and the toned Ẹ́ Ẹ̀ Ọ́ Ọ̀ are in gfx/font-africa.txt.
-author   = "LÁTI ỌWỌ́ BLZ ÀTI CLAUDE"
-start    = "YÌNBỌN: BẸ̀RẸ̀"
-open     = "YÌNBỌN: ÈTÒ"
+start    = "YÌNBỌN / RETURN: BẸ̀RẸ̀"
+open     = "SPACE: ÈTÒ"
 control1 = "BỌ́MBÙ: B   YÍ PADÀ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "ÀWỌN ÒṢÈRÉ"
@@ -32,7 +31,7 @@ colour11 = "FÀDÁKÀ"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "Ì.00 ÌYÁRA 000 HI.000000"
-toptitle = "    BLZ ÀTI CLAUDE      "
+toptitle = "    BLZ ÀTI CLAUDE 2026 "
 lowtitle = " JOY 2, ZX;/   ÀTI SPACE"
 ready    = "MÚRA SÍLẸ̀!"
 hole     = "IHÒ DÚDÚ!"
@@ -49,8 +48,7 @@ go_on    = "LẸ́YÌN IKÚ"
 go_on0   = "BI MÍ"
 go_on1   = "LÁÌDÚRÓ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "BẸ̀RẸ̀"
-set_back = "PADÀ"
+set_back = "SPACE: PADÀ"
 set_points = "ÀMÌ NÍ ÌLỌ́PO"
 set0     = "IYE ÒKÚTA"
 set1     = "ÒKÚTA WẸ́WẸ́"

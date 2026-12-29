@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "AUTORI: BLZ I CLAUDE"
-start    = "DUGME ZA PUCANJE: START"
-open     = "DUGME ZA PUCANJE: PODEŠAVANJA"
+start    = "DUGME ZA PUCANJE / RETURN: START"
+open     = "RAZMAK: PODEŠAVANJA"
 control1 = "BOMBA: B   OKRENI SE: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "IGRAČI"
@@ -32,7 +31,7 @@ colour11 = "SREBRNA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 RK.000000"
-toptitle = "      BLZ I CLAUDE      "
+toptitle = "      BLZ I CLAUDE 2026 "
 lowtitle = " JOY 2 ILI ZX;/ I RAZMAK"
 ready    = "PRIPREMI SE!"
 hole     = "CRNA RUPA!"
@@ -49,8 +48,7 @@ go_on    = "POSLE SMRTI"
 go_on0   = "PITAJ"
 go_on1   = "BEZ KRAJA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "START"
-set_back = "NAZAD"
+set_back = "RAZMAK: NAZAD"
 set_points = "MNOŽILAC POENA"
 set0     = "BROJ STENA"
 set1     = "KAMENČIĆI"

@@ -3,7 +3,7 @@
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
 ARRIVE_FROM = 114               ; how far left of its place a dragon starts (2-pixel units)
-MENU_ROW    = 10                ; first line, the others follow every second row
+MENU_ROW    = 8                 ; first line, the others follow every second row
 MENU_COLUMN = 2
 VALUE       = MENU_COLUMN + 13
 WEAPON      = VALUE + 10        ; the name of the weapon that belongs to a colour
@@ -77,7 +77,6 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         ldy #(40 - LOGO_W) / 2
         jsr draw_map
         jsr more_letters                ; over the map, which is no longer needed
-        print t_author, 6, 0, 15
         jsr menu_draw
         jsr hud_colour_reset
         ldx #t_toptitle
@@ -103,7 +102,7 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         sta ship_mode,x
 :       lda #0
         sta safe,x
-        lda #104
+        lda #92
         sta ship_y,x
         dex
         bpl :--
@@ -124,6 +123,18 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
 place:  .byte 50, 102
 .endproc
 
+.proc blanks_to                         ; blanks behind what print_at has just written, up to column X of it
+        stx tmp
+:       iny
+        cpy tmp
+        bcs :+
+        lda #0
+        sta (p),y
+        sta (bk),y
+        beq :-
+:       rts
+.endproc
+
 .proc menu_draw
         jsr title_ships
         ldx #ITEMS-1
@@ -141,11 +152,14 @@ next:   stx count
         ldy #MENU_COLUMN
         pla
         jsr print_at
+        ldx #VALUE - MENU_COLUMN        ; the line may have had another meaning (item_of)
+        jsr blanks_to
         jsr show_value
         ldx count
         dex
         bpl next
         jsr cpu_warning
+        print t_open, 22, 0, 14
         ldx #24
         jsr clear_row
         lda first_slot                  ; who uses which joystick and which key for bombs
@@ -186,6 +200,31 @@ show:   pha
 :       rts
 .endproc
 
+.segment "CODE"
+.proc blinks                            ; text A in row X blinks with the music. Z: nothing new, else a 32nd note has begun
+        sta tmp+2
+        stx tmp+3
+        lda music_tick
+        cmp last_tick
+        beq out
+        sta last_tick
+        and #15
+        bne :+
+        ldx tmp+2
+        jsr text_from
+        lda #7
+        ldx tmp+3
+        ldy #0
+        jsr print_at
+:       lda last_tick
+        and #15
+        cmp #11
+        bne :+
+        ldx tmp+3
+        jsr clear_row
+:       lda #1
+out:    rts
+.endproc
 .segment "CODE3"
 .proc item_of                           ; line X -> its place in these tables
         cpx #2
@@ -262,7 +301,7 @@ put_at: pha
         ldy column
         pla
         jsr print_at
-        ldx #9                          ; blanks over the rest of what was there before
+        ldx #WEAPON - VALUE             ; blanks over the rest of what was there before
         lda column
         cmp #WEAPON
         beq long
@@ -276,15 +315,7 @@ put_at: pha
 @long:  ldx #STAGE_LONG
         .byte $2c                       ; skips the next instruction
 long:   ldx #15
-:       stx tmp
-:       iny
-        cpy tmp
-        bcs :+
-        lda #0
-        sta (p),y
-        sta (bk),y
-        beq :-
-:       rts
+:       jmp blanks_to
 number: tya
         clc
         adc #CH_0 + 1
@@ -525,29 +556,11 @@ steady: jsr anybody
 @next:  dex
         bpl @away
         jmp float
-:       lda music_tick
-        cmp last_tick
+:       lda #t_start
+        ldx #20
+        jsr blinks
         beq move
-        sta last_tick
-        and #15
-        bne :+
-        ldx #t_start
-        lda menu_line
-        cmp #MODE_LINE
-        bne @text
-        ldx #t_open
-@text:  jsr text_from
-        lda #7
-        ldx #22
-        ldy #0
-        jsr print_at
-:       lda last_tick
-        and #15
-        cmp #11
-        bne :+
-        ldx #22
-        jsr clear_row
-:       jsr rocks_spawn
+        jsr rocks_spawn
 move:   lda page_slide                       ; the settings page is leaving
         beq :+
         jsr slide_step
@@ -576,16 +589,16 @@ float:  jsr beams_update
         lda fade                        ; the menu must have been seen
         ora page_slide
         bne out
+        lda space_hit
+        beq :+
+        jsr settings_open
+        jmp frame_done
+:
         lda pressed
         ora pressed+1
         and #16
         beq out
-        lda menu_line                   ; on the mode line: the settings
-        cmp #MODE_LINE
-        beq :+
         jsr new_game
-        jmp frame_done
-:       jsr settings_open
 out:    jmp frame_done
 .endproc
 

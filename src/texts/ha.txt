@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long. Hausa (boko): Ɓ Ɗ Ƙ are letters of their own.
-author   = "AIKIN BLZ DA CLAUDE"
-start    = "HARBI: FARA"
-open     = "HARBI: SAITUNA"
+start    = "HARBI / RETURN: FARA"
+open     = "SPACE: SAITUNA"
 control1 = "BOM: B   JUYA BAYA: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "'YAN WASA"
@@ -32,7 +31,7 @@ colour11 = "AZURFA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "Z.00 SAURI 000 HI.000000"
-toptitle = "     BLZ DA CLAUDE      "
+toptitle = "     BLZ DA CLAUDE 2026 "
 lowtitle = " JOY 2 KO ZX;/ DA SPACE "
 ready    = "SHIRYA!"
 hole     = "BAƘIN RAMI!"
@@ -49,8 +48,7 @@ go_on    = "BAYAN MUTUWA"
 go_on0   = "TAMBAYE NI"
 go_on1   = "BA TSAYAWA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "FARA"
-set_back = "KOMA BAYA"
+set_back = "SPACE: KOMA BAYA"
 set_points = "NINKIN MAKI"
 set0     = "YAWAN DUWATSU"
 set1     = "TSAKUWA"

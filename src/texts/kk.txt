@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Kazakh ones are in gfx/font-cyrillic.txt.
-author   = "АВТОРЛАРЫ: BLZ ЖӘНЕ CLAUDE"
-start    = "АТУ БАТЫРМАСЫ: БАСТАУ"
-open     = "АТУ БАТЫРМАСЫ: БАПТАУЛАР"
+start    = "АТУ БАТЫРМАСЫ / RETURN: БАСТАУ"
+open     = "БОС ОРЫН: БАПТАУЛАР"
 control1 = "БОМБА: B   КЕРІ БҰРЫЛ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "ОЙЫНШЫЛАР"
@@ -32,7 +31,7 @@ colour11 = "КҮМІС"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "К.00 ТЕМП  000 РЕ.000000"
-toptitle = "   BLZ ЖӘНЕ CLAUDE      "
+toptitle = "   BLZ ЖӘНЕ CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, БОС ОРЫН "
 ready    = "ДАЙЫНДАЛ!"
 hole     = "ҚАРА ҚҰРДЫМ!"
@@ -49,8 +48,7 @@ go_on    = "ӨЛГЕН СОҢ"
 go_on0   = "СҰРА"
 go_on1   = "ТОҚТАУСЫЗ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "БАСТАУ"
-set_back = "АРТҚА"
+set_back = "БОС ОРЫН: АРТҚА"
 set_points = "ҰПАЙ КӨБЕЙТКІШІ"
 set0     = "ТАСТАР САНЫ"
 set1     = "МАЛТАТАСТАР"

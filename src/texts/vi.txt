@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Vietnamese ones are in gfx/font.txt and gfx/font-vietnamese.txt.
-author   = "CỦA BLZ VÀ CLAUDE"
-start    = "NÚT BẮN: BẮT ĐẦU"
-open     = "NÚT BẮN: CÀI ĐẶT"
+start    = "NÚT BẮN / RETURN: BẮT ĐẦU"
+open     = "PHÍM CÁCH: CÀI ĐẶT"
 control1 = "BOM: B   QUAY ĐẦU: SHIFT"
 control2 = "1: Q, SHIFT   2: K, @"
 players  = "NGƯỜI CHƠI"
@@ -32,7 +31,7 @@ colour11 = "BẠC"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "V.00 NHỊP  000 HI.000000"
-toptitle = "     BLZ VÀ CLAUDE      "
+toptitle = " CỦA BLZ VÀ CLAUDE 2026 "
 lowtitle = "JOY 2 / ZX:/   PHÍM CÁCH"
 ready    = "SẴN SÀNG!"
 hole     = "HỐ ĐEN!"
@@ -49,8 +48,7 @@ go_on    = "KHI CHẾT"
 go_on0   = "HỎI"
 go_on1   = "LỬA BẤT DIỆT"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "BẮT ĐẦU"
-set_back = "QUAY LẠI"
+set_back = "PHÍM CÁCH: QUAY LẠI"
 set_points = "NHÂN ĐIỂM"
 set0     = "SỐ ĐÁ"
 set1     = "SỎI"

@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "AVTORJA: BLZ IN CLAUDE"
-start    = "GUMB ZA STRELJANJE: ZAČNI"
-open     = "GUMB ZA STRELJANJE: NASTAVITVE"
+start    = "GUMB ZA STRELJANJE / RETURN: ZAČNI"
+open     = "PRESLEDEK: NASTAVITVE"
 control1 = "BOMBA: B   OBRNI SE: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "IGRALCI"
@@ -32,7 +31,7 @@ colour11 = "SREBRNA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "K.00 TEMPO 000 RK.000000"
-toptitle = "     BLZ IN CLAUDE      "
+toptitle = "     BLZ IN CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, PRESLEDEK"
 ready    = "PRIPRAVI SE!"
 hole     = "ČRNA LUKNJA!"
@@ -49,8 +48,7 @@ go_on    = "PO SMRTI"
 go_on0   = "VPRAŠAJ"
 go_on1   = "BREZ KONCA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ZAČNI"
-set_back = "NAZAJ"
+set_back = "PRESLEDEK: NAZAJ"
 set_points = "MNOŽILNIK TOČK"
 set0     = "ŠTEVILO SKAL"
 set1     = "KAMENČKI"

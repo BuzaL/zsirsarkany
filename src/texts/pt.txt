@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "POR BLZ E CLAUDE"
-start    = "BOTÃO DE DISPARO: JOGAR"
-open     = "BOTÃO DE DISPARO: OPÇÕES"
+start    = "BOTÃO DE DISPARO / RETURN: JOGAR"
+open     = "ESPAÇO: OPÇÕES"
 control1 = "BOMBA: B   VIRA: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "JOGADORES"
@@ -32,7 +31,7 @@ colour11 = "PRATA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "N.00 RITMO 000 RE.000000"
-toptitle = "      BLZ E CLAUDE      "
+toptitle = "  POR BLZ E CLAUDE 2026 "
 lowtitle = " JOY 2 OU ZX;/ E ESPAÇO "
 ready    = "PREPARA-TE!"
 hole     = "BURACO NEGRO!"
@@ -49,8 +48,7 @@ go_on    = "AO MORRER"
 go_on0   = "PERGUNTAR"
 go_on1   = "CHAMA ETERNA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "JOGAR"
-set_back = "VOLTAR"
+set_back = "ESPAÇO: VOLTAR"
 set_points = "MULTIPLICADOR"
 set0     = "ROCHAS"
 set1     = "SEIXOS"

@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "MUALLIFLAR: BLZ VA CLAUDE"
-start    = "OTISH TUGMASI: BOSHLASH"
-open     = "OTISH TUGMASI: SOZLAMALAR"
+start    = "OTISH TUGMASI / RETURN: BOSHLASH"
+open     = "PROBEL: SOZLAMALAR"
 control1 = "BOMBA: B   BURIL: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "O'YINCHILAR"
@@ -32,7 +31,7 @@ colour11 = "KUMUSH"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMP  000 RK.000000"
-toptitle = "     BLZ VA CLAUDE      "
+toptitle = "     BLZ VA CLAUDE 2026 "
 lowtitle = "JOY 2 YOKI ZX;/ PROBEL  "
 ready    = "TAYYORLAN!"
 hole     = "QORA TUYNUK!"
@@ -49,8 +48,7 @@ go_on    = "O'LGANDA"
 go_on0   = "SO'RA"
 go_on1   = "TO'XTOVSIZ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "BOSHLASH"
-set_back = "ORQAGA"
+set_back = "PROBEL: ORQAGA"
 set_points = "BALL KO'PAYTIRGICHI"
 set0     = "TOSHLAR SONI"
 set1     = "SHAG'AL"

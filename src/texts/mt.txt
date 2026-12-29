@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "MINN BLZ U CLAUDE"
-start    = "BUTTUNA TAN-NAR: IBDA"
-open     = "BUTTUNA TAN-NAR: ISSETTJAR"
+start    = "BUTTUNA TAN-NAR / RETURN: IBDA"
+open     = "SPAZJU: ISSETTJAR"
 control1 = "BOMBA: B   DUR: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "PLEJERS"
@@ -32,7 +31,7 @@ colour11 = "FIDDA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 RK.000000"
-toptitle = "      BLZ U CLAUDE      "
+toptitle = " MINN BLZ U CLAUDE 2026 "
 lowtitle = " JOY 2 JEW ZX;/ U SPAZJU"
 ready    = "IPPREPARA RUĦEK!"
 hole     = "TOQBA SEWDA!"
@@ -49,8 +48,7 @@ go_on    = "WARA L-MEWT"
 go_on0   = "STAQSINI"
 go_on1   = "BLA WAQFIEN"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "IBDA"
-set_back = "LURA"
+set_back = "SPAZJU: LURA"
 set_points = "PUNTI DARBIET"
 set0     = "GĦADD TA' BLAT"
 set1     = "ĊAGĦAK"

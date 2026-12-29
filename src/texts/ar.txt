@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Arabic letters are in gfx/font-arabic.txt. Written here in reading order; tools/letters.js joins the letters and turns the lines round.
-author   = "تأليف BLZ و CLAUDE"
-start    = "أطلق: ابدأ"
-open     = "أطلق: إعدادات"
+start    = "أطلق / RETURN: ابدأ"
+open     = "مسافة: إعدادات"
 control1 = "قنبلة: B   در: SHIFT"
 control2 = "1: JOY 2: Q, SHIFT   2: JOY 1: K, @"
 players  = "اللاعبون"
@@ -32,7 +31,7 @@ colour11 = "فضي"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "ج.00 سرعة  000 HI.000000"
-toptitle = "      BLZ - CLAUDE      "
+toptitle = "      BLZ - CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX;/     مسافة "
 ready    = "استعد!"
 hole     = "ثقب أسود!"
@@ -49,8 +48,7 @@ go_on    = "بعد الموت"
 go_on0   = "اسألني"
 go_on1   = "بلا توقف"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ابدأ"
-set_back = "رجوع"
+set_back = "مسافة: رجوع"
 set_points = "مضاعف النقاط"
 set0     = "عدد الصخور"
 set1     = "الحصى"

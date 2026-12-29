@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Traditional Chinese characters (Taiwan) are in gfx/font-tw.hex.
-author   = "BLZ, CLAUDE"
 start    = "開火: 開始"
-open     = "開火: 設定"
+open     = "SPACE: 設定"
 control1 = "炸彈: B   回頭: ⇧"
 control2 = "1: Q, ⇧   2: K, @"
 players  = "龍數"
@@ -32,7 +31,7 @@ colour11 = "銀"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "關.00 速度    000 *1.000000"
-toptitle = "      BLZ - CLAUDE      "
+toptitle = "      BLZ - CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX:/   SPACE   "
 ready    = "開始!"
 hole     = "黑洞!"
@@ -49,8 +48,7 @@ go_on    = "接關"
 go_on0   = "自選"
 go_on1   = "不死龍"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "開始"
-set_back = "回選單"
+set_back = "SPACE: 回選單"
 set_points = "分數倍率"
 set0     = "石頭數"
 set1     = "碎石數"

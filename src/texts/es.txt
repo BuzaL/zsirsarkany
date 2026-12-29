@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "POR BLZ Y CLAUDE"
-start    = "BOTÓN DE FUEGO: JUGAR"
-open     = "BOTÓN DE FUEGO: AJUSTES"
+start    = "BOTÓN DE FUEGO / RETURN: JUGAR"
+open     = "ESPACIO: AJUSTES"
 control1 = "BOMBA: B   GIRA: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "JUGADORES"
@@ -32,7 +31,7 @@ colour11 = "PLATA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 HI.000000"
-toptitle = "      BLZ Y CLAUDE      "
+toptitle = "  POR BLZ Y CLAUDE 2026 "
 lowtitle = "JOY 2 O ZX;/ Y ESPACIO  "
 ready    = "¡PREPÁRATE!"
 hole     = "¡AGUJERO NEGRO!"
@@ -49,8 +48,7 @@ go_on    = "AL MORIR"
 go_on0   = "PREGUNTAR"
 go_on1   = "LLAMA ETERNA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "JUGAR"
-set_back = "VOLVER"
+set_back = "ESPACIO: VOLVER"
 set_points = "MULTIPLICADOR"
 set0     = "NÚMERO DE ROCAS"
 set1     = "GUIJARROS"

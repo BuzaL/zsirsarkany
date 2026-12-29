@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "NGA BLZ DHE CLAUDE"
-start    = "BUTONI I ZJARRIT: FILLO"
-open     = "BUTONI I ZJARRIT: CILËSIMET"
+start    = "BUTONI I ZJARRIT / RETURN: FILLO"
+open     = "HAPËSIRË: CILËSIMET"
 control1 = "BOMBA: B   KTHEHU: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "LOJTARËT"
@@ -32,7 +31,7 @@ colour11 = "ARGJEND"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 RITMI 000 RK.000000"
-toptitle = "    BLZ DHE CLAUDE      "
+toptitle = "NGA BLZ DHE CLAUDE 2026 "
 lowtitle = " JOY 2 OSE ZX;/ HAPËSIRË"
 ready    = "BËHU GATI!"
 hole     = "VRIMA E ZEZË!"
@@ -49,8 +48,7 @@ go_on    = "PAS VDEKJES"
 go_on0   = "PYET"
 go_on1   = "PA NDALIM"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "FILLO"
-set_back = "PRAPA"
+set_back = "HAPËSIRË: PRAPA"
 set_points = "PIKËT HERË"
 set0     = "NUMRI I GURËVE"
 set1     = "GURALECË"

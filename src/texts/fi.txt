@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "TEKIJÄT: BLZ JA CLAUDE"
-start    = "TULITUSNAPPI: ALOITA"
-open     = "TULITUSNAPPI: ASETUKSET"
+start    = "TULITUSNAPPI / RETURN: ALOITA"
+open     = "SPACE: ASETUKSET"
 control1 = "POMMI: B   KÄÄNNY: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "PELAAJIA"
@@ -32,7 +31,7 @@ colour11 = "HOPEA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "K.00 TEMPO 000 EN.000000"
-toptitle = "     BLZ JA CLAUDE      "
+toptitle = "     BLZ JA CLAUDE 2026 "
 lowtitle = "JOY 2 TAI ZX;/ JA SPACE "
 ready    = "VALMISTAUDU!"
 hole     = "MUSTA AUKKO!"
@@ -49,8 +48,7 @@ go_on    = "KUOLLESSA"
 go_on0   = "KYSY"
 go_on1   = "IKILIEKKI"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ALOITA"
-set_back = "TAKAISIN"
+set_back = "SPACE: TAKAISIN"
 set_points = "PISTEKERROIN"
 set0     = "KIVIEN MÄÄRÄ"
 set1     = "PIKKUKIVET"

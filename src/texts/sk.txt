@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "AUTORI: BLZ A CLAUDE"
-start    = "TLAČIDLO PAĽBY: ŠTART"
-open     = "TLAČIDLO PAĽBY: NASTAVENIA"
+start    = "TLAČIDLO PAĽBY / RETURN: ŠTART"
+open     = "MEDZERNÍK: NASTAVENIA"
 control1 = "BOMBA: B   OTOČ SA: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "HRÁČI"
@@ -32,7 +31,7 @@ colour11 = "STRIEBRO"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "K.00 TEMPO 000 RK.000000"
-toptitle = "      BLZ A CLAUDE      "
+toptitle = "      BLZ A CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, MEDZERNÍK"
 ready    = "PRIPRAV SA!"
 hole     = "ČIERNA DIERA!"
@@ -49,8 +48,7 @@ go_on    = "PO SMRTI"
 go_on0   = "OPÝTAŤ SA"
 go_on1   = "BEZ KONCA"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ŠTART"
-set_back = "SPÄŤ"
+set_back = "MEDZERNÍK: SPÄŤ"
 set_points = "SKÓRE KRÁT"
 set0     = "POČET BALVANOV"
 set1     = "KAMIENKY"

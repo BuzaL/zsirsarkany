@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "AV BLZ OCH CLAUDE"
-start    = "ELDKNAPP: START"
-open     = "ELDKNAPP: INSTÄLLNINGAR"
+start    = "ELDKNAPP / RETURN: START"
+open     = "BLANKSTEG: INSTÄLLNINGAR"
 control1 = "BOMB: B   VÄND: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "SPELARE"
@@ -32,7 +31,7 @@ colour11 = "SILVER"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 HI.000000"
-toptitle = "    BLZ OCH CLAUDE      "
+toptitle = " AV BLZ OCH CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, BLANKSTEG"
 ready    = "GÖR DIG REDO!"
 hole     = "SVART HÅL!"
@@ -49,8 +48,7 @@ go_on    = "EFTER DÖDEN"
 go_on0   = "FRÅGA"
 go_on1   = "EVIG ELD"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "START"
-set_back = "TILLBAKA"
+set_back = "BLANKSTEG: TILLBAKA"
 set_points = "POÄNG GÅNGER"
 set0     = "ANTAL STENAR"
 set1     = "SMÅSTEN"

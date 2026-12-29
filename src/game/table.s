@@ -17,6 +17,24 @@ high          = table + NAME_LENGTH     ; the one to beat
 .segment "BSS"
 naming:       .res 1                    ; 1: somebody enters a name
 last_key:     .res 1                    ; the key that is down: its place, or $ff
+.segment "BOOT2"
+.macro first_name name, thousands       ; at most 199
+        .repeat NAME_LENGTH, i
+        .if i < .strlen(name)
+        .byte .strat(name, i) - 'A' + CH_A
+        .else
+        .byte 0
+        .endif
+        .endrepeat
+        .byte 0, (thousands .mod 10) * 16, ((thousands / 10) .mod 10) + thousands / 100 * 16
+.endmacro
+first_names:                            ; the same as in tools/mentes.js
+        first_name "BLZ", 100
+        first_name "CLAUDE", 80
+        first_name "LILLA", 60
+        first_name "PETI", 50
+        first_name "VILI", 40
+.assert * - first_names = TABLE_SIZE, error, "first_names is not a whole table"
 .segment "EXTRA"
 .proc find_place                        ; X = the place of "score" in the table, as an offset; TABLE_SIZE: none
         ldx #0

@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Korean syllables are in gfx/font-ko.hex.
-author   = "BLZ, CLAUDE"
 start    = "발사: 시작"
-open     = "발사: 설정"
+open     = "SPACE: 설정"
 control1 = "폭탄: B   유턴: ⇧"
 control2 = "1: Q, ⇧   2: K, @"
 players  = "용의 수"
@@ -32,7 +31,7 @@ colour11 = "은색"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "판.00 속도    000 *1.000000"
-toptitle = "      BLZ - CLAUDE      "
+toptitle = "      BLZ - CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX:/   SPACE   "
 ready    = "시작!"
 hole     = "블랙홀!"
@@ -49,8 +48,7 @@ go_on    = "계속"
 go_on0   = "수동"
 go_on1   = "불사의 용"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "시작"
-set_back = "메뉴로"
+set_back = "SPACE: 메뉴로"
 set_points = "점수 배수"
 set0     = "바위 수"
 set1     = "작은 돌"

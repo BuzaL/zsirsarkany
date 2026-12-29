@@ -1,7 +1,6 @@
 # Every text of the game. The Bengali letters are in gfx/font-bengali.txt; tools/letters.js puts the signs above and below into the cell of their letter.
-author   = "রচনা: BLZ ও CLAUDE"
-start    = "ফায়ার: চলো!"
-open     = "ফায়ার: সেটিংস"
+start    = "ফায়ার / RETURN: চলো!"
+open     = "SPACE: সেটিংস"
 control1 = "বোমা: B   ঘোরো: SHIFT"
 control2 = "1: JOY 2: Q SHIFT  2: JOY 1: K @"
 players  = "খেলোয়াড়"
@@ -32,7 +31,7 @@ colour11 = "রুপালি"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "ধ.00 গতি   000 HI.000000"
-toptitle = "      BLZ ও CLAUDE      "
+toptitle = "রচনা: BLZ ও CLAUDE 2026 "
 lowtitle = " JOY 2 বা ZX:/  SPACE   "
 ready    = "তৈরি হও!"
 hole     = "কালো গর্ত!"
@@ -49,8 +48,7 @@ go_on    = "মরলে"
 go_on0   = "প্রশ্ন"
 go_on1   = "অমর"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "চলো!"
-set_back = "ফেরত"
+set_back = "SPACE: ফেরত"
 set_points = "পয়েন্ট গুণ"
 set0     = "পাথর"
 set1     = "নুড়ি"

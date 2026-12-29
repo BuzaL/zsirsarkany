@@ -130,8 +130,9 @@ start:  sei
         inc p+1
         dex
         bne :-
-        ldx #TABLE_SIZE-1
-:       sta table,x
+        ldx #TABLE_SIZE-1               ; the first names, until take_save finds others
+:       lda first_names,x
+        sta table,x
         dex
         bpl :-
         pla

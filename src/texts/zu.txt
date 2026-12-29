@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "NGU-BLZ NO-CLAUDE"
-start    = "INKINOBHO: QALA"
-open     = "INKINOBHO: IZILUNGISELELO"
+start    = "INKINOBHO / RETURN: QALA"
+open     = "SPACE: IZILUNGISELELO"
 control1 = "IBHOMU: B   JIKA: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "ABADLALI"
@@ -32,7 +31,7 @@ colour11 = "SILIVA"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "U.00 TEMPO 000 AP.000000"
-toptitle = "     BLZ NO-CLAUDE      "
+toptitle = " NGU-BLZ NO-CLAUDE 2026 "
 lowtitle = "JOY 2 NOMA ZX;/ NO-SPACE"
 ready    = "ZILUNGISELELE!"
 hole     = "UMGODI OMNYAMA!"
@@ -49,8 +48,7 @@ go_on    = "UMA UFA"
 go_on0   = "NGIBUZE"
 go_on1   = "UMLILO ONGACIMI"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "QALA"
-set_back = "EMUVA"
+set_back = "SPACE: EMUVA"
 set_points = "AMAPHUZU X"
 set0     = "AMATSHE"
 set1     = "AMATSHANA"

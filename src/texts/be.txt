@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Belarusian ones are in gfx/font-cyrillic.txt.
-author   = "АЎТАРЫ: BLZ І CLAUDE"
-start    = "АГОНЬ: СТАРТ"
-open     = "АГОНЬ: НАЛАДЫ"
+start    = "АГОНЬ / RETURN: СТАРТ"
+open     = "ПРАБЕЛ: НАЛАДЫ"
 control1 = "БОМБА: B   РАЗВЯРНІСЯ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "ГУЛЬЦЫ"
@@ -32,7 +31,7 @@ colour11 = "СРЭБНЫ"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "Р.00 ТЭМП  000 РЭ.000000"
-toptitle = "      BLZ І CLAUDE      "
+toptitle = "      BLZ І CLAUDE 2026 "
 lowtitle = " JOY 2 ЦІ ZX;/ І ПРАБЕЛ "
 ready    = "ПАДРЫХТУЙСЯ!"
 hole     = "ЧОРНАЯ ДЗІРКА!"
@@ -49,8 +48,7 @@ go_on    = "ПАСЛЯ СМЕРЦІ"
 go_on0   = "СПЫТАЦЬ"
 go_on1   = "НОН-СТОП"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "СТАРТ"
-set_back = "НАЗАД"
+set_back = "ПРАБЕЛ: НАЗАД"
 set_points = "МНОЖНІК АЧКОЎ"
 set0     = "КОЛЬКАСЦЬ КАМЯНЁЎ"
 set1     = "КАМЕНЬЧЫКІ"

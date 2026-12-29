@@ -1,21 +1,43 @@
-# Pictures of the menu, the game and the end screen in every language: languages.py OUTDIR
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from robot import *
+# Pictures of the pages with the most text in every language: languages.py OUTDIR   (LANGS="hu ja": only these)
+# The menu for one and two players, the question after a fall, the table of the round, the warning to turn round. In the browser version's
+# emulator core (webc64/test/native.py), which is fast.
+import sys, os, re, ctypes
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [(os.environ.get('WEBC64') or ROOT + '/webc64') + '/test']
+import native; from native import Core, W, H
 from PIL import Image
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-import re; langs = os.environ.get('LANGS','').split() or re.search(r'^LANGS = (.*)', open(f'{root}/Makefile').read(), re.M)[1].split(); sheet = Image.new('RGB', (384 * 4, 272 * len(langs)))
-for y, l in enumerate(langs):
-    with Vice(root + '/build/game-raw.prg', labels=root + '/build/game.lbl', sound=False) as v:
-        v.poke(0x375, open(f'{root}/build/lang-{l}.prg', 'rb').read()[2:])       # as the loader does
-        shots = []; shot = lambda: (v.screenshot(f'{out}/x.png'), shots.append(Image.open(f'{out}/x.png').convert('RGB')))
-        start(v, 2, play=False); v.run_frames(90); shot(); v.joy(FIRE); v.run_frames(4); v.joy(0)
-        v.run_frames(4); v.poke('round', [1]); v.poke('stage', [1])       # the first round has no red front
-        r = Robot(v)
-        while v.byte('front_on') == 0: v.poke('hp', [40, 40]); r.play(2)
-        while v.byte('last_tick') & 8 or any(v.mem('turning', 2)) or not any(v.mem(0x6000 + 24 * 40, 40)): v.poke('hp', [40, 40]); v.joy(0, 2); v.joy(0, 1); v.run_frames(1)
-        v.run_frames(4); shot(); v.joy(0, 1); v.poke('hp', [0, 0])
-        while v.byte('state') != 3: v.run_frames(5)
-        v.poke('saved_count', 1); v.poke('eaten_count', 1); v.poke('crash_count', 1); v.run_frames(600); shot()
-        v.joy(DOWN); v.run_frames(3); v.joy(0); v.run_frames(3); v.joy(FIRE); v.run_frames(3); v.joy(0); v.run_frames(170); shot()
-        for x, s in enumerate(shots): sheet.paste(s, (x * 384, y * 272))
-sheet.save(f'{out}/languages.png')
+AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
+PALETTE = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171, 0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2]
+class Game(Core):
+    def __init__(self, lang):
+        real = native.library; file = open(f'{ROOT}/build/lang-{lang}.prg', 'rb').read()[2:]
+        def library():                                       # the language file must be there before the program starts
+            L = real(); boot = L.boot
+            def with_language(n): e = boot(n); ctypes.memmove(L.memory() + 0x375, file, len(file)); return e
+            class Wrapped:
+                def __getattr__(self, n): return with_language if n == 'boot' else getattr(L, n)
+            return Wrapped()
+        native.library = library
+        try: super().__init__(ROOT + '/build/game-raw.prg')
+        finally: native.library = real
+        self.pics = []; b = self.b
+        self.until(lambda: b('state') == 4 and not b('fade') and self.frame > 60); self.run_frames(30); self.shot(); self.tap(16); self.until(lambda: b('state') == 0 and b('idle')); self.run_frames(20)
+    def b(self, n, i=0): return int(self.ram[AT[n] + i])
+    def poke(self, n, *v): self.ram[AT[n]:AT[n] + len(v)] = v
+    def tap(self, j, n=6): self.L.joy_raw(2, j); self.run_frames(n); self.L.joy_raw(2, 0); self.run_frames(8)
+    def until(self, f, limit=9000, each=lambda: None):
+        while not f() and limit: each(); self.run_frames(1); limit -= 1
+    def shot(self): im = Image.frombytes('P', (W, H), self.pix.astype('uint8').tobytes()); im.putpalette(sum(([p >> 16, p >> 8 & 255, p & 255] for p in PALETTE), [])); self.pics.append(im.convert('RGB'))
+def pages(lang):
+    g = Game(lang); b = g.b; g.run_frames(40); g.until(lambda: b('last_tick') & 15 == 3); g.shot(); g.tap(1); g.tap(1); g.tap(1); g.tap(1); g.tap(8); g.tap(2); g.tap(2); g.poke('set_stage', 4); g.tap(1); g.tap(2); g.shot(); g.poke('set_stage', 0); g.tap(1); g.tap(1)
+    g.until(lambda: b('menu_line') == 0, each=lambda: g.tap(1)); g.tap(8); g.run_frames(20); g.until(lambda: b('last_tick') & 15 == 3); g.shot(); g.poke('set_go_on', 0); g.tap(4); g.tap(16); g.until(lambda: b('state') == 1); g.run_frames(60); g.shot()
+    g.until(lambda: b('bar') >= 43 and b('last_tick') & 15 == 12, each=lambda: (g.poke('safe', 9), g.poke('hp', 40), g.poke('ship_xh', 20))); g.shot()
+    g.until(lambda: b('state') == 3, each=lambda: (g.poke('safe', 0), g.poke('hp', 1)) if b('flying') else None); g.until(lambda: b('scene') == 1); g.run_frames(70); g.shot()
+    g.until(lambda: b('scene') == 2); g.run_frames(130); g.until(lambda: b('frame') & 0xf8 == 0x08); g.shot(); g.until(lambda: b('frame') & 0xf8 == 0x48); g.shot()
+    return g.pics
+if __name__ == '__main__':
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); langs = os.environ.get('LANGS', '').split() or re.search(r'^LANGS = (.*)', open(f'{ROOT}/Makefile').read(), re.M)[1].split()
+    for k in range(0, len(langs), 6):
+        rows = [pages(l) for l in langs[k:k + 6]]; sheet = Image.new('RGB', (W * len(rows[0]), H * len(rows)))
+        for y, r in enumerate(rows):
+            for x, p in enumerate(r): sheet.paste(p, (x * W, y * H))
+        sheet.save(f'{out}/languages-{k // 6 + 1}.png'); print(langs[k:k + 6], flush=True)

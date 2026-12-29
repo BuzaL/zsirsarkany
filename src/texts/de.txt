@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "VON BLZ UND CLAUDE"
-start    = "FEUERKNOPF: START"
-open     = "FEUERKNOPF: EINSTELLUNGEN"
+start    = "FEUERKNOPF / RETURN: START"
+open     = "LEERTASTE: EINSTELLUNGEN"
 control1 = "BOMBE: B   UMDREHEN: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "SPIELER"
@@ -32,7 +31,7 @@ colour11 = "SILBER"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 HI.000000"
-toptitle = "    BLZ UND CLAUDE      "
+toptitle = "VON BLZ UND CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, LEERTASTE"
 ready    = "BEREIT MACHEN!"
 hole     = "SCHWARZES LOCH!"
@@ -49,8 +48,7 @@ go_on    = "NACH DEM TOD"
 go_on0   = "FRAGEN"
 go_on1   = "ENDLOS"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "START"
-set_back = "ZURÜCK"
+set_back = "LEERTASTE: ZURÜCK"
 set_points = "PUNKTE MAL"
 set0     = "MENGE DER STEINE"
 set1     = "KIESEL"

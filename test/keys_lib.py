@@ -37,4 +37,6 @@ class V:
         self.held, rows = wires(keys, [r for r in range(5) if j1 >> r & 1])
         for a, b in self.held: self.c.L.set_key(a, b, 1)
         self.c.L.joy_raw(2, j2); self.c.L.joy_raw(1, rows); self.poke('safe', 100, 100); self.c.run_frames(frames)
+        n = 0
+        while (self.c.L.cpu_pc() & 0xffff) != AT['main'] and n < 20000: self.c.L.step(); n += 1       # not in the middle of read_input
         return self.byte('input'), tuple(int(self.byte('bomb_key', i) > 0) for i in range(4)), self.byte('state')

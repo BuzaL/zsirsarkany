@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "EFTIR BLZ OG CLAUDE"
-start    = "SKOTHNAPPUR: BYRJA"
-open     = "SKOTHNAPPUR: STILLINGAR"
+start    = "SKOTHNAPPUR / RETURN: BYRJA"
+open     = "BILSTÖNG: STILLINGAR"
 control1 = "BOMBA: B   SNÚÐU VIÐ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "LEIKMENN"
@@ -32,7 +31,7 @@ colour11 = "SILFUR"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "U.00 HRAÐI 000 ME.000000"
-toptitle = "     BLZ OG CLAUDE      "
+toptitle = "     BLZ OG CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, BILSTÖNG "
 ready    = "VIÐBÚIN, TILBÚIN, NÚ!"
 hole     = "SVARTHOL!"
@@ -49,8 +48,7 @@ go_on    = "EFTIR DAUÐA"
 go_on0   = "SPYRJA"
 go_on1   = "EILÍFUR ELDUR"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "BYRJA"
-set_back = "TIL BAKA"
+set_back = "BILSTÖNG: TIL BAKA"
 set_points = "STIG SINNUM"
 set0     = "FJÖLDI STEINA"
 set1     = "SMÁSTEINAR"

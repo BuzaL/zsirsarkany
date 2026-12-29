@@ -1,7 +1,6 @@
 # Every text of the game. The Thai letters are in gfx/font-thai.txt; tools/letters.js puts vowels and tones into the cell of their letter.
-author   = "โดย BLZ และ CLAUDE"
-start    = "ยิง: เริ่ม"
-open     = "ยิง: ตัวเลือก"
+start    = "ยิง / RETURN: เริ่ม"
+open     = "SPACE: ตัวเลือก"
 control1 = "ระเบิด: B   กลับหลัง: SHIFT"
 control2 = "1: Q, SHIFT   2: K, @"
 players  = "ผู้เล่น"
@@ -32,7 +31,7 @@ colour11 = "เงิน"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "ด.00 จังหวะ 000 HI.000000"
-toptitle = "    BLZ และ CLAUDE      "
+toptitle = "โดย BLZ และ CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX:/   SPACE   "
 ready    = "เริ่ม!"
 hole     = "หลุมดำ!"
@@ -49,8 +48,7 @@ go_on    = "หลังตาย"
 go_on0   = "ถามก่อน"
 go_on1   = "ไฟนิรันดร์"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "เริ่ม"
-set_back = "กลับ"
+set_back = "SPACE: กลับ"
 set_points = "คะแนน"
 set0     = "หิน"
 set1     = "กรวด"

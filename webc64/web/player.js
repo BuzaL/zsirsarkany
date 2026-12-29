@@ -185,6 +185,8 @@ const matrix = { down: new Map(),
   clear() { this.down.clear(); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) core.set_key(a, b, 0); } };
 const LSHIFT = [1, 7], RSHIFT = [6, 4], BOMB = [[7, 6], [4, 5]], TURN = [LSHIFT, [5, 6]];   // bombs: Q and K; turning round: left shift and @ (see zsir64/src/game/input.s)
 const two = () => core.peek(STATE) === 1 && core.peek(PLAYERS) === 2;      // two dragons in the air
+const inMenu = () => (core.peek(STATE) === 0 || core.peek(STATE) === 5) && core.peek(0xfffe) === (IRQ & 255) && core.peek(0xffff) === IRQ >> 8;   // the game's menu or its page of settings
+const SPACE = [7, 4];                            // opens and closes the settings there
 /* What a key does: [port, line] of a joystick, or a key of the C64. Together on one keyboard everybody has a side of it. No Ctrl:
    with W it would close the page. */
 const LEFT_SIDE = { KeyW: [0, UP], KeyS: [0, DOWN], KeyA: [0, LEFT], KeyD: [0, RIGHT], Space: [0, FIRE] };
@@ -210,7 +212,7 @@ function key(e, down) {
   if (down && e.repeat && !(typist.on && c === 'Backspace')) { if (held.has(c) || typist.on) e.preventDefault(); return; }
   if (down && running && typist.on) { const k = typist.of(e.key); if (k) { e.preventDefault(); typist.key(k); return; } }
   if (down && !running) { if (c === 'Escape' || c === 'KeyP') go(); return; }
-  if (down) { const t = two(), j = (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
+  if (down) { const t = two(), j = c === 'Space' && inMenu() ? null : (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
   else { if (!held.has(c)) return; held.delete(c); matrix.release(c); }
   e.preventDefault(); pads.keys = [0, 0]; for (const j of held.values()) if (j) pads.keys[j[0]] |= j[1];
 }
@@ -224,8 +226,10 @@ function gamepads() {
   return out;
 }
 const buttons = [0, 0];                          // what they did in the last frame
+let menuNow = false;
 function input() {
   typist.look();
+  if (inMenu() !== menuNow) { menuNow = !menuNow; $('bomb').textContent = menuNow ? 'BE\u00c1LL.' : 'BOMBA'; $('bomb').setAttribute('aria-label', menuNow ? 'Be\u00e1ll\u00edt\u00e1sok' : 'V\u00e1kuumbomba'); }
   const p = gamepads(), beside = p.length === 1 && touched;                  // a pad beside the touch screen is player 2
   core.set_joy(2, pads.touch | pads.keys[0] | (beside ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (beside ? p[0] || 0 : p[1] || 0));
   const now = beside ? [0, extra[0]] : [extra[0] || 0, extra[1] || 0];
@@ -256,7 +260,7 @@ const stick = {
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(n, (e) => { fires.delete(e.pointerId); fire(); });
   const z2 = $('bomb'), z3 = $('turn');
   for (const [z, k] of [[z2, BOMB[0]], [z3, TURN[0]]]) {
-    z.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } z.classList.add('on'); matrix.press(z.id, k); });
+    z.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } z.classList.add('on'); matrix.press(z.id, z === z2 && inMenu() ? SPACE : k); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(n, (e) => { e.stopPropagation(); z.classList.remove('on'); matrix.release(z.id); }); }
   /* Two fingers must never zoom, turn or close the page: the second one is always ours, wherever it is */
   for (const n of ['touchstart', 'touchmove']) window.addEventListener(n, (e) => { if (e.cancelable && e.touches.length > 1) e.preventDefault(); }, { passive: false, capture: true });

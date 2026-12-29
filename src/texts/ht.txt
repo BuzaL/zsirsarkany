@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "PA BLZ AK CLAUDE"
-start    = "BOUTON TIRE: KÒMANSE"
-open     = "BOUTON TIRE: REGLAJ"
+start    = "BOUTON TIRE / RETURN: KÒMANSE"
+open     = "ESPAS: REGLAJ"
 control1 = "BONM: B   VIRE: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "JWÈ"
@@ -32,7 +31,7 @@ colour11 = "AJAN"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "W.00 TANPO 000 RK.000000"
-toptitle = "     BLZ AK CLAUDE      "
+toptitle = "  PA BLZ AK CLAUDE 2026 "
 lowtitle = "JOY 2 OSWA ZX;/ AK ESPAS"
 ready    = "PREPARE W!"
 hole     = "TWOU NWA!"
@@ -49,8 +48,7 @@ go_on    = "APRE LANMÒ"
 go_on0   = "MANDE M"
 go_on1   = "SAN RETE"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "KÒMANSE"
-set_back = "RETOUNEN"
+set_back = "ESPAS: RETOUNEN"
 set_points = "PWEN MILTIPLIYE PA"
 set0     = "KANTITE WÒCH"
 set1     = "TI WÒCH"

@@ -18,6 +18,7 @@
 .proc read_input
         lda #0
         sta stop_key
+        sta space_hit
         lda #$ff
         sta $dc00                       ; no keyboard column selected
         lda $dc00
@@ -47,7 +48,19 @@
         sta input
 :       dex
         bpl :--
-        lda #$7f                        ; RUN/STOP goes back to the menu; not while the space bar is down: that and two
+        ldx state
+        dex                             ; S_PLAY
+        beq :++
+        lda #$fe                        ; in the menus return is a button, too ...
+        jsr keys_down
+        and #2
+        beq :+
+        lda input
+        ora #16
+        sta input
+:       inx                             ; ... and the space bar opens and closes the settings
+        jsr space_key
+:       lda #$7f                        ; RUN/STOP goes back to the menu; not while the space bar is down: that and two
         jsr keys_down                      ; other keys (Z and the left shift key) look like RUN/STOP
         and #$90
         cmp #$80
@@ -153,6 +166,30 @@ key_bit: .byte 4, 8, 1, 2, 1, 2, 4, 8, 1, 16, 1
 .segment "CODE"
 .endproc
 
+.segment "TITLES"                       ; (room for some variables)
+space_hit:    .res 1            ; the space bar has gone down in the menu or on the page of settings
+space_down:   .res 1
+.segment "CODE2"
+.proc space_key                         ; X = state
+        txa
+        beq :+
+        cpx #S_SETTINGS
+        bne out
+:       lda #$7f
+        jsr keys_down
+        and #$10
+        tay
+        beq :+
+        lda input                       ; (not the button here)
+        and #15
+        sta input
+        lda space_down
+        bne :+
+        inc space_hit
+:       sty space_down
+out:    rts
+.endproc
+.segment "CODE"
 ; 8-bit random number in A; keeps X and Y
 .proc random
         inc rnd

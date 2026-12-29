@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters; the Mongolian ones are in gfx/font-cyrillic.txt.
-author   = "БҮТЭЭСЭН: BLZ БА CLAUDE"
-start    = "БУУДАХ ТОВЧ: ЭХЛЭХ"
-open     = "БУУДАХ ТОВЧ: ТОХИРГОО"
+start    = "БУУДАХ ТОВЧ / RETURN: ЭХЛЭХ"
+open     = "SPACE: ТОХИРГОО"
 control1 = "БӨМБӨГ: B   ЭРГЭ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "ТОГЛОГЧИД"
@@ -32,7 +31,7 @@ colour11 = "МӨНГӨН"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "Ү.00 ХУРД  000 РЕ.000000"
-toptitle = "     BLZ БА CLAUDE      "
+toptitle = "     BLZ БА CLAUDE 2026 "
 lowtitle = "   JOY 2, ZX;/ БА SPACE "
 ready    = "БЭЛДЭЭРЭЙ!"
 hole     = "ХАР НҮХ!"
@@ -49,8 +48,7 @@ go_on    = "ҮХВЭЛ"
 go_on0   = "АСУУХ"
 go_on1   = "МӨНХ ГАЛ"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ЭХЛЭХ"
-set_back = "БУЦАХ"
+set_back = "SPACE: БУЦАХ"
 set_points = "ОНООНЫ ҮРЖҮҮЛЭГЧ"
 set0     = "ЧУЛУУНЫ ТОО"
 set1     = "ХАЙРГА"

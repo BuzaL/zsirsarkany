@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "DE BLZ ȘI CLAUDE"
-start    = "BUTON DE FOC: START"
-open     = "BUTON DE FOC: SETĂRI"
+start    = "BUTON DE FOC / RETURN: START"
+open     = "SPAȚIU: SETĂRI"
 control1 = "BOMBĂ: B   ÎNTOARCE-TE: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "JUCĂTORI"
@@ -32,7 +31,7 @@ colour11 = "ARGINTIU"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "R.00 TEMPO 000 RE.000000"
-toptitle = "     BLZ ȘI CLAUDE      "
+toptitle = "  DE BLZ ȘI CLAUDE 2026 "
 lowtitle = "JOY 2 SAU ZX;/ ȘI SPAȚIU"
 ready    = "PREGĂTEȘTE-TE!"
 hole     = "GAURĂ NEAGRĂ!"
@@ -49,8 +48,7 @@ go_on    = "DUPĂ MOARTE"
 go_on0   = "ÎNTREABĂ"
 go_on1   = "FĂRĂ OPRIRE"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "START"
-set_back = "ÎNAPOI"
+set_back = "SPAȚIU: ÎNAPOI"
 set_points = "MULTIPLICATOR SCOR"
 set0     = "NUMĂR DE ROCI"
 set1     = "PIETRICELE"

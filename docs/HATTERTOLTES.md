@@ -17,11 +17,7 @@ A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 báj
 - **Mentés:** a `MENTES` fájl mindig egy blokk, ugyanazon a helyen. A C64 a teljes blokkot átkódolja lemezformátumra (GCR, `disk_store`), és képkockánként 5 bájtot küld belőle. A meghajtó megkeresi a szektort, és csak azt írja felül (`$FE` parancs): se törlés, se új könyvtárbejegyzés. Kb. 2 s a háttérben, a játék közben megy tovább. (A KERNAL-lal ugyanez kb. 10 s volt, állóképpel.)
 - Ha nincs `MENTES` fájl a lemezen, vagy a meghajtó nem 1541, a KERNAL ment, mint régen. Ha a lemez nem olvasható vagy kicserélték, a meghajtó visszakapja a saját rendszerét, a mentés pedig a következő alkalomra marad.
 - Ha a lyuk képe késik, a `hole.s` vár rá; ha a nyitókép késik, a menü a toplistát mutatja.
-- Meghajtó, ami nem futtatja a programunkat (SD2IEC, 1581): az első kör előtt a KERNAL tölti be a lyukat („...” az alsó sorban), a nyitókép nem jön vissza.
-
-## Memória
-
-Szabad: kb. 1100 bájt `$3B91`-től, 336 `$BEB0`-tól, 236 `$FC14`-től, és a teljes 4 KB `$D000`-től. Az utolsó a hardver mögötti RAM: adatnak jó (például a végkép tömörítve), programnak nem.
+- Meghajtó, ami nem futtatja a programunkat (SD2IEC, 1581): az első kör előtt a KERNAL tölti be a lyukat („...” az alsó sorban), a nyitókép nem jön vissza. Kivétel: ahol a KERNAL-betöltés láthatóan nem kerül időbe (emulátor, a böngészős változat), ott a menü előtt az is betöltődik (`disk_fast`).
 
 ## Próba
 

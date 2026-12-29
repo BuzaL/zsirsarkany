@@ -1,15 +1,16 @@
 ; ---------------------------------------------------------------------------
-; The fourth mode: every setting by itself. Fire on the menu's mode line opens this page; it
+; The fourth mode: every setting by itself. The space bar opens this page from the menu and closes it again; the button starts. It
 ; slides in from the right. It shows the settings of the mode on that line, and as soon as one
 ; is changed they are the player's own (set_level = CUSTOM), kept by save.s.
 ; Each setting has up to five steps, the columns of "modes" in level.s.
 ; ---------------------------------------------------------------------------
 CUSTOM      = 3
 SET_TOP     = 6                 ; rows of the screen that slide: from here on
-SET_POINTS  = 23
+SET_POINTS  = 22
 SET_COLUMN  = 6
 SET_VALUE   = 28
-SET_LINES   = SETTINGS + 2      ; start, the settings, back
+START_ROW   = 6
+BACK_ROW    = 24
 SLIDE_STEP  = 4                 ; columns
 SLIDES      = 40 / SLIDE_STEP
 DAMAGE_SETTING = 5              ; line of row_setting
@@ -24,8 +25,8 @@ slide_way:    .res 1            ; 0 = to the left
 setting_max:  .byte 4,4,4,4,4,4,4,4, 3, 4,4,4
 setting_kind: .byte 0,0,0,0,0,0, 1,1,1,1, 0,0           ; 1: helps the player, so a high step means little of it
 .assert setting_kind - setting_max = SETTINGS && * - setting_kind = SETTINGS, error, "one entry per setting, please"
-set_rows:     .byte 7,  9,10,11,12,13,14,  16,17,18,19,  21,22,  24    ; start; rocks, help, the rest; back
-.assert * - set_rows = SET_LINES, error, "one row per line, please"
+set_rows:     .byte 8,9,10,11,12,13,  15,16,17,18,  20,21       ; rocks, help, the rest
+.assert * - set_rows = SETTINGS, error, "one row per line, please"
 step_colour:  .byte 5, 13, 7, 8, 10
 
 .segment "CODE2"
@@ -118,41 +119,32 @@ step_points:
 
 ; --- drawing --------------------------------------------------------------------------
 .proc settings_draw
-        ldx #SET_LINES-1
+        ldx #SETTINGS-1
 next:   stx count
-        lda #t_set_go                   ; the text and its colour: every second line another one
-        ldy #7
-        cpx #0
-        beq place
-        lda #t_set_back
-        ldy #14
-        cpx #SET_LINES-1
-        beq place
+        ldy #3                          ; every second line another colour
         txa
         lsr
-        bcs :+
-        ldy #3
-:       txa
-        clc
-        adc #t_set0 - 1
-place:  cpx set_line
+        bcc :+
+        ldy #14
+:       cpx set_line
         bne :+
         ldy #1
-:       tax
+:       txa
+        clc
+        adc #t_set0
+        tax
         jsr text_from
         tya
         ldy count
         ldx set_rows,y
         ldy #SET_COLUMN
         jsr print_at
-        ldx count
-        beq skip
-        cpx #SET_LINES-1
-        beq skip
         jsr step_boxes
-skip:   ldx count
+        ldx count
         dex
         bpl next
+        print t_start, START_ROW, 0, 7
+        print t_set_back, BACK_ROW, 0, 7
         ldx #t_set_points
         jsr text_from
         lda #11
@@ -186,11 +178,11 @@ digit:  clc
 .endproc
 
 .proc step_boxes                        ; line X: as many full boxes as there is of it
+        ldx count
         lda set_rows,x
         tax
         jsr row_pointers
         ldx count
-        dex
         lda edit,x
         sta tmp+1
         jsr amount
@@ -273,7 +265,6 @@ put:    sta (p),y
         lda #ARRIVE_FROM                ; and they come back
         sta arrive
         jsr page_hidden
-        print t_author, 6, 0, 15
         jsr menu_draw
         lda #1
 .endproc                                ; falls through
@@ -409,17 +400,17 @@ others:  jsr ships_update
         jsr stars_update
         jmp frame_done
 :       lda stop_key
+        ora space_hit
         bne back
+        lda #t_set_back                 ; it blinks
+        ldx #BACK_ROW
+        jsr blinks
         lda pressed
         ora pressed+1
         and #16
         beq no_fire
-        lda set_line
-        bne :+
         jsr new_game
         jmp frame_done
-:       cmp #SET_LINES-1
-        bne no_fire
 back:   jsr save_game
         jsr settings_close
         jmp move
@@ -432,10 +423,6 @@ no_fire:
         beq move
         sta tmp                         ; 1 = left, 2 = right
         ldx set_line
-        beq move
-        dex
-        cpx #SETTINGS
-        bcs move
         lda edit,x
         jsr amount
         lsr tmp
@@ -460,12 +447,12 @@ set:    jsr amount
         bne redraw
 up:     dec set_line
         bpl tick
-        lda #SET_LINES-1
+        lda #SETTINGS-1
         bne :+
 down:   ldx set_line
         inx
         txa
-        cmp #SET_LINES
+        cmp #SETTINGS
         bcc :+
         lda #0
 :       sta set_line

@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "ÍRTA: BLZ ÉS CLAUDE"
-start    = "TŰZGOMB: INDULÁS"
-open     = "TŰZGOMB: BEÁLLÍTÁSOK"
+start    = "TŰZGOMB / RETURN: INDULÁS"
+open     = "SZÓKÖZ: BEÁLLÍTÁSOK"
 control1 = "BOMBA: B   FORDULJ: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "JÁTÉKOSOK"
@@ -32,7 +31,7 @@ colour11 = "EZÜST"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "K.00 TEMPÓ 000 CS.000000"
-toptitle = "     BLZ ÉS CLAUDE      "
+toptitle = "ÍRTA: BLZ ÉS CLAUDE 2026"
 lowtitle = "JOY 2 VAGY ZX;/ SZÓKÖZ  "
 ready    = "KÉSZÜLJ!"
 hole     = "FEKETE LYUK!"
@@ -50,8 +49,7 @@ go_on    = "HALÁL UTÁN"
 go_on0   = "KÉRDEZ"
 go_on1   = "ÖRÖK LÁNG"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "INDULÁS"
-set_back = "VISSZA"
+set_back = "SZÓKÖZ: VISSZA"
 set_points = "PONTSZORZÓ"
 set0     = "KÖVEK SŰRŰSÉGE"
 set1     = "KAVICSOK"

@@ -1,7 +1,6 @@
 # Every text of the game. Capital letters, digits and . , : ! ? - * / only; at most 40 long.
-author   = "OLEH BLZ DAN CLAUDE"
-start    = "BUTANG TEMBAK: MULA"
-open     = "BUTANG TEMBAK: TETAPAN"
+start    = "BUTANG TEMBAK / RETURN: MULA"
+open     = "BAR RUANG: TETAPAN"
 control1 = "BOM: B   PATAH BALIK: SHIFT"
 control2 = "1: JOY 2 ●Q ⇆ SHIFT  2: JOY 1 ●K ⇆ @"
 players  = "PEMAIN"
@@ -32,7 +31,7 @@ colour11 = "PERAK"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "P.00 TEMPO 000 ST.000000"
-toptitle = "    BLZ DAN CLAUDE      "
+toptitle = "    BLZ DAN CLAUDE 2026 "
 lowtitle = "  JOY 2, ZX;/, BAR RUANG"
 ready    = "BERSEDIA!"
 hole     = "LOHONG HITAM!"
@@ -49,8 +48,7 @@ go_on    = "SELEPAS MATI"
 go_on0   = "TANYA DULU"
 go_on1   = "API ABADI"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "MULA"
-set_back = "KEMBALI"
+set_back = "BAR RUANG: KEMBALI"
 set_points = "SKOR KALI"
 set0     = "BILANGAN BATU"
 set1     = "KELIKIR"

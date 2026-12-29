@@ -1,7 +1,6 @@
 # Every text of the game. The Amharic syllables are in gfx/font-am.hex; every syllable is a letter of its own.
-author   = "BLZ እና CLAUDE"
-start    = "ተኩስ: ጀምር"
-open     = "ተኩስ: ቅንብር"
+start    = "ተኩስ / RETURN: ጀምር"
+open     = "SPACE: ቅንብር"
 control1 = "ቦምብ: B   ዙር: SHIFT"
 control2 = "1: Q, SHIFT   2: K, @"
 players  = "ዘንዶዎች"
@@ -32,7 +31,7 @@ colour11 = "ብርማ"
 # The lines in the borders, 24 characters each: the lower one in a round (digits are filled in by hud.s; the upper one needs no
 # words), then both in the menu
 lowline  = "ዙ.00 ፍጥነት  000 HI.000000"
-toptitle = "     BLZ እና CLAUDE      "
+toptitle = "     BLZ እና CLAUDE 2026 "
 lowtitle = " JOY 2 / ZX:/   SPACE   "
 ready    = "ዝግጁ!"
 hole     = "ጥቁር ጉድጓድ!"
@@ -49,8 +48,7 @@ go_on    = "ከሞት በኋላ"
 go_on0   = "ጠይቀኝ"
 go_on1   = "ዘላለማዊ እሳት"
 # The page of settings (settings.s); their order is the one of row_setting in level.s. At most 21 letters
-set_go   = "ጀምር"
-set_back = "ተመለስ"
+set_back = "SPACE: ተመለስ"
 set_points = "ነጥብ"
 set0     = "ድንጋይ"
 set1     = "ጠጠር"
