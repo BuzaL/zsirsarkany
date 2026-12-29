@@ -42,7 +42,13 @@ main:   lda ready                       ; wait until the last frame is on screen
         pha
         rts                             ; to the state's routine
 state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .lobytes load_frame-1
+.endif
 state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .hibytes load_frame-1
+.endif
 
 frame_done:
         lda $d012                       ; when it was done, for test/load.py
@@ -111,6 +117,7 @@ S_CALM  = 3                     ; the round is over: see calm.s
 S_PICTURE = 4
 S_SETTINGS = 5
 S_TABLE = 6
+S_LOAD  = 7                     ; not from tape: waits for the hole, see vortex.s
 
 .segment "BOOTCODE"
 .export start
@@ -189,6 +196,7 @@ clear:  sta $7a00,x
         lda #$ff
         sta sound
         sta last_entry
+        sta split_colour
         ldx #3
 :       sta live_id,x
         dex
@@ -285,10 +293,12 @@ clear:  sta $7a00,x
         sta fade
         sta border
         sta $d020
-        lda #COL_SKY
+        .assert COL_SKY = 0, error, "COL_SKY"
         sta $d021
-        lda #0
         sta $d01b                       ; rocks in front of everything
+        sta blast_step
+        sta front_on
+        sta won
         sta closed
         sta part
         sta bar
@@ -300,6 +310,9 @@ clear:  sta $7a00,x
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
+.ifndef TAPE
+        jsr hole_wanted
+.endif
         jsr choose_weapons
         jsr pebbles_clear
         ldx #1                          ; full after the menu, else a bonus for the new round
@@ -317,11 +330,10 @@ clear:  sta $7a00,x
         dex
         bpl @hp
         jsr mode_settings
+        jsr lap_settings
         jsr magnet_range
         lda #60
         sta hunter_in
-        lda #0
-        sta blast_step
         lda stage
         cmp #VORTEX
         beq :+
@@ -329,9 +341,6 @@ clear:  sta $7a00,x
         jmp :++
 :       jsr vortex_start
 :
-        lda #0
-        sta front_on
-        sta won
         lda back_part
         bne :+
         jsr stage_music
@@ -362,8 +371,7 @@ clear:  sta $7a00,x
         ldy #13
         jsr print_at
         jsr print_round
-        print t_ready, 11, 16, 13
-        rts
+        print_last t_ready, 11, 16, 13
 .endproc
 
 .proc bomb_keys
@@ -609,8 +617,7 @@ same:   lda flying
         lda last_tick
         and #8
         beq off
-        print t_hole, 4, 14, 10
-        rts
+        print_last t_hole, 4, 14, 10
 off:    ldx #4
         jmp clear_row
 no:     rts

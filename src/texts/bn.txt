@@ -59,7 +59,7 @@ set6     = "ঘি: কতটা"
 set7     = "ঘি: জোর"
 set8     = "ঢাল"
 set9     = "বোমা"
-set10    = "লাল রেখা"
+set10    = "লাল জোন"
 set11    = "গতি তোলা"
 saving   = "রাখছি..."
 # The weapons (weapons.s), at most 15 letters

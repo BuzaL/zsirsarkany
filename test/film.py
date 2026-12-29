@@ -18,7 +18,7 @@ labels = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n)
 CART = WHAT == 'cart'; G = labels('game-cart.lbl' if CART else 'game.lbl'); K = labels('film-cart.lbl' if CART else 'film.lbl'); RAW = open(B + ('game-cart-raw.prg' if CART else 'game-raw.prg'), 'rb').read()
 OWN = {int(l.split()[1], 16) + 1 for l in open(B + ('game-cart.lbl' if CART else 'game.lbl')) if l.split()[2] in ('.keep_x', '.keep_y')}    # (more than one place has these names)
 VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1'}
-SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, shot
+SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, what comes after a fall
 KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved')
 
 class Machine:                                  # what the two emulators have in common

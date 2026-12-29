@@ -5,7 +5,9 @@
 ; ---------------------------------------------------------------------------
 FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
 .segment "RODATA"
+.segment "LATE"                         ; (room)
 front_short: .byte FRONT_SHORT
+.segment "RODATA"
 
 .segment "CODE"
 .proc front_start

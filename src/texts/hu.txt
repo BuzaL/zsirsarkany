@@ -60,7 +60,7 @@ set6     = "ZSÍR ESÉLYE"
 set7     = "ZSÍR EREJE"
 set8     = "PAJZS ESÉLYE"
 set9     = "BOMBA ESÉLYE"
-set10    = "PIROS VONAL HOSSZA"
+set10    = "VÖRÖS ZÓNA"
 set11    = "GYORSULÁS"
 saving   = "MENTÉS..."
 # The weapons (weapons.s), at most 15 letters
@@ -77,7 +77,7 @@ weapon9  = "CÉLKÖVETŐ"
 weapon10 = "TÖLTÖTT"
 weapon11 = "AKNA"
 cpu      = "CPU"
-# The rounds: their line in the menu, and their names; at most 15 letters after the number
+# The stages: their line on the page of settings (at most 10 letters; ROUND stands below it in every language), and their names; at most 25 letters with the number
 stage    = "PÁLYA"
 stage0   = "1. CSILLAGPOR"
 stage1   = "2. KŐZÁPOR"

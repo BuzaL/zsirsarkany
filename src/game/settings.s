@@ -5,11 +5,10 @@
 ; Each setting has up to five steps, the columns of "modes" in level.s.
 ; ---------------------------------------------------------------------------
 CUSTOM      = 3
-SET_TOP     = 6                 ; rows of the screen that slide: from here on
-SET_POINTS  = 22
-SET_COLUMN  = 6
+SET_TOP     = 1                 ; rows of the screen that slide: from here on
+SET_POINTS  = 21
+SET_COLUMN  = MENU_COLUMN + 1   ; (draw_item knows it)
 SET_VALUE   = 28
-START_ROW   = 6
 BACK_ROW    = 24
 SLIDE_STEP  = 4                 ; columns
 SLIDES      = 40 / SLIDE_STEP
@@ -26,7 +25,7 @@ slide_way:    .res 1            ; 0 = to the left
 setting_max:  .byte 4,4,4,4,4,4,4,4, 3, 4,4,4
 setting_kind: .byte 0,0,0,0,0,0, 1,1,1,1, 0,0           ; 1: helps the player, so a high step means little of it
 .assert setting_kind - setting_max = SETTINGS && * - setting_kind = SETTINGS, error, "one entry per setting, please"
-set_rows:     .byte 8,9,10,11,12,13,  15,16,17,18,  20,21       ; rocks, help, the rest
+set_rows:     .byte 6,7,8,9,10,11,  13,14,15,16,  18,19     ; rocks, help, the rest. Above them: what draw_item draws
 .assert * - set_rows = SETTINGS, error, "one row per line, please"
 step_colour:  .byte 5, 13, 7, 8, 10
 
@@ -98,7 +97,31 @@ next:   ldy row_setting,x
         sta m_factor
         rts
 .endproc
-.segment "BEHIND"
+.segment "CODE"
+.proc lap_settings                      ; every round is harder than the one before
+        lda #$40
+        sta m_steep
+        ldy lap
+        cpy #LAPS
+        bcc :+
+        ldy #LAPS - 1
+:       sty hard_lap
+next:   dey
+        bmi out
+        clc                             ; (none of these reaches 256)
+        lda #LAP_STEEP
+        adc m_steep
+        sta m_steep
+        lda #LAP_CROSS
+        adc m_cross
+        sta m_cross
+        lda #LAP_SPEED
+        adc m_extra
+        sta m_extra
+        bcc next                        ; always
+out:    rts
+.endproc
+.segment "BEHIND2"
 ; What a rock is worth: the points of all settings, in quarters, make a number from 1 to 50: easy 10, normal 20, hard 40.
 ; How much a setting counts was measured with robots (rocks and damage most, bombs least).
 step_points:
@@ -127,7 +150,10 @@ next:   stx count
         lsr
         bcc :+
         ldy #14
-:       cpx set_line
+:       txa
+        clc
+        adc #PAGE_ITEMS
+        cmp set_line
         bne :+
         ldy #1
 :       txa
@@ -144,14 +170,23 @@ next:   stx count
         ldx count
         dex
         bpl next
-        print t_start, START_ROW, 0, 7
-        print t_set_back, BACK_ROW, 0, 7
-        ldx #t_set_points
-        jsr text_from
-        lda #11
-        ldx #SET_POINTS
-        ldy #SET_COLUMN
-        jsr print_at
+        ldx #PAGE_ITEMS-1               ; stage, round, the sound of the shot
+@item:  stx height
+        lda #14
+        cpx set_line
+        bne :+
+        lda #1
+:       tay
+        txa
+        clc
+        adc #PAGE_ITEM
+        tax
+        tya
+        jsr draw_item
+        ldx height
+        dex
+        bpl @item
+        print t_set_points, SET_POINTS, SET_COLUMN, 11
         lda set_level                   ; what counts is on the page
         pha
         jsr mode_settings
@@ -266,6 +301,9 @@ put:    sta (p),y
         lda #ARRIVE_FROM                ; and they come back
         sta arrive
         jsr page_hidden
+        lda #<LOGO_ASIDE                ; its characters are still there, but not where they stood
+        ldx #>LOGO_ASIDE
+        jsr logo_draw
         jsr menu_draw
         lda #1
 .endproc                                ; falls through
@@ -403,7 +441,12 @@ others:  jsr ships_update
 :       lda stop_key
         ora space_hit
         bne back
-        lda #t_set_back                 ; it blinks
+        ldx #t_set_back                 ; what the space bar and the button do, by turns
+        lda music_tick
+        and #16
+        beq :+
+        ldx #t_start
+:       txa
         ldx #BACK_ROW
         jsr blinks
         lda pressed
@@ -417,14 +460,27 @@ back:   jsr save_game
         jmp move
 no_fire:
         jsr menu_stick
+        sta moved
         lsr
         bcs up
         lsr
         bcs down
         beq move
         sta tmp                         ; 1 = left, 2 = right
-        ldx set_line
-        lda edit,x
+        lda set_line
+        sec
+        sbc #PAGE_ITEMS
+        tax
+        bcs own
+        adc #PAGE_ITEM + PAGE_ITEMS     ; (carry is clear)
+        tax
+        jsr change_item
+.ifndef TAPE
+        jsr wish::now                   ; another stage may need something else from the disk
+.endif
+        jsr settings_draw
+        jmp others
+own:    lda edit,x
         jsr amount
         lsr tmp
         bcs less
@@ -448,12 +504,12 @@ set:    jsr amount
         bne redraw
 up:     dec set_line
         bpl tick
-        lda #SETTINGS-1
+        lda #PAGE_ITEMS + SETTINGS - 1
         bne :+
 down:   ldx set_line
         inx
         txa
-        cmp #SETTINGS
+        cmp #PAGE_ITEMS + SETTINGS
         bcc :+
         lda #0
 :       sta set_line
@@ -462,3 +518,4 @@ redraw: sta sound
         jsr settings_draw
 move:   jmp others
 .endproc
+update_others = settings_frame::others ; ships, rocks and stars, and the frame is done

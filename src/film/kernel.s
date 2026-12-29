@@ -1402,7 +1402,7 @@ round       = G_round
 hp          = G_hp
 bombs       = G_bombs
 set_players = G_set_players
-set_go_on   = G_set_go_on
+set_shot    = G_set_shot
 last_name   = G_last_name
 unsaved     = G_unsaved
 list:   kept_list

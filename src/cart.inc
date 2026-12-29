@@ -11,9 +11,9 @@ RECORD        = $df20                   ; "ZS", then
 REC_LANGUAGE  = 2                       ; its number in the Makefile's list
 REC_CONTINENT = 3                       ; its place in the language menu
 REC_LINE      = 4
-REC_MENU      = 5                       ; the settings of the game's menu; $ff = none
-REC_GO_ON     = 11
+REC_MENU      = 5                       ; the settings of the game's menu, seven of them; $ff = none
 REC_SAVED     = 12                      ; as in the file MENTES
+REC_SHOT      = 77                      ; and one more. (A record of an older version has the shot in place of "after a fall" and that in place of the round: no harm)
 REC_SUM       = 79                      ; check byte
 REC_SIZE      = 80
 .assert RECORD + REC_SIZE <= $df80, error, "RECORD is too long"

@@ -127,8 +127,7 @@ no:     lda #0                          ; it flies on to the right and out
         rts
 move:   jsr behind
         jsr ask_moves
-        jsr front_again
-        rts
+        jmp front_again
 letter_down:                            ; column A, row bits Y: Z flag clear if that key is down
         sty tmp
         jsr keys_down

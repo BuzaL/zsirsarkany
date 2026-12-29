@@ -59,7 +59,7 @@ set6     = "IYE Ọ̀RÁ"
 set7     = "AGBÁRA Ọ̀RÁ"
 set8     = "IYE APATA"
 set9     = "IYE BỌ́MBÙ"
-set10    = "GÍGÙN ILÀ PUPA"
+set10    = "AGBÈGBÈ PUPA"
 set11    = "ÌMÚYÁRA"
 saving   = "Ó Ń PAMỌ́..."
 # The weapons (weapons.s), at most 15 letters

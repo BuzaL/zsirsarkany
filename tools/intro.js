@@ -3,10 +3,11 @@
 // disturb the timing of the fast loader. All pages share one character set: the pictures below, then the letters of the language.
 const fs = require('fs'), png = require('./png.js'), letters = require('./letters.js'), SHEETS = 'gfx/sheets/', OUT = 'build/';
 // ---- things worth changing --------------------------------------------------
-// The colours of the dragons in the order of the menu, and how easy their weapons are at the normal setting: 1 = arrow up, -1 = arrow down
+// The colours of the dragons in the order of the menu
 const COLOURS = [5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15];
-const EASY =    [-1, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 1]; // (measured)
 const WEAPON = ['fire', 'cone', 'ice', 'gun', 'laser', 'plasma', 'rocket', 'wave', 'charge', 'mine', 'seek', 'shot']; // of each colour (colour_weapon)
+// How easy they are at the normal setting: the arrows of the game's menu (1: up, 2: down)
+const EASY = WEAPON.map((w) => { const m = new RegExp(`ARROWS \\d,(\\d),\\d +; ${w}$`, 'm').exec(fs.readFileSync('src/game/title.s', 'utf8')); if (!m) throw new Error(`src/game/title.s: no arrow for ${w}`); return [0, 1, -1][+m[1]]; });
 const NAME = [0, 1, 2, 3, 4, 7, 6, 5, 10, 11, 9, 8];                             // weapon0 ... in the texts, for each colour
 // -----------------------------------------------------------------------------
 const W = 40, H = 25, BLACK = 0, WHITE = 1, RED = 2, CYAN = 3, PURPLE = 4, GREEN = 5, BLUE = 6, YELLOW = 7, ORANGE = 8, BROWN = 9, PINK = 10, DARK = 11, GREY = 12, LIME = 13, SKY = 14, LIGHT = 15;

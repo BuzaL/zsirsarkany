@@ -9,6 +9,7 @@
 ; After the last round it begins again with the first; "lap" counts that.
 ; ---------------------------------------------------------------------------
 STAGES      = 5
+LAPS        = 3                 ; so many of them can be chosen in the menu
 WAVE_BAR    = 4                 ; first bar with waves
 EARLY_BARS  = 2                 ; stage 3: rocks begin to fall that long before the hole can be seen
 HOLE_PACE   = 13                ; stage 3: frames for one column of the hole's way
@@ -51,7 +52,11 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
         bne :-                          ; always
 :       sta stage
         sty lap
-        sta set_stage                   ; the menu will offer the round that was reached
+        sta set_stage                   ; the menu will offer what was reached
+        cpy #LAPS
+        bcc :+
+        ldy #LAPS - 1
+:       sty set_lap
         lda #0
         sta fall_way
         sta hole_wait

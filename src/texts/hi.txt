@@ -59,7 +59,7 @@ set6     = "घी: मौका"
 set7     = "घी: ताकत"
 set8     = "कवच"
 set9     = "बम"
-set10    = "लाल लकीर"
+set10    = "लाल जोन"
 set11    = "तेजी"
 saving   = "सेव..."
 # The weapons (weapons.s), at most 15 letters

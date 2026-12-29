@@ -21,7 +21,7 @@ lv_end:
 ; chosen ones to m_... when a game begins (same order as in vars.s), so nothing has to look up the mode
 ; while it runs.
 MODE_STEPS      = 5
-.segment "BEHIND"
+.segment "BEHIND2"
 .macro front_ends s0, s1, s2, s3, s4
         .byte 160 - 160 * s0 / 100, 160 - 160 * s1 / 100, 160 - 160 * s2 / 100, 160 - 160 * s3 / 100, 160 - 160 * s4 / 100
 .endmacro

@@ -87,6 +87,10 @@ no:     lda #0
 .endif
 .segment "BOOT2"
 .proc take_texts                        ; start-up code
+        lda #0                          ; (table.s)
+        sta naming
+        sta lost
+        sta shows
         jsr no_titles
 .ifndef TAPE
         jsr take_ready

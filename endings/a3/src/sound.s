@@ -16,6 +16,7 @@
 .segment "BSS"
 buffers:  .res 64               ; two times: 25 registers, then for each voice: strike the envelope again
 music_on: .res 1
+fade:     .res 1                ; <> 0: the music fades out, steps to go
 fx_on:    .res 1
 fx_left:  .res 1                ; steps left of this line
 fx_new:   .res 1                ; strike
@@ -39,6 +40,7 @@ seed:     .res 1
         dex
         bpl :-
         sta music_on
+        sta fade
         sta fx_on
         sta fx_back
         sta shot_mode
@@ -53,19 +55,50 @@ seed:     .res 1
         rts
 .endproc
 
-.proc tune                              ; A = MUSIC_... or $ff: silence. Call with interrupts off or from them
+FADE_STEP  = 5                  ; steps (there are 100 a second) for each of the 15 levels of loudness
+FADE_AFTER = 4                  ; and then until the volume is up again, for the effects
+.proc tune                              ; A = MUSIC_... or $ff: it fades out, within 0.8 s. Call with interrupts off or from them
         cmp #$ff
         beq quiet
         jsr music_part
         lda #1
         sta music_on
+        lda #0
+        sta fade
         rts
-quiet:  lda #0
+quiet:  lda #15 * FADE_STEP + FADE_AFTER
+        sta fade
+        rts
+.endproc
+.proc fading                            ; one step of that; X = the buffer. Effects before its end get softer, too
+        dec fade
+        lda fade
+        sec
+        sbc #FADE_AFTER
+        bcs :+
+        lda #0
+:       ldy #$10
+div:    cmp #FADE_STEP
+        bcc :+
+        sbc #FADE_STEP
+        iny
+        bne div                         ; always
+:       tya
+        sta buffers+24,x
+        cpy #$10
+        bne out
+        lda #0                          ; silence: the voices go out at once
         sta music_on
-        sta SHADOW+4
-        sta SHADOW+11
-        sta SHADOW+18
-        rts
+        ldy #14
+:       sta SHADOW+4,y
+        sta SHADOW+6,y
+        tya
+        sec
+        sbc #7
+        tay
+        lda #0
+        bcs :-
+out:    rts
 .endproc
 
 .proc rnd
@@ -113,6 +146,10 @@ quiet:  lda #0
         cpy #25
         bne :-
         ldx snd+1
+        lda fade
+        beq :+
+        jsr fading
+:
         .repeat 3, v
         lda SHADOW+5+7*v                ; a new note?
         cmp #$ff

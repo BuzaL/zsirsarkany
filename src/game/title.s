@@ -3,26 +3,45 @@
 ; Up and down choose a line, left and right change it.
 ; ---------------------------------------------------------------------------
 ARRIVE_FROM = 114               ; how far left of its place a dragon starts (2-pixel units)
-MENU_ROW    = 8                 ; first line, the others follow every second row
-MENU_COLUMN = 2
-VALUE       = MENU_COLUMN + 13
-WEAPON      = VALUE + 10        ; the name of the weapon that belongs to a colour
+MENU_COLUMN = 3                 ; names of the lines
+VALUE       = 19                ; what they are set to, up to the end of the line
+WEAPON_BELOW = 1                ; so many rows below its colour stands a dragon's weapon
+START_LINE  = 19
+OPEN_LINE   = 21
+CONTROL_LINE = 24
 COLOUR_COUNT = 12
 
-.segment "CODE"                 ; (RODATA is full)
+.segment "CODE"
 ; the dragons' colours, in the order of colour0, colour1... in texts.txt; any of the 16 will do
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
-; menu lines
-item_text:  .byte t_players, t_dragon1, t_dragon2, t_stage, t_mode, t_shot, t_go_on
-value_text: .byte 0, t_colour0, t_colour0, t_stage0, t_mode0, t_shot0, t_go_on0 ; + value
-item_count: .byte 2, COLOUR_COUNT, COLOUR_COUNT, STAGES, 4, 2, 2
-item_value: .byte set_players - set_players, set_colour - set_players, set_colour + 1 - set_players, set_stage - set_players, set_level - set_players, set_shot - set_players, set_go_on - set_players
-ITEMS = 6                       ; lines; the last entry takes the place of the second dragon when there is none
-GO_ON = 6
-STAGE_LINE = 3
-STAGE_LONG = 25                 ; the room for a round's name with its number: up to the end of the line
-MODE_LINE = 4
-SHOT_LINE = 5
+; What can be chosen: the lines of the menu, then those on top of the page of settings (settings.s)
+item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, 0, t_shot          ; 0: the word over the name of a stage
+value_text:   .byte 0, t_colour0, t_colour0, t_mode0, t_go_on0, t_stage0, 0, t_shot0            ; + value; 0: a number
+item_count:   .byte 2, COLOUR_COUNT, COLOUR_COUNT, 4, 2, STAGES, LAPS, 2
+.assert set_shot - set_players = 7 && set_go_on - set_players = 4, error, "vars.s: the same order, please"
+item_row:     .byte 8, 10, 13, 16, 13, 2, 3, 4
+value_column: .byte VALUE, VALUE, VALUE, VALUE, VALUE, 15, 28, 28
+ITEMS       = 4                 ; lines of the menu
+DRAGON_2    = 2                 ; this one gives way to
+GO_ON       = 4                 ; if there is none
+PAGE_ITEM   = 5                 ; the first one on the page of settings
+PAGE_ITEMS  = 3
+SHOT_ITEM   = 7
+.segment "CODE"
+; the three easiest weapons (1) and the three hardest (2): two bits for each mode, the lowest ones for easy. Measured by test/weapons.py
+.define ARROWS(easy, normal, hard) easy | normal << 2 | hard << 4
+weapon_arrow: .byte ARROWS 2,2,0                ; fire
+              .byte ARROWS 0,1,1                ; cone
+              .byte ARROWS 2,2,0                ; ice
+              .byte ARROWS 0,0,2                ; gun
+              .byte ARROWS 2,2,0                ; laser
+              .byte ARROWS 0,0,0                ; wave
+              .byte ARROWS 1,0,0                ; rocket
+              .byte ARROWS 0,0,1                ; plasma
+              .byte ARROWS 1,1,1                ; shot
+              .byte ARROWS 1,1,2                ; seek
+              .byte ARROWS 0,0,0                ; charge
+              .byte ARROWS 0,0,2                ; mine
 
 .segment "CODE"
 .ifndef TAPE
@@ -33,6 +52,10 @@ SWAPS = 8                       ; so many times nobody has touched the menu: fro
         lda disk_want                   ; the show was wanted and nobody has seen it yet: what has come of it is not thrown away
         cmp #FILE_TABLE
         beq out
+now:    ldx #FILE_HOLE                  ; the last stage needs the hole from its beginning: no show, no picture
+        lda set_stage
+        cmp #VORTEX
+        beq :+
         ldx #FILE_LOGO
         lda shows
         and #<~(SWAPS - 2)              ; even and less than that?
@@ -46,15 +69,15 @@ out:    rts
 .endif
 .proc title_start
         jsr mode_settings
+        lda #$ff
+        sta $d01b                       ; rocks pass behind the letters
         lda #0
         sta state
         sta part
         sta bar
+        sta blast_step
         sta $d020
         sta $d021
-        lda #$ff
-        sta $d01b                       ; rocks pass behind the letters
-        lda #0
         jsr fill_screen
         jsr clear_field
         jsr hole_reset
@@ -64,37 +87,10 @@ out:    rts
         jsr stars_init
         lda #PLANET_GONE
         sta planet_at
-        lda #0
-        sta blast_step
         jsr choose_weapons
-        lda #<logo_packed
-        sta lz_src
-        lda #>logo_packed
-        sta lz_src+1
         lda #<(CHARSET + DYN*8)
-        sta lz_dst
-        lda #>(CHARSET + DYN*8)
-        sta lz_dst+1
-        jsr behind
-:       jsr lz_token
-        bcc :-
-        jsr front_again
-LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
-        lda #<LOGO_MAP
-        sta q
-        lda #>LOGO_MAP
-        sta q+1
-        lda #<(LOGO_MAP + LOGO_W*LOGO_H)
-        sta u
-        lda #>(LOGO_MAP + LOGO_W*LOGO_H)
-        sta u+1
-        lda #LOGO_W
-        sta tmp
-        lda #LOGO_H
-        sta tmp+1
-        ldx #1
-        ldy #(40 - LOGO_W) / 2
-        jsr draw_map
+        ldx #>(CHARSET + DYN*8)
+        jsr logo_draw
         jsr more_letters                ; over the map, which is no longer needed
         jsr menu_draw
         jsr hud_colour_reset
@@ -109,6 +105,40 @@ LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         lda #16
         sta until_rock
         rts
+.endproc
+
+LOGO_BYTES = LOGO_CHARS*8 + 2*LOGO_W*LOGO_H
+LOGO_ASIDE = $4f00 - LOGO_BYTES         ; in the second character set, which the menu does not show; in front of the show's second half
+.proc logo_draw                         ; the game's name unpacked to A + 256 * X, where its characters belong or anywhere else, and put on the screen
+        sta lz_dst
+        stx lz_dst+1
+        clc                             ; behind the characters comes the map, then its colours
+        adc #<(LOGO_CHARS*8)
+        sta q
+        txa
+        adc #>(LOGO_CHARS*8)
+        sta q+1
+        lda q
+        adc #<(LOGO_W*LOGO_H)
+        sta u
+        lda q+1
+        adc #>(LOGO_W*LOGO_H)
+        sta u+1
+        lda #<logo_packed
+        sta lz_src
+        lda #>logo_packed
+        sta lz_src+1
+        jsr behind
+:       jsr lz_token
+        bcc :-
+        jsr front_again
+        lda #LOGO_W
+        sta tmp
+        lda #LOGO_H
+        sta tmp+1
+        ldx #1
+        ldy #(40 - LOGO_W) / 2
+        jmp draw_map
 .endproc
 
 .proc title_ships                       ; show who will play, in their colours
@@ -157,66 +187,40 @@ place:  .byte 50, 102
 .proc menu_draw
         jsr title_ships
         ldx #ITEMS-1
-next:   stx count
-        jsr item_of
-        lda item_text,x
-        tax
-        jsr text_from
-        jsr line_colour
-        pha
-        lda count
-        asl
-        adc #MENU_ROW
-        tax
-        ldy #MENU_COLUMN
-        pla
-        jsr print_at
-        ldx #VALUE - MENU_COLUMN        ; the line may have had another meaning (item_of)
-        jsr blanks_to
-        jsr show_value
-        ldx count
+next:   stx height
+        lda #14
+        cpx menu_line
+        bne :+
+        lda #1
+:       jsr item_of
+        jsr draw_item
+        ldx height
         dex
         bpl next
         jsr cpu_warning
-        print t_open, 22, 0, 14
-        ldx #24
+        print t_open, OPEN_LINE, 0, 14
+        ldx #CONTROL_LINE
         jsr clear_row
         lda first_slot                  ; who uses which joystick and which key for bombs
         bne two
-        print t_control1, 24, 0, 14
-        rts
-two:    print t_control2, 24, 0, 14
-        rts
+        ldx #14                         ; the second dragon's weapon
+        jsr clear_row
+        print_last t_control1, CONTROL_LINE, 0, 14
+two:    print_last t_control2, CONTROL_LINE, 0, 14
 .endproc
 
+.segment "CODE3"
 .proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
-        ldx #1                          ; behind the number of players; 0 = not there
-        lda set_players
-        beq show
+        ldx set_players                 ; behind the number of players
+        beq out
 look:   ldy set_colour,x
         lda colour_weapon,y
         cmp #W_ROCKET
         beq hit
         dex
         bpl look
-        lda #0
-        beq show
-hit:    lda #2
-show:   pha
-        ldx #t_cpu
-        jsr text_from
-        pla
-        pha
-        ldx #MENU_ROW
-        ldy #WEAPON
-        jsr print_at
-        pla
-        bne :++
-:       sta (p),y                       ; not now: blanks, or something would shine through behind black letters
-        sta (bk),y
-        dey
-        bpl :-
-:       rts
+out:    rts
+hit:    print_last t_cpu, 8, VALUE + 4, 2
 .endproc
 
 .segment "CODE"
@@ -245,112 +249,135 @@ show:   pha
 out:    rts
 .endproc
 .segment "CODE3"
-.segment "EXTRA"
-.proc item_of                           ; line X -> its place in these tables
-        cpx #2
+.proc item_of                           ; line X of the menu -> its place in the tables; keeps A
+        cpx #DRAGON_2
         bne :+
-        lda set_players
+        ldy set_players
         bne :+
         ldx #GO_ON
 :       rts
 .endproc
-.segment "CODE3"
-.segment "CODE2"
-.proc line_colour                       ; A = colour of line "count"
-        lda #14
-        ldx count
-        cpx menu_line
-        bne :+
-        lda #1
-:       rts
-.endproc
 .segment "CODE"
 
-.proc show_value                        ; the setting of line "count"
-        ldx count
-        jsr item_of
-        ldy item_value,x
-        lda set_players,y
+.proc draw_item                         ; X = its place in the tables, A = colour
+        stx count
+        sta offset
+        ldy item_text,x
+        beq @round
+        tya
+        tax
+        jsr text_from
+        jmp @label
+@round: lda #<round_word
+        sta q
+        lda #>round_word
+        sta q+1
+@label: ldx count
+        cpx #PAGE_ITEM
+        lda #MENU_COLUMN
+        adc #0                          ; (one column further on the page of settings)
         tay
-        cpx #0
-        bne :+
-        jmp number
-:       sty tmp                         ; the value's text
+        lda item_row,x
+        tax
+        lda offset
+        jsr print_at
+        ldx #VALUE - MENU_COLUMN        ; the line may have had another meaning (item_of)
+        jsr blanks_to
+        ldx count                       ; --- the value ---
+        lda set_players,x
+        sta shift
+        ldy value_text,x
+        beq @number
         clc
         adc value_text,x
         tax
         jsr text_from
-        jsr line_colour
-        ldx count
-        cpx #1
-        beq dye
-        cpx #2
-        bne show
-        ldy set_players
-        beq show                        ; no second dragon
-dye:    ldy tmp
+        jmp @value
+@number: adc #CH_0 | $80                ; + 1 (carry is set: blanks_to)
+        sta digit_text
+        lda #<digit_text
+        sta q
+        lda #>digit_text
+        sta q+1
+@value: ldy count
+        ldx item_row,y
+        lda offset
+        cpy #1
+        beq @dye
+        cpy #DRAGON_2
+        beq @dye
+        jmp put_value
+@dye:   ldy shift
         lda dragon_colours,y
-show:   jsr put_value
-        ldx count                       ; and its weapon
-        jsr item_of
-        dex
-        cpx #2
-        bcs :+
-        lda set_colour,x
-        tay
+        jsr put_value
+        ldy shift                       ; --- the weapon that belongs to this colour, below it ---
         lda colour_weapon,y
+        sta shift
         clc
         adc #t_weapon0
         tax
         jsr text_from
-        jsr line_colour
+        ldy count
+        ldx item_row,y
+        inx
+        lda offset
         cmp #14
-        bne :++
+        bne :+
         lda #12
-        bne :++
-:       rts
-:       ldy #WEAPON
-        bne put_at
-put_value:
-        ldy #VALUE
-put_at: pha
-        sty column
-        lda count
-        asl
-        adc #MENU_ROW
+:       jsr put_value
+        ldx set_level                   ; --- and an arrow, if it is one of the easiest or hardest ---
+        cpx #CUSTOM
+        bne :+
+        ldx #1
+:       sty along
+        ldy shift
+        lda weapon_arrow,y
+:       dex
+        bmi :+
+        lsr
+        lsr
+        bpl :-                          ; always
+:       and #3
+        beq out
         tax
-        ldy column
+        ldy along
+        iny
+        iny
+        txa
+        clc
+        adc #CH_ARROW - 1
+        sta (p),y
+        sta (bk),y
+        lda arrow_colour - 1,x
+        sta (r),y
+        sta (bc),y
+out:    rts
+.endproc
+.segment "EXTRA"
+.proc put_value                         ; A = colour, X = row, q = text: the value of what is at "count", and blanks up to the end of the line. Y = its last letter
+        pha
+        ldy count
+        lda value_column,y
+        sta along
+        tay
         pla
         jsr print_at
-        ldx #WEAPON - VALUE             ; blanks over the rest of what was there before
-        lda column
-        cmp #WEAPON
-        beq long
-        lda count
-        cmp #STAGE_LINE
-        beq @long
-        cmp #2                          ; (no weapon behind it)
-        bne :+
-        lda set_players
-        bne :+
-@long:  ldx #STAGE_LONG
-        .byte $2c                       ; skips the next instruction
-long:   ldx #15
-:       jmp blanks_to
-number: tya
-        clc
-        adc #CH_0 + 1
-        sta STILL + MENU_ROW*40 + VALUE
-        ldy hidden
-        bne :+
-        sta SCREEN + MENU_ROW*40 + VALUE
-:       jsr line_colour
-        sta STILL_COLOURS + MENU_ROW*40 + VALUE
-        ldy hidden
-        bne :+
-        sta COLOURS + MENU_ROW*40 + VALUE
-:       rts
+        tya
+        pha
+        lda #40
+        sec
+        sbc along
+        tax
+        jsr blanks_to
+        pla
+        tay
+        rts
 .endproc
+.segment "RODATA"
+round_word:   .byte CH_R, CH_O, CH_U, CH_N, CH_D | $80
+arrow_colour: .byte 5, 2
+digit_text:   .byte 0
+.segment "CODE"
 
 ; A touch stick is never quite straight, so in the menu one direction counts at a time: up and
 ; down win over left and right, which must be held a little (a short tap counts when it ends),
@@ -422,45 +449,23 @@ none:   lda #0
         jsr menu_stick
         sta moved
         lsr
-        bcc no_up
-        dec menu_line
-        jmp skip_line
-no_up:  lsr
-        bcc no_down
-        inc menu_line
-        jmp skip_line
-no_down:
+        bcs up
+        lsr
+        bcs down
         beq none
         ldx menu_line
         jsr item_of
-        ldy item_value,x
-        lda moved
-        and #8
-        bne right
-        lda set_players,y
-        sec
-        sbc #1
-        bcs set
-        lda item_count,x
-        sbc #0                          ; carry is clear: - 1
-set:    sta set_players,y
+        jsr change_item
         lda set_players                 ; two dragons of the same colour: one further
         beq :+
         lda set_colour
         cmp set_colour+1
         bne :+
-        jsr next_colour
-:
-        lda set_shot                    ; the shot is heard at once in the chosen way
-        sta shot_mode
-        lda #SFX_MENU
-        cpx #SHOT_LINE
-        bne :+
-        lda #1
-        sta shots
-        lda #$ff
-:       sta sound
-        txa                             ; another colour: the dragon shows its weapon
+        cpx #1                          ; the line that was changed goes on in the same direction;
+        beq again
+        ldx #DRAGON_2                   ; after a change in another line the second dragon gives way
+again:  jsr change_item
+:       txa                             ; another colour: the dragon shows its weapon
         pha
         jsr orbs_end                    ; (nothing of the last one stays, a mine would wait)
         jsr menu_draw
@@ -473,49 +478,49 @@ set:    sta set_players,y
         lda blast_step
         bne none
         jmp weapon_fire
-right:  lda set_players,y
-        clc
-        adc #1
+none:   rts
+up:     dec menu_line
+        bpl tick
+        lda #ITEMS-1
+        bne :+                          ; always
+down:   ldx menu_line
+        inx
+        txa
+        and #ITEMS-1
+        .assert ITEMS = 4, error, "it goes round by and"
+:       sta menu_line
+tick:   lda #SFX_THUD                   ; a soft tick for every step
+        sta sound
+        jmp menu_draw
+.endproc
+
+.proc change_item                       ; X = its place in the tables: one further to the side "moved". Keeps X
+        lda moved
+        and #8
+        bne right
+        dec set_players,x
+        bpl set
+        ldy item_count,x
+        dey
+        tya
+        bpl put                         ; always
+right:  inc set_players,x
+        lda set_players,x
         cmp item_count,x
         bcc set
         lda #0
-        beq set
-none:   rts
-next_colour:                            ; the line that was changed goes on in the same direction;
-        ldx menu_line                   ; after a change in another line the second dragon gives way
-        cpx #1
-        beq :+
-        ldx #2
-:       ldy item_value,x
-        lda moved
-        and #4
-        beq up
-        lda set_players,y
+put:    sta set_players,x
+set:
+        lda set_shot                    ; the shot is heard at once in the chosen way
+        sta shot_mode
+        lda #SFX_MENU
+        cpx #SHOT_ITEM
         bne :+
-        lda #COLOUR_COUNT
-:       sec
-        sbc #1
-        jmp store
-up:     lda set_players,y
-        clc
-        adc #1
-        cmp #COLOUR_COUNT
-        bcc store
-        lda #0
-store:  sta set_players,y
-        ldx menu_line
+        lda #1
+        sta shots
+        lda #$ff
+:       sta sound
         rts
-skip_line:                              ; wrap around
-        lda menu_line
-        bpl :+
-        lda #ITEMS-1
-:       cmp #ITEMS
-        bcc :+
-        lda #0
-:       sta menu_line
-        lda #SFX_THUD                   ; a soft tick for every step
-        sta sound
-        jmp menu_draw
 .endproc
 
 show_something:                         ; in turns: the table and the picture
@@ -590,7 +595,7 @@ steady: jsr anybody
         bpl @away
         jmp float
 :       lda #t_start
-        ldx #20
+        ldx #START_LINE
         jsr blinks
         beq move
         jsr rocks_spawn
@@ -646,17 +651,22 @@ f7_table:                               ; somebody wants to see the table
         jmp open_table
 .segment "CODE"
 .proc new_game                          ; from the menu
-        lda set_stage
+        lda set_lap                     ; times STAGES
+        asl
+        asl
+        .assert STAGES = 5, error, "times 5"
+        adc set_lap                     ; (carry is clear)
+        adc set_stage
         sta round
 .endproc                                ; falls through
 .proc same_round                        ; again from the start of this round, without points
-        lda #0
+        lda #HP_MAX                     ; full, in whatever round it begins
         sta hp
         sta hp+1
+        jsr new_score                   ; (A = 0)
         sta bombs
         sta bombs+1
         sta shows
-        jsr new_score
         ldx #4                          ; what a film may want to know (film.s)
 :       sta lap_rocks,x
         dex

@@ -14,18 +14,44 @@ row_hi:  .repeat 25, i
 row_layer: .repeat .strlen(ROW_LAYERS), i
          .byte .strat(ROW_LAYERS, i) - '0'
          .endrepeat
+.segment "LATE2"                         ; (room)
 layer_colour: .byte 11, 12, 1
+.segment "RODATA"
 
 .segment "CODE"
-; print text (number) at row, column, colour
+; print text (number) at row, column, colour: the numbers go into a table
 .macro print text, row, column, colour
-        ldx #text
-        jsr text_from
-        lda #colour
-        ldx #row
-        ldy #column
-        jsr print_at
+        .local entry
+        .pushseg
+        .segment "PRINTS"
+entry:  .byte text, row, column, colour
+        .popseg
+        ldx #<(entry - __PRINTS_RUN__)
+        jsr print_entry
 .endmacro
+.macro print_last text, row, column, colour     ; the same, and back to where we came from
+        .local entry
+        .pushseg
+        .segment "PRINTS"
+entry:  .byte text, row, column, colour
+        .popseg
+        ldx #<(entry - __PRINTS_RUN__)
+        jmp print_entry
+.endmacro
+.import __PRINTS_RUN__
+.proc print_entry
+        stx tmp
+        lda __PRINTS_RUN__,x
+        tax
+        jsr text_from
+        ldx tmp
+        ldy __PRINTS_RUN__+2,x
+        lda __PRINTS_RUN__+3,x
+        pha
+        lda __PRINTS_RUN__+1,x
+        tax
+        pla
+.endproc                                ; falls through
 .proc print_at                          ; A = colour, X = row, Y = column, q = text
         sta colour+1
         jsr set_row

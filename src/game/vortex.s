@@ -95,6 +95,74 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         rts                             ; (the hole itself comes when the name of the round has gone: new_bar)
 .endproc
 
+; It needs the hole from the first bar on. If the disk is not ready with it, the round waits: the dragon flies in front of a bar, as between
+; a film and the game (src/film/kernel.s), and the music goes on. RUN/STOP: back to the menu. If the disk fails it begins without the hole.
+.ifndef TAPE
+WAIT_ROW  = 13
+WAIT_Y    = 143                 ; the dragon at its height
+WAIT_LEFT = SHIP_MIN_X / 4 - 2  ; the bar begins in column 2, where the dragon's tail is
+.proc hole_wanted                       ; called by play_on; if the hole is not there it does not return
+        lda stage
+        cmp #VORTEX
+        bne out
+        lda disk_have
+        cmp #FILE_HOLE
+        beq out
+        lda disk_alive
+        beq out
+        pla
+        pla
+        jsr hide_all
+        lda #WAIT_Y
+        sta ship_y
+        lda #M_DEMO
+        sta ship_mode
+        lda #S_LOAD
+        sta state
+out:    rts
+.endproc
+.proc load_frame
+        lda stop_key
+        bne menu
+        lda disk_alive
+        beq go
+        ldx disk_have
+        dex
+        .assert FILE_HOLE = 1, error, "FILE_HOLE"
+        beq go
+        lda frame                       ; a block takes half a second, and the dragon two pixels every four frames
+        and #3
+        bne still
+        ldx disk_file
+        dex
+        bne still
+        lda disk_to+1                   ; from $DF on 19 pages to come: four steps each (carry: bit 6 is set)
+        asl
+        asl
+        adc #<(SHIP_MIN_X - 2 - 4 * >(__PACKED_RUN__ - 2))
+        cmp ship_xh
+        bcc still
+        inc ship_xh
+        lda ship_xh
+        lsr
+        lsr
+        tay
+        lsr
+        lsr
+        tax
+        lda #CH_BEAM + 4
+        sta SCREEN + WAIT_ROW*40 - WAIT_LEFT,y
+        lda bar_ink - 1,x
+        sta COLOURS + WAIT_ROW*40 - WAIT_LEFT,y
+still:  jmp update_others
+go:     jsr play_on
+        jmp frame_done
+menu:   jmp to_menu
+.endproc
+.segment "LATE"
+bar_ink:      .byte 9, 2, 8, 10, 7, 7
+.endif
+
 .segment "CODE2"
 .proc vx_still                          ; the camera stands still
         lda #0
@@ -823,6 +891,7 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         lsr
         clc
         adc #3
+        adc hard_lap
         sta count                       ; halves
         lda #0
         sta r_xl,x

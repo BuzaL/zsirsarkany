@@ -237,17 +237,15 @@ top:    lda screen_mode                 ; back to 25 rows, for the next opening
         jmp irq_done
 
 new_frame:
-        lda closed
+        lda screen_mode
+        ldx closed
         bne :+
-        lda screen_mode                 ; 24 rows now: the VIC misses the line where the border closes
-        eor #8
-        sta $d011
+        eor #8                          ; 24 rows now: the VIC misses the line where the border closes
 :
 .ifndef TAPE
-        lda $d011                       ; DISK_LINE is beyond 255
-        ora #$80
-        sta $d011
+        ora #$80                        ; DISK_LINE is beyond 255
 .endif
+        sta $d011
         lda sprites_low
         sta $d015
         score_line 1, BOTTOM_Y
@@ -270,13 +268,11 @@ new_frame:
         lda charset_bits
         sta $d018
         lda border                      ; only when it changes: the later VIC (8565) shows a grey dot wherever a colour is written
-        eor $d020
-        and #15
+        cmp $d020
         beq :+
-        eor $d020
         sta $d020
 :
-        lda #COL_BORDER                 ; who wants another one says so in every frame
+        lda #COL_BORDER | $f0           ; (as it reads) who wants another one says so in every frame
         sta border
         lda #0
         sta ready

@@ -63,6 +63,11 @@ WAVE_PAUSE      = 26            ; and between two waves
 WAVE_MEDIUM     = 80            ; chance (of 256) for a wave of medium rocks
 SPREAD_STEP     = 1             ; the second round: so many 32nd notes less between two rocks,
 SPREAD_CROSS    = 72            ; so much more chance (of 256) for a rock that flies at an angle
+; from round to round (lap_settings), twice at most. Within a round it gets denser and faster with every stage
+LAP_CROSS       = $2f           ; so much more chance (of 256) for a rock that flies at an angle
+LAP_STEEP       = $20           ; and the steeper it flies (128 = 1 pixel in 4 frames)
+LAP_SPEED       = $20           ; so much faster is every rock (2 pixels / 256 per frame)
+DENSEST_STAGE   = 7             ; rocks do not come closer together than in this stage: the computer has no more time
 SPREAD_SPEED    = $3f           ; and a random extra speed (and-mask)
 GRAVITY         = 5             ; how fast rocks accelerate towards the hole
 

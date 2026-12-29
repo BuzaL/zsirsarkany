@@ -537,9 +537,7 @@ done:   rts
         adc first_slot
         tay
         jsr four
-        iny
-        jsr four
-        rts
+        iny                             ; and once more
 four:   lda #4
         sta count
 :       lda r_kind,y
@@ -657,8 +655,13 @@ done:   rts
 :
         clc
         adc m_step
+        ldy round                       ; later stages are denser
+        cpy #DENSEST_STAGE
+        bcc @dense
+        ldy #DENSEST_STAGE - 1
+@dense: sty tmp
         sec
-        sbc round                       ; later rounds are denser
+        sbc tmp
         bcc :++
         ldy stage
         dey
@@ -732,13 +735,15 @@ set:    sty band
         bne :+
         clc
         adc #SPREAD_CROSS
+        bcc :+
+        lda #$ff
 :       sta tmp
         jsr random
         cmp tmp
         bcs no
         jsr random
         and #$7f
-        adc #$40
+        adc m_steep                     ; (carry is clear)
         ldy #1
         bit rnd
         bpl set_angle
@@ -1211,23 +1216,24 @@ between:      .repeat 64, i           ; fills the gaps between the bits, two pla
               between_bits i
               .endrepeat
 .segment "BSS"
-touched:      .res SHIP_MAX_Y - SHIP_MIN_Y + 1  ; dragon's height -> bands its hit box touches
+touched:      .res (SHIP_MAX_Y - SHIP_MIN_Y) / 2 + 1  ; dragon's height / 2 -> bands its hit box touches
+.assert SHIP_MIN_Y & 1 = 0, error, "SHIP_MIN_Y must be even"
 
 .segment "LATE2"
 .macro height value                     ; as an index, kept within the table
         .if (value) < SHIP_MIN_Y
         .byte 0
         .elseif (value) > SHIP_MAX_Y + 1
-        .byte SHIP_MAX_Y + 1 - SHIP_MIN_Y
+        .byte (SHIP_MAX_Y - SHIP_MIN_Y) / 2 + 1
         .else
-        .byte (value) - SHIP_MIN_Y
+        .byte ((value) - SHIP_MIN_Y) / 2
         .endif
 .endmacro
 reach_from: .repeat BANDS, b
         height BAND_TOP + b * BAND_H - REACH_UP - 16
         .endrepeat
 reach_to: .repeat BANDS, b
-        height BAND_TOP + b * BAND_H + REACH_DOWN - 5
+        height BAND_TOP + b * BAND_H + REACH_DOWN - 5 + 1
         .endrepeat
 reach_bit: .repeat BANDS, b
         .byte $80 >> (BANDS - 1 - b)
@@ -1268,7 +1274,10 @@ box:    lda ship_mode,x
         sta ship_t,x
         adc #11
         sta ship_b,x
-        lda touched - SHIP_MIN_Y,y
+        tya
+        lsr
+        tay
+        lda touched - SHIP_MIN_Y / 2,y
         ora ship_bands
         sta ship_bands
         bne :+                          ; always
@@ -1291,10 +1300,15 @@ each_beam:
 :       cmp #SHIP_MAX_Y
         bcc :+
         lda #SHIP_MAX_Y
-:       tay
-        lda touched - SHIP_MIN_Y,y
-        ldy bm_y0,x                     ; a bent beam: also where it began, and all between
-        ora touched - SHIP_MIN_Y,y
+:       lsr
+        tay
+        lda touched - SHIP_MIN_Y / 2,y
+        sta tmp
+        lda bm_y0,x                     ; a bent beam: also where it began, and all between
+        lsr
+        tay
+        lda touched - SHIP_MIN_Y / 2,y
+        ora tmp
         sta tmp
         lda bm_weapon,x
         cmp #W_GUN
@@ -1313,9 +1327,10 @@ whole:  cmp #W_WAVE                     ; the wave goes further up and down
         cmp #SHIP_MIN_Y                 ; at the upper edge: not in front of the table
         bcs :+
         lda #SHIP_MIN_Y
-:       tay
-        lda touched - SHIP_MIN_Y,y
-        ora touched - SHIP_MIN_Y + 2*WAVE_HIGH,y
+:       lsr
+        tay
+        lda touched - SHIP_MIN_Y / 2,y
+        ora touched - SHIP_MIN_Y / 2 + WAVE_HIGH,y
         ora tmp
         sta tmp
 add_bands:

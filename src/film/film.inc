@@ -30,9 +30,9 @@ KEPT_LANGUAGE = $03fd           ; the language's number, from the menu too
         .byte 2
         .word bombs
         .byte 2
-        .word set_players       ; and colours, level, shot, stage
+        .word set_players       ; and colours, level, what comes after a fall, stage
         .byte 6
-        .word set_go_on
+        .word set_shot
         .byte 1
         .word last_name         ; and the score
         .byte 9

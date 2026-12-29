@@ -98,11 +98,11 @@ def('DYN', DYN); fs.writeFileSync(OUT + 'chars.bin', Buffer.from(chars.flat()));
 
 // ---- pictures made of loaded characters: logo, planet, hole ----------------------
 // f(x, y, frame) -> lit?   Every cell gets the same character number in all frames.
-const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], data = Array.from({ length: frames }, () => []), seen = new Map();
+const picture = (name, w, h, frames, f, colour, more = []) => { const map = [], col = [], data = Array.from({ length: frames }, () => []), seen = new Map();
   // numbered down the columns: bytes that touch on the screen follow each other, which packs better
   for (let cx = 0; cx < w; cx++) for (let cy = 0; cy < h; cy++) { const cells = data.map((_, k) => rows((x, y) => f(cx * 8 + x, cy * 8 + y, k))), at = cy * w + cx; col[at] = colour(cx, cy); const key = cells.flat().join();
     if (cells.flat().every((v) => !v)) { map[at] = 0; continue; } if (!seen.has(key)) { seen.set(key, DYN + data[0].length); cells.forEach((c, k) => data[k].push(c)); } map[at] = seen.get(key); }
-  const n = data[0].length; if (n > 256 - DYN) throw new Error(`${name}: ${n} characters do not fit`);
+  data[0].push(...more); const n = data[0].length; if (n > 256 - DYN) throw new Error(`${name}: ${n} characters do not fit`);
   // packed (lz.js): one part for each character set; the map follows the characters of the second set, the colours those of the
   // third one (the logo has only one set: map and colours behind its characters)
   const parts = data.map((d) => d.flat()); parts[frames > 1 ? 1 : 0].push(...map); parts[frames > 1 ? 2 : 0].push(...col);
@@ -112,9 +112,11 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   late.push(`.segment "${own ? 'HOLES' : 'BEHIND'}"\n.export ${name}_packed\n${name}_packed:\n${bytes(packed)}.segment "LATE"\n`);  // where there is room, see cfg/game.cfg
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
 { const S = 3, word = [...LOGO], lit = (x, y) => { const c = Math.floor(x / 8); return y >= 0 && y < 8 && x >= 0 && c < word.length && !!(letters.glyph(word[c])[y] >> (7 - x + c * 8) & 1); };
-  const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }
+  const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, x === 29 ? 7 : Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; } // (29: a shape that is there already)
   picture('logo', word.length * S, 4, 1, (px, py) => { const x = Math.floor(px / S), y = Math.floor(py / S); if (lit(x, y)) return !(py % S === 0 && !lit(x, y - 1) && ((px % S === 0 && !lit(x - 1, y)) || (px % S === 2 && !lit(x + 1, y)))); // rounded corners
-    const [low, d] = drip[x] || [0, 0]; return d > 0 && py >= low && py < low + d && (px % S === 1 || py < low + d - 2 || (py >= low + d - 3 && d > 6)); }, (cx, cy) => [13, 5, 13, 5][cy]); }
+    const [low, d] = drip[x] || [0, 0]; return d > 0 && py >= low && py < low + d && (px % S === 1 || py < low + d - 2 || (py >= low + d - 3 && d > 6)); }, (cx, cy) => [13, 5, 13, 5][cy],
+    [[0x18, 0x3c, 0x7e, 0xff, 0x18, 0x18, 0x18, 0], [0x18, 0x18, 0x18, 0xff, 0x7e, 0x3c, 0x18, 0]]); // behind it two arrows, up and down, for the menu: no fixed character is free. more_letters fills everything behind these 66
+  const n = +consts.find((c) => /^LOGO_CHARS = /.test(c)).split(' = ')[1]; if (n > 66) throw new Error(`logo: ${n} characters, the language's letters begin behind 66`); def('CH_ARROW', DYN + n - 2); }
 { // the planet: 72 x 40 pixels, stored in columns because it is moved by single pixels; one colour per row of characters
   const { lit, row } = png.cells(SHEETS + 'planet.png', 9, 5);
   const col = []; for (let c = 0; c < 9; c++) for (let y = 0; y < 40; y++) { let v = 0; for (let i = 0; i < 8; i++) v = v * 2 + (lit(c * 8 + i, y) ? 1 : 0); col.push(v); }

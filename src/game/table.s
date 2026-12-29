@@ -17,11 +17,13 @@ CH_A        = CH_0 - 26
 .segment "POINTERS"                     ; (never cleared)
 table:        .res TABLE_SIZE           ; the letters as characters, then the score, low byte first
 high          = table + NAME_LENGTH     ; the one to beat
-.segment "BSS"
-naming:       .res 1                    ; 1: somebody enters a name
-last_key:     .res 1                    ; the key that is down: its place, or $ff
 .segment "TITLES"
 last_entry:   .res 1                    ; the last line that somebody has got since the start, as an offset; $ff: none
+last_key:     .res 1                    ; the key that is down: its place, or $ff
+; (moved here because BSS is full; the start clears them)
+naming:       .res 1                    ; 1: somebody enters a name
+lost:         .res 1                    ; frames that were not ready in time
+shows:        .res 1                    ; counts what the menu has made room for
 table_mode:   .res 1                    ; 0: it comes by itself, 1: F7 in the menu, 2: after a game
 .segment "BOOT2"
 .macro first_name name, thousands       ; at most 199
@@ -87,15 +89,19 @@ out:    rts
         look_behind
         rts
 .endproc
+.segment "LATE"
 .proc front_again
         look_front
         rts
 .endproc
+.segment "EXTRA"
+.segment "CODE"
 .proc place_of_score
         jsr behind
         jsr find_place
         jmp front_again
 .endproc
+.segment "EXTRA"
 .proc score_entered
         jsr behind
         jsr enter_score

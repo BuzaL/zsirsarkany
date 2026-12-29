@@ -59,7 +59,7 @@ set6     = "GRASSO: FREQUENZA"
 set7     = "GRASSO: EFFETTO"
 set8     = "SCUDI"
 set9     = "BOMBE"
-set10    = "LUNGHEZZA LINEA ROSSA"
+set10    = "ZONA ROSSA"
 set11    = "ACCELERAZIONE"
 saving   = "SALVATAGGIO..."
 # The weapons (weapons.s), at most 15 letters

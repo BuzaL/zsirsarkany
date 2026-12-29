@@ -59,7 +59,7 @@ set6     = "BANHA: FREQUÊNCIA"
 set7     = "BANHA: EFEITO"
 set8     = "ESCUDOS"
 set9     = "BOMBAS"
-set10    = "LINHA VERMELHA"
+set10    = "ZONA VERMELHA"
 set11    = "ACELERAÇÃO"
 saving   = "A GUARDAR..."
 # The weapons (weapons.s), at most 15 letters

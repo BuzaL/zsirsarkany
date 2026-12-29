@@ -84,18 +84,18 @@ def play():
     art = b''.join(open(f'{ROOT}/gfx/title/{n}.bin', 'rb').read() for n in ('bitmap', 'screen', 'colour')); got = v.mem(0x4000, 8000, 'ram') + v.mem(0x6000, 1000, 'ram') + bytes(x & 15 for x in v.mem(0xd800, 1000, 'io')); say(got == art[:9000] + bytes(x & 15 for x in art[9000:]), 'it is complete'); v.close()
 
 def keys():
-    v = start(); choose(v); to_menu(v); put_scores(v); times = []; v.poke('set_colour', b'\6')
+    v = start(); choose(v); to_menu(v); put_scores(v); times = []; v.poke('set_colour', b'\6'); v.poke('set_lap', b'\2'); v.poke('set_shot', b'\0'); v.poke('set_go_on', b'\1'); KEPT = lambda: (v.byte('set_colour'), v.byte('set_lap'), v.byte('set_shot'), v.byte('set_go_on')) == (6, 2, 0, 1)
     def switch(key, l, picture=False):
         t = press(v, key); times.append(t); until(v, lambda: steady(v, PICTURE if picture else TITLE), 200); d = differs(v, l) if not picture else [x for x in differs(v, l) if 'letters' not in x]; say(not d and there(v), f'{key} -> {l} {d}')
     v.key('f3'); v.run_until('cart_switch'); v.run_frames(12); v.key('f3', False); shot(v, 'switch'); v.run_until('fade_start'); v.run_frames(3); until(v, lambda: steady(v, TITLE) and v.byte('idle'), 300); say(not differs(v, 'ur'), 'f3 -> ur'); shot(v, 'ur')
     for l in SHORT[2:] + ['hu']: switch('f3', l); shot(v, l)
     for l in SHORT[:0:-1]: switch('f5', l)
-    say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); print(f'      from the key to the new page: {min(times):.2f} to {max(times):.2f} s')
+    say(KEPT() and scores(v) == NAMES, 'scores and settings have stayed'); print(f'      from the key to the new page: {min(times):.2f} to {max(times):.2f} s')
     until(v, lambda: v.byte('state') == PICTURE, 2000); until(v, lambda: steady(v, PICTURE), 100); switch('f5', 'hu', True); shot(v, 'picture-hu'); until(v, lambda: v.byte('state') == TITLE, 1000); until(v, lambda: steady(v, TITLE), 100); say(not differs(v, 'hu'), 'over the picture; and the menu after it')
     until(v, lambda: v.byte('state') == TABLE, 3000); v.run_frames(40); shot(v, 'table'); switch('f3', 'ur'); say(True, 'over the table')
     # F1: the big menu, another language, one that is not in the short list
     v.key('f1'); v.run_until('cart_record'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); t = (v.clock() - t) / CPU_HZ; v.key('f1', False); v.run_frames(60); shot(v, 'menu-again'); say(t < 1.5, f'F1 to the language menu: {t:.2f} s'); choose(v, 2); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]
-    say(not differs(v, l) and l not in SHORT, f'another language: {l} {differs(v, l)}'); say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); switch('f3', 'hu')
+    say(not differs(v, l) and l not in SHORT, f'another language: {l} {differs(v, l)}'); say(KEPT() and scores(v) == NAMES, 'scores and settings have stayed'); switch('f3', 'hu')
     # reset in the middle of a round
     v.joy(FIRE); v.run_frames(4); v.joy(0); v.run_frames(200); say(v.byte('state') == 1, 'a round'); v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); print(f'      from the reset to the menu: {v.clock() / CPU_HZ:.2f} s'); v.run_frames(60); shot(v, 'reset'); choose(v); to_menu(v); say(scores(v) == NAMES and not differs(v, 'hu'), 'reset: menu, game, scores'); v.close()
 

@@ -21,7 +21,9 @@ bend_hi:    .repeat 40, i
             .endrepeat
 BEND_NEAR = * - bend_hi                 ; further away it is 0
 swallow_columns: .byte 1, 1, 2, 3       ; black radius of the four sizes
+.segment "EXTRA"                         ; (room)
 swallow_lines:   .byte 7, 12, 17, 22
+.segment "RODATA"
 
 .segment "CODE"
 .proc fire_beam                         ; Y = player, with a weapon that is a beam; keeps Y; carry set: not possible now
@@ -684,20 +686,20 @@ cell:   ldy column
         lda plain                       ; the planet may just have left this cell
         bne show                        ; always
 skip:   jmp next
-mix:    sec
-        sbc #DYN
-        ldx #0                          ; q = the planet's character
-        stx q+1
-        asl
-        asl
-        rol q+1
-        asl
-        rol q+1
-        sta q
-        lda q+1
-        clc
-        adc #>(CHARSET + DYN*8)
+mix:    tax                             ; q = the planet's character
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #>CHARSET
+        .assert <CHARSET = 0 && (>CHARSET & 7) = 0, error, "a character set begins at a multiple of $800"
         sta q+1
+        txa
+        asl
+        asl
+        asl
+        sta q
         tya                             ; u = the copy
         asl
         adc mixed                       ; (carry: planet_at may be negative, it all goes round at 256)
@@ -706,18 +708,19 @@ mix:    sec
         lda plain
         bne show
 :       sta tmp+3
-        ldx #0
-        stx u+1
-        asl
-        rol u+1
-        asl
-        rol u+1
-        asl
-        rol u+1
-        sta u
-        lda u+1
-        adc #>CHARSET
+        tax
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #>CHARSET
         sta u+1
+        txa
+        asl
+        asl
+        asl
+        sta u
         ldy #7
         lda shift
         clc

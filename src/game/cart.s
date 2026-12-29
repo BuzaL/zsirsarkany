@@ -25,9 +25,9 @@ EAPI         = $4c00                    ; its 768 bytes: they lie there only whi
 KEY_F1       = $10
 KEY_F3       = $20
 KEY_F5       = $40
-MENU_VALUES  = set_stage + 1 - set_players
-.assert REC_MENU + MENU_VALUES = REC_GO_ON, error, "RECORD (src/cart.inc) has another number of places"
-.assert REC_SAVED + SAVE_SIZE <= REC_SUM, error, "the saved file is too long for RECORD"
+MENU_VALUES  = set_shot - set_players
+.assert REC_MENU + MENU_VALUES = REC_SAVED, error, "RECORD (src/cart.inc) has another number of places"
+.assert REC_SAVED + SAVE_SIZE <= REC_SHOT && REC_SHOT < REC_SUM, error, "the saved file is too long for RECORD"
 
 .segment "UNLANG"                       ; it runs in the copy of the still picture, which is drawn again afterwards
 CL_WINDOW = $e000                       ; the hole's place: it has to come back afterwards
@@ -160,8 +160,9 @@ go:     rom_on
         sta set_players,x
         dex
         bpl :-
-        lda RECORD + REC_GO_ON
-        sta set_go_on
+        lda RECORD + REC_SHOT           ; (an older version left anything there)
+        and #1
+        sta set_shot
 no:     lda RECORD + REC_LANGUAGE
         jsr cart_language
         lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
@@ -402,8 +403,8 @@ MESSAGE_LEN = * - message
         sta RECORD + REC_MENU,x
         dex
         bpl :-
-        lda set_go_on
-        sta RECORD + REC_GO_ON
+        lda set_shot
+        sta RECORD + REC_SHOT
         ldx #2                          ; as in the file MENTES, see save.s
 :       lda save_magic,x
         sta RECORD + REC_SAVED,x

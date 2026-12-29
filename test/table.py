@@ -64,15 +64,16 @@ def main():
         g.run_frames(3); g.L.set_key(*F7, 0); g.until(g.show, 300); t = b('burn_line'), g.pix.copy(); g.run_frames(60 + k); w = not g.show() or not (g.pix != 0).sum() > 2000 or (g.pix == t[1]).all(); wrong += bool(w); g.tap(FIRE)
     say(not wrong, f'{k + 1} times in a row, {wrong} wrong'); whole('after them')
     # after a game: a name, then the show; twice
+    flown = 0
     for turn, points, line in ((1, (0x50, 0x40, 0x09), 1), (2, (0x50, 0x55, 0x05), 4)):
-        tune = round_of(g, 0); say(all(x[1] == y[1] and abs((x[0] * 32 + x[2]) - (y[0] * 32 + y[2])) < 2 for x, y in zip(tune, tunes[0])), f'game {turn}: the music goes as in a first game')   # (a frame more or less)
-       ; say(bytes(g.ram[0xe000:0xe000 + len(hole)]) == hole, 'the hole is in memory'); d = sorted(g.code() - code - own); say(not d, f'the program is whole {[hex(x) for x in d[:6]]}')
+        tune = round_of(g, 0); say(all(x[1] == y[1] and abs((x[0] * 32 + x[2]) - (y[0] * 32 + y[2])) < 2 for x, y in zip(tune, tunes[0])), f'game {turn}: the music goes as in a first game'); say(bytes(g.ram[0xe000:0xe000 + len(hole)]) == hole, 'the hole is in memory'); d = sorted(g.code() - code - own); say(not d, f'the program is whole {[hex(x) for x in d[:6]]}')
         n = g.until(lambda: b('hole_shown') < 3 or b('state') != 1, 6000, g.fly); say(b('hole_shown') < 4, f"and it is on the screen: size {b('hole_shown')} in bar {b('music_bar')}"); end(g, points)
         g.until(lambda: b('state') == 6, 600, lambda: g.frame % 30 or g.tap(FIRE, 4)); g.run_frames(30); say(b('naming') == 1, 'a name is asked for')
         for k in ((1, 2), (3, 4)): g.key(k)
         g.key(RETURN); say([b('table', b('last_entry') + i) for i in range(2)] == [65, 66] and b('last_entry') == 9 * line, f'typed: line {line + 1}'); g.until(g.show, 300); away = [0]
         def flies(): away[0] |= b('nm_state')
-        n, late, lost, dragon = watch(g, 3000, flies); say(1900 < n < 2100 and dragon and away[0] and not late and not lost, f'the show: {n / 50.12:.0f} s, with the dragon, the name flies, {late} late, {lost} without a place'); whole('after it')
+        n, late, lost, dragon = watch(g, 3000, flies); say(1900 < n < 2100 and dragon and not late and not lost, f'the show: {n / 50.12:.0f} s, with the dragon, {late} late, {lost} without a place'); whole('after it'); flown |= away[0]
+    say(flown, 'the new name has flown away and come back in one of them (the rocks decide)')
     n = g.until(g.show, 1500); away[0] = 0; watch(g, 1000, flies); say(away[0], 'by itself: the last name flies')
 def pictures(out):
     from languages import Game as Raw; import languages; from PIL import Image

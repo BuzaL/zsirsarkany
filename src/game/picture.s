@@ -119,8 +119,7 @@ tables1: picture_tables1
         sta unpack::dst+1
         jsr unpack
 .endif
-        lda #0
-        sta $d020
+        lda #0                          ; (the interrupt sees to the border)
         jsr fill_screen
         lda #((SCREEN & $3c00) >> 6)    ; bitmap at $4000
         sta charset_bits

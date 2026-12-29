@@ -253,7 +253,6 @@ live_shown:   .res 4            ; for both halves of both dragons: which of the 
 live_id:      .res 4            ; and the picture in it
 .segment "BSS"
 ; --- used in few places ---
-lost:         .res 1            ; frames that were not ready in time
 old_input:    .res 2
 bomb_key:     .res 4            ; not 0 = down, for both players: bombs, turning round
 .segment "NEAR"                         ; cleared by take_save
@@ -280,6 +279,9 @@ m_bomb:       .res 1
 m_damage:     .res 3            ; small, medium, big
 m_front:      .res 1
 m_tempo:      .res 1
+; and what the round makes of it (lap_settings)
+hard_lap:     .res 1            ; 0, 1, 2: the first round, the second, all later ones
+m_steep:      .res 1            ; slowest way up or down of a rock at an angle
 .segment "BSS"
 ; rocks
 r_kind:       .res ROCKS
@@ -324,10 +326,8 @@ bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 ; stars
 st_col:       .res NUM_STARS
 st_frac:      .res NUM_STARS
-.segment "BSS"
 ; pebbles
-pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right
-.segment "OLDVARS"
+pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right (pebbles_clear is their beginning)
 pb_at:        .res NUM_PEBBLES  ; column
 pb_frac:      .res NUM_PEBBLES  ; 32 = one pixel
 pb_v:         .res NUM_PEBBLES
@@ -341,16 +341,15 @@ pb_hi:        .res NUM_PEBBLES
 ; score and clock
 last_name:    .res 6            ; as somebody entered it into the table, see table.s
 score:        .res 3            ; BCD, low byte first (directly behind the name)
-clock_frac:   .res 1
 clock:        .res 4            ; tenths, seconds, tens of seconds, minutes
 ; menu
-shows:        .res 1            ; counts what the menu has made room for
-set_players:  .res 1            ; 0 or 1: one or two
+set_players:  .res 1            ; 0 or 1: one or two. This and the next ones: in the order of the tables in title.s
 set_colour:   .res 2            ; numbers in the colour list
 set_level:    .res 1
+set_go_on:    .res 1            ; 1 = who falls goes on by himself
+set_stage:    .res 1            ; the stage that a game from the menu begins with,
+set_lap:      .res 1            ; and the round, 0 to 2
 set_shot:     .res 1
-set_stage:    .res 1            ; the round that a game from the menu begins with
-ship_colour:  .res 2
 ; hole
 .segment "NEAR"
 hole_next:    .res 1
@@ -362,7 +361,6 @@ planet_ink:   .res 1            ; where its colours begin in planet_palette
 rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
 front_xl:     .res 1
 .segment "BSS"
-set_go_on:    .res 1            ; 1 = who falls goes on by himself
 .segment "PAGE2"
 hud_shown:    .res 48           ; characters in the score lines, two of 24
 tally:        .res TALLY_SIZE   ; what has happened in this round, see tally.s
@@ -376,9 +374,11 @@ no_fire:      .res 1            ; frames without a button
 fired:        .res 1            ; <> 0: a button has gone down, and not by autofire
 lap:          .res 1            ; how often all the stages have been played, from 0
 stop_wait:    .res 1            ; RUN/STOP has ended the game and is still down
-.segment "BSS"
+.segment "PAGE1"                        ; (not cleared at the start)
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 4            ; the bars follow the grease step by step
+ship_colour:  .res 2
+clock_frac:   .res 1
 
 .segment "TITLES"                       ; (there is some room behind the titles; not cleared at the start)
 hole_y:       .res 1            ; the middle of the hole: lines from the top of the picture,

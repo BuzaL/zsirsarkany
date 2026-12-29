@@ -29,7 +29,9 @@ w_length:       .byte 13, 0,   13, 12, 20,   13                                 
 w_pause:        .byte 13, 24,  13, 7,  18,   18,  32,    30,    22,  14,  10,    32 ; frames between two shots
 w_heat:         .byte 8,  9,   7,  6,  5,    11,  18,    17,    10,  8,   8,     22      ; measured: test/weapons.py
 CHARGE_HEAT     = 11                                                                ; and more for the big one
+.segment "CODE3"                         ; (room)
 w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour
+.segment "RODATA"
 ; colours from the tip backwards
 beam_colour:
 ink_fire:       .byte 1,1,1,7,7,7,7,8,8,10,8,2,2
