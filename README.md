@@ -115,7 +115,9 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 
 Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatához is kell egy-egy oszlop. Ha elfelejted, a fordítás szól.
 
-Források és szerzők: [`CREDITS.md`](CREDITS.md), a gyorstöltőé: [`CREDITS-loader.md`](CREDITS-loader.md).
+Források és szerzők, a gyorstöltőé és a böngészős változaté is: [`CREDITS.md`](CREDITS.md), angolul: [`CREDITS.en.md`](CREDITS.en.md).
+
+Hibák és tanulságok a készítés közben: [`docs/TANULSAGOK.md`](docs/TANULSAGOK.md), angolul: [`docs/LESSONS.md`](docs/LESSONS.md).
 
 A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
 
@@ -151,7 +153,9 @@ A C64 ROM-ok helyét a `C64_ROMS` környezeti változó adja meg.
 
 MIT, lásd [`LICENSE`](LICENSE). Két kivétel:
 
-- Az idegen betűkből készült fájlok a `gfx/` mappában (kínai, koreai, japán, thai, grúz, örmény, etióp, dévanágari, bengáli): SIL OFL 1.1, [`gfx/OFL.txt`](gfx/OFL.txt), a hagyományos kínaié a BoutiqueBitmap7x7 saját feltételei. Részletek: [`CREDITS.md`](CREDITS.md).
+- Az idegen betűkből készült fájlok a `gfx/` mappában (egyszerűsített és hagyományos kínai, koreai, japán, thai, grúz, örmény, etióp, dévanágari, bengáli): SIL OFL 1.1, a szöveg és a szerzők sorai: [`gfx/OFL.txt`](gfx/OFL.txt). Önmagukban nem szabad eladni őket.
 - A `wasm2js` segédkódja, amit a böngészős változat fordítása tesz a kimenetbe: Apache 2.0, [`webc64/licenses/Apache-2.0.txt`](webc64/licenses/Apache-2.0.txt).
+
+Minden forrás és szerző: [`CREDITS.md`](CREDITS.md), angolul: [`CREDITS.en.md`](CREDITS.en.md).
 
 Írta: BLZ és Claude.

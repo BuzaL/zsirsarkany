@@ -1,7 +1,9 @@
-The letters in font-zh.hex, font-ko.hex, font-ja.hex, font-thai.txt, font-georgian.txt, font-armenian.txt, font-am.hex,
+The letters in font-zh.hex, font-tw.hex, font-ko.hex, font-ja.hex, font-thai.txt, font-georgian.txt, font-armenian.txt, font-am.hex,
 font-devanagari.txt and font-bengali.txt come from these fonts, converted and partly made smaller:
 
 Miseki Bitmap 1.15.2: Copyright (c) 2023-2024 Mark Li (itmarkibfb@gmail.com), https://github.com/ItMarki/MisekiBitmap
+BoutiqueBitmap7x7: 2020-2022 Cen-cyun, Liu. Luke Liu. https://github.com/scott0107000/BoutiqueBitmap7x7, based on
+  MisakiGothic: Copyright (C) 2002-2019 Num Kadoma
 GalmuriMono7 2.40.3: Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev), https://github.com/quiple/galmuri
 GNU Unifont 15.1.01: Copyright (c) 1998-2023 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller, Johnnie Weaver,
   David Corbett, Nils Moskopp, Rebecca Bettencourt, and others, https://unifoundry.com/unifont/

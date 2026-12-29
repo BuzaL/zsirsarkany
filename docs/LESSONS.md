@@ -1,0 +1,263 @@
+# Lessons
+
+The challenges and bugs we met while making Zsírsárkány, and what became of them. In brackets: who noticed it, and the version in which the fix was finished.
+
+- **the player:** BLZ while playing, or at his request
+- **automatic test:** a test program, the robot player, a measurement or the assembler
+- **review:** while planning, or reading code and pictures
+
+## Graphics
+
+**1. Stripes flashed above rocks at the edges of the bands.** *(automatic test, v1)*  
+Cause: A sprite is 21 lines tall and a band 33, but small rocks floated by up to 10 lines, so they reached into the next band after the interrupt had already changed the sprite.  
+Fix: They float by 6 lines at most, and the rule is written down in the code.
+
+**2. A piece of a big rock vanished at the black hole.** *(automatic test, v1)*  
+Cause: The hole swallowed rocks sprite by sprite, but a big rock is made of four.  
+Fix: Big rocks are no longer swallowed. Since then a test compares every sprite pixel with what the game asked for.
+
+**3. Pieces of shots stayed on the screen when the hole came closer.** *(automatic test, v1)*  
+Cause: A shot wiped itself only up to the new edge of the hole, nobody removed what lay behind it.  
+Fix: Before each step the hole clears the characters of shots behind its new edge (`cut_beams`).
+
+**4. The big planet jumped by whole characters instead of gliding.** *(the player, v3)*  
+Cause: It was made of ready characters, so it could only move in steps of 8 pixels.  
+Fix: Its picture is a ring of ten character columns, and the program shifts ten of its lines by one pixel in each frame.
+
+**5. Near the black hole shots hit an invisible wall.** *(the player, v6)*  
+Cause: They ended at the leftmost column of the hole in every row, even where no hole could be seen.  
+Fix: A shot has its own height in every column (`bm_path`), so it bends towards the hole and only disappears in its black middle.
+
+**6. Letters with accents hung below the line.** *(the player, v7)*  
+Cause: Plain letters had an empty line below them, while those with an accent began lower to make room for it.  
+Fix: All letters stand on the lowest line, and an accent takes the two highest.
+
+**7. In German and Italian the line about a new record was written over the score.** *(automatic test, v11)*  
+Cause: It stood in a fixed column, but the place of the score depends on the length of the text before it.  
+Fix: Its column now follows the score. The test that photographs every language showed the fault.
+
+**8. A shot in front of the planet left garbage and did not have its own colour.** *(the player, v12)*  
+Cause: The planet is made of characters too, and the shot's characters and colours went into the shared cells in separate passes.  
+Fix: The shot is drawn into copies of the planet's characters, colouring is a single pass, and the tip gets its colour before its character.
+
+**9. The gaps between the machine gun's shots painted the planet black.** *(the player, v19)*  
+Cause: A gap was a character in black, and it replaced what was behind it.  
+Fix: A gap is a 0 in the row of colours, and nothing is drawn there.
+
+**10. The mine stayed in the menu after another colour had been chosen.** *(the player, v23)*  
+Cause: In the menu, too, it waited four seconds for a rock, and a change of colour did not remove it.  
+Fix: In the menu it goes off after a second, and a change of colour removes all balls at once (`orbs_end`).
+
+**11. In the menu the two lowest lines of the dragons flickered.** *(the player, v27)*  
+Cause: While the opening picture is shown, the game's characters wait where the live sprites are, and the sprite copier never writes the last lines.  
+Fix: The menu clears that area when it opens.
+
+**12. The plasma ball and the seeker, or their tails, stayed at the edge of the screen.** *(the player, v28)*  
+Cause: A ball counted as gone before its tail had left the screen, too.  
+Fix: The limit moved out far enough for the tail to leave as well. Since then `test/leftover.py` looks for characters left behind by every weapon.
+
+**13. The word CPU was meant to be hidden, but it showed when something passed behind it.** *(the player, v29)*  
+Cause: Only its colour was black, the letters were still on the screen.  
+Fix: When it is not needed, blanks take its place.
+
+**14. The second planet of a round was shifted by a column, its right edge showed on the left.** *(the player, v30)*  
+Cause: Its picture turns in a ring, but the planet travelled 392 pixels instead of 400, so the ring did not come round exactly.  
+Fix: It goes on for one more column, so the picture turns round exactly five times.
+
+**15. The black hole left garbage behind and sometimes showed an unfinished picture.** *(the player, v30)*  
+Cause: In a fast round the next size was not loaded within a bar, so loading began again, while the hole moved on and wiped just one column.  
+Fix: The hole wipes every column it leaves (`hole_edge`), loading that is under way does not start again, and the missed size follows later.
+
+**16. The first line of a dragon in the upper right corner appeared on the left.** *(automatic test, v30)*  
+Cause: The interrupt wrote only the lower 8 bits of the X place, and the next band set the ninth.  
+Fix: The ninth bit (`$d010`) is written in the same interrupt.
+
+## Timing and speed
+
+**17. Many frames were late while the vacuum bomb went off.** *(automatic test, v12)*  
+Cause: One step of the ring was spread over three frames, and stars and pebbles went on at full speed.  
+Fix: A step takes four frames, and the background moves more slowly meanwhile (`background_waits`).
+
+**18. When the music got faster, the rocks did not.** *(the player, v12)*  
+Cause: Their speed depended only on the part of the stage, not on the tempo of the song.  
+Fix: At every new bar `push_rocks` works out their extra speed from the bar's tempo.
+
+**19. At the end of a round, when the hole came near, the game slowed down.** *(the player, v30)*  
+Cause: The picture of the hole was unpacked even when the frame had no time left for it.  
+Fix: Before every step it checks where the raster beam is, and stops at line 215 (`LOAD_END`).
+
+**20. With two players 11 to 16% of the frames were late.** *(the player, v31)*  
+Cause: On average 14% of a frame was spent waiting, but heavy frames could not use the time of light ones.  
+Fix: The sprites are finished first, the rest may run into the next frame up to line 8 (`OVERTIME`). 3 to 5% remained.
+
+## Gameplay
+
+**21. There was no way back to the menu after the end of a game.** *(the player, v7)*  
+Cause: Fire always began a new round, there was no other choice.  
+Fix: After the question there is a choice: yes or main menu. RUN/STOP goes to the menu as well.
+
+**22. Small rocks did too little damage.** *(the player, v8)*  
+Cause: They took 4 of 40 points in every mode.  
+Fix: Damage is a separate number for each mode: 4, 6 or 8 for small rocks.
+
+**23. In normal mode no grease came out of the rocks even at 15 to 20% health.** *(the player, v10)*  
+Cause: A drop was only certain below 4 points, that is 10%.  
+Fix: In normal mode the limit rose to 10 points, that is 25%, and the chance of a random drop is higher, too.
+
+**24. Hardly any weapon hit the small pebbles.** *(the player, v19)*  
+Cause: For every weapon only pebbles very close to the beam counted.  
+Fix: Each weapon has its own height (`bm_under`, `bm_wide`), and it hits every pebble that would bump into the dragon.
+
+**25. The seeker flew only straight ahead or at 45 degrees.** *(the player, v22)*  
+Cause: It knew just three directions: straight on, or up and down at a fixed slope.  
+Fix: At every step it works out the slope anew from the distance and height of the rock.
+
+## Disk and tape
+
+**26. Loading the game from disk took about a minute.** *(the player, v8)*  
+Cause: The KERNAL fetches the file bit by bit, with a handshake for each.  
+Fix: Our own programs in the C64 and the 1541 send two bits at a time between the bad lines. Loading takes about 5 seconds.
+
+**27. There was no drive ROM and no flawless KERNAL to test the fast loader with.** *(automatic test, v8)*  
+Cause: Commodore's ROMs are protected, and two serial calls of the open replacement sent a wrong byte or channel.  
+Fix: We wrote a stand-in ROM for the 1541, and the test corrects the two faults of the replacement in a copy. The player tried it with the genuine DOS.
+
+**28. The language menu received other sectors than it had asked for.** *(automatic test, v24)*  
+Cause: The fast loader sends whichever sector of the track comes first, but the menu has room for one only.  
+Fix: Bit `$20` of a request means: only this one.
+
+**29. Bytes were damaged while the flags were loading.** *(automatic test, v24)*  
+Cause: The transfer is timed to the cycle, but in lines with sprites the VIC stops the processor.  
+Fix: The drive only sends in lines without sprites, and the menu works out which is the last of them.
+
+**30. With a drive that is no 1541 the language menu got stuck.** *(automatic test, v24)*  
+Cause: It waited on the wires of the fast loader although nobody was there to answer.  
+Fix: In that case it leaves the bus alone, and the KERNAL loads everything.
+
+**31. The new tape loader never found the leader on the tape.** *(automatic test, v30)*  
+Cause: The KERNAL had left both timers of the CIA running, and the program took their flags for pulses.  
+Fix: The loader stops both timers when it starts (`$dc0e`, `$dc0f`).
+
+**32. The lower border did not open below the picture while the tape loaded, so the progress bar was hidden.** *(automatic test, v30)*  
+Cause: The mode with 25 rows was back in line 251, so the VIC closed the border.  
+Fix: In the table line 251 has the value for 24 rows as well.
+
+**33. From tape there was nothing to see for a long time, although picture and language could come first.** *(the player, v30)*  
+Cause: The whole game was a single slow KERNAL file.  
+Fix: It became three parts: a fast loading routine, the picture with the language, the game. The pulses are 224 and 408 cycles long, so the picture can stay on.
+
+**34. The version that loads in the background crashed after the start.** *(automatic test, v30)*  
+Cause: A memory area had been taken out and left a gap, but a file has none, so everything behind it went to wrong addresses.  
+Fix: The area is filled up, so file and memory map agree again.
+
+**35. Saving took almost 10 seconds with a frozen picture.** *(the player, v32)*  
+Cause: The drive was reset, deleted a file, wrote a new one and the directory, and then got our program back, all for a single block.  
+Fix: Our program in the drive only overwrites the one sector of `MENTES`. That takes about 2 seconds while the game goes on.
+
+## Music
+
+**36. The SID's envelope bug can make notes start late.** *(review, v1)*  
+Cause: The counter of the 6581 can run past its goal when a faster setting is chosen.  
+Fix: Within a voice attack, decay and release share the same number, so the bug can never strike.
+
+**37. The shots mixed into the music did not sound good.** *(the player, v6)*  
+Cause: One way waited for a rest in the music, and in the other the shot was only a few slices tuned to the melody.  
+Fix: The waiting one is gone. Premix now alternates the original sound of the shot with the music, 3 to 1 in steps of 10 ms.
+
+**38. After a victory the music written for being swallowed was playing.** *(the player, v8)*  
+Cause: The song had just one ending.  
+Fix: There is a victory tune in three versions, and the menu got a tune of its own that does not speed up.
+
+**39. Explosions in the lead voice tore the melody apart.** *(automatic test, v8)*  
+Cause: Shots were already using the second voice, so explosions first took the place of the melody.  
+Fix: After measuring, they borrow time from the bass (`FX_VOICE = 2`), and small ones only every other call.
+
+**40. The sound of a hurt dragon was lost among the shots.** *(review, v9)*  
+Cause: It uses the same voice, and the next shot cut it off at once.  
+Fix: It is louder and has priority. Later the sounds of grease and shield got the same.
+
+## Controls and languages
+
+**41. Going up and down in the menu also changed the settings.** *(the player, v7)*  
+Cause: A stick held slightly at an angle counted as two directions.  
+Fix: One direction counts at a time (`menu_stick`): up and down win, sideways needs a short tap or has to be held.
+
+**42. At the end only three letters of the word for “fire” appeared in every language.** *(the player, v7)*  
+Cause: The letters of the question were only typed during the last half bar of the song, and no more fitted in.  
+Fix: The question begins at a fixed time and is typed to its end.
+
+**43. With fire held down the dragon hardly ever turned round.** *(the player, v11)*  
+Cause: The stick had to be pulled back first, and fire pressed after that.  
+Fix: The new gesture is two quick pushes in opposite directions, and fire may be held all the time.
+
+**44. While dodging, the robot player turned round by accident 4 or 5 times per round.** *(automatic test, v11)*  
+Cause: The new gesture also counted pushes at an angle.  
+Fix: Only level pushes count, and near the hole one can only turn away from it. 1 or 2 per round remained.
+
+**45. When the languages rolled on, a wrong name rolled out, for example English instead of Chinese.** *(the player, v26)*  
+Cause: The wheel filled the places of the old names from the list of the new continent, too.  
+Fix: While the wheel moves there are two lists, one below the other, and `seam` marks where they meet.
+
+**46. In the language menu one push sometimes moved on by two continents.** *(the player, v26)*  
+Cause: Both the interrupt and the main program took it for a new push.  
+Fix: The main program notes what it has already dealt with (`joy_last`).
+
+**47. Chinese, Korean, Arabic, Thai or Hindi do not fit into the few free characters.** *(review, v26)*  
+Cause: During the game most characters belong to the planet, the hole and the shots.  
+Fix: Each language file brings only its own letters, and the menu texts also use the places of the logo's characters. A second reader checked the texts, but some still need a native speaker.
+
+**48. Z, left shift and the space bar together looked like RUN/STOP, and a joystick looked like keys.** *(automatic test, v27)*  
+Cause: The keyboard matrix of the C64 has no diodes, and joystick 1 shares its wires.  
+Fix: Two players have other keys, and RUN/STOP only counts while the space bar is up. `test/keys.py` tries every combination.
+
+**49. With a joystick, turning round seemed to happen at random.** *(the player, v28)*  
+Cause: Left-right and right-left both counted, so ordinary steering could set it off.  
+Fix: Only a push forwards and then back counts, seen from where the dragon looks.
+
+**50. Pressing fire on B entered a C when typing a name.** *(the player, v29)*  
+Cause: The code tested a processor flag after an instruction that does not set it (`stx`).  
+Fix: Names are typed on the keyboard, DEL erases and RETURN ends.
+
+**51. In Chinese the word TOP over the table of scores had a wrong T.** *(the player, v29)*  
+Cause: Languages that need many characters also use the places of some Latin letters.  
+Fix: While the table is shown `latin_letters` puts the original ones back, and the heading is translated into every language.
+
+**52. The key right of the semicolon (the apostrophe on an American keyboard) turned the dragon round instead of flying up.** *(the player, v32)*  
+Cause: VICE probably passes it on as shift and 7, and shift means turning round.  
+Fix: 7 flies up as well, and shift with 7 does not turn.
+
+## Memory
+
+**53. Six languages meant six complete game files on the disk.** *(the player, v7)*  
+Cause: The texts were compiled into the program.  
+Fix: There is one game file and a small text file for each language. Hungarian stays in the program as a reserve, so the tape works as well.
+
+**54. There was hardly any memory left for new things.** *(review, v30)*  
+Cause: Music, instruments, tables and variables wasted space in many small places.  
+Fix: Nine steps freed 3097 bytes. A new format for the music gave most, 1412 bytes, and in 171,000 calls every write to the SID stayed the same.
+
+**55. The opening picture and the pictures of the hole took about 9.5 KB together.** *(the player, v30)*  
+Cause: Both stayed in memory all the time, although they are never needed at once.  
+Fix: They share one place and are loaded from disk in the background (`make background`).
+
+**56. All 72 language files held a text that nobody used.** *(the player, v32)*  
+Cause: The line `topline` was left over from an older menu.  
+Fix: It is gone everywhere, and the compiled files stayed the same to the byte.
+
+## Tools/ca65
+
+**57. The program of the bomb did not assemble although the line looked right.** *(automatic test, v12)*  
+Cause: The label `rock` had the same name as an existing macro.  
+Fix: The label was renamed.
+
+**58. In the test the key for bombs seemed to be down all the time.** *(automatic test, v12)*  
+Cause: The value set for the joystick in VICE's monitor pulled down every line of the keyboard matrix.  
+Fix: The test sets off the bomb directly, and since v27 our own emulator core tries all the keys.
+
+**59. The opening picture did not come back to the menu.** *(automatic test, v30)*  
+Cause: A new unnamed label caught an older branch, `bcs :+`.  
+Fix: The label got a name (`@table`). Longer routines should not have unnamed labels.
+
+**60. A test picture showed a broken health bar and bomb.** *(the player, v30)*  
+Cause: The test had set health to 90, but the highest value is 40, so the bar ran over.  
+Fix: The test sets it to 40. The game had no fault.
