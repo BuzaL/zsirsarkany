@@ -108,8 +108,8 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
   const parts = data.map((d) => d.flat()); parts[frames > 1 ? 1 : 0].push(...map); parts[frames > 1 ? 2 : 0].push(...col);
   if (parts.some((p) => p.length > 1024)) throw new Error(`${name}: too long for a character set`);
   globals.push(`${name}_packed`); const packed = lz.pack(parts); packedBytes.push(`${name} ${parts.flat().length} -> ${packed.length}`);
-  const own = name.startsWith('hole'), last = name === 'hole3' ? 'LATE2' : 'LATE';                      // (a file of their own on the disk, see src/game/disk.s)
-  (name === 'hole3' ? late2 : late).push(`${own ? '.segment "HOLES"\n' : ''}.export ${name}_packed\n${name}_packed:\n${bytes(packed)}${own ? `.segment "${last}"\n` : ''}`);  // where there is room, see cfg/game.cfg
+  const own = name.startsWith('hole');                     // (a file of their own on the disk, see src/game/disk.s)
+  late.push(`.segment "${own ? 'HOLES' : 'BEHIND'}"\n.export ${name}_packed\n${name}_packed:\n${bytes(packed)}.segment "LATE"\n`);  // where there is room, see cfg/game.cfg
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
 { const S = 3, word = [...LOGO], lit = (x, y) => { const c = Math.floor(x / 8); return y >= 0 && y < 8 && x >= 0 && c < word.length && !!(letters.glyph(word[c])[y] >> (7 - x + c * 8) & 1); };
   const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; }
@@ -118,7 +118,7 @@ const picture = (name, w, h, frames, f, colour) => { const map = [], col = [], d
 { // the planet: 72 x 40 pixels, stored in columns because it is moved by single pixels; one colour per row of characters
   const { lit, row } = png.cells(SHEETS + 'planet.png', 9, 5);
   const col = []; for (let c = 0; c < 9; c++) for (let y = 0; y < 40; y++) { let v = 0; for (let i = 0; i < 8; i++) v = v * 2 + (lit(c * 8 + i, y) ? 1 : 0); col.push(v); }
-  late.push(`.export planet_data, planet_colours\nplanet_data:\n${bytes(col)}planet_colours: .byte ${[0, 1, 2, 3, 4].map(row)}\n`); globals.push('planet_data, planet_colours'); }
+  late.push(`.export planet_data, planet_colours\n.segment "BEHIND"\nplanet_data:\n${bytes(col)}.segment "LATE"\nplanet_colours: .byte ${[0, 1, 2, 3, 4].map(row)}\n`); globals.push('planet_data, planet_colours'); }
 HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4); picture('hole' + i, n, n, 4, p.lit, p.colour); });
 
 // ---- texts ----------------------------------------------------------------------

@@ -8,7 +8,7 @@
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .import music_bar, music_tick, music_section, music_loop_end, music_loop_to
-.import __DRAGONS_LOAD__
+.import __DRAGONS_LOAD__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
@@ -72,6 +72,7 @@ DRAGON_DATA:
 .include "unlz.s"
 .include "stages.s"
 .include "hole.s"
+.include "vortex.s"
 .include "planet.s"
 .include "front.s"
 .include "blast.s"
@@ -141,7 +142,7 @@ start:  sei
 .endif
         jsr star_table                  ; (before its own place is cleared)
         ldx #0
-        move_pages __EXTRA_LOAD__, __EXTRA_RUN__, 2
+        move_pages __EXTRA_LOAD__, __EXTRA_RUN__, 4
         txa                             ; empty live sprites and score lines
         ldy #$7a
 :       sty clear+2
@@ -291,7 +292,13 @@ clear:  sta $7a00,x
         sta hunter_in
         lda #0
         sta blast_step
+        lda stage
+        cmp #VORTEX
+        beq :+
         jsr planet_start
+        jmp :++
+:       jsr vortex_start
+:
         lda #0
         sta front_on
         sta won
@@ -345,6 +352,9 @@ done:   lda won
 .proc push_rocks                        ; a new bar: when the song gets faster, so does every rock
         ldx bar
         lda #0
+        ldy stage                       ; (they come as fast as they should)
+        cpy #VORTEX
+        beq done
         cpx #HOLE_BAR                   ; near the hole gravity does that
         bcs :+
         jsr tempo_now
@@ -420,7 +430,11 @@ early:  clc
         beq :+
         jsr rocks_gravity
 :       jsr attract
-        jsr rocks_update
+        lda stage
+        cmp #VORTEX
+        bne :+
+        jsr vortex_rocks
+:       jsr rocks_update
         inc handed                      ; the sprites of this frame are complete and may be shown. Everything below only
         inc ready                       ; changes characters and variables: it may take longer than the frame does
         jsr cool_down
@@ -432,7 +446,10 @@ early:  clc
         lda flying
         beq :+
         jsr clock_update
-:       lda #PLANET_LINE                ; a planet that stands still for a frame is not noticed either
+:       lda stage
+        cmp #VORTEX
+        beq :+
+        lda #PLANET_LINE                ; a planet that stands still for a frame is not noticed either
         jsr too_late
         bcs :+
         jsr planet_update
@@ -455,7 +472,13 @@ early:  clc
 :       lda #0
         sta waited
         jsr hole_update
-        jsr hole_moves
+        lda stage
+        cmp #VORTEX
+        bne :+
+        jsr vortex_moves
+        jsr vortex_draw
+        jmp out
+:       jsr hole_moves
         lda #PEBBLE_LINE
         jsr too_late
         bcs out
@@ -554,7 +577,7 @@ steps:
         bcc :+
 behind: ldy stage                       ; it may be the other side of the hole that flies on
         cpy #3
-        bne close
+        bcc close
         eor #$ff
         sbc #24 - 1                     ; carry is clear
         bcs steps

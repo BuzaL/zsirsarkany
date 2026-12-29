@@ -233,7 +233,9 @@ LEAVE_AT = FIRST_Y + 8          ; lowest place inside a band
         sta r_wob,x
         bcs :+
         rts
-:       lda r_dir,x
+:
+step_now:
+        lda r_dir,x
         bmi up
         lda r_y,x                       ; --- down ---
         sec
@@ -629,7 +631,12 @@ hole_slot_b: .byte 20, 20, 25, 25
 .proc rocks_spawn                       ; once per 32nd note
         ldx part
         ldy stage                       ; waves instead of single rocks?
-        cpy #2
+        cpy #VORTEX
+        bne :+
+        lda state
+        beq :+
+        jmp vortex_spawn
+:       cpy #2
         bne :+
         lda bar
         cmp #WAVE_BAR

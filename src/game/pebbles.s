@@ -20,6 +20,9 @@
 .endproc
 
 .proc pebbles_spawn                     ; once per 32nd note
+        ldx stage                       ; none there
+        cpx #VORTEX
+        beq done
         ldx part
         lda lv_pebbles,x
         beq done

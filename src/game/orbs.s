@@ -16,7 +16,6 @@ O_FAINT     = O_BIG + 1                 ; the plasma ball when a medium rock has
 O_DIM       = O_BIG + 2                 ; the same for the big charged one
 MINE_STAYS  = 100               ; double frames a mine waits; before that it flies
 PIERCES     = $80
-HOLE_ROW    = 12
 
 .segment "PAGE2"
 orb_waited:   .res 1
@@ -301,7 +300,7 @@ gone:   jmp orb_free
         bcs free
         sta tmp
         lda ob_row,x
-        cmp #HOLE_ROW
+        cmp hole_line
         beq level
         lda #$30
         ldy #0

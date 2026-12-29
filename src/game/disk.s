@@ -263,6 +263,7 @@ written: bit BUS                        ; CLK is free: done
         beq freed
 :       jmp finish
 
+.segment "BURST"                        ; (at the beginning of a page, because of the loop)
 ; --- 8 bytes ---
 burst:  ldx #DATA_LO | BANK
         ldy #BANK
@@ -361,6 +362,7 @@ burst:  ldx #DATA_LO | BANK
         sta $01
         sty disk_place
         rts
+.segment "CODE2"
 .endproc
 
 .segment "BOOT2"

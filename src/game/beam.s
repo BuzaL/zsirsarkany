@@ -803,7 +803,7 @@ keep:   ldx #0
         lda bend_hi,y
 :       sta tmp+1
         lda bm_yh,x
-        cmp #HOLE_Y
+        cmp hole_y
         bcs up
         lda bm_vl,x                     ; above the hole: bend down
         adc bend_lo,y
@@ -831,7 +831,7 @@ move:   lda bm_yl,x
         bcs free
         lda bm_yh,x
         sec
-        sbc #HOLE_Y
+        sbc hole_y
         bcs :+
         eor #$ff
         adc #1

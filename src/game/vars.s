@@ -51,6 +51,18 @@ DRAGON_AT   = 16
 FALLS       = 32
 TALLY_SIZE  = 34
 
+; pictures in the RAM behind the I/O chips: only between these two
+.macro look_behind
+        lda #$34
+        sta main_bank
+        sta $01
+.endmacro
+.macro look_front
+        lda #$35
+        sta main_bank
+        sta $01
+.endmacro
+
 .macro move_pages from, to, pages
         ldy #pages
         .local loop, source, target
@@ -360,6 +372,10 @@ fired:        .res 1            ; <> 0: a button has gone down, and not by autof
 split_colour: .res 1            ; of the second dragon's bar, $ff = none
 hp_shown:     .res 4            ; the bars follow the grease step by step
 
+.segment "TITLES"                       ; (there is some room behind the titles; not cleared at the start)
+hole_y:       .res 1            ; the middle of the hole: lines from the top of the picture,
+hole_high:    .res 1            ; ship_y of a dragon at that height,
+hole_line:    .res 1            ; row of characters
 .segment "TOP"                          ; tables made at the start, in the last page of the RAM
 star_char:    .res 256          ; st_frac (grows to the left) -> picture
 .segment "BSS"

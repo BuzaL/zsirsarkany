@@ -5,9 +5,10 @@
 ;   2  until the hole comes, rocks fly in waves: fast rows of them in some of the lanes
 ;   3  the hole itself flies through the picture, from right to left: pass it above or below, and turn
 ;      round again behind it. No red front.
-; After the fourth round it goes on with 1, 2, 3, 1, ...
+;   4  the camera whirls around the hole, rocks come from all sides: see vortex.s
+; After the last round it goes on with 1, 2, 3, 4, 1, ...
 ; ---------------------------------------------------------------------------
-STAGES      = 4
+STAGES      = 5
 WAVE_BAR    = 4                 ; first bar with waves
 EARLY_BARS  = 2                 ; stage 3: rocks begin to fall that long before the hole can be seen
 HOLE_PACE   = 13                ; stage 3: frames for one column of the hole's way
@@ -60,6 +61,8 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
 
 .proc stage_bar                         ; a new bar; "part" is right already
         lda stage
+        cmp #VORTEX
+        beq no
         cmp #3
         lda bar
         bcc :+

@@ -88,6 +88,8 @@ done:   rts
         jsr take_texts
         ldx #0
         move_pages __LATE2_LOAD__, __LATE2_RUN__, 5
+        .assert __BEHIND_SIZE__ <= $400, lderror, "one more page, please"
+        move_pages __BEHIND_LOAD__, __BEHIND_RUN__, 4
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
         lda #$35
         sta $01

@@ -56,8 +56,10 @@ SHOT_LINE = 5
         sta lz_dst
         lda #>(CHARSET + DYN*8)
         sta lz_dst+1
+        look_behind
 :       jsr lz_token
         bcc :-
+        look_front
 LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         lda #<LOGO_MAP
         sta q

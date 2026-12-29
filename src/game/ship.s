@@ -180,10 +180,13 @@ done:   ldx #3                          ; ninth bits of the x places
 :       jmp ship_draw
 flying_one:
         jsr turn_round
+        lda stage                       ; (there it has to be quick to all sides)
+        cmp #VORTEX
+        beq :+
         lda part
         cmp #HOLE_PART
         bcs near_hole
-        wanted SHIP_SPEED_X, 4, 8
+:       wanted SHIP_SPEED_X, 4, 8
         jmp speed_set
 near_hole:                              ; only the way it looks it is strong enough
         jsr hole_speed
@@ -368,7 +371,10 @@ out:    lda #M_HIDDEN
 
 .proc pull                              ; the hole's pull, one table entry per bar; keeps X
         lda stage
-        cmp #3
+        cmp #VORTEX
+        bne :+
+        jmp vortex_pull
+:       cmp #3
         bne :+
         lda hole_wait
         beq :+
@@ -406,7 +412,7 @@ no:     rts
         jsr eighth
         adc ship_xh,x
         sta ship_xh,x
-        lda #HOLE_MIDDLE
+        lda hole_high
         sec
         sbc ship_y,x
         jsr eighth
@@ -778,9 +784,7 @@ near:   jmp ready_
         lda to+2
         sta to2+2
         sta to3+2
-        lda #$34                        ; the pictures lie behind the I/O chips; interrupts look after themselves
-        sta main_bank
-        sta $01
+        look_behind                     ; interrupts look after themselves
         ldy #56
 from:   lda $ffff,y
 to:     sta $ffff,y
@@ -792,9 +796,7 @@ from3:  lda $ffff,y
 to3:    sta $ffff,y
         dey
         bpl from
-        lda #$35
-        sta main_bank
-        sta $01
+        look_front
         pla
         tay
 ready_: txa
@@ -1001,7 +1003,12 @@ show:   rts
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed
         lda stage
-        cmp #3
+        cmp #VORTEX
+        bne @other
+        jsr vortex_eats
+        bcc eat
+        rts
+@other: cmp #3
         bne :+
         jsr around_hole
         bcc eat

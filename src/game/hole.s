@@ -32,7 +32,8 @@ hole_edge: .res 1               ; the first column on its right that it has neve
         sta hole_edge
         lda set_bits
         sta charset_bits
-        rts
+        lda #HOLE_Y
+        jmp hole_height
 .endproc
 
 .proc hole_bar                          ; a new bar: look up size and place
@@ -86,11 +87,19 @@ to_set: lda load_step
 no:     rts
 .endproc
 
+hole_load = hole_bar::load
 .proc hole_draw                         ; hole_next at column hole_to
         ldx hole_next
         stx hole_shown
         lda stage
-        cmp #3
+        cmp #VORTEX
+        bne :+
+        lda #1                          ; here, too
+        sta vx_beat
+        asl
+        sta vx_draw
+        rts
+:       cmp #3
         bne :+
         lda #1                          ; from now on it moves by itself
         sta hole_wait

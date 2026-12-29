@@ -190,6 +190,7 @@ over:   inc dim_row                     ; look at it for a moment
         jmp rocks_update
 .endproc
 
+.segment "EXTRA"
 .proc quiet_frame
         jsr hide_all
         inc calm_time
