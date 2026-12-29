@@ -28,15 +28,18 @@ SHOT_LINE = 5
 .ifndef TAPE
 SWAPS = 8                       ; so many times nobody has touched the menu: from then on the drive has its rest (a power of 2)
 .segment "CODE2"
-.segment "LATE"
+.segment "EXTRA"
 .proc wish                              ; what will be there next if nobody touches the menu, show or picture? It takes its time
+        lda disk_want                   ; the show was wanted and nobody has seen it yet: what has come of it is not thrown away
+        cmp #FILE_TABLE
+        beq out
         ldx #FILE_LOGO
         lda shows
         and #<~(SWAPS - 2)              ; even and less than that?
         bne :+
         ldx #FILE_TABLE
 :       stx disk_want
-        rts
+out:    rts
 .endproc
 .segment "CODE2"
 .segment "CODE"

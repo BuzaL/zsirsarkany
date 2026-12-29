@@ -10,6 +10,7 @@ NAME_LENGTH = 6
 ENTRY       = NAME_LENGTH + 3
 TABLE_SIZE  = TABLE_LINES * ENTRY
 TABLE_ROW   = 9
+DOTS_ROW    = 20
 CH_A        = CH_0 - 26
 .assert score - last_name = NAME_LENGTH, error, "enter_score copies both at once"
 
@@ -254,9 +255,19 @@ times_9: .byte 0, 9, 18, 27, 36
         jsr show_table
         lda #NOTHING                    ; it can only be used once
         sta disk_have
+        sta disk_want                   ; (see wish)
         lda #0
         sta table_half
         beq leave                       ; always
+:       ldx #2                          ; on its way: three dots below
+:       lda disk_state
+        beq :+
+        lda #CH_DOT
+        sta SCREEN + DOTS_ROW*40 + 18,x
+        lda #14
+        sta COLOURS + DOTS_ROW*40 + 18,x
+        dex
+        bpl :-
 :
 .endif
         lda table_mode
