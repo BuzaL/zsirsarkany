@@ -11,7 +11,12 @@ def library():
     for n in ('image_buffer', 'index_picture', 'memory', 'audio_buffer', 'sid_param', 'picture', 'sid_log_'): getattr(L, n).restype = ctypes.c_void_p
     L.clock_.restype = ctypes.c_uint64; L.audio_rate.argtypes = [ctypes.c_float]; L.sid_log_.argtypes = [ctypes.c_void_p]; L.sid_raw.argtypes = [ctypes.c_void_p]
     return L
+def skip():
+    try: return next(int(l.split()[1], 16) for l in open(os.path.dirname(ROOT) + '/build/intro.lbl') if l.split()[2] == '.through')
+    except (OSError, StopIteration): return 0
+SKIP = skip()
 class Core:
+    reading = False                     # True: the test turns the pages of the introduction itself
     def __init__(self, path, line=None, cycle=None):
         self.L = L = library(); data = open(path, 'rb').read()
         ctypes.memmove(L.image_buffer(), data, len(data)); e = L.boot(len(data))
@@ -23,7 +28,9 @@ class Core:
             L.position(line, cycle); self.joy(0, 1); L.step()
         while L.line() < 288: L.step()
     def run_frames(self, n=1):
-        for _ in range(n): self.L.run_frame(); self.frame += 1
+        for _ in range(n):
+            self.L.run_frame(); self.frame += 1
+            if SKIP and bytes(self.ram[0xfc09:0xfc0b]) == b'ZI' and not self.reading: self.ram[SKIP] = 1        # the introduction (src/intro.s): nobody reads it
     def joy(self, bits, port=2):       # in VICE's test set-up the upper lines of port 1 read as low, so no keyboard
         self.L.joy_raw(port, bits | (0xe0 if port == 1 else 0))
     def audio(self):

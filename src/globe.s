@@ -3271,10 +3271,18 @@ finish: lda #1
         sta $01
         pla
         sta langs_number
-        lda #0
-        sta load_from
+        sta language
+        ldx #0                          ; the next job: the introduction, which goes on with the game; without one the game
+        ldy #1
+        lda fast
+        beq :+                          ; (nobody has read the directory)
+        lda blocks + F_INTRO
+        beq :++
+:       ldx #F_INTRO
+        ldy #F_INTRO
+:       stx load_from
+        sty load_to
         lda #1
-        sta load_to
         sta langs_todo
         lda fast
         beq :+

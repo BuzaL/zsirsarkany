@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, os.path.join(ROOT, 'test', 'vicetools'))
 from play import Vice, ViceError, CPU_HZ, load_labels
 BUILD = os.path.join(ROOT, 'build'); WORK = os.environ.get('WORK', '/tmp/drivetest'); os.makedirs(WORK, exist_ok=True)
-DISK = os.path.join(BUILD, 'zsirsarkany.d64'); LANGS = 'hu mt nl no pl pt'.split(); ENTRY = 0x80d   # the languages as they follow each other in the menu
+DISK = os.path.join(BUILD, 'zsirsarkany.d64'); LANGS = 'hu mt nl no pl pt'.split(); ENTRY = 0x80d; INTRO = 10   # the languages as they follow each other in the menu
 PER = lambda t: 21 if t < 18 else 19 if t < 25 else 18 if t < 31 else 17
 AT = lambda t, s: (sum(PER(k) for k in range(1, t)) + s) * 256
 
@@ -111,16 +111,22 @@ class Load:
             v.run_frames(self.turn // 312 + 1); v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff)
         for _ in range(self.line):
             v.joy('down', 2); v.run_frames(3); v.joy(0, 2); v.run_frames(3)
-        v.joy('fire', 2); at = self.lbl['stage2']; cp = v._checkpoint(at, at)
+        first = True; v.joy('fire', 2); at = self.lbl['stage2']; cp = v._checkpoint(at, at)
         try:
             for k in range(9000):       # (or the red border: the language could not be loaded)
                 for lo, hi in ((100, 200), (288, 311)):
                     v._advance_to(lo, hi)
-                    if v.pc == at: self.t0 = v.clock(); v.joy(0, 2); return
+                    if v.pc == at:
+                        self.t0 = v.clock(); v.joy(0, 2)
+                        if first and v.byte(self.lbl['load_from'], 'ram') == INTRO: first = False; self.introduction(); continue   # its job; the game's is the next one
+                        if not first: v.poke(self.intro['through'], b'\1')       # nobody reads it
+                        return
                 if k > 200 and v.byte(0xd020) & 15 == 2: break
                 if k == 60: v.joy(0, 2)
             self.t0 = v.clock()
         finally: v._cmd(0x13, cp.to_bytes(4, 'little'))
+
+    def introduction(self): self.intro = load_labels(BUILD + '/intro.lbl'); self.v.joy(0, 1)       # src/intro.s: loaded and shown before the game
 
     def finish(self, seconds=30, addr=ENTRY):
         """seconds from the choice to the start of the game, None if it is not reached in time"""

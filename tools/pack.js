@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // PRG cruncher: packs a C64 program into a self-extracting one.
 //
-//   node tools/pack.js in.prg out.prg ENTRYHEX [TOP [WEIGHT [TAIL.prg]]]
+//   node tools/pack.js in.prg out.prg ENTRYHEX [TOP [WEIGHT [TAIL.prg [intro]]]]
 //
 // TOP: packed data and decruncher work below this address, $FFFA if not given.
 // WEIGHT: 0 = smallest file, more = fewer tokens, so it is unpacked faster (1 if not given).
 // TAIL.prg: a file whose bytes are a part of the image. It becomes the end of the output as it is and begins there with a
-//   new block of the disk, so that the directory can show it as a file of its own (tools/d64.js).
+//   new block of the disk, so that the directory can show it as a file of its own (tools/d64.js). "-": none.
+// intro: the pages of src/intro.s may be on the screen; they stay there until their reader is through.
 //
 // The input may cover any range inside $0801-$CFFF. The output loads at $0801,
 // starts with RUN, unpacks the image to its original addresses and jumps to
@@ -23,6 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
 const STUB_SOURCE = path.join(ROOT, 'src', 'unpack.s');
 
+const INTRO = process.argv[8] === 'intro';
 const RAM_START = 0x0801;       // lowest and highest address an image may use
 const RAM_END = 0xd000;
 const LOADER_ROOM = 0x200;      // more than the decruncher needs
@@ -442,6 +444,7 @@ PACKED_SIZE = ${packed.length}
 TOP         = ${hex(PACKED_TOP)}
 RAW_LONG    = ${raw(long)}
 RAW_SHORT   = ${raw(short)}
+INTRO       = ${INTRO ? 1 : 0}
 TAIL_SIZE   = ${tail ? tailSize - 2 : 0}
 TAIL_AT     = ${hex(tail ? tail.at : 0)}
 .macro offset_tables
@@ -524,7 +527,7 @@ if (require.main === module) {
   try {
     const input = fs.readFileSync(inFile);
     const entry = parseInt(entryText.replace(/^(\$|0x)/i, ''), 16);
-    const r = pack(input, entry, path.parse(outFile).name, tailFile && fs.readFileSync(tailFile));
+    const r = pack(input, entry, path.parse(outFile).name, tailFile && tailFile !== '-' ? fs.readFileSync(tailFile) : null);
     fs.writeFileSync(outFile, r.prg);
     console.log(`${outFile}: ${hex(r.start)}-${hex(r.end - 1)}, ${input.length} -> ${r.prg.length} bytes ` +
       `(${(100 * r.prg.length / input.length).toFixed(1)} %), ` +
@@ -535,4 +538,22 @@ if (require.main === module) {
   }
 }
 
-module.exports = { pack, crunch, encode };
+// Several short pieces with the same offset classes, each packed for itself: { long, short, packed: [...] }
+function crunchTogether(list) {
+  const data = list.map((d) => Buffer.from(d)), matches = data.map(findMatches), limit = Math.max(...data.map((d) => d.length));
+  let long = makeClasses(LONG_BITS, FIRST_LONG), short = makeClasses(SHORT_BITS, FIRST_SHORT), best = null;
+  for (let pass = 0; pass < PASSES; pass++) {
+    const plans = data.map((d, i) => ({ ...parse(d, matches[i], long, short, 65535, 0), long, short })), packed = plans.map((p, i) => encode(data[i], p)), size = packed.reduce((a, b) => a + b.length, 0);
+    if (best && size >= best.size) break;
+    best = { long, short, packed, size };
+    const longSeen = new Float64Array(limit + 1), shortSeen = new Float64Array(limit + 1);
+    let shortMax = 1;
+    for (const p of plans) for (const t of p.tokens) if (t.type === 'match') { if (t.size > 2) longSeen[t.offset]++; else { shortSeen[t.offset]++; shortMax = Math.max(shortMax, t.offset); } }
+    long = bestClasses(LONG_BITS, longSeen, Math.max(1, limit - 1)); short = bestClasses(SHORT_BITS, shortSeen, shortMax);
+  }
+  return best;
+}
+// The offset classes as src/decrunch.inc wants them, 48 bytes
+const classBytes = ({ long, short }) => { const c = [long, short], b = c.flatMap((x) => x.bases.map((v) => v & 0xffff)); return [...c.flatMap((x) => x.widths.map((w) => (w >= 8 ? 0x80 | (w - 8) : w))), ...b.map((v) => v & 255), ...b.map((v) => v >> 8)]; };
+
+module.exports = { pack, crunch, encode, crunchTogether, classBytes };

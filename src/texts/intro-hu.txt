@@ -1,0 +1,6 @@
+# A bevezető szövegei (tools/intro.js). A történet 36 betűs sorokra törik, öt sorig marad levegő közte, az utolsó mondata külön sor. A többi: "CÍM: MAGYARÁZAT", soronként legfeljebb 22 betű.
+intro        = "GARGANTUA, A FEKETE LYUK FELFALTA A GALAXIS ÖSSZES ZSÍRJÁT. A KICSIK OTTHON ÉHESEK. KÉT SÁRKÁNY ELINDUL, HOGY VISSZAHOZZA. TOLJAD!"
+intro_grease = "ZSÍR: ERŐT AD"
+intro_shield = "PAJZS: SEMMI SEM SEBEZ"
+intro_bomb   = "BOMBA: MINDENT ÖSSZETÖR"
+intro_hole   = "FEKETE LYUK: BESZIPPANT!"

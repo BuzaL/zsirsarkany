@@ -84,14 +84,18 @@ def play(g, w, how, frames, seed, stage):
 def stage_jobs(g, stage, jobs, level, out):         # g is in the menu; everything below happens in copies of this process
     for t, v in TUNE.items():
         for i, x in v.items(): g.ram[AT[t] + int(i)] = x
-    g.poke('set_level', level); g.poke('set_colour', 0); g.poke('set_stage', stage); g.tap(16)
-    while g.b('state') != 1: g.run_frames(1)
-    while stage < 4 and g.b('bar') < 16: g.poke('safe', 9); g.poke('music_again', 3); g.run_frames(2)      # (then a minute without the hole)
-    for w, how, seed in jobs:
-        if os.fork() == 0:
-            r = random.Random(seed); g.poke('weapon', W_OF[w]); g.poke('heat', 0); g.poke('rnd', *[r.randrange(256) for _ in range(4)]); g.poke('ship_xh', 20); g.poke('ship_y', 130)
-            os.write(out, (json.dumps([w, how, seed, stage, play(g, w, how, 1250 if how == 4 else 3006, seed, stage)]) + '\n').encode()); os._exit(0)
-        os.wait()
+    for seed in sorted({s for _, _, s in jobs}):      # every seed is a round of its own from the start on, and all weapons meet the same one: only then the seeds are independent
+        if os.fork(): os.wait(); continue
+        r = random.Random(seed); g.run_frames(1 + 53 * seed); g.poke('rnd', *[r.randrange(256) for _ in range(4)])
+        g.poke('set_level', level); g.poke('set_colour', 0); g.poke('set_stage', stage); g.tap(16)
+        while g.b('state') != 1: g.run_frames(1)
+        while stage < 4 and g.b('bar') < 16: g.poke('safe', 9); g.poke('music_again', 3); g.run_frames(2)      # (then a minute without the hole)
+        for w, how, s in jobs:
+            if s == seed and os.fork() == 0:
+                r = random.Random(seed); g.poke('weapon', W_OF[w]); g.poke('heat', 0); g.poke('rnd', *[r.randrange(256) for _ in range(4)]); g.poke('ship_xh', 20); g.poke('ship_y', 130)
+                os.write(out, (json.dumps([w, how, seed, stage, play(g, w, how, 1250 if how == 4 else 3006, seed, stage)]) + '\n').encode()); os._exit(0)
+            if s == seed: os.wait()
+        os._exit(0)
 W_OF = list(range(12))
 if __name__ == '__main__':
     level = {'easy': 0, 'normal': 1, 'hard': 2}[sys.argv[2] if len(sys.argv) > 2 else 'normal']; seeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5; which = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else range(12)
@@ -100,7 +104,7 @@ if __name__ == '__main__':
     for k in range(WORKERS):
         if os.fork() == 0:
             for st in order:
-                if os.fork() == 0: stage_jobs(g, st, jobs[st][k::WORKERS], level, out); os._exit(0)
+                if os.fork() == 0: stage_jobs(g, st, [j for j in jobs[st] if j[2] % WORKERS == k], level, out); os._exit(0)
                 os.wait()
             os._exit(0)
     os.close(out); res = []

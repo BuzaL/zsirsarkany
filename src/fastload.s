@@ -30,6 +30,7 @@ ATN_LO  = $08
 CLK_LO  = $10
 DATA_LO = $20
 
+.include "introdef.inc"
 PAGES   = $a000                 ; one page for every sector of the track, up to $bfff
 BAR     = SCREEN + 22*40 + 10   ; the progress bar: 20 characters, 160 steps
 BAR_LEN = 20
@@ -42,8 +43,9 @@ F_GAME = 1
 F_MENU = 2
 F_FLAGS = 3                     ; one for each continent
 F_LANGS = 9                     ; all languages: the menu reads its part of it (langload.s)
-F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2
-FILES = 14
+F_INTRO = 10                    ; the introduction (intro.s), may be missing
+F_LOGO = 11                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2
+FILES = 15
 PICTURES = FILES - F_LOGO
 FLAGS_END = 9
 LANGS_SLOW = $9103              ; where the menu has its own way of loading the language with the KERNAL
@@ -61,6 +63,7 @@ now:    .res 1                  ; the one being loaded
 nmi_old: .res 2
 device: .res 1
 fast:   .res 1
+language: .res 1                ; the number of the chosen one, for the introduction
 langs_todo: .res 1              ; <> 0: that has to be done, when the drive does not run our program
 .segment "ZP2" : zeropage       ; BASIC's scratch area, the KERNAL does not need it
 sum:    .res 1
@@ -104,7 +107,9 @@ stage2: ldx #$ff
         ldx #$ff
         stx arrived
         lda load_from
-        bne :+
+        cmp #F_MENU
+        beq :+
+        lda #0
         sta track                       ; (none)
         inc phase                       ; the second time we know where the files are
         jmp count_blocks
@@ -195,6 +200,7 @@ keep:   lda arrived
 
 ; --- one sector: 33 bursts of 8 bytes into the stack page ---
 receive:
+hook:   bit intro_poll                  ; "jsr", while there are pages to turn
         ldy #4                          ; up to 2.9 s: motor start, long way of the head
         ldx #0
         stx part
@@ -426,10 +432,11 @@ give_up:                                ; the drive does not answer or cannot re
 slow:   lda #0                          ; "..." instead of the bar
         sta fast                        ; (the menu must not wait for a drive program that is not there)
         jsr bar
-        lda dots
-        sta BAR + 8
-        sta BAR + 9
-        sta BAR + 10
+        ldx #2
+:       lda dots
+bar_dots: sta BAR + 8,x
+        dex
+        bpl :-
         lda langs_todo
         beq :+
         jmp LANGS_SLOW                  ; (and back to "slow")
@@ -452,7 +459,14 @@ slow:   lda #0                          ; "..." instead of the bar
         bcc @good
         lda now                         ; (it does not matter if nothing has been saved)
         cmp #F_SAVE
+        beq @good
+        cmp #F_INTRO
         bne failed
+        lda #F_SAVE                     ; no introduction: the game
+        sta load_from
+        lda #F_GAME
+        sta load_to
+        jmp slow
 @good:  ldx now
         cpx load_to
         beq @done
@@ -498,7 +512,11 @@ load:   jsr SETNAM
         beq @end                        ; damaged sector: count its blocks if we know them
         stx ptr                         ; (C = 0)
         ldx now
-        lda ptr
+        cpx #F_MENU + 1
+        bcc :+
+        ldx #F_MENU                     ; INTRO begins there, too
+        clc
+:       lda ptr
         sbc from_lo,x
         sta ptr
         tya
@@ -612,10 +630,24 @@ hand_back:
         rts
 
 bar:    ldx #BAR_LEN - 1
-:       sta BAR,x
+bar_all: sta BAR,x
         dex
-        bpl :-
+        bpl bar_all
         rts
+
+; --- the introduction is there (src/intro.s has changed "hook", and the bar's place) ---
+intro_poll:                             ; the KERNAL's ROM lies over it
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        jsr INTRO_POLL
+        pla
+        sta $01
+        rts
+intro_irq:                              ; while the KERNAL loads
+        jsr intro_poll
+        jmp $ea31
 
 ; --- copy sector X to its place, move the bar ---
 copy_sector:
@@ -678,15 +710,15 @@ copy_sector:
         clc
         adc #BAR_LEN * 8
         sta acc
-        bcc @step
+        bcc bar_step
         inc acc+1
-@step:  lda acc
+bar_step:  lda acc
         sec
         sbc total
         tay
         lda acc+1
         sbc total+1
-        bcc @done
+        bcc bar_done
         sta acc+1
         sty acc
         lda pixels
@@ -695,14 +727,14 @@ copy_sector:
         lsr
         tax
         cpx #BAR_LEN
-        bcs @done
+        bcs bar_done
         lda pixels
         and #7
         adc #CH_BAR + 1                 ; (carry is clear)
-        sta BAR,x
+bar_one: sta BAR,x
         inc pixels
-        bne @step
-@done:  rts
+        bne bar_step
+bar_done: rts
 
 ; --- look the files up in the directory, count their blocks ---
 find_files:
@@ -779,6 +811,7 @@ name_flags:
         .byte "FLAG.", '1' + i, 0
         .endrepeat
 name_langs: .byte "LANGUAGES", 0
+name_intro: .byte "INTRO", 0
 name_logo: .byte "LOGO", 0
 name_hole: .byte "HOLE", 0
 name_show: .byte "TOP1", 0, "TOP2", 0
@@ -787,8 +820,9 @@ name_at: .byte 0, name_game - names, name_menu - names
         .repeat FLAGS_END - F_FLAGS, i
         .byte name_flags - names + 7 * i
         .endrepeat
-        .byte name_langs - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
-name_length: .byte 6, 4, 4
+        .byte name_langs - names, name_intro - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
+name_length: .byte 6, 4, 4, 6, 6, 6, 6, 6, 6, 9, 5
+        .assert F_INTRO = 10, error, "name_length"
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT
 from_lo: .lobytes $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower

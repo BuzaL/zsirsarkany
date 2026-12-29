@@ -27,11 +27,19 @@ build/game.o: build/gfx.inc $(GAME) build/title.bin build/show.inc
 build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
 # packed: loads faster, unpacks itself in under 4 seconds (entry $080d)
-build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s
-	node tools/pack.js $< $@ 080d fffa 2 build/logo.prg
+build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src/introdef.inc
+	node tools/pack.js $< $@ 080d e600 2 build/logo.prg intro
+
+# --- the introduction, which is on the screen while the game is loading ---
+INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
+build/intro.inc: tools/intro.js tools/letters.js tools/pack.js build/gfx.inc build/mentes.prg $(INTRO_TEXTS) $(wildcard gfx/sheets/*.png) gfx/ship.txt gfx/small.txt
+	node tools/intro.js
+build/intro.prg: src/intro.s src/introdef.inc src/decrunch.inc build/intro.inc build/loader.prg cfg/intro.cfg
+	ca65 -g -I src -I build --bin-include-dir build -o build/intro.o src/intro.s
+	ld65 -C cfg/intro.cfg -o $@ -m build/intro.map -Ln build/intro.lbl build/intro.o
 
 # --- the loader: choose a language ---
-build/loader.prg: tools/core.js src/loader.s src/fastload.s src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
+build/loader.prg: tools/core.js src/loader.s src/fastload.s src/introdef.inc src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
 	node tools/loaderfont.js
 	ca65 -g -I src -I build --bin-include-dir build -o build/loader.o src/loader.s
 	ld65 -C cfg/loader.cfg -o $@ -m build/loader.map -Ln build/loader.lbl build/loader.o
@@ -112,13 +120,14 @@ build/top2.prg: build/game-raw.prg
 # FAR=2 puts the film END2 on tracks 36-40, where 85 blocks are: a .d64 of 40 tracks. It has to be left out of the other films. On a copy
 # with 35 tracks it is missing, and the next lap begins without it.
 FAR ?=
-build/zsirsarkany.d64: $(FAR:%=build/end%.prg) build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
+build/zsirsarkany.d64: $(FAR:%=build/end%.prg) build/intro.prg build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 # (what is loaded after the choice lies on one side, in the order in which it is needed; "logo" is the end of "game"; some flags
 # go where the directory leaves room)
 	node tools/d64.js $@ languages build/languages.prg 1
 	node tools/d64.js $@ game build/game.prg 8 10
 	node tools/d64.js $@ logo build/logo.prg =game
+	node tools/d64.js $@ intro build/intro.prg 15 10
 	node tools/d64.js $@ flag.1 build/flag-1.prg 18
 	node tools/d64.js $@ flag.3 build/flag-3.prg 18
 	$(if $(FAR),node tools/d64.js $@ end$(FAR) build/end$(FAR).prg 36 pace)

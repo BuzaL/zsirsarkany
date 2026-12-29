@@ -9,6 +9,7 @@
 ;   IMAGE_START               first address of the unpacked image
 ;   PACKED_SIZE               length of the packed data in bytes
 ;   TOP                       where packed data, decruncher and tail end while they work (exclusive)
+;   INTRO                     1: the introduction may be there. TOP has to leave room for it
 ;   TAIL_SIZE, TAIL_AT        a part of the image that does not get smaller may lie as it is at the end of the file, where
 ;                             it can be a file of its own as well (tools/d64.js): its length or 0, its address in the image
 ;   RAW_LONG, RAW_SHORT       the first offset class with a raw byte: matches of 3 or more bytes, of 2 bytes
@@ -48,6 +49,18 @@ NORMAL    = $37
 
 .import __CODE_SIZE__, __PACKED_LOAD__, __TAIL_SIZE__  ; from ld65
 
+.if INTRO
+.include "introdef.inc"
+.macro there_is_one                     ; the introduction (src/intro.s): Z = 1
+.local no
+        lda INTRO_MARK
+        cmp #'Z'
+        bne no
+        lda INTRO_MARK + 1
+        cmp #'I'
+no:
+.endmacro
+.endif
 .segment "ZP" : zeropage
 bitbuf:  .res 1                 ; pending bits, then a 1 as end marker
 dst:     .res 2                 ; page that is written to; the low byte is 0, because Y holds it
@@ -71,11 +84,20 @@ MOVED = PACKED_SIZE + __CODE_SIZE__ + __TAIL_SIZE__
         .assert start = 2061, lderror, "SYS address is wrong"
 start:  sei
         cld
+.if INTRO
+        lda #$35
+        sta BANK
+        there_is_one                    ; its page stays on the screen, and interrupts look after its reader
+        bne @line
+        jsr INTRO_UNPACK
+        cli
+        jmp @dark
+.endif
 @line:  bit CONTROL                     ; below the picture ...
         bpl @line
         lda #$0b                        ; ... dark, until the program switches it on: no
         sta CONTROL                     ; garbage to see, and the CPU gets every cycle
-        ldy #0
+@dark:  ldy #0
         sty BORDER
         sty dst
         sty pages
@@ -307,6 +329,12 @@ finish: pla                             ; (called by "gamma")
         dec @put + 2
         dex
         bpl @tail
+.endif
+.if INTRO
+        there_is_one                    ; (this lies behind the I/O chips, INTRO_WAIT shows them for itself)
+        bne :+
+        jsr INTRO_WAIT                  ; until he is through
+:
 .endif
         ldx #exit_end - exit - 1        ; this lies where the ROMs come back
 :       lda exit,x

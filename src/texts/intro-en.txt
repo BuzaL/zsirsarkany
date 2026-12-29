@@ -1,0 +1,6 @@
+# The texts of the introduction (tools/intro.js). The story breaks into lines of up to 36 letters, best not more than five; its last sentence is a line of its own. The others: "HEADING: EXPLANATION", lines of up to 22 letters.
+intro        = "GARGANTUA, THE BLACK HOLE, HAS EATEN ALL THE GREASE OF THE GALAXY. THE LITTLE ONES AT HOME ARE HUNGRY. TWO DRAGONS SET OUT TO BRING IT BACK. GO FOR IT!"
+intro_grease = "GREASE: MAKES YOU STRONG"
+intro_shield = "SHIELD: NOTHING HURTS YOU"
+intro_bomb   = "BOMB: SMASHES EVERYTHING"
+intro_hole   = "BLACK HOLE: SWALLOWS YOU!"
