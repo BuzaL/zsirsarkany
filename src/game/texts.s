@@ -29,9 +29,6 @@ reserve: .incbin "reserve.bin", 0, 4    ; the language always comes with the pic
         lda #$80                        ; (without a file: nothing but one blank)
         sta name_text
         sta best_text
-        lda $dd02                       ; and so that the VIC can be told where to look
-        ora #3
-        sta $dd02
         rts
 .endproc
 .proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve

@@ -178,7 +178,10 @@ clear:  sta $7a00,x
         sta set_colour+1
         sta set_level                   ; normal
         sta set_shot                    ; premix
-        lda $dd00                       ; the VIC looks at $4000-$7FFF
+        lda $dd02                       ; the VIC looks at $4000-$7FFF. (Not while the RAM behind the I/O chips is there: code lies
+        ora #3                          ; in it)
+        sta $dd02
+        lda $dd00
         and #$fc
         ora #2
         sta $dd00
