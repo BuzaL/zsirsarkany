@@ -12,8 +12,8 @@ VX_BARS     = 13                ; bars for each of the three moves
 VX_PHASE    = 3                 ; how far a move gets with each step of the hole
 VX_REACH_X  = 10                ; the hole swallows a dragon whose middle is so near (2-pixel units)
 VX_REACH_Y  = 15                ; (lines)
-VX_GRAVITY  = 4                 ; on a rock, to the side: 2 pixels / 256
-VX_FALL     = 2                 ; and up or down: 1/64 pixel
+VX_GRAVITY  = 14                ; on a rock, to the side: 2 pixels / 256, every fourth frame
+VX_FALL     = 7                 ; and up or down: 1/64 pixel. It loses a 16th of its speed at the same time: no more than 16 times this
 VX_FASTEST  = 112               ; up or down: 1/64 pixel per frame
 VX_ROCKS    = 7                 ; never more of them at once, with two dragons
 VX_ROCKS_2  = 5
@@ -425,6 +425,10 @@ next:   lda r_kind,x
         beq skip
         cmp #K_BIG
         bcc fly
+        cmp #K_GREASE                   ; what can be picked up falls like a rock, except the one that a dragon is pulling
+        bcc skip
+        cpx magnet
+        bne fly
 skip:   dex
         bpl next
         rts
@@ -660,8 +664,9 @@ turn:   lda #0                          ; it turns round
         rts
 .endproc
 
-.segment "LATE2"
+.segment "HOLECODE"                        ; comes and goes with the pictures of the hole: only for rounds in which it is there
 .proc vortex_falls                      ; rock X is pulled; keeps X
+        jsr vx_damp
         lda hole_x
         sec
         sbc #6
@@ -705,10 +710,10 @@ below:  sta tmp+1
         bcc near
 set:    sta r_amp,x
 near:   lda tmp                         ; swallowed?
-        cmp #7
+        cmp #8
         bcs out
         lda tmp+1
-        cmp #12
+        cmp #15
         bcs out
         lda hole_shown
         bmi out
@@ -978,5 +983,51 @@ out:    rts
 :       cmp #VX_REACH_Y
         rts
 no:     sec
+        rts
+.endproc
+
+.segment "LATE2"
+.proc magnet_range                      ; in the vortex the hole is stronger: a dragon has to come nearer to things
+        ldx #MAGNET_X
+        ldy #MAGNET_Y
+        lda stage
+        cmp #VORTEX
+        bne :+
+        ldx #MAGNET_X * 3 / 4
+        ldy #MAGNET_Y * 3 / 4
+:       stx attract::reach_x
+        sty attract::reach_y
+        rts
+.endproc
+.segment "HOLECODE"
+.proc vx_damp                           ; rock X loses a 16th of its speed: without that most of them fly past the hole or
+        lda r_vl,x                      ; round it, and seem to be fixed to it, since the camera moves both. Keeps X
+        sta tmp
+        lda r_vh,x
+        ldy #4
+:       cmp #$80
+        ror
+        ror tmp
+        dey
+        bne :-
+        sta tmp+1
+        lda r_vl,x
+        sec
+        sbc tmp
+        sta r_vl,x
+        lda r_vh,x
+        sbc tmp+1
+        sta r_vh,x
+        lda r_amp,x
+        ldy #4
+:       cmp #$80
+        ror
+        dey
+        bne :-
+        sta tmp
+        lda r_amp,x
+        sec
+        sbc tmp
+        sta r_amp,x
         rts
 .endproc

@@ -310,6 +310,7 @@ clear:  sta $7a00,x
         dex
         bpl @hp
         jsr mode_settings
+        jsr magnet_range
         lda #60
         sta hunter_in
         lda #0
@@ -612,7 +613,7 @@ no:     rts
 brave_lo: .lobytes SCORE_BRAVE
 brave_hi: .hibytes SCORE_BRAVE
 BRAVE_STEPS = * - brave_hi
-.segment "LATE"
+.segment "LATE2"
 .proc brave                             ; extra points on every beat for staying close to the hole
         lda hole_shown
         bmi done

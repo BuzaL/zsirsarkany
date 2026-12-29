@@ -380,6 +380,7 @@ alive:
         eor #$ff
         adc #1
 :       cmp #MAGNET_Y
+reach_y = * - 1                         ; (see magnet_range)
         bcs near
         sta tmp+2
         lda ship_xh,y
@@ -392,6 +393,7 @@ alive:
         eor #$ff
         adc #1
 :       cmp #MAGNET_X
+reach_x = * - 1
         bcs near
         stx magnet
         cmp #4                          ; --- sideways ---

@@ -3,8 +3,9 @@
 #   1 moves and shoots with sense   2 stands still, shoots with sense   3 stands still and shoots all the time
 #   4 a tour of all five rounds, 25 s each, moving: 60 % how little it is hurt, 40 % how much rock it breaks
 # The dragon cannot fall: what it loses and gains is counted. Ease = 100 * 40 / (40 + loss - half of the grease it finds): 100 = not
-# hurt at all, 50 = it loses exactly one full bar of grease in a minute. It sees everything 6 frames late, decides every 3 frames
-# and now and then does not pay attention.
+# hurt at all, 50 = it loses exactly one full bar of grease in a minute. It decides every 3 frames. SKILL=0, 1 (usual) or 2: it sees
+# everything 12, 6 or 0 frames late and does not pay attention 20, 8 or 0 % of the time.
+# Trying other numbers without building: TUNE='{"w_heat": {"6": 18}, "o_high": {"0": 24}}' (table, place, value). HOW=1,2,3: only these.
 import sys, os, json, random, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [(os.environ.get('WEBC64') or ROOT + '/webc64') + '/test']
 from native import Core
@@ -38,15 +39,16 @@ def wants(w, dx, dy, near):                      # is a rock dx in front (2-pixe
     if w == 11: return 8 < dx < 60 and abs(dy) < 14
     if w == 9: return dx > 0 and abs(dy) < 10 + dx * .7
     return dx > 0 and abs(dy) < {5: 20, 6: 24, 7: 16, 10: 16}.get(w, 13)
+SKILL = int(os.environ.get('SKILL', 1)); LATE, ASLEEP = ((5, .2), (3, .08), (1, 0))[SKILL]; TUNE = json.loads(os.environ.get('TUNE', '{}')); HOWS = [int(x) for x in os.environ.get('HOW', '1,2,3,4').split(',')]
 def play(g, w, how, frames, seed, stage):
     """-> grease lost, grease found, rock broken, seconds"""
     rnd = random.Random(seed * 1000 + how); L = g.L; loss = gain = 0; old = []; held = 0; vortex = stage == 4; joy = 0; start = [int(g.ram[AT['tally'] + i]) + 256 * int(g.ram[AT['tally'] + i + 1]) for i in range(8, 16, 2)]
     g.poke('hp', 20); g.poke('heat', 0); n = 0; move = 0
     while n < frames and g.b('state') == 1:
         old.append((rocks_of(g), pebbles_of(g) if stage else [], g.b('hole_x'), g.b('hole_high')))
-        rocks, dust, hx, hy = old[-3] if len(old) > 2 else old[0]; x, y = g.b('ship_xh'), g.b('ship_y'); face = g.b('face'); heat = g.b('heat')
-        if len(old) > 4: old.pop(0)
-        if rnd.random() > .08:                    # (now and then it does not pay attention)
+        rocks, dust, hx, hy = old[-LATE] if len(old) >= LATE else old[0]; x, y = g.b('ship_xh'), g.b('ship_y'); face = g.b('face'); heat = g.b('heat')
+        if len(old) > 6: old.pop(0)
+        if rnd.random() >= ASLEEP:                    # (now and then it does not pay attention)
             move = 0
             if how in (1, 4):
                 best = None
@@ -80,6 +82,8 @@ def play(g, w, how, frames, seed, stage):
     now = [int(g.ram[AT['tally'] + i]) + 256 * int(g.ram[AT['tally'] + i + 1]) for i in range(8, 16, 2)]; L.joy_raw(2, 0)
     return loss, gain, sum((b - a) * f for a, b, f in zip(start, now, (1, 2, 3, 8))), n / 50.12
 def stage_jobs(g, stage, jobs, level, out):         # g is in the menu; everything below happens in copies of this process
+    for t, v in TUNE.items():
+        for i, x in v.items(): g.ram[AT[t] + int(i)] = x
     g.poke('set_level', level); g.poke('set_colour', 0); g.poke('set_stage', stage); g.tap(16)
     while g.b('state') != 1: g.run_frames(1)
     while stage < 4 and g.b('bar') < 16: g.poke('safe', 9); g.poke('music_again', 3); g.run_frames(2)      # (then a minute without the hole)
@@ -91,7 +95,7 @@ def stage_jobs(g, stage, jobs, level, out):         # g is in the menu; everythi
 W_OF = list(range(12))
 if __name__ == '__main__':
     level = {'easy': 0, 'normal': 1, 'hard': 2}[sys.argv[2] if len(sys.argv) > 2 else 'normal']; seeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5; which = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else range(12)
-    many = {1: seeds, 2: seeds, 3: max(2, seeds // 2 + 1), 4: max(2, seeds // 2 + 1)}; jobs = {st: [(w, how, s) for how in ((1, 2, 3, 4) if st == 1 else (4,)) for s in range(many[how]) for w in which] for st in range(5)}
+    many = {1: seeds, 2: seeds, 3: max(2, seeds // 2 + 1), 4: max(2, seeds // 2 + 1)}; jobs = {st: [(w, how, s) for how in ((1, 2, 3, 4) if st == 1 else (4,)) if how in HOWS for s in range(many[how]) for w in which] for st in range(5)}
     t0 = time.time(); g = Game(); WORKERS = int(os.environ.get('WORKERS', 2)); r, out = os.pipe(); order = [1, 0, 2, 3, 4]
     for k in range(WORKERS):
         if os.fork() == 0:
