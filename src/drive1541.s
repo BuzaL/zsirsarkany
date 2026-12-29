@@ -55,6 +55,7 @@ need:   .res 1                  ; sector it needs next, bit 7: the last one was 
 sector: .res 1
 per_track: .res 1
 stack:  .res 1
+time:   .res 3                  ; until the search is given up
 sent:   .res 32                 ; sectors of this track the C64 has already
 
 ; ---- the first piece, brought by M-W: fetches the rest ----
@@ -109,10 +110,8 @@ drive:  lda #$08                        ; busy
         inx
         stx trk
         lda $22
-        beq @guess                      ; the DOS does not know: any track will do, the
-        cmp #36                         ; first header read tells the truth
-        bcc @known
-@guess: lda #18
+        bne @known                      ; the DOS does not know: any track will do, the
+        lda #18                         ; first header read tells the truth
 @known: sta cur
         lda #$ee                        ; read, byte ready sets the V flag
         sta CA2_CB2
@@ -163,24 +162,22 @@ drive:  lda #$08                        ; busy
         bpl @code
 
 next_command:
+        lda #<-7                        ; how long the search may take: 8 to 9 s. Longer than the patience of any of our
+        sta time + 2                    ; loaders on the C64: they take a sector that never comes for "not there"
         lda #0
         sta BUS                         ; ready
         jsr getbyte
         tax
-        bne :+
-        jmp quit
-:       bpl :++
+        beq quit
+        bpl :++
         cpx #$fe
         bne :+
         jmp write
 :
-        lda HEAD                        ; $ff: motor and LED off until the next command
-        and #$f3
-        sta HEAD
-        lda #$08                        ; busy, for a moment
+        lda #$08                        ; $ff: motor and LED off until the next command. Busy, for a moment
         sta BUS
-        jsr rest
-        jmp next_command
+        jsr motor_off
+        beq next_command                ; (always)
 :       lda HEAD
         ora #$0c
         sta HEAD
@@ -203,7 +200,7 @@ next_command:
         ldx sector
         lda #$ff
         sta sent,x
-        jmp search
+        bne search                      ; (always)
 
 getbyte:                                ; keeps X and Y
         lda #1
@@ -222,9 +219,7 @@ getbyte:                                ; keeps X and Y
         bcc @low
         lda bits
         rts
-quit:   lda HEAD                        ; motor and LED off
-        and #$f3
-        sta HEAD
+quit:   jsr motor_off
         lda #0
         sta BUS
         jmp ($fffc)
@@ -308,9 +303,7 @@ search: jsr sync                        ; any sync mark
         ldy #GROUPS
         jsr read
         jmp send
-@wrong: tax                             ; elsewhere: believe the header, go again
-        beq @again
-        cmp #36
+@wrong: cmp #42                         ; elsewhere: believe the header, go again
         bcs @again
         sta cur
         jsr seek
@@ -320,8 +313,17 @@ search: jsr sync                        ; any sync mark
 sync:   lda BUS
         bmi out                         ; ATN: the C64 has given up
         bit HEAD
-        bmi sync
-        lda DISK
+        bpl :+
+        inc time                        ; nothing: there may be no such track (36-40, when somebody has copied only 35).
+        bne sync                        ; The C64 has given up long before, but it wants to go on with other files
+        inc time + 1
+        bne sync
+        inc time + 2
+        bne sync
+        pla
+        pla
+        jmp next_command
+:       lda DISK
         clv
         rts
 out:    jmp quit
@@ -413,6 +415,10 @@ seek:   lda cur
         eor HEAD
         sta HEAD
         rts
+motor_off:                              ; and the LED
+        lda HEAD
+        and #$f3
+        jmp :+
 half:
         txa
         clc
@@ -420,7 +426,7 @@ half:
         eor HEAD
         and #3
         eor HEAD
-        sta HEAD
+:       sta HEAD
 rest:   ldy #5
         lda #0
 :       sec

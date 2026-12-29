@@ -61,7 +61,7 @@ def g64(disk, out):
     d = open(disk, 'rb').read(); ids = d[AT(18, 0) + 162:AT(18, 0) + 164]; offsets, speeds, body, at = [], [], b'', 12 + 84 * 8
     for t in range(1, 43):
         zone = 3 if t < 18 else 2 if t < 25 else 1 if t < 31 else 0; size = (6250, 6666, 7142, 7692)[zone]; track = b''
-        for s in range(PER(t) if t < 36 else 0):
+        for s in range(PER(t) if AT(t + 1, 0) <= len(d) else 0):
             head = bytes([s, t, ids[1], ids[0]]); data = d[AT(t, s):AT(t, s) + 256]; x = lambda b: __import__('functools').reduce(lambda p, q: p ^ q, b)
             track += b'\xff' * 5 + gcr(bytes([8, x(head)]) + head + b'\x0f\x0f') + b'\x55' * 9 + b'\xff' * 5 + gcr(b'\x07' + data + bytes([x(data), 0, 0]))
             track += b'\x55' * ((size - PER(t) * 354) // PER(t) - 5)

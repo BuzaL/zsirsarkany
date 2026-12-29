@@ -109,7 +109,10 @@ build/top1.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/show1.bin > $@
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
-build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
+# FAR=2 puts the film END2 on tracks 36-40, where 85 blocks are: a .d64 of 40 tracks. It has to be left out of the other films. On a copy
+# with 35 tracks it is missing, and the next lap begins without it.
+FAR ?=
+build/zsirsarkany.d64: $(FAR:%=build/end%.prg) build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 # (what is loaded after the choice lies on one side, in the order in which it is needed; "logo" is the end of "game"; some flags
 # go where the directory leaves room)
@@ -118,6 +121,7 @@ build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu
 	node tools/d64.js $@ logo build/logo.prg =game
 	node tools/d64.js $@ flag.1 build/flag-1.prg 18
 	node tools/d64.js $@ flag.3 build/flag-3.prg 18
+	$(if $(FAR),node tools/d64.js $@ end$(FAR) build/end$(FAR).prg 36 pace)
 	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,2 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc

@@ -86,6 +86,8 @@ disk_byte:  .res 1
         sta BUS
 :       lda disk_alive                  ; is what we have what we want?
         beq out
+        bit BUS                         ; CLK is low: it still looks for something that somebody else has asked for
+        bvc out
         lda disk_save
         beq :+
         jmp store
@@ -120,10 +122,10 @@ disk_byte:  .res 1
 :       sta disk_to+1
         lda #TRIES
         sta disk_tries
-        lda #0
-        sta disk_bad
-        lda #1
-        sta disk_state
+        ldx #0
+        stx disk_bad
+        inx
+        stx disk_state
 out:    rts
 PLACE   = __PACKED_RUN__ - 2      ; the file begins with its address
 
@@ -175,13 +177,11 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda #0
         sta disk_bad
         lda disk_to
-        clc
-        adc #254
+        adc #253                        ; + 254: carry is set by the comparison
         sta disk_to
         bcc :+
         inc disk_to+1
-:       lda #1
-        sta disk_state
+:       lsr disk_state                  ; 3 -> 1
         lda disk_next+1
         sta disk_sector
         lda disk_next

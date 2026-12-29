@@ -66,6 +66,12 @@ def speed():
             for wobble in (0, 300) if rpm in (29500, 30500) else (0,):
                 run('%s, %.0f rpm%s' % (where, rpm / 100, ', wobble 3 rpm' if wobble else ''), rpm=rpm, wobble=wobble, disk=disk, raw=True, turn=1000 + rpm % 700, seconds=15)
 
+def far():
+    """a disk of 40 tracks: GAME on tracks 32-40"""
+    out = WORK + '/far.d64'; subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', BUILD + '/languages.prg', 'languages'] + MENU, stdout=subprocess.DEVNULL)
+    subprocess.check_call(['node', 'tools/d64.js', out, 'game', BUILD + '/game.prg', '32'], cwd=ROOT, stdout=subprocess.DEVNULL)
+    for rpm in (29500, 30000, 30500): run('GAME on tracks 32-40, %d rpm' % (rpm // 100), rpm=rpm, disk=out, raw=True, turn=1000 + rpm % 700, seconds=15)
+
 def margin():
     """the C64 reads the lines some cycles earlier or later than it should: how much room is there?"""
     prg = open(BUILD + '/loader.prg', 'rb').read(); c = load_labels(BUILD + '/loader.lbl')['count']; good = []
@@ -143,7 +149,7 @@ def again():
     say(b is not None and all(x[1] is None for x in l.compare()), 'second load after %.2f s: KERNAL %s s' % (a, b and round(b, 1)))
     v.run_frames(20); h = drive_mem(v, 0x1c00)[0]; say(h & 12 == 0, 'motor and LED off at the end: %02x' % h); l.close()
 
-todo = sys.argv[1:] or ['all']; everything = [languages, repeat, big, speed, margin, bus, relatives, damage, fallback, picture, again]
+todo = sys.argv[1:] or ['all']; everything = [languages, repeat, big, speed, far, margin, bus, relatives, damage, fallback, picture, again]
 for f in everything:
     if 'all' in todo or f.__name__ in todo: print('--', f.__name__); f()
 print('%d wrong' % bad_count); sys.exit(bad_count > 0)
