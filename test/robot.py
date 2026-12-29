@@ -37,7 +37,7 @@ class Robot:
         hx = self.v.byte('hole_x'); best = None; shot = False
         homex, homey = (34 if part < 4 else 60 if bar < HOLE + 8 else 24), 140 if v_players(self.v) == 1 else (105, 175)[self.player]
         for d in (0, UP, DOWN, LEFT, RIGHT, UP | LEFT, DOWN | LEFT, UP | RIGHT, DOWN | RIGHT):
-            dx = ((d & 8) // 8 * (0.62 if left else 1.56) - (d & 4) // 4 * (1.56 if left else 0.62)) if part >= 4 else ((d & 8) // 8 - (d & 4) // 4) * 1.25; dy = ((d & 2) // 2 - (d & 1)) * 2.25; ahead = part >= 4; push = self.v.byte(self.v.sym('hole_pull') + bar - HOLE) / 256 if HOLE <= bar < SWALLOW else 0; bad = 0
+            dx = ((d & 8) // 8 * (0.62 if left else 1.56) - (d & 4) // 4 * (1.56 if left else 0.62)) if part >= 4 else ((d & 8) // 8 - (d & 4) // 4) * 1.25; dy = ((d & 2) // 2 - (d & 1)) * 2.25; ahead = part >= 4; push = self.v.byte(self.v.sym('hole_pull') + bar - HOLE) / 128 if HOLE <= bar < SWALLOW else 0; bad = 0
             for t in range(2, 44, 3):
                 x = min(146, max(20, sx + dx * min(t, 16) + push * t)); y = min(219, max(56, sy + dy * min(t, 16)))
                 for k, rx, rv, ry in rocks:

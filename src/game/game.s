@@ -436,7 +436,8 @@ early:  clc
         jsr too_late
         bcs :+
         jsr planet_update
-:       jsr hud_update
+:       jsr planet_bends
+        jsr hud_update
         jsr orbs_move
         jsr background_waits
         bcs :+

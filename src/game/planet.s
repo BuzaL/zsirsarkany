@@ -208,3 +208,173 @@ out:    rts
         sta planet_at
 done:   rts
 .endproc
+
+; --- a planet pulls a little ------------------------------------------------------------------------
+; A = where it is: planet_x = its middle in 2-pixel units, planet_y = in lines as sprites count them. Carry set: no planet
+.segment "TITLES"                       ; (there is some room)
+planet_x:     .res 1
+planet_y:     .res 1
+.segment "CODE"
+.proc planet_middle
+        lda planet_at
+        bpl :+
+        cmp #<-7                        ; nearly gone ($80: none there)
+        bcc no
+:       asl
+        asl
+        clc
+        adc #12 + 18
+        sta planet_x
+        lda planet_row
+        asl
+        asl
+        asl
+        adc #50 + 20                    ; carry is clear
+        sta planet_y
+        clc
+        rts
+no:     sec
+        rts
+.endproc
+
+.proc planet_pull                       ; dragon X; keeps X
+        jsr planet_middle
+        bcs no
+        lda ship_xh,x
+        adc #12
+        sec
+        sbc planet_x
+        php                             ; carry: the dragon is on its right
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #PLANET_NEAR_X
+        bcs far
+        cmp #PLANET_NEAR_X / 2
+        lda #PLANET_PULL_X
+        ldy #PLANET_PULL_Y
+        bcs :+
+        lda #2 * PLANET_PULL_X
+        ldy #2 * PLANET_PULL_Y
+:       sta tmp
+        sty tmp+1
+        lda ship_y,x
+        clc
+        adc #10
+        sec
+        sbc planet_y
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #PLANET_NEAR_Y
+        bcs far
+        cmp #3                          ; there
+        bcc side
+        lda ship_y,x
+        adc #9                          ; carry is set
+        cmp planet_y
+        bcs up
+        lda ship_yl,x
+        adc tmp+1
+        sta ship_yl,x
+        bcc side
+        inc ship_y,x
+        bcs side
+up:     lda ship_yl,x
+        sbc tmp+1
+        sta ship_yl,x
+        bcs side
+        dec ship_y,x
+side:   plp
+        bcs left
+        lda ship_xl,x
+        adc tmp
+        sta ship_xl,x
+        bcc no
+        inc ship_xh,x
+no:     rts
+left:   lda ship_xl,x
+        sbc tmp
+        sta ship_xl,x
+        bcs no
+        dec ship_xh,x
+        rts
+far:    plp
+        rts
+.endproc
+
+.proc planet_bends                      ; the way of small and medium rocks: a quarter of them in every frame
+        lda planet_at
+        cmp #40                         ; (mostly there is none)
+        bcc :+
+        cmp #<-7
+        bcs :+
+        rts
+:       jsr planet_middle
+        lda frame
+        and #3
+        clc
+        adc #ROCKS-4
+        tax
+next:   ldy r_kind,x
+        beq skip
+        cpy #K_BIG
+        bcs skip
+        lda r_link,x                    ; two copies must stay alike
+        bne skip
+        lda r_xh,x
+        clc
+        adc #6
+        sec
+        sbc planet_x
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp #PLANET_NEAR_X
+        bcs skip
+        lda r_cy,x
+        clc
+        adc #10
+        sec
+        sbc planet_y
+        ldy #$ff                        ; it has to go up
+        bcs :+
+        ldy #1
+        eor #$ff
+        adc #1
+:       cmp #PLANET_NEAR_Y
+        bcs skip
+        cmp #4
+        bcc skip
+        sty tmp
+        lda r_dir,x
+        beq straight
+        cmp tmp
+        bne away
+        lda r_wobv,x                    ; it is on its way there: faster
+        cmp #$a0
+        bcs skip
+        adc #PLANET_BENDS
+        sta r_wobv,x
+        bcc skip                        ; always
+away:   lda r_wobv,x
+        sbc #PLANET_BENDS - 1
+        sta r_wobv,x
+        bcs skip
+straight:
+        lda r_cy,x                      ; from now on it flies at an angle
+        sta r_y,x
+        tya
+        sta r_dir,x
+        lda #0
+        sta r_amp,x
+        sta r_wob,x
+        lda #PLANET_BENDS
+        sta r_wobv,x
+skip:   dex
+        dex
+        dex
+        dex
+        bpl next
+        rts
+.endproc

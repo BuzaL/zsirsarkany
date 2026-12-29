@@ -57,7 +57,8 @@ OVER_BAR        = BAR_OVER
 ; One column per bar, from HOLE_BAR to the bar before SWALLOW_BAR
 hole_size:      .byte 0,  0,  1,  1,  2,  2,  2,  3,  3,  3,  3,  3,  3,  3
 hole_column:    .byte 35, 34, 32, 31, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20
-hole_pull:      .byte 0,  $18,$28,$38,$48,$58,$68,$78,$88,$98,$a8,$b8,$d0,$f0 ; pull on the dragon, same unit as SHIP_SPEED_X
+hole_pull:      .byte 0,  $0c,$18,$24,$30,$40,$50,$60,$74,$88,$98,$a8,$b4,$bc ; pull on the dragon, two of these are one of SHIP_SPEED_X: flying
+                        ; backwards is enough for the first half only, and at the end even flying ahead only just is
 hole_clock:     .byte 44, 38, 33, 28, 24, 20, 17, 14, 11, 9,  7,  5,  3,  2   ; time slows down
 
 .assert hole_column - hole_size = SWALLOW_BAR - HOLE_BAR, error, "the hole tables need one column per bar of the song"

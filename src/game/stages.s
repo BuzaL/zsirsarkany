@@ -364,19 +364,29 @@ done:   lda q
         bcc :+
         lda #$ff
 :       sta tmp+1
+        lsr                             ; and half of it once more
+        clc
+        adc tmp+1
+        sta tmp+1
+        lda #0
+        rol
+        sta tmp+3
         plp
         bcs left
         lda ship_xl,x
         adc tmp+1
         sta ship_xl,x
-        bcc up_down
-        inc ship_xh,x
-        bne up_down
+        lda ship_xh,x
+        adc tmp+3
+        sta ship_xh,x
+        bcc up_down                     ; always
 left:   lda ship_xl,x
         sbc tmp+1
         sta ship_xl,x
-        bcs up_down
-        dec ship_xh,x
+        lda ship_xh,x
+        sbc tmp+3
+        sta ship_xh,x
+        clc
 up_down:
         lda tmp                         ; near it: also up or down to its middle
         cmp #44

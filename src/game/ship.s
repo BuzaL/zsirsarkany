@@ -370,12 +370,15 @@ out:    lda #M_HIDDEN
         lda stage
         cmp #3
         bne :+
+        lda hole_wait
+        beq :+
         jmp pull_around
 :       lda bar
         sec
         sbc #HOLE_BAR
-        bcc no
-        cmp #SWALLOW_BAR - HOLE_BAR
+        bcs :+
+        jmp planet_pull
+:       cmp #SWALLOW_BAR - HOLE_BAR
         bcs no
         tay
         lda hole_pull,y
@@ -384,8 +387,11 @@ out:    lda #M_HIDDEN
         cmp #FIRST_PULL
         bcc :+
         lda #FIRST_PULL
-:       clc
-        adc ship_xl,x
+:       asl                             ; carry: a whole step
+        bcc :+
+        inc ship_xh,x
+        clc
+:       adc ship_xl,x
         sta ship_xl,x
         bcc no
         inc ship_xh,x
