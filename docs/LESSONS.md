@@ -238,7 +238,7 @@ Fix: Nine steps freed 3097 bytes. A new format for the music gave most, 1412 byt
 
 **55. The opening picture and the pictures of the hole took about 9.5 KB together.** *(the player, v30)*  
 Cause: Both stayed in memory all the time, although they are never needed at once.  
-Fix: They share one place and are loaded from disk in the background (`make background`).
+Fix: They share one place and are loaded from disk in the background (`src/game/disk.s`).
 
 **56. All 72 language files held a text that nobody used.** *(the player, v32)*  
 Cause: The line `topline` was left over from an older menu.  

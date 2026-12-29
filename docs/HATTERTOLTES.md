@@ -1,6 +1,6 @@
 # Töltés játék közben
 
-Külön változat: `make background`, kimenet: `build/background/build/zsirsarkany.d64`. A többi változat bájtra ugyanaz marad nélküle.
+2026-12-29 óta minden lemezes változat így működik.
 
 A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 bájt) egy helyen osztozik (`$E000`-`$F2FF`), mert soha nem kellenek egyszerre:
 
@@ -8,7 +8,7 @@ A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 báj
 |---|---|---|
 | indulás | a nyitókép a játékkal együtt jön | - |
 | a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
-| végképernyő, menü | a nyitókép (`LOGO`) | kb. 12 s, a menü 15 s után mutatná |
+| egy vesztett kör statisztikája, menü | a nyitókép (`LOGO`) | kb. 12 s, a menü 15 s után mutatná |
 
 ## Hogyan
 

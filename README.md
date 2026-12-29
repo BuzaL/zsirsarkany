@@ -2,11 +2,11 @@
 
 C64 source of an AI-generated C64 game, co-created with me.
 
-A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, four stages, a black hole, its own music and 72 language files. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
+A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, five stages, a black hole, its own music and 72 language files. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
 
-- **Play:** `release/zsirsarkany.d64` (disk) or `release/zsirsarkany.tap` (tape, in Hungarian), in VICE or on a real machine.
-- **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`, then `make background` for the disk that is released.
-- **History:** the tags v1 to v32 are the versions, each with its own disk in `release/`.
+- **Play:** `release/zsirsarkany.d64` (disk) or `release/zsirsarkany.tap` (tape, in Hungarian, English, German and French), in VICE or on a real machine.
+- **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
+- **History:** the tags v1, v2 ... are the versions, each with its own disk in `release/`.
 
 The rest of this page is in Hungarian.
 
@@ -63,22 +63,26 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 
 **Pontok:** a pontszorzó 1 és 50 közötti szám, a pontok ennek a tizedével szorzódnak: könnyű 10, normál 20, nehéz 40, egyéni módban a beállítások döntenek (a súlyuk a `step_points` táblában, `settings.s`). A lyuknál ütemenként annál több pont jár, minél közelebb mersz maradni.
 
-**A négy pálya** (a menü PÁLYA sorában választható; a menü megjegyzi, meddig jutottál):
+**Az öt pálya** (a menü PÁLYA sorában választható; a menü megjegyzi, meddig jutottál):
 
 1. Csillagpor: a lyuk csak gyengén húz, piros vonal nincs, elég a dal végéig életben maradni.
 2. Kőzápor: sűrűbb, szórtabb, ferdén is repülő kövek. A lyuk egyre jobban húz, és csak előre repülve van elég ereje a sárkánynak. Jobbról piros vonal indul: aki mögé kerül, elveszett. Ha a vonal megtette a képernyő 50, 60 vagy 70%-át (könnyű, normál, nehéz; itt még 15%-kal kevesebbet), a pálya kész.
 3. Kőáradat: gyors kősorozatok szűk sávokban, fal réssel, lépcső, alagút. A vége olyan, mint a 2. pályán.
 4. Eseményhorizont: a lyuk átrepül a képen jobbról balra: fölötte vagy alatta kell elmenni mellette, és közben megfordulni. A kövek már előtte felé kezdenek zuhanni. Piros vonal nincs.
+5. Örvény: a kamera a lyuk körül kavarog, a lyuk fel-le és jobbra-balra vándorol a képen (nyolcféle mozgásból minden alkalommal három jön), a kicsi és közepes kövek minden oldalról jönnek és felé esnek. Kb. egy percig tart, közben a zene, a kövek és a lyuk is egyre gyorsabb, és egyre erősebben húz. Itt minden irányba egyformán gyors a sárkány, fordulni is mindig lehet.
 
-Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elvesztél, a „Még egy kör?” ugyanazt a pályát indítja újra, nulla ponttal. A negyedik után a 2., 3. és 4. ismétlődik, egyre sűrűbben és gyorsabban.
+A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felénél már csak megfordulva lehet előle menekülni, az elsőn finomabb. A bolygók is vonzanak, a kövek pályáját láthatóan elhajlítják. A 3. pályán a kövek és a zene könnyűn 50, normálon 75, nehezen 100%-kal gyorsabbak.
+
+**A pálya vége:** a tűzijáték után eltűnik a lyuk, és megjelenik a statisztika. Soronként egy kőméret (kavics, kicsi, közepes, nagy), az első oszlop az ütközés, a második a találat, legalul a halálok száma. Két játékosnál középre kerül, a jobb érték fényes. Tűzre a tévé kikapcsol, és jön a következő pálya. Az ötödik után a 2-5. ismétlődik, egyre sűrűbben és gyorsabban.
+
+**Halál után:** 9-től visszaszámol a „Folytatod?”. A sárkány maga mutatja a választást: balra-jobbra repül át az igen és a nem között, tűz (egy másodperc után) vagy Y/N dönt, magától nem. Aki folytatja, annak a szakasz elejéről megy tovább a játék tele zsírral, de a pontjai felével. Egy játékosnál a menü HALÁL UTÁN sorában az ÖRÖK LÁNG módot is lehet választani: ott kérdés nélkül megy tovább, a halálokat a statisztika számolja.
 
 | Fájl | Mi ez |
 |---|---|
-| `build/background/build/zsirsarkany.d64` | **a kiadott lemez** (`make background`): menet közben tölti a nagy képeket és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
-| `build/zsirsarkany.d64` | egyszerűbb lemezkép, minden a memóriában (ebből készül a böngészős változat): `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; a `ZENE` program csak a zenét játssza |
+| `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md`; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi (4 blokk); a loader a `$0375` címre tölti a játék előtt |
-| `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a magyar szövegekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2 perc. Más nyelven: `make tape LANGUAGE=de` |
+| `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a nyelvekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2,5 perc. Töltés közben az 1-4 gomb választ nyelvet (magyar, angol, német, francia). Más nyelvekkel (egytől négyig): `make tape LANGUAGES="es pt"` |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
 | `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 
@@ -91,7 +95,8 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | Sebesség, HP, sebzés, lövés, pontok, vonal | `src/game/settings.inc` |
 | Mi mikor jön, a nehézségek (minden sorban öt fokozat), a lyuk mérete, helye, húzóereje | `src/game/level.s` |
 | Fegyverek: hossz, ütem, melegedés, színek, melyik színé melyik | `src/game/weapons.s`; a repülő golyók képe, találati mérete: `src/game/orbs.s` |
-| A pályák: hullámok mintái, az átrepülő lyuk | `src/game/stages.s` |
+| A pályák: hullámok mintái, az átrepülő lyuk | `src/game/stages.s`; az örvény: `src/game/vortex.s` |
+| Folytatás-kérdés, statisztika | `src/game/calm.s`, `src/game/ask.s`, `src/game/tally.s`; a szomorú sárkány: `gfx/sad.txt` |
 | Beállítások lapja, mentés, vákuumbomba és tűzijáték | `src/game/settings.s`, `src/game/save.s`, `src/game/blast.s` |
 | Szövegek nyelvenként | `src/texts/hu.txt` és társai, ellenőrzés: `node tools/checktexts.js src/texts/xx.txt`. Új nyelv: új fájl, a kódja a `Makefile` `LANGS` sorába, egy sor a `gfx/languages.txt`-be |
 | A játék nevének jelentése a nyitókép alatt | `src/texts/*.txt`, `name` sor (legfeljebb 24 betű, üres is lehet) |

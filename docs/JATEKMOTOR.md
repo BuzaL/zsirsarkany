@@ -48,7 +48,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 ## A dal vezérli
 
-`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (`BAR_SWALLOW`), utána csend (`BAR_SILENT`), majd a kék képernyő a szomorú zenével (`BAR_OVER`). Az ütemszámok a `build/song.inc`-ben vannak, és minden pályán ugyanazt jelentik, bár a felvezetők különböző hosszúak. Indítás, gyorsítás, folytatás: `ZENE.md`. Ha a gyors zene egy képkockán belül két lépést tesz, az ütés akkor sem marad ki (`follow_song`).
+`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (`BAR_SWALLOW`), utána csend (`BAR_SILENT`), majd a „Folytatod?” (`ask.s`) és a statisztika (`tally.s`) a szomorú zenével (`BAR_OVER`). Az ütemszámok a `build/song.inc`-ben vannak, és minden pályán ugyanazt jelentik, bár a felvezetők különböző hosszúak. Indítás, gyorsítás, folytatás: `ZENE.md`. Ha a gyors zene egy képkockán belül két lépést tesz, az ütés akkor sem marad ki (`follow_song`).
 
 ## Nyitókép és menü
 
@@ -110,18 +110,28 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$0100` | ritkán használt változók `$017F`-ig, felette a verem |
 | `$0200` | változók (indításkor `$0334` a mentett beállítások, `$0375` a nyelvi fájl) |
 | `$0400` | a választott nyelv szövegei |
-| `$0801` | főciklus; `$0858`-tól az indítókód helyén a lövések útja és a kavicsok (`OLDVARS`); `$0980` a sárkány 26 képe, innen másolódik az élő sprite-okba |
-| `$1000` | zene, felirat, legkisebb lyuk, csillagok programja, szintek, táblák; a vége szabad `$3FFF`-ig |
+| `$0801` | főciklus; `$0858`-tól az indítókód helyén a lövések útja és a kavicsok (`OLDVARS`); `$09B0`-tól a pálya utáni képernyők (`CODE3`) |
+| `$1000` | zene, program, szintek, táblák `$3FFF`-ig |
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
-| `$8000` | program, szövegek |
-| `$C000` | mutatók a szövegekhez, a vége szabad `$C0FF`-ig |
-| `$C100` | változók (`$C160`-tól a játéké) |
-| `$C4E0` | a toplista programja (`EXTRA`, a fájlban a pontsor sprite-jainak helyén jön) |
+| `$8000` | a lemezolvasás időzített ciklusa (`BURST`, laphatáron), program |
+| `$C000` | mutatók a szövegekhez |
+| `$C100` | a zene változói, `$C160`-tól a játéké |
+| `$C4E0` | program (`EXTRA`) `$C7FF`-ig |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
-| `$D000` | a tömörített nyitókép (a hardver mögötti RAM) |
-| `$E300`, `$F200` | bolygó, felirat és a lyukak képei tömörítve, golyók, átrepülő lyuk (a KERNAL mögötti RAM); `$FEF0` a csillagok táblája |
+| `$D000` | a hardver mögötti RAM, csak képeknek és tábláknak: a sárkány 32 képe, felirat, bolygó, ritkán kellő táblák (`BEHIND`). Kb. 1 KB szabad |
+| `$E000` | a nyitókép **vagy** a lyuk négy képe, lásd `HATTERTOLTES.md` |
+| `$F300`, `$F7A0` | program (`LATE`, `LATE2`), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
 
-Szabad (2026-12-28, a memória átvizsgálása után): kb. 2200 bájt a `$3FFF`-ig, 564 `$BDCC`-től, 427 `$C655`-től (csak futás közben), 105 `$FE95`-től, 37 `$E2DB`-től, 25 `$C0E7`-től, 40 `$F1D8`-tól. A pontos számot a `build/game.map` mutatja, tartalék ötletek: `MENTOOTLETEK.md`. Az indítókód a `$CEA8` címen fut, a helyét utána a képernyőmásolat veszi át (`cfg/game.cfg`).
+**A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az elmenti és visszaállítja (`main_bank`). Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
+
+A `$3FFF` alatti rész, a `$8000`-es program és az `EXTRA` szinte tele van; új kódnak előbb helyet kell keresni (`MENTOOTLETEK.md`). A pontos számok: `build/game.map`. A kazetta térképét a `tools/tapecfg.js` készíti a lemezéből: ott a lyuk képei végig a memóriában vannak, a lemezkezelés viszont nincs.
+
+## Az ötödik pálya (`vortex.s`)
+
+- A lyuk (a 8 x 8-as) karakterenként lép, 8, a végén 5 képkockánként. A nyolcféle mozgás két szinusz (oszlop, sor) más-más sebességgel. A kövek minden képkockában annyit sodródnak vele, amennyit a lyuk átlagosan: ettől látszik kameramozgásnak.
+- Egy lépés rajzolása négy képkockára oszlik: előbb a képernyő másolata, aztán a képernyő. Fordítva a közben eltűnő lövések a régi képet tennék vissza.
+- A kövek a rendes sávokban élnek, de bármerre repülhetnek: `vortex_rocks` viszi őket fel-le, sávhatárnál a `cross` és a `join_band`. Ha a szomszéd sávban foglalt a helyük, `vx_swap` keres másikat.
+- Egyszerre legfeljebb 7 kő (két játékosnál 5), a csillagok minden második képkockában lépnek: ennyi fér bele az időbe.
 
 ## Nem dokumentált utasítások
 

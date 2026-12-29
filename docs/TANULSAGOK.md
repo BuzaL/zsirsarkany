@@ -238,7 +238,7 @@ Javítás: Kilenc lépésben 3097 bájt szabadult fel. A legtöbbet, 1412 bájto
 
 **55. A nyitókép és a fekete lyuk képei együtt kb. 9,5 KB-ot foglaltak.** *(felhasználó, v30)*  
 Ok: Mindkettő végig a memóriában volt, pedig soha nem kellenek egyszerre.  
-Javítás: Egy helyen osztoznak, és a háttérben töltődnek lemezről (`make background`).
+Javítás: Egy helyen osztoznak, és a háttérben töltődnek lemezről (`src/game/disk.s`).
 
 **56. Mind a 72 nyelvi fájlban volt egy szöveg, amit senki nem használt.** *(felhasználó, v32)*  
 Ok: A `topline` sor egy korábbi menüből maradt ott.  
