@@ -2,6 +2,8 @@
 ; The five best: a name of six letters and a score each. It comes when a game has got a place in
 ; it, and by itself when nobody touches the menu. Names are typed: delete erases, return is the end
 ; (or fire: the name as it stands there, at first the last one). Kept on the disk by save.s.
+; This is the plain page. As soon as its program is there (disk.s, cart.s) it gives way to the show in show.s; from tape there
+; is no such thing.
 ; ---------------------------------------------------------------------------
 TABLE_LINES = 5
 NAME_LENGTH = 6
@@ -17,6 +19,9 @@ high          = table + NAME_LENGTH     ; the one to beat
 .segment "BSS"
 naming:       .res 1                    ; 1: somebody enters a name
 last_key:     .res 1                    ; the key that is down: its place, or $ff
+.segment "TITLES"
+last_entry:   .res 1                    ; the last line that somebody has got since the start, as an offset; $ff: none
+table_mode:   .res 1                    ; 0: it comes by itself, 1: F7 in the menu, 2: after a game
 .segment "BOOT2"
 .macro first_name name, thousands       ; at most 199
         .repeat NAME_LENGTH, i
@@ -96,8 +101,27 @@ out:    rts
         jmp front_again
 .endproc
 
-.proc table_open                        ; X = the line that gets a name, or $80
+.segment "CODE2"
+.ifndef TAPE
+table_wanted:                           ; the show is wanted now
+        lda #FILE_TABLE
+        sta disk_want
+table_fetch:
+        lda #FILE_TABLE + 1             ; (its second part comes first)
+        jsr fast_fetch
+        lda #FILE_TABLE
+.proc fast_fetch                        ; A = file; only where the KERNAL needs no time
+        ldx disk_fast
+        beq :+
+        jmp disk_fetch
+:       rts
+.endproc
+.endif
+.segment "EXTRA"
+.segment "CODE2"
+.proc table_open                        ; X = the line that gets a name, or $80; Y = table_mode
         stx table_place
+        sty table_mode
         lda #S_TABLE
         sta state
         lda #TYPE_SPACE                 ; (it may still be down)
@@ -110,13 +134,14 @@ out:    rts
 :       stx naming
         lda #1
         sta closed
-        sta fade_picture                ; (it stays as long as the picture)
         lda #0
+        sta fade_picture                ; (it stays as long as the menu)
         sta table_at
         sta typed
         sta $d021
         jmp fill_screen
 .endproc
+.segment "EXTRA"
 
 .proc table_draw                        ; every frame
         lda #<best_text
@@ -203,12 +228,61 @@ times_9: .byte 0, 9, 18, 27, 36
         jsr table_draw
         lda table_place
         bpl edit
+.ifdef CART
+        lda #ITEM_SHOW1
+        ldx #<SHOW_CODE
+        ldy #>SHOW_CODE
+        jsr cart_fetch
+        lda #ITEM_SHOW2
+        ldx #<SHOW_REST
+        ldy #>SHOW_REST
+        jsr cart_fetch
+        lda table_mode
+        jsr show_table
+        lda #ITEM_HOLE                  ; that was its place
+        ldx #<SHOW_CODE
+        ldy #>SHOW_CODE
+        jsr cart_fetch
+        jmp leave
+.elseif .not .defined(TAPE)
+        lda disk_have                   ; is the show there?
+        eor #FILE_TABLE
+        ora disk_state
+        ora disk_save
+        bne :+
+        lda table_mode
+        jsr show_table
+        lda #NOTHING                    ; it can only be used once
+        sta disk_have
+        lda #0
+        sta table_half
+        beq leave                       ; always
+:
+.endif
+        lda table_mode
+        bne waits
         jsr anybody
         bne :+
         jsr idle_long
         bcc out
 :       jsr menu_open
 out:    jmp frame_done
+waits:  lda pressed                     ; it stays until a button is pressed, or F7
+        ora pressed+1
+        and #16
+        ora f7_hit
+        bne leave
+.if .not (.defined(CART) || .defined(TAPE))
+        lda table_mode                  ; after a game: only as long as there is something to wait for
+        and #1
+        ora disk_alive
+        bne out
+.else
+        beq out                         ; always
+.endif
+leave:  lda table_mode
+        beq :-
+        jmp to_menu
 edit:   lda pressed                     ; a joystick can only say yes
         ora pressed+1
         and #16
@@ -246,15 +320,26 @@ erase:  lda table,y                     ; this letter, or the one before
         beq at
 done:   lda #0
         sta naming
-        ldx table_place                 ; the next time the name is there already
-        tay
+        ldx table_place
+        stx last_entry
+        tay                             ; the next time the name is there already
 :       lda table,x
         sta last_name,y
         inx
         iny
         cpy #NAME_LENGTH
         bne :-
+.ifdef WITH_PICTURE
+        lda #$80
+        sta table_place
+        jsr save_game
+.ifndef TAPE
+        jsr table_wanted
+.endif
+        jmp frame_done
+.else
         jmp to_menu
+.endif
 .endproc
 
 ; Which key is down? typed = its place in type_keys + 1, once. Called by read_input, when no joystick is in the way.

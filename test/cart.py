@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The cartridge (make cart) in VICE: python3 test/cart.py [play] [keys] [all] [save] [drive]   (without a word: everything)
+"""The cartridge (make cart) in VICE: python3 test/cart.py [play] [keys] [all] [save] [drive] [table]   (without a word: everything)
   play   language menu, a whole round with the black hole, back to the menu, the picture again
   keys   F3 through the short list, F5 back, F7 to the big menu and another language; the scores stay; reset
   all    each of the languages, against build/lang-xx.prg byte for byte
   save   what is written into the flash ROM is there after switching off; a full flash ROM
+  table  the show of the high scores
   drive  the same start with a disk drive and without one
 Pictures: /tmp/cart-*.png"""
 import os, re, shutil, sys
@@ -75,7 +76,11 @@ def play():
     def fly(): pilot.play(1); v.poke('safe', b'\x40\x40')
     until(v, lambda: v.byte('music_bar') >= robot.HOLE + 12 or v.byte('state') != 1, 5000, fly); shot(v, 'hole'); say(v.byte('hole_shown') < 4, f"the hole is on the screen: size {v.byte('hole_shown')} in bar {v.byte('music_bar')}, frames that came late: {v.byte('lost') - lost & 255}"); say(there(v), 'its data are complete')
     v.key('f3'); v.run_frames(4); v.key('f3', False); v.key('f7'); v.run_frames(4); v.key('f7', False); say(v.byte('state') == 1, 'F3 and F7 do nothing during a round')
-    v.joy(0, 2); v.run_until('play_frame'); v.poke('stop_key', b'\1'); v.run_frames(20); until(v, lambda: steady(v, TITLE), 300); say(steady(v, TITLE), 'back in the menu'); until(v, lambda: v.byte('state') == PICTURE, 3000); until(v, lambda: steady(v, PICTURE), 200); shot(v, 'picture'); say(steady(v, PICTURE), 'the picture comes again by itself')
+    v.joy(0, 2); v.run_until('play_frame'); v.poke('stop_key', b'\1'); until(v, lambda: v.byte('state') == 3, 50); v.run_frames(150)
+    for _ in range(8):                          # past the statistics (and the table, if there is one)
+        if v.byte('state') == TITLE: break
+        tap(v, FIRE); v.run_frames(100)
+    until(v, lambda: steady(v, TITLE), 300); say(steady(v, TITLE), 'back in the menu'); until(v, lambda: v.byte('state') == PICTURE, 3000); until(v, lambda: steady(v, PICTURE), 200); shot(v, 'picture'); say(steady(v, PICTURE), 'the picture comes again by itself')
     art = b''.join(open(f'{ROOT}/gfx/title/{n}.bin', 'rb').read() for n in ('bitmap', 'screen', 'colour')); got = v.mem(0x4000, 8000, 'ram') + v.mem(0x6000, 1000, 'ram') + bytes(x & 15 for x in v.mem(0xd800, 1000, 'io')); say(got == art[:9000] + bytes(x & 15 for x in art[9000:]), 'it is complete'); v.close()
 
 def keys():
@@ -124,12 +129,18 @@ def save():
     v = start(w, copy); choose(v); to_menu(v); say(scores(v) == NAMES, 'full: the last record is read'); v.poke('table', b'\x5a'); v.poke('unsaved', b'\1'); v.key('f7'); v.run_until('save_game'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); print(f'      with erasing: {(v.clock() - t) / CPU_HZ:.2f} s'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v)[0] == 90, 'the new scores'); v.close(); r = records(copy)
     say(len(r) == 1 and r[0][:2] == (8, 0), f'erased, one record: {[x[:2] for x in r[:3]]}'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 90, 'and it is read'); v.close()
 
+def table():                                    # the show of the high scores
+    v = start(); choose(v); to_menu(v); put_scores(v); there_ = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; late = v.byte('lost')
+    until(v, there_, 3000); v.run_frames(20); late = v.byte('lost'); v.run_frames(400); shot(v, 'show'); say(there_(), f"by itself, late pictures: {v.byte('lost') - late & 255}"); n = until(v, lambda: not there_(), 1000); until(v, lambda: steady(v, TITLE), 200)
+    say(steady(v, TITLE) and there(v), f'then the menu, after {(n + 420) / 50.12:.1f} s, and the hole is in memory again'); until(v, there_, 6000); v.run_frames(50); v.key('f3'); v.run_until('cart_switch'); v.key('f3', False); until(v, lambda: steady(v, TITLE), 400)
+    say(there(v) and not differs(v, 'ur'), f"F3 in the show: the next language {differs(v, 'ur')}"); v.close()
+
 def drive():
     out = []
     for name, extra in (('no drive', ('-drive8type', '0')), ('a 1541', ('-drive8type', '1541', '-drive8truedrive', '-attach8ro', '-8', B + 'zsirsarkany.d64'))):
         v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f7'); v.labels = MENU; v.run_until('begin_picture'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
 
 if __name__ == '__main__':
-    todo = {'play': play, 'keys': keys, 'all': every, 'save': save, 'drive': drive}
+    todo = {'play': play, 'keys': keys, 'all': every, 'save': save, 'drive': drive, 'table': table}
     for n in sys.argv[1:] or todo: print(f'--- {n}'); todo[n]()
     print('all is well' if not bad else f'{bad} WRONG'); sys.exit(bad > 0)

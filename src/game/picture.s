@@ -133,6 +133,9 @@ tables1: picture_tables1
         jsr caption
         lda #0
         sta closed
+.ifndef TAPE
+        sta table_half                  ; (it lay where the picture is now)
+.endif
         lda #$ff                        ; only the sprites in the lower border
         sta sprites_low
         ldx #1
@@ -227,6 +230,20 @@ out:    jmp frame_done
 picture_frame = table_frame
 .endif
 
+.segment "CODE2"
+.proc copy_sets                         ; the fixed characters of the first set into the others; X = 0
+:       .repeat 4, i
+        lda CHARSET + i*$100,x
+        sta CHARSET + $800 + i*$100,x
+        sta CHARSET + $1000 + i*$100,x
+        sta CHARSET + $1800 + i*$100,x
+        .endrepeat
+        inx
+        bne :-
+        rts
+.endproc
+.segment "CODE"
+
 ; --- the menu -------------------------------------------------------------------------
 ; From anywhere: builds up the menu in the dark and lets it fade in.
 .proc menu_open
@@ -238,21 +255,23 @@ picture_frame = table_frame
 :       .repeat 4, i
         lda FIXED_CHARS + i*$100,x
         sta CHARSET + i*$100,x
-        sta CHARSET + $800 + i*$100,x
-        sta CHARSET + $1000 + i*$100,x
-        sta CHARSET + $1800 + i*$100,x
         .endrepeat
         lda #0                          ; they lay on the live sprites, whose last rows are never drawn
         sta FIXED_CHARS,x
         sta FIXED_CHARS + $100,x
         inx
         bne :-
+        jsr copy_sets
         lda #$ff                        ; the live sprites have to be drawn again
         ldx #3
 :       sta live_id,x
         dex
         bpl :-
-kept:   lda #0
+kept:
+.ifndef TAPE
+        jsr wish
+.endif
+        lda #0
         sta $7fff                       ; what the VIC shows in the opened borders
         lda #$c8
         sta $d016

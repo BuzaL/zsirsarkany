@@ -9,16 +9,19 @@
 ; shift key and B are in row 4, just as the first joystick's button. Three keys at the corners of a rectangle look like four.
 ; ---------------------------------------------------------------------------
 .segment "CODE"
+.segment "CODE3"
 .proc keys_down                          ; A = column to look at -> the keys down in it. Keeps X, Y
         sta $dc00
         lda $dc01
         eor #$ff
         rts
 .endproc
+.segment "CODE"
 .proc read_input
         lda #0
         sta stop_key
         sta space_hit
+        sta f7_hit
         lda #$ff
         sta $dc00                       ; no keyboard column selected
         lda $dc00
@@ -50,9 +53,16 @@
         bpl :--
         ldx state
         dex                             ; S_PLAY
-        beq :++
-        lda #$fe                        ; in the menus return is a button, too ...
+        beq no_menu
+        lda #$fe                        ; in the menus F7 shows the high scores,
         jsr keys_down
+        tay
+        and #F7_BIT
+        cmp f7_down
+        sta f7_down
+        beq :+
+        sta f7_hit
+:       tya                             ; return is a button, too ...
         and #2
         beq :+
         lda input
@@ -60,7 +70,8 @@
         sta input
 :       inx                             ; ... and the space bar opens and closes the settings
         jsr space_key
-:       lda #$7f                        ; RUN/STOP goes back to the menu; not while the space bar is down: that and two
+no_menu:
+        lda #$7f                        ; RUN/STOP goes back to the menu; not while the space bar is down: that and two
         jsr keys_down                      ; other keys (Z and the left shift key) look like RUN/STOP
         and #$90
         cmp #$80
@@ -169,7 +180,11 @@ key_bit: .byte 4, 8, 1, 2, 1, 2, 4, 8, 1, 16, 1
 .segment "TITLES"                       ; (room for some variables)
 space_hit:    .res 1            ; the space bar has gone down in the menu or on the page of settings
 space_down:   .res 1
+f7_hit:       .res 1            ; F7 has gone down (not while a round is played)
+f7_down:      .res 1
+F7_BIT = 8
 .segment "CODE2"
+.segment "LATE"
 .proc space_key                         ; X = state
         txa
         beq :+
@@ -189,6 +204,7 @@ space_down:   .res 1
 :       sty space_down
 out:    rts
 .endproc
+.segment "CODE2"
 .segment "CODE"
 ; 8-bit random number in A; keeps X and Y
 .proc random

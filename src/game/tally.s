@@ -76,10 +76,10 @@ keep:   ldx #0
         bpl :-
         look_front
 .ifndef TAPE
-        lda saved_count                 ; lost: the menu is next, so the picture may come back from the disk
+        lda saved_count                 ; lost: the table of the high scores is next, now or from the menu
         bne :+
-        sta disk_want                   ; (FILE_LOGO)
-        .assert FILE_LOGO = 0, error, "FILE_LOGO"
+        lda #FILE_TABLE
+        sta disk_want
 :
 .endif
         ldx players                     ; who has fallen comes back, but it is sad
@@ -172,6 +172,7 @@ button: lda calm_time
 :       jsr score_entered
         cpx #TABLE_SIZE
         beq :+
+        ldy #2
         jmp table_open                  ; which goes on to the menu
 :       pla                             ; (calm_frame has called this)
         pla

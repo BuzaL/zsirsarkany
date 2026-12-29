@@ -11,7 +11,10 @@
 ; interrupt at DISK_LINE fetches BURSTS of them, that is 16 bytes a frame or a block of the disk in 0.5 s. It costs about 1100
 ; cycles for each frame, and only while something is being loaded.
 ;
-; disk_want  what should be there: FILE_LOGO or FILE_HOLE. Anybody can change it at any time
+; The show of the high scores (show.s) is the third one to come there; it has a second part, which comes first and lies in the
+; character sets 1 to 3: only a round and the picture on the screen use those (table_half; copy_sets repairs them).
+;
+; disk_want  what should be there: FILE_LOGO, FILE_HOLE or FILE_TABLE. Anybody can change it at any time
 ; disk_have  what is there, complete; NOTHING while it changes
 ; disk_save  1 = the saved file is to be written: disk_store has put it into DISK_OUT, the way it comes onto the disk (GCR). It
 ;            is always one block at the same place, so nothing else on the disk changes and nobody has to wait: 5 bytes
@@ -23,6 +26,8 @@
 ; ---------------------------------------------------------------------------
 FILE_LOGO = 0
 FILE_HOLE = 1
+FILE_TABLE = 2                  ; and + 1: its second part
+FILE_COUNT = 4
 NOTHING   = $ff
 HANDOVER  = $0324               ; what the loader knows: tracks and sectors where the files begin, the disk, "BG"
 AGAIN     = 150                 ; frames from a failure to the next try
@@ -50,7 +55,8 @@ disk_fast:  .res 1              ; <> 0: the KERNAL loads in no time
 disk_file:  .res 1              ; the one that is being loaded
 disk_alive: .res 1              ; <> 0: our program is in the drive
 disk_pause: .res 1              ; frames until the next try
-disk_known: .res 5              ; from HANDOVER
+table_half: .res 1              ; 1 = the second part of FILE_TABLE is there
+disk_known: .res FILE_COUNT * 2 + 1 ; from HANDOVER
 disk_file_t: .res 1             ; the place of the saved file
 disk_file_s: .res 1
 disk_save:  .res 1
@@ -91,18 +97,27 @@ disk_byte:  .res 1
 :       ldx disk_want
         cpx disk_have
         beq out
-        stx disk_file
+        cpx #FILE_TABLE
+        bne :+
+        lda table_half
+        bne :+
+        inx
+:       stx disk_file
         lda disk_known,x
         beq out
         sta disk_track
-        lda disk_known+2,x
+        lda disk_known + FILE_COUNT,x
         sta disk_sector
         lda #NOTHING
         sta disk_have
         lda #<PLACE
         sta disk_to
+        .assert <PLACE = <(SHOW_REST - 2), error, "SHOW_REST must be the beginning of a page"
         lda #>PLACE
-        sta disk_to+1
+        cpx #FILE_TABLE + 1
+        bne :+
+        lda #>(SHOW_REST - 2)
+:       sta disk_to+1
         lda #TRIES
         sta disk_tries
         lda #0
@@ -172,8 +187,7 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda disk_next
         sta disk_track
         beq done                        ; that was the last one
-        lda disk_file                   ; is it still the right file?
-        cmp disk_want
+        jsr right_file
         beq still
         lda #0                          ; no: the other one from the next frame on
         sta disk_state
@@ -182,8 +196,19 @@ still:  lda disk_save                   ; in between, the saved file may go out
         jmp store
 :       rts
 done:   lda disk_file
-        sta disk_have
+        cmp #FILE_TABLE + 1
+        bne :+
+        inc table_half                  ; that was the first half of the show, the other one follows
+        bne rests                       ; always
+:       sta disk_have
         jmp finish
+right_file:                             ; is it still what is wanted?
+        lda disk_file
+        cmp #FILE_TABLE + 1
+        bne :+
+        lda #FILE_TABLE
+:       cmp disk_want
+        rts
 damaged: lda #$80
         sta disk_bad
         lda #1
@@ -198,7 +223,7 @@ finish: lda #REST
         jsr disk_send
         lda #BANK
         sta BUS
-        lda #0
+rests:  lda #0
         sta disk_state
         rts
 
@@ -258,8 +283,7 @@ written: bit BUS                        ; CLK is free: done
         lda disk_have
         cmp #NOTHING
         bne :+
-        lda disk_file
-        cmp disk_want
+        jsr right_file
         beq freed
 :       jmp finish
 
@@ -321,7 +345,7 @@ burst:  ldx #DATA_LO | BANK
         eor eight                       ; the four of them give the disk's ID
         eor eight+1
         eor eight+3
-        cmp disk_known+4
+        cmp disk_known + FILE_COUNT * 2
         beq :+
 @other: inc disk_sum
 :       lda eight+5                     ; the next block
@@ -378,23 +402,28 @@ burst:  ldx #DATA_LO | BANK
         sta disk_save
         sta disk_dying
         sta disk_left
-        lda HANDOVER+5
+        sta table_half
+        lda HANDOVER + FILE_COUNT * 2 + 1
         cmp #'B'
         bne no
-        lda HANDOVER+6
+        lda HANDOVER + FILE_COUNT * 2 + 2
         cmp #'G'
         bne no
-        ldx #4
+        ldx #FILE_COUNT * 2
 :       lda HANDOVER,x
         sta disk_known,x
         dex
         bpl :-
-        lda HANDOVER+7
+        lda HANDOVER + FILE_COUNT * 2 + 3
         sta disk_file_t
-        lda HANDOVER+8
+        lda HANDOVER + FILE_COUNT * 2 + 4
         sta disk_file_s
         inc disk_alive
-no:     rts
+        rts
+no:     cmp #'F'                        ; the KERNAL has loaded the game in no time
+        bne :+
+        inc disk_fast
+:       rts
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -487,10 +516,10 @@ out:    rts
 
 K_LOAD = $ffd5
 .segment "RODATA"
-file_names: .byte "LOGOHOLE"
-.assert >file_names = >(file_names + 4), error, "names across a page"
+file_names: .byte "LOGOHOLETOP1TOP2"
+.assert >file_names = >(file_names + 12), error, "names across a page"
 .segment "CODE2"
-.proc disk_fetch                        ; A = FILE_LOGO or FILE_HOLE
+.proc disk_fetch                        ; A = FILE_...
         ldx disk_alive
         bne out
         cmp disk_have
@@ -512,11 +541,12 @@ file_names: .byte "LOGOHOLE"
         tay
         ldx save_device
         jsr K_SETLFS
-        ldx #<file_names
         lda disk_want
-        beq :+
-        ldx #<(file_names + 4)
-:       lda #4
+        asl
+        asl
+        adc #<file_names                ; carry is clear
+        tax
+        lda #4
         ldy #>file_names
         jsr K_SETNAM
         lda #NOTHING
@@ -547,7 +577,7 @@ OUT_SIZE = 325 + 5
 DISK_OUT: .res OUT_SIZE
 .segment "RODATA"
 gcr_codes: .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21
-.segment "CODE2"
+.segment "BEHIND3"
 .proc disk_store                        ; the file is in SAVE_OUT
         lda #<DISK_OUT
         sta p
@@ -585,7 +615,7 @@ gcr_codes: .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21
         jsr put
         lda #8                          ; header: 8, check byte, sector, track. All four together give the disk's ID
         jsr put
-        lda disk_known+4
+        lda disk_known + FILE_COUNT * 2
         eor #8
         eor disk_file_t
         eor disk_file_s

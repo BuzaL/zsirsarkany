@@ -3243,7 +3243,7 @@ finish: lda #1
         sta load_from
         lda #2
         sta load_to
-        lda #11                         ; and look for what the game loads by itself (F_HOLE in fastload.s)
+        lda #13                         ; and look for what the game loads by itself (FILES - 1 in fastload.s)
         sta find_to
         lda fast
         beq :+

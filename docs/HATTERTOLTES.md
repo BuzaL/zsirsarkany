@@ -2,13 +2,16 @@
 
 2026-12-29 óta minden lemezes változat így működik.
 
-A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 bájt) egy helyen osztozik (`$E000`-`$F2FF`), mert soha nem kellenek egyszerre:
+A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 bájt) és a toplista-műsor első fele egy helyen osztozik (`$E000`-`$F2FF`), mert soha nem kellenek egyszerre:
 
 | Mikor | Mi töltődik | Mennyi idő |
 |---|---|---|
 | indulás | a nyitókép a játékkal együtt jön | - |
 | a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
-| egy vesztett kör statisztikája, menü | a nyitókép (`LOGO`) | kb. 12 s, a menü 15 s után mutatná |
+| egy vesztett kör statisztikája, menü | a toplista-műsor (`TOP2`, `TOP1`) | kb. 19 s; addig az egyszerű toplista látszik |
+| menü a toplista után | a nyitókép (`LOGO`) | kb. 10 s, a menü 15 s után mutatja |
+
+Ha senki nem nyúl a menühöz, a műsor és a kép felváltva jön; nyolc lap után a meghajtó pihen.
 
 ## Hogyan
 
@@ -21,4 +24,4 @@ A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 báj
 
 ## Próba
 
-`python3 test/background.py [2] [kernal]`: VICE-ban, emulált 1541-gyel végigjátszik egy kört (töltés, lyuk, végképernyő, mentés, nyitókép, új játék).  A mentés után a lemezképet is összehasonlítja: csak a `MENTES` blokkja változhat.
+`python3 test/background.py [2] [kernal]`: VICE-ban, emulált 1541-gyel végigjátszik egy kört (töltés, lyuk, végképernyő, mentés, toplista-műsor, nyitókép, új játék).  A mentés után a lemezképet is összehasonlítja: csak a `MENTES` blokkja változhat.

@@ -25,6 +25,22 @@ MODE_LINE = 4
 SHOT_LINE = 5
 
 .segment "CODE"
+.ifndef TAPE
+SWAPS = 8                       ; so many times nobody has touched the menu: from then on the drive has its rest (a power of 2)
+.segment "CODE2"
+.segment "LATE"
+.proc wish                              ; what will be there next if nobody touches the menu, show or picture? It takes its time
+        ldx #FILE_LOGO
+        lda shows
+        and #<~(SWAPS - 2)              ; even and less than that?
+        bne :+
+        ldx #FILE_TABLE
+:       stx disk_want
+        rts
+.endproc
+.segment "CODE2"
+.segment "CODE"
+.endif
 .proc title_start
         jsr mode_settings
         lda #0
@@ -226,6 +242,7 @@ show:   pha
 out:    rts
 .endproc
 .segment "CODE3"
+.segment "EXTRA"
 .proc item_of                           ; line X -> its place in these tables
         cpx #2
         bne :+
@@ -234,6 +251,7 @@ out:    rts
         ldx #GO_ON
 :       rts
 .endproc
+.segment "CODE3"
 .segment "CODE2"
 .proc line_colour                       ; A = colour of line "count"
         lda #14
@@ -507,19 +525,26 @@ show_something:                         ; in turns: the table and the picture
         jmp frame_done
 .endif
 .ifndef TAPE
-        bcs :+
+        bcs @table
+        lda #FILE_LOGO
+        jsr fast_fetch
         lda disk_have                   ; the picture is not back yet: the table once more, the picture next
-        cmp #FILE_LOGO
-        bne @table
-        lda disk_state                  ; and unpacking it needs the same bytes in zero page as the disk
+        ora disk_state                  ; and unpacking it needs the same bytes in zero page as the disk
         ora disk_save
-        beq @here
-@table: dec shows
-        jmp :+
-@here:  jsr picture_open
+        .assert FILE_LOGO = 0, error, "FILE_LOGO"
+        bne @later
+        jsr picture_open
         jmp frame_done
+@later: dec shows
+        bcc :+                          ; always
+@table: jsr table_fetch                 ; (else it has been on its way since the menu came)
 .endif
-:       ldx #$80
+.ifdef WITH_PICTURE
+:
+.endif
+        ldy #0
+open_table:
+        ldx #$80
         jsr table_open
         jmp frame_done
 .proc title_frame
@@ -598,8 +623,10 @@ float:  jsr beams_update
         beq :+
         jsr settings_open
         jmp frame_done
-:
-        lda pressed
+:       lda f7_hit
+        beq :+
+        jmp f7_table
+:       lda pressed
         ora pressed+1
         and #16
         beq out
@@ -607,6 +634,14 @@ float:  jsr beams_update
 out:    jmp frame_done
 .endproc
 
+.segment "CODE2"
+f7_table:                               ; somebody wants to see the table
+.ifndef TAPE
+        jsr table_wanted
+.endif
+        ldy #1
+        jmp open_table
+.segment "CODE"
 .proc new_game                          ; from the menu
         lda set_stage
         sta round
@@ -617,6 +652,7 @@ out:    jmp frame_done
         sta hp+1
         sta bombs
         sta bombs+1
+        sta shows
         jsr new_score
         jmp play_start
 .endproc

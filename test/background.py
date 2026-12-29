@@ -34,7 +34,7 @@ n = until(bar(robot.HOLE + 12), 3000, play); shot('hole'); say(v.byte('hole_show
 v.poke('safe', b'\0\0'); v.joy(0, 1); v.joy(0, 2)
 def die():
     if v.byte('state') == 1: v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0')
-until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') == 0 and motor(), 'the picture is being loaded')
+until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') >= 2 and motor(), 'the show of the table is being loaded')
 count = [0]
 def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)
 # back to the menu with a new high score: it is saved in the meantime. The disk is a copy: what is on it afterwards?
@@ -43,6 +43,9 @@ if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
 else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
 shot('menu')
+show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'
+n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('TOP1') and v.mem(0x4f00, len(F['TOP2'][1]) - 2, 'ram') == F['TOP2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
+until(show, 3000); v.run_frames(300); shot('table'); say(show(), 'and it is shown'); until(lambda: not show(), 1500); until(lambda: v.byte('state') == 0, 100)
 n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'the picture is back: %.1f s after the menu' % (n / 50.12))
 n = until(lambda: v.byte('state') == 4, 3000); v.run_frames(100); shot('logo'); say(v.byte('state') == 4, 'and shown after %.1f s' % (n / 50.12))
 v.joy(16); v.run_frames(8); v.joy(0); until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400); v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)

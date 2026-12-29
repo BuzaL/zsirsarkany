@@ -23,7 +23,7 @@
 | indító és flash-meghajtó (0. bank vége, `$B800`-tól), nyelvkicsomagoló, tartalomjegyzék (0. bank eleje) | 4 191 |
 | összesen, a 131 072-ből | 123 996 |
 
-A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
+A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A 8. és 9. bank másik felében (`$A000`-`$BFFF`) van a toplista-műsor két darabja (9 191 bájt). A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
 
 ## A nyelvek együtt
 

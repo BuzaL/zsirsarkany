@@ -20,7 +20,9 @@ build/gfx.inc: $(LANGS:%=src/texts/%.txt) tools/gfx.js tools/letters.js tools/lz
 	node tools/gfx.js $(subst $(space),$(comma),$(LANGS))
 build/pictures.o: build/gfx.inc
 	ca65 -o $@ build/pictures.s
-build/game.o: build/gfx.inc $(GAME) build/title.bin
+build/show.inc: tools/show.js
+	node tools/show.js
+build/game.o: build/gfx.inc $(GAME) build/title.bin build/show.inc
 	ca65 -g -I src -I src/game -I build --bin-include-dir build -o $@ src/game/game.s
 build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
@@ -75,7 +77,7 @@ build/languages.bin: tools/langpack.js tools/letters.js build/gfx.inc gfx/langua
 build/globe-cart-raw.prg: src/globe.s src/tune.s src/cart.inc cfg/globe.cfg build/globe.inc build/languages.bin
 	ca65 -g -D CART -I src -I build --bin-include-dir build -o build/globe-cart.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe-cart.map -Ln build/globe-cart.lbl build/globe-cart.o
-build/game-cart-raw.prg: build/languages.bin $(GAME) src/cart.inc src/unlang.s build/pictures.o $(MUSIC) cfg/game.cfg tools/cartcfg.js
+build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc src/unlang.s build/pictures.o $(MUSIC) cfg/game.cfg tools/cartcfg.js
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
 	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(MUSIC)
@@ -97,13 +99,45 @@ build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
 
 build/mentes.prg: tools/mentes.js build/gfx.inc
 	node tools/mentes.js $@
-# the two big pictures that share one place in memory: "logo" and "hole", loaded by src/game/disk.s
+# the two big pictures that share one place in memory: "logo" and "hole", loaded by src/game/disk.s; "top1" (there, too) and
+# "top2" are the show of the high scores (src/game/show.s)
 build/logo.prg: build/title.bin
 	printf '\000\340' | cat - build/title.bin > $@
 build/hole.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/hole.bin > $@
-build/zsirsarkany.d64: build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zene.prg build/mentes.prg
-	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/game.prg "game" -write build/logo.prg "logo" -write build/hole.prg "hole" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(lastword $(subst -, ,$(l)))") -write build/zene.prg "zene"
+build/top1.prg: build/game-raw.prg
+	printf '\000\340' | cat - build/show1.bin > $@
+build/top2.prg: build/game-raw.prg
+	printf '\000\117' | cat - build/show2.bin > $@
+build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zene.prg build/mentes.prg
+	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/game.prg "game" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(lastword $(subst -, ,$(l)))") -write build/zene.prg "zene"
+# --- three high score tables as programs of their own (endings/best) ---
+BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
+BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0
+BEST_B3  = -D FIRE=1 -D BOUNCE=0 -D SCATTER=0 -D VICTORY=1
+BEST_MIX = -D FIRE=1 -D BOUNCE=1 -D SCATTER=0 -D VICTORY=1
+best: best-b1 best-b3 best-mix
+best-b1: build/best-b1.d64
+best-b3: build/best-b3.d64
+best-mix: build/best-mix.d64
+build/chars.bin: build/gfx.inc ;
+build/best/tables.inc: endings/best/gfx.js tools/letters.js gfx/font.txt build/gfx.inc
+	node endings/best/gfx.js
+build/best/b1.o:  $(BEST)
+	ca65 -g $(BEST_B1) -I src -I build --bin-include-dir build -o $@ endings/best/best.s
+build/best/b3.o:  $(BEST)
+	ca65 -g $(BEST_B3) -I src -I build --bin-include-dir build -o $@ endings/best/best.s
+build/best/mix.o: $(BEST)
+	ca65 -g $(BEST_MIX) -I src -I build --bin-include-dir build -o $@ endings/best/best.s
+build/best/%-raw.prg: build/best/%.o $(MUSIC) endings/best/best.cfg
+	ld65 -C endings/best/best.cfg -o $@ -m build/best/$*.map -Ln build/best/$*.lbl $< $(MUSIC)
+build/best-%.prg: build/best/%-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+	node tools/pack.js $< $@ 080d
+	cp build/best/$*.lbl build/best-$*.lbl
+build/best-%.d64: build/best-%.prg
+	c1541 -format "best $*,26" d64 $@ -write $< "best $*"
+.PRECIOUS: build/best/%-raw.prg build/best-%.prg
+
 test: all
 	python3 tools/verify.py
 run: all
@@ -117,4 +151,4 @@ undoc:
 	cp -r Makefile cfg gfx tools build/undoc/
 	mkdir -p build/undoc/build
 	$(MAKE) -C build/undoc all
-.PHONY: cart tape undoc all test run clean
+.PHONY: best best-b1 best-b3 best-mix cart tape undoc all test run clean

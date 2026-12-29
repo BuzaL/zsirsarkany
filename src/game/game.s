@@ -94,6 +94,9 @@ DRAGON_DATA:
 .include "ask.s"
 .include "tally.s"
 .include "table.s"
+.ifdef WITH_PICTURE
+.include "show.s"
+.endif
 .ifdef CART
 .include "cart.s"
 .endif
@@ -182,6 +185,7 @@ clear:  sta $7a00,x
         sta back
         lda #$ff
         sta sound
+        sta last_entry
         ldx #3
 :       sta live_id,x
         dex
@@ -230,23 +234,12 @@ clear:  sta $7a00,x
 .endproc
 
 .proc to_menu                           ; from the game or the end screen
-.ifndef TAPE
-        lda #FILE_LOGO
-        sta disk_want
-.endif
         jsr hide_all
         lda state                       ; (the table has it already)
         cmp #S_TABLE
         beq :+
         jsr score_entered
 :       jsr save_game
-.ifndef TAPE
-        lda disk_fast
-        beq :+
-        lda #FILE_LOGO
-        jsr disk_fetch
-:
-.endif
         jsr menu_music
         jsr menu_open
         jmp frame_done
@@ -271,6 +264,15 @@ clear:  sta $7a00,x
 .ifndef TAPE
         lda #FILE_HOLE                  ; time enough: it comes after 54 seconds
         sta disk_want
+:       lda disk_file                   ; one block of the show may still be on its way into the character sets
+        cmp #FILE_TABLE + 1
+        bne :+
+        lda disk_state
+        bne :-
+        sta table_half
+        tax
+        jsr copy_sets
+:
 .endif
         lda #0
         sta fade
@@ -521,7 +523,7 @@ out:    lda $d012                       ; when it was done, for test/load.py
         jmp main
 .endproc
 
-.segment "EXTRA"
+.segment "CODE2"
 .proc give_up                           ; RUN/STOP: the game ends here, with the table of the round and, if it is good enough,
         jsr front_stop                  ; a name in the high scores. Once more RUN/STOP: straight to the menu
         lda #MUSIC_SAD

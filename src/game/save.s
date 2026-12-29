@@ -220,7 +220,9 @@ out:    rts
         beq by_kernal
         lda disk_file_t
         beq :+
-        jmp disk_store                  ; nobody has to wait
+        jsr behind
+        jsr disk_store                  ; nobody has to wait
+        jmp front_again
 :
 by_kernal:
         ldx #24

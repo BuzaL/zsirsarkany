@@ -42,9 +42,9 @@ F_SAVE = 1
 F_GAME = 2
 F_MENU = 3
 F_FLAGS = 4                     ; one for each continent
-F_LOGO = 10                     ; these two the game loads by itself (src/game/disk.s)
-F_HOLE = 11
-FILES = 12
+F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2
+FILES = 14
+PICTURES = FILES - F_LOGO
 FLAGS_END = 10
 
 .segment "SPARE" : absolute
@@ -347,28 +347,26 @@ file_end:
         jmp file
 @done:  lda load_from
         bne @menu
-        ldx #4                          ; for the game: where its pictures begin, and which disk this is
-:       lda first_t + F_LOGO,x          ; (t, t, s, s and the ID: see below)
-        cpx #2
-        bcc :+
-        lda first_s + F_LOGO - 2,x
-        cpx #4
-        bcc :+
-        lda disk_id
-:       sta HANDOVER,x
+        ldx #PICTURES - 1               ; for the game: where its pictures begin, and which disk this is
+:       lda first_t + F_LOGO,x
+        sta HANDOVER,x
+        lda first_s + F_LOGO,x
+        sta HANDOVER + PICTURES,x
         dex
-        bpl :--
+        bpl :-
+        lda disk_id
+        sta HANDOVER + PICTURES * 2
         lda #$ff                        ; it stays there, for the game (src/game/disk.s)
         jsr send_byte                   ; 0: the drive may go; it restarts its DOS
         jsr hand_back
         lda #'B'
-        sta HANDOVER+5
+        sta HANDOVER + PICTURES * 2 + 1
         lda #'G'
-        sta HANDOVER+6
+        sta HANDOVER + PICTURES * 2 + 2
         lda first_t + F_SAVE            ; 0: there is no such file
-        sta HANDOVER+7
+        sta HANDOVER + PICTURES * 2 + 3
         lda first_s + F_SAVE
-        sta HANDOVER+8
+        sta HANDOVER + PICTURES * 2 + 4
 @menu:  jmp ENTRY                       ; the unpacker darkens the picture
 
 ; ---------------------------------------------------------------------------
@@ -431,7 +429,14 @@ slow:   lda #0                          ; "..." instead of the bar
         beq @done
         inx
         bne @file
-@done:  jmp ENTRY
+@done:  lda load_from
+        bne :++
+        lda $dd0e                       ; has the KERNAL needed less than 65 ms for the whole game? Then it is an emulator that
+        and #1                          ; answers LOAD itself, and the game may load whenever it likes
+        beq :+
+        lda #'F'
+:       sta HANDOVER + PICTURES * 2 + 1
+:       jmp ENTRY
 failed: lda #2                          ; red border: not found, or damaged. Fire, space or
         sta $d020                       ; return tries again
 @wait:  lda #$ff
@@ -452,6 +457,11 @@ load:   jsr SETNAM
         ldx device
         ldy #1                          ; to the address in the file
         jsr SETLFS
+        lda #$ff
+        sta $dd04
+        sta $dd05
+        lda #$19
+        sta $dd0e
         lda #0
         jsr LOAD
         bcs @end
@@ -755,12 +765,13 @@ name_flags:
         .endrepeat
 name_logo: .byte "LOGO", 0
 name_hole: .byte "HOLE", 0
+name_show: .byte "TOP1", 0, "TOP2", 0
         .assert * - names < 256, error
 name_at: .byte 0, name_save - names, name_game - names, name_menu - names
         .repeat FLAGS_END - F_FLAGS, i
         .byte name_flags - names + 7 * i
         .endrepeat
-        .byte name_logo - names, name_hole - names
+        .byte name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
 name_length: .byte 7, 6, 4, 4
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT

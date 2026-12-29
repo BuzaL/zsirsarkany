@@ -1,17 +1,18 @@
 // Puts the cartridge together: node tools/cart.js -> build/zsirsarkany.crt (EasyFlash)
 //
-// 8 banks of 16 KB hold everything (seen at $8000-$bfff); the second 64 KB of the first chip (banks 8-15, $8000-$9fff) are for the
-// saved records, see src/cart.s. Bank 0: first the directory of the pieces that the game fetches for itself (4 bytes each: address,
+// 8 banks of 16 KB hold nearly everything (seen at $8000-$bfff); the second 64 KB of the first chip (banks 8-15, $8000-$9fff) are for
+// the saved records, see src/cart.s. The same banks of the second chip ($a000-$bfff) have room for more: the show of the high scores. Bank 0: first the directory of the pieces that the game fetches for itself (4 bytes each: address,
 // bank, slices of 64 bytes), last the driver for the flash ROM ($b800), the starting program ($bb00) and the vectors.
-const fs = require('fs'), { execFileSync } = require('child_process'), OUT = 'build/', BANK = 0x4000, BANKS = 8, SLICE = 64;
+const fs = require('fs'), { execFileSync } = require('child_process'), OUT = 'build/', BANK = 0x4000, BANKS = 8, MORE = 2, SLICE = 64;
 const file = (n) => [...fs.readFileSync(OUT + n)], art = (n) => [...fs.readFileSync(`gfx/title/${n}.bin`)], num = (f, n) => +new RegExp('^' + n + ' = (\\d+)', 'm').exec(fs.readFileSync(OUT + f, 'utf8'))[1];
-const rom = new Array(BANK * BANKS).fill(0xff), used = [], say = []; const take = (at, data, name) => { data.forEach((v, i) => { rom[at + i] = v; }); used.push([at, at + data.length, name]); return at; };
+const rom = new Array(BANK * (BANKS + MORE)).fill(0xff), used = Array.from({ length: MORE }, (_, i) => [(BANKS + i) * BANK, (BANKS + i) * BANK + 0x2000, 'records']), say = []; const take = (at, data, name) => { data.forEach((v, i) => { rom[at + i] = v; }); used.push([at, at + data.length, name]); return at; };
 
 // ---- the pieces ----
 const pack = file('languages.bin'), count = num('unlang.inc', 'CL_ITEMS'), at = (i) => pack[i * 2] | pack[i * 2 + 1] << 8, pieces = Array.from({ length: count }, (_, i) => ({ name: 'languages', data: pack.slice(at(i), at(i + 1)) }));
 const bitmap = art('bitmap'), screen = art('screen'), colour = art('colour');
 pieces.push({ name: 'unpacker of the languages', data: file('cart-unlang.bin') }, { name: 'black hole', data: file('cart-hole.bin') }, { name: 'opening picture', data: [...bitmap, ...colour.slice(960)] }, // (its last colours: see cart_picture)
-  { name: 'opening picture', data: [...screen, ...new Array(24).fill(0), ...colour.slice(0, 960)] });
+  { name: 'opening picture', data: [...screen, ...new Array(24).fill(0), ...colour.slice(0, 960)] },
+  { name: 'show of the high scores', data: file('cart-show1.bin'), whole: true }, { name: 'show of the high scores', data: file('cart-show2.bin'), whole: true });
 const TOP = 0x3800, DIRECTORY = (pieces.length + 1) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
 // programs: straight copies, whole pages. The file of the game has a hole where other versions keep the picture.
 const game = file('game-cart-raw.prg').slice(2), HOLE = [0x4400, 0x5700], part = (a, b) => game.slice(a - 0x801, b - 0x801); if (part(...HOLE).some((v) => v)) throw new Error('cart.js: the game has something at $4400-$56ff');
@@ -27,7 +28,7 @@ const place = (data, name, align, whole) => { let best = null; for (const [a, b]
   if (!best) throw new Error(`cart.js: no room for ${name} (${data.length} bytes)`); return take(best[0], data, name); };
 const parts = []; for (const l of lists) { for (const x of l) { if (x.to + Math.ceil(x.data.length / 256) * 256 > 0xd000) throw new Error('cart.js: too long'); const a = place(x.data, x.name, 256); parts.push(a / BANK | 0, 0x80 + (a % BANK >> 8), x.to & 255, x.to >> 8, Math.ceil(x.data.length / 256)); } parts.push(255); }
 const order = pieces.map((x, i) => [x, i]).sort((a, b) => b[0].data.length - a[0].data.length), dir = (i, a, n) => take(i * 4, [a % BANK & 255, 0x80 + (a % BANK >> 8), a / BANK | 0, Math.ceil(n / SLICE)], 'directory');
-for (const [x, i] of order) { const small = x.data.length < 2000; dir(i, place(x.data, x.name, small ? 1 : SLICE, small), x.data.length); } dir(pieces.length, TOP, 0x300);
+for (const [x, i] of order) { const small = x.data.length < 2000; dir(i, place(x.data, x.name, small ? 1 : SLICE, small || x.whole), x.data.length); } dir(pieces.length, TOP, 0x300);
 
 // ---- the starting program ----
 const menu = fs.readFileSync(OUT + 'globe.inc', 'utf8'), first = (n) => +new RegExp('^' + n + ' = (\\d+)', 'm').exec(menu)[1];
@@ -39,7 +40,8 @@ const run = (c, ...a) => execFileSync(c, a, { stdio: 'inherit' }); for (const n 
 const be = (v, n) => Array.from({ length: n }, (_, i) => v / 256 ** (n - 1 - i) & 255), text = (t, n) => [...Buffer.from(t.padEnd(n, '\0'), 'latin1')];
 const out = [...text('C64 CARTRIDGE   ', 16), ...be(0x40, 4), 1, 0, ...be(32, 2), 1, 0, 0, 0, 0, 0, 0, 0, ...text('ZSIRSARKANY', 32)], chip = (bank, load, data) => out.push(...text('CHIP', 4), ...be(0x2010, 4), ...be(2, 2), ...be(bank, 2), ...be(load, 2), ...be(0x2000, 2), ...data);
 for (let b = 0; b < BANKS; b++) for (const h of [0, 1]) chip(b, h ? 0xa000 : 0x8000, rom.slice(b * BANK + h * 0x2000, b * BANK + (h + 1) * 0x2000)); chip(8, 0x8000, new Array(0x2000).fill(0xff));
+for (let b = BANKS; b < BANKS + MORE; b++) chip(b, 0xa000, rom.slice(b * BANK + 0x2000, (b + 1) * BANK));
 fs.writeFileSync(OUT + 'zsirsarkany.crt', Buffer.from(out));
-const sums = {}; for (const [a, b, n] of used) if (!(n === 'directory' && b - a === 4)) sums[n] = (sums[n] || 0) + b - a; const total = Object.values(sums).reduce((a, b) => a + b, 0);
+const sums = {}; for (const [a, b, n] of used) if (!(n === 'directory' && b - a === 4) && n !== 'records') sums[n] = (sums[n] || 0) + b - a; const total = Object.values(sums).reduce((a, b) => a + b, 0);
 for (const [n, v] of Object.entries(sums).sort((a, b) => b[1] - a[1])) say.push(`${n} ${v}`); console.log(`build/zsirsarkany.crt: ${total} of ${rom.length} bytes in use (${say.join(', ')}), the longest free piece ${Math.max(...free().map(([a, b]) => b - a))}`);
-fs.writeFileSync(OUT + 'cart-rom.json', JSON.stringify({ sums, used: used.filter((u) => u[2] !== 'directory'), total }));
+fs.writeFileSync(OUT + 'cart-rom.json', JSON.stringify({ sums, used: used.filter((u) => u[2] !== 'directory' && u[2] !== 'records'), total }));
