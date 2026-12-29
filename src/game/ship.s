@@ -468,6 +468,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         rts
 win_y:  .byte 90, 170
 .endproc
+.segment "CODE3"
 .proc at_table                          ; Z: the table of the round is on the screen
         lda state
         cmp #S_CALM
@@ -476,6 +477,7 @@ win_y:  .byte 90, 170
         cmp #SCENE_TALLY
 :       rts
 .endproc
+.segment "CODE"
 .proc win_dance                         ; keeps X
         jsr to_place
         lda ship_time,x                 ; looks to us and from side to side

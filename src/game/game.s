@@ -725,6 +725,8 @@ off:    ldx #24
         lda bar
         cmp #SILENT_BAR
         bcc done
+        lda won                         ; (the front has just let somebody go: these are the bars of the victory tune)
+        bne done
         jmp round_lost
 done:   rts
 .endproc
