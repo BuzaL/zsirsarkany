@@ -160,13 +160,15 @@ define SIDE1
 	node tools/d64.js $@ logo build/logo.prg =game
 	node tools/d64.js $@ film build/film.prg 19 5 2
 endef
-# (in this order they have to follow: the names of the first ones are in the first block of the directory)
 C1541_REST = -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+# ... and what belongs together stands together in the directory; LANG.3 is the saved language
+ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 lang.1 lang.2 side languages intro game logo hole top1 top2 film end1 end2 end3 lang.3 mentes zene
 build/zsirsarkany.d64: $(DISK_FILES)
 	$(SIDE1)
 	set -e; t=20; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
 	node tools/d64.js $@ side build/side.prg 5 10
 	c1541 -attach $@ $(C1541_REST)
+	node tools/d64.js $@ --order $(ORDER)
 build/zsirsarkany-2.d64: build/languages.bin build/zene.prg tools/d64.js src/filetype.inc
 	c1541 -format "zsirsarkany 2,2b" d64 $@ -write build/zene.prg "zene"
 	node tools/d64.js $@ languages build/languages.prg 1
@@ -180,6 +182,7 @@ build/zsirsarkany-40.d64: $(DISK_FILES)
 	set -e; t=20; for n in $(filter-out 2,$(FILMS)); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
 	$(if $(filter 2,$(FILMS)),node tools/d64.js $@ end2 build/end2.prg 36 pace)
 	c1541 -attach $@ $(C1541_REST)
+	node tools/d64.js $@ --order $(ORDER)
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
 BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0

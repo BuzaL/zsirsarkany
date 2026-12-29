@@ -1,0 +1,5 @@
+intro        = "HỐ ĐEN GARGANTUA ĐÃ ĂN HẾT MỠ CỦA NHÀ MÌNH, CẢ HŨ LẪN MỠ. CHÚNG CON ĐÓI QUÁ, GIỜ CHỈ PHUN ĐƯỢC KHÓI THÔI. / THƠM MỘT CÁI, LŨ NHỎ / T.B. CÁI HŨ LÀ CỦA HÀNG XÓM. // - ỐI MỠ ƠI! CẤT CÁNH THÔI!"
+intro_grease = "MỠ: CHO BẠN SỨC MẠNH"
+intro_shield = "KHIÊN: KHÔNG GÌ LÀM ĐAU"
+intro_bomb   = "BOM: ĐẬP NÁT TẤT CẢ"
+intro_hole   = "HỐ ĐEN: NUỐT CHỬNG BẠN!"

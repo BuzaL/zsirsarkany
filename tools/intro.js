@@ -57,7 +57,7 @@ const star = [0, 1, 2].map((k) => picture(1, 1, (x, y) => [x === 2 && y === 5, x
 // ---- the weapons: what comes out of the mouth. Two rows high at most, the middle of the mouth is line 12 ----------------------
 const line = 12, fx = {
   fire: picture(9, 2, (x, y) => { const w = 1.6 + 2.6 * Math.sin(Math.min(1, x / 66) * Math.PI * 0.8) + Math.sin(x * 0.9) * 0.8; return Math.abs(y - line - Math.sin(x * 0.35) * 1.2) < w && (x < 40 || (x + y * 3) % 5 > (x - 40) / 11) && x < 70; }, (cx) => [WHITE, YELLOW, YELLOW, YELLOW, ORANGE, ORANGE, RED, RED, RED][cx]),
-  cone: picture(6, 2, (x, y) => { const d = Math.abs(y - 10), n = Math.sin(x * 12.9 + y * 78.2) * 43758.5, r = n - Math.floor(n); return d < 1 + x * 0.24 && r < 0.95 - x / 62; }, (cx) => [WHITE, YELLOW, YELLOW, ORANGE, RED, RED][cx]),
+  cone: picture(6, 2, (x, y) => { const d = Math.abs(y - 10); return d < 1 + x * 0.24 && [0, 5, 2, 7, 4, 1, 6, 3][(x * 3 + (y % 4) * 2 + (y & 1)) % 8] < 7.6 - x / 7.5; }, (cx) => [WHITE, YELLOW, YELLOW, ORANGE, RED, RED][cx]),
   ice: picture(8, 2, (x, y) => { const z = Math.abs((x + 6) % 12 - 6) - 3; return Math.abs(y - line) < 1.1 || (x > 6 && (x % 12 === 0) && Math.abs(y - line) < 4) || (x > 6 && Math.abs(Math.abs(y - line) - Math.abs(((x + 6) % 12) - 6)) < 0.6 && Math.abs(y - line) < 3.4); }, (cx) => [WHITE, WHITE, CYAN, CYAN, CYAN, SKY, SKY, BLUE][cx]),
   gun: picture(9, 2, (x, y) => { const k = x % 24, up = [0, -1, 1][Math.floor(x / 24)]; return Math.abs(y - line - up) < 1.2 && k > 1 && k < 20 && (k - 1) % 7 < 5; }, (cx) => (cx % 3 ? YELLOW : WHITE)),
   laser: picture(12, 2, (x, y) => Math.abs(y - line) < 1.1 || (x < 5 && Math.abs(y - line) < 3.2 - x * 0.5), (cx) => (cx < 8 ? WHITE : cx < 10 ? CYAN : SKY)),
@@ -158,7 +158,7 @@ if (require.main === module && process.argv[2] === '--show') {                  
   const block = (l) => { const plan = letters.assign({ [BLANK]: 0, ...Object.fromEntries(latin) }, texts[l].map(([k, t]) => [k, letters.compose(l, k, t)])), codes = new Map([[BLANK, 0], ...latin]), own = []; plan.slots.forEach((g, i) => codes.set(g, num('CH_SLOT') + i)); plan.extra.forEach((g, i) => codes.set(g, letters.EXTRA - i));
     const out = [2, 3, 0].map((i) => pages(l)[i]).map((p) => [...p.texts.flatMap((t) => { const at = t.y * W + t.x, line = t.name ? [names.indexOf(t.name), t.y * W + t.column & 255, t.y * W + t.column >> 8, t.arrow > 2 ? 128 | (t.arrow > 8 ? 1 : 2) : t.arrow & 3 && (t.arrow > 0 ? 1 : 2), t.colour] : [255, at & 255, at >> 8, t.g.length, t.colour, ...t.g.map((g) => { if (!codes.has(g)) { codes.set(g, 128 + own.length); own.push(g); } return codes.get(g); })]; return line; }), 254]);
     if (own.length > 64) throw new Error(`intro-${l}.txt: ${own.length} letters that the game does not have, 64 are the most`); return { own, text: out.flat() }; };
-  const have = LANGS.filter((l) => INTRO[l]); have.forEach((l) => { const b = block(l); biggest = Math.max(biggest, b.text.length); inc += `block_${l}: .byte ${b.own.length}\n${b.own.length ? `        .byte ${b.own.flatMap(bits)}\n` : ''}        .byte ${b.text}\n`; });
+  const IN_FILE = ['hu', 'en'], have = LANGS.filter((l) => IN_FILE.includes(l));  /* the texts of the others do not fit into this file */ have.forEach((l) => { const b = block(l); biggest = Math.max(biggest, b.text.length); inc += `block_${l}: .byte ${b.own.length}\n${b.own.length ? `        .byte ${b.own.flatMap(bits)}\n` : ''}        .byte ${b.text}\n`; });
   // how much room the texts of the pages behind the first one need on the C64: place, colour, length, letters
   const lasting = BAR[0] - 1 - most, spare = [0, 3].map((n) => most - common.length - owns[n]);
   const need = LANGS.map((l) => { const ps = pages(l), letters_in = (list) => new Set(list.flatMap((p) => p.texts.flatMap((t) => t.g.filter((g) => g !== BLANK)))).size, different = letters_in(ps), extra = Math.max(0, different - lasting);
@@ -193,8 +193,8 @@ DOT_OFF = ${cell(18, 24)[0]}
 .macro intro_texts
 ${inc}.endmacro
 .macro intro_languages
-block_lo: .lobytes ${LANGS.map((l) => 'block_' + (INTRO[l] ? l : 'en'))}
-block_hi: .hibytes ${LANGS.map((l) => 'block_' + (INTRO[l] ? l : 'en'))}
+block_lo: .lobytes ${LANGS.map((l) => 'block_' + (IN_FILE.includes(l) ? l : 'en'))}
+block_hi: .hibytes ${LANGS.map((l) => 'block_' + (IN_FILE.includes(l) ? l : 'en'))}
 .endmacro
 `);
   console.log(`introduction: ${common.length} characters stay, a page has up to ${most}; packed ${Buffer.concat(first).length} + ${Buffer.concat(rest).length} bytes; texts up to ${biggest}`);

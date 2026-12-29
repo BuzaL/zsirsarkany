@@ -1,0 +1,5 @@
+intro        = "QARA DƏLİK QARQANTUA BÜTÜN YAĞIMIZI QAZANI İLƏ BİRLİKDƏ YEDİ. ACIQ, AĞZIMIZDAN ANCAQ TÜSTÜ ÇIXIR. / ÖPÜRÜK, BALACALAR / P.S. QAZAN QONŞUNUNDUR. // - VAY DƏDƏ, YAĞIMIZ! QALX, UÇDUQ!"
+intro_grease = "YAĞ: GÜC VERİR"
+intro_shield = "QALXAN: HEÇ NƏ İNCİTMİR"
+intro_bomb   = "BOMBA: HƏR ŞEYİ DAĞIDIR"
+intro_hole   = "QARA DƏLİK: SƏNİ UDUR!"

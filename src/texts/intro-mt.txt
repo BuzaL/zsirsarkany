@@ -1,0 +1,5 @@
+intro        = "GARGANTUA, IT-TOQBA SEWDA, KIELET IX-XAĦAM KOLLU TAGĦNA BIL-BORMA B'KOLLOX. BIL-ĠUĦ, U NONFĦU BISS DUĦĦAN. / BEWSA, IŻ-ŻGĦAR / P.S. IL-BORMA TAL-ĠAR. // - AJMA, IX-XAĦAM! ĠWIENAĦ 'IL FUQ!"
+intro_grease = "XAĦAM: JAGĦTIK IS-SAĦĦA"
+intro_shield = "TARKA: XEJN MA JWEĠĠGĦEK"
+intro_bomb   = "BOMBA: TFARRAK KOLLOX"
+intro_hole   = "TOQBA SEWDA: TIBILGĦEK!"

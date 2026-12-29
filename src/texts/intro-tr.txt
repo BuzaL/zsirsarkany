@@ -1,0 +1,5 @@
+intro        = "KARA DELİK GARGANTUA BÜTÜN YAĞIMIZI TENEKESİYLE BİRLİKTE YEDİ. KARNIMIZ AÇ, AĞZIMIZDAN SADECE DUMAN ÇIKIYOR. / ÖPÜCÜKLER, MİNİKLER / NOT: TENEKE KOMŞUNUN. // - VAY YAĞINA! HAYDİ, KANATLAN!"
+intro_grease = "YAĞ: GÜÇ VERİR"
+intro_shield = "KALKAN: HİÇBİR ŞEY ACITMAZ"
+intro_bomb   = "BOMBA: HER ŞEYİ PARÇALAR"
+intro_hole   = "KARA DELİK: SENİ YUTAR!"

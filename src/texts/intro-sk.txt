@@ -1,0 +1,5 @@
+intro        = "GARGANTUA, ČIERNA DIERA, ZJEDLA VŠETOK NÁŠ TUK AJ S HRNCOM. SME HLADNÍ A CHRLÍME UŽ LEN DYM. / PUSU POSIELAJÚ MALÍ / P.S. HRNIEC JE SUSEDOV. // - DO HRNCA S TUKOM! KRÍDLA HORE!"
+intro_grease = "TUK: DODÁ TI SILU"
+intro_shield = "ŠTÍT: NIČ ŤA NEZRANÍ"
+intro_bomb   = "BOMBA: ROZTRIEŠTI VŠETKO"
+intro_hole   = "ČIERNA DIERA: POHLTÍ ŤA!"

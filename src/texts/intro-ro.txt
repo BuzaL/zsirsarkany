@@ -1,0 +1,5 @@
+intro        = "GARGANTUA, GAURA NEAGRĂ, NE-A MÂNCAT TOATĂ GRĂSIMEA, CU OALĂ CU TOT. NE E FOAME ȘI SCOATEM DOAR FUM. / PUPICI, CEI MICI / P.S. OALA E A VECINULUI. // - MII DE OALE! SUS ARIPILE!"
+intro_grease = "GRĂSIME: ÎȚI DĂ PUTERE"
+intro_shield = "SCUT: NIMIC NU TE RĂNEȘTE"
+intro_bomb   = "BOMBĂ: SFĂRÂMĂ TOT"
+intro_hole   = "GAURĂ NEAGRĂ: TE ÎNGHITE!"
