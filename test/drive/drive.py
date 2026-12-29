@@ -39,7 +39,7 @@ def files(disk):
     while t:
         o = AT(t, s)
         for e in range(o, o + 256, 32):
-            if d[e + 2] & 7 == 2:
+            if d[e + 2] & 7 in (1, 2):
                 a, b, chain, data = d[e + 3], d[e + 4], [], b''
                 while a:
                     q = AT(a, b); chain.append((a, b)); a, b = d[q], d[q + 1]

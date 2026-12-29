@@ -5,7 +5,7 @@ MUSIC = build/player.o build/instruments.o build/data.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc
 SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 $(shell mkdir -p build)
-all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany.tap
+all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany-2.d64 build/zsirsarkany-40.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
 LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi ru uk bg mk el he ar fa ja ko zh vi th be kk mn ka hy ur hi mr bn zh-tw am ha yo qu
@@ -34,12 +34,14 @@ build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src
 INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
 build/intro.inc: tools/intro.js tools/letters.js tools/pack.js build/gfx.inc build/mentes.prg $(INTRO_TEXTS) $(wildcard gfx/sheets/*.png) gfx/ship.txt gfx/small.txt
 	node tools/intro.js
-build/intro.prg: src/intro.s src/introdef.inc src/decrunch.inc build/intro.inc build/loader.prg cfg/intro.cfg
+build/langcore.inc: build/globe-raw.prg tools/core.js
+	node tools/core.js side
+build/intro.prg: src/intro.s src/remember.s src/ready.inc src/introdef.inc src/decrunch.inc build/intro.inc build/loader.prg build/langcore.inc build/mentes.prg cfg/intro.cfg
 	ca65 -g -I src -I build --bin-include-dir build -o build/intro.o src/intro.s
 	ld65 -C cfg/intro.cfg -o $@ -m build/intro.map -Ln build/intro.lbl build/intro.o
 
 # --- the loader: choose a language ---
-build/loader.prg: tools/core.js src/loader.s src/fastload.s src/introdef.inc src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
+build/loader.prg: tools/core.js src/loader.s src/fastload.s src/filetype.inc src/introdef.inc src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
 	node tools/loaderfont.js
 	ca65 -g -I src -I build --bin-include-dir build -o build/loader.o src/loader.s
 	ld65 -C cfg/loader.cfg -o $@ -m build/loader.map -Ln build/loader.lbl build/loader.o
@@ -47,7 +49,7 @@ build/loader.prg: tools/core.js src/loader.s src/fastload.s src/introdef.inc src
 # the language menu: src/globe.s, loaded by it
 build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
 	node tools/globe.js
-build/globe-raw.prg: src/globe.s src/langload.s src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/languages.bin
+build/globe-raw.prg: src/globe.s src/langload.s src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/languages.bin
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s
@@ -118,12 +120,8 @@ build/top1.prg: build/game-raw.prg
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
 # --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
-# go onto the disk; END1 = A3, END2 = A1, END3 = A2. The film FAR lies on tracks 36-40, where 85 blocks are: a .d64 of 40 tracks. On a copy with
-# 35 tracks it is missing, and the next lap begins without it. FAR= puts it to the others, below track 36: the three need 237 blocks there, which is
-# 12 more than there are as long as the languages lie on this side, too ---
+# go onto the disk; END1 = A3, END2 = A1, END3 = A2 ---
 FILMS ?= 1 2 3
-FAR ?= 2
-FAR_FILM = $(filter $(FAR),$(FILMS))
 build/film-game.inc: build/game.prg tools/film.js
 	node tools/film.js --game game
 build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js
@@ -141,20 +139,46 @@ build/end2.prg: build/film-a1-raw.prg tools/film.js tools/pack.js build/film-gam
 build/end3.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
 	node tools/film.js $@ $< music text=5900,endings/a2/texts
 FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
-build/zsirsarkany.d64: $(FILM_FILES) build/intro.prg build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
+# --- the disk, two sides. Side 1 has everything but the languages: Hungarian and English lie on it ready to use, and a third place for the last other
+# one that was chosen. Side 2: LANGUAGES, and the program that only plays the music. zsirsarkany-40.d64 has all on one side with 40 tracks:
+# for the browser version, and for tests. All files but the first are SEQ (src/filetype.inc) ---
+build/side.inc: tools/side.js tools/png.js tools/letters.js gfx/font.txt
+	node tools/side.js
+build/side.prg: src/side.s src/ready.inc src/introdef.inc src/filetype.inc build/side.inc build/langcore.inc cfg/side.cfg
+	ca65 -g -I src -I build -o build/side.o src/side.s
+	ld65 -C cfg/side.cfg -o $@ -m build/side.map -Ln build/side.lbl build/side.o
+build/lang.1.prg build/lang.2.prg build/lang.3.prg: build/languages.bin ;
+DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/lang.1.prg build/lang.2.prg build/lang.3.prg build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js src/filetype.inc
+# (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; some small files go where
+# the directory leaves room)
+define SIDE1
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
-# (what is loaded after the choice lies on one side, in the order in which it is needed; "logo" is the end of "game"; some flags
-# go where the directory leaves room)
-	node tools/d64.js $@ languages build/languages.prg 1
+	set -e; for n in 1 2 3; do node tools/d64.js $@ lang.$$n build/lang.$$n.prg 18 4; done
+	node tools/d64.js $@ intro build/intro.prg 6 10
 	node tools/d64.js $@ game build/game.prg 8 pace
 	node tools/d64.js $@ logo build/logo.prg =game
-	node tools/d64.js $@ intro build/intro.prg 15 10
-	node tools/d64.js $@ flag.1 build/flag-1.prg 18
-	node tools/d64.js $@ flag.3 build/flag-3.prg 18
 	node tools/d64.js $@ film build/film.prg 19 5 2
-	set -e; t=20; for n in $(filter-out $(FAR),$(FILMS)); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
-	$(if $(FAR_FILM),node tools/d64.js $@ end$(FAR_FILM) build/end$(FAR_FILM).prg 36 pace)
-	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,2 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
+endef
+# (in this order they have to follow: the names of the first ones are in the first block of the directory)
+C1541_REST = -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+build/zsirsarkany.d64: $(DISK_FILES)
+	$(SIDE1)
+	set -e; t=20; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
+	node tools/d64.js $@ side build/side.prg 5 10
+	c1541 -attach $@ $(C1541_REST)
+build/zsirsarkany-2.d64: build/languages.bin build/zene.prg tools/d64.js src/filetype.inc
+	c1541 -format "zsirsarkany 2,2b" d64 $@ -write build/zene.prg "zene"
+	node tools/d64.js $@ languages build/languages.prg 1
+build/zsirsarkany-40.d64: $(DISK_FILES)
+	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
+	node tools/d64.js $@ languages build/languages.prg 1
+	node tools/d64.js $@ intro build/intro.prg 15 10
+	node tools/d64.js $@ game build/game.prg 8 pace
+	node tools/d64.js $@ logo build/logo.prg =game
+	node tools/d64.js $@ film build/film.prg 19 5 2
+	set -e; t=20; for n in $(filter-out 2,$(FILMS)); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
+	$(if $(filter 2,$(FILMS)),node tools/d64.js $@ end2 build/end2.prg 36 pace)
+	c1541 -attach $@ $(C1541_REST)
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
 BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0

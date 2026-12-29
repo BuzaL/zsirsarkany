@@ -17,7 +17,8 @@
 .segment "TABLES"
 .include "globe.inc"
 .ifndef CART
-.include "core.inc"             ; addresses inside the fast loader
+.include "core.inc"
+.include "filetype.inc"             ; addresses inside the fast loader
 .include "unlang.inc"
 .include "gfx.inc"
 menu_languages
@@ -213,13 +214,13 @@ start:  sei
 .ifdef CART
         ldx RECORD + REC_CONTINENT      ; the last choice
 .else
-        ldx #FIRST_CONTINENT
+        jsr saved_choice                ; to X and first_item
 .endif
         jsr enter
 .ifdef CART
         lda RECORD + REC_LINE
 .else
-        lda #FIRST_ITEM
+        lda first_item
 .endif
         sta item
         lda #0
@@ -301,6 +302,9 @@ main:   lda shown_view
         jsr stream
         jsr dragons                     ; it flaps its wings
 @rest:  jsr keys
+.ifndef CART
+        jsr as_before
+.endif
         lda shown_view                  ; another continent: the globe first, everything else stands still
         cmp goal_view
         beq :+
@@ -2688,6 +2692,9 @@ keys:   lda #$ff
 @out:   rts
 @moved: ldx #0
         stx idle
+.ifndef CART
+        stx as_last
+.endif
         cmp held
         beq @held
         sta held
@@ -3184,14 +3191,14 @@ slow_load:                              ; the flags of continent X
         txa
         clc
         adc #'1'
-        sta pack_name+5
+        sta pack_name+2
         lda base_lo,x
         sta place_lo,x
         lda base_hi,x
         sta place_hi,x
         lda #$37
         sta $01
-        lda #6
+        lda #5
         ldx #<pack_name
         ldy #>pack_name
         jsr $ffbd                       ; SETNAM
@@ -3216,7 +3223,7 @@ slow_load:                              ; the flags of continent X
         sta $dc0d
         lda $dc0d
         rts
-pack_name: .byte "FLAG.1"
+pack_name: .byte "F.1", FILE_SUFFIX
 .endif
 
 ; ===========================================================================
@@ -3272,8 +3279,8 @@ finish: lda #1
         pla
         sta langs_number
         sta language
-        ldx #0                          ; the next job: the introduction, which goes on with the game; without one the game
-        ldy #1
+        ldx #F_SAVE                     ; the next job: the introduction, which goes on with the game; without one the game
+        ldy #F_GAME
         lda fast
         beq :+                          ; (nobody has read the directory)
         lda blocks + F_INTRO
@@ -3296,6 +3303,44 @@ finish: lda #1
 .endif
 
 .ifndef CART
+; --- the language of the last time (its number is the first byte of MENTES): the menu begins there, and goes on by itself after some seconds
+; if nobody touches anything ---
+SAVED = $0334
+AS_BEFORE = 200                         ; frames
+saved_choice:
+        ldx #FIRST_CONTINENT
+        lda SAVED + 1
+        cmp #'S'
+        bne @out
+        ldy #0
+:       lda item_language,y
+        cmp SAVED
+        beq @found
+        iny
+        cpy #ITEMS
+        bne :-
+        beq @out
+@found: ldx #CONTINENTS
+:       dex                             ; the last continent that does not begin behind it
+        tya
+        sec
+        sbc cont_first,x
+        bcc :-
+        sta first_item
+        inc as_last
+@out:   rts
+as_before:
+        lda as_last
+        beq :+
+        lda idle
+        cmp #AS_BEFORE
+        bcc :+
+        lda #0
+        sta as_last
+        inc leaving
+:       rts
+first_item: .byte FIRST_ITEM
+as_last:  .byte 0
 freeze:                                 ; everything becomes characters, so that nobody needs to look after the picture
         lda #0
         sta $d015

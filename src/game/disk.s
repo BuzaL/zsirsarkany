@@ -517,8 +517,8 @@ out:    rts
 
 K_LOAD = $ffd5
 .segment "RODATA"
-file_names: .byte "LOGOHOLETOP1TOP2FILM"
-.assert >file_names = >(file_names + 16), error, "names across a page"
+file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "FILM", FILE_SUFFIX
+.assert >file_names = >(file_names + 29), error, "names across a page"
 .segment "CODE2"
 .proc disk_fetch                        ; A = FILE_...
         ldx disk_alive
@@ -542,12 +542,13 @@ file_names: .byte "LOGOHOLETOP1TOP2FILM"
         tay
         ldx save_device
         jsr K_SETLFS
-        lda disk_want
+        lda disk_want                   ; (carry stays clear)
         asl
+        adc disk_want
         asl
-        adc #<file_names                ; carry is clear
+        adc #<file_names
         tax
-        lda #4
+        lda #6
         ldy #>file_names
         jsr K_SETNAM
         lda #NOTHING

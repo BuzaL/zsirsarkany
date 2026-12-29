@@ -21,9 +21,9 @@ SAVE_FROM  = $fb                ; zero page: where the data begins
 save_device:  .res 1            ; the drive the game came from; less than 8: none
 unsaved:      .res 1            ; <> 0: there is something new to save
 .segment "RODATA"
-save_magic:   .byte "ZS", SETTINGS
+save_magic:   .byte "ZS", SETTINGS         ; on the disk the number of the language stands in place of the first one
 save_wipe:    .byte "S0:"
-save_name:    .byte "MENTES"
+save_name:    .byte "MENTES", FILE_SUFFIX
 SAVE_NAME_LEN = * - save_name
 
 .segment "BOOT2"
@@ -44,7 +44,7 @@ SAVE_NAME_LEN = * - save_name
         cmp save_magic,x
         bne no
         dex
-        bpl :-
+        bne :-
         ldx #SAVE_SUM1-1
         jsr save_sum
         cmp SAVED + SAVE_SUM1
@@ -206,6 +206,8 @@ out:    rts
         sta SAVE_OUT+3,x
         dex
         bpl :-
+        lda language_no
+        sta SAVE_OUT
         ldx #SETTINGS-1
 :       lda custom,x
         sta SAVE_OUT+6,x
@@ -247,7 +249,7 @@ by_kernal:
         tay
         ldx save_device
         jsr K_SETLFS
-        lda #SAVE_NAME_LEN + 3
+        lda #SAVE_NAME_LEN + 1          ; (without the type)
         ldx #<save_wipe
         ldy #>save_wipe
         jsr K_SETNAM

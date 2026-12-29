@@ -87,6 +87,7 @@ DRAGON_DATA:
 .include "hud.s"
 .include "title.s"
 .include "settings.s"
+.include "../filetype.inc"
 .include "save.s"
 .ifndef TAPE
 .include "disk.s"

@@ -7,6 +7,8 @@
 ; ---------------------------------------------------------------------------
 .include "introdef.inc"
 .include "core.inc"
+.include "langcore.inc"
+.include "ready.inc"
 .include "intro.inc"
 LONG_BITS  = 3
 SHORT_BITS = 3
@@ -123,6 +125,21 @@ n       = class
         lda #>INTRO_TOP
         sta page_source + 1
 
+        ldx #63 - 3                     ; the scores and settings of a new disk? (Without the check bytes: the language is in them)
+:       cpx #18 - 3
+        beq :+
+        lda SAVED + 3,x
+        cmp new_disk,x
+        bne @saved
+:       dex
+        bpl :--
+        bmi :+
+@saved: lda SAVED + 1
+        cmp #'S'
+        bne :+                          ; (there is no such file)
+        lda #0
+        sta fresh
+:
         lda $dd00                       ; $c000-$ffff
         and #$fc
         sta $dd00
@@ -146,15 +163,23 @@ n       = class
         sta $0314
         lda #>intro_irq
         sta $0315
-        lda #0
+        lda fast
+        beq :+
+        jsr remember
+:       lda #F_SAVE
         sta load_from
-        lda #1
+        lda #F_GAME
         sta load_to
         ldx #$36
         lda fast
-        bne :+
-        ldx #$37
-:       stx $01
+        beq :+
+        stx $01
+        jmp stage2
+:       inx
+        stx $01
+        lda #$81                        ; the KERNAL's interrupts turn the pages
+        sta $dc0d
+        cli
         jmp stage2
 
 ; --- the texts of all pages: from the language's block, from the game's texts or from here -----------------------------------------------
@@ -449,6 +474,7 @@ picture_of:                             ; of code n
 OWN_CODE = 109
 spare:  .byte SPARE_CODES
 
+.include "remember.s"
 block:  .res 2
 own_at: .res 2
 place:  .res 2
@@ -458,6 +484,7 @@ keep_y: .res 1
 tmp:    .res 1
 latin:  intro_letters
 foot:   intro_foot
+new_disk: .incbin "mentes.prg", 5
 intro_languages
 intro_texts
 first:  .incbin "intro-first.bin"
@@ -688,15 +715,8 @@ wait:   lda #$35
         sta $01
         ldx page                        ; who has turned a page may finish; otherwise only as long as nothing has ever been saved
         bne @ready
-        lda SAVED
-        cmp #$5a
-        bne @ready
-        lda SAVED + 18
-        cmp #<SAVE_SUMS
-        bne @go
-        lda SAVED + 64
-        cmp #>SAVE_SUMS
-        bne @go
+        lda fresh
+        beq @go
 @ready: lda frame                       ; the button shines
         lsr
         lsr
@@ -727,6 +747,7 @@ page:   .byte $ff
 held:   .byte 1                         ; the button that has chosen the language
 through: .byte 0
 frame:  .byte 0
+fresh:  .byte 1                         ; nothing has ever been saved
 page_source: .res 2
 text_source: .word first_texts
 last_records:

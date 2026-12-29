@@ -84,12 +84,20 @@ class Page {
   stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k > 5 ? 2 : k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
   foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(cut(button, 0, 0, 3, 2), 35, 23).put(pointer[0], 38, 23); }
 }
-// The last sentence stands alone. Up to five lines have an empty one between them.
-const story = (l, t, o) => { const p = new Page(l, t, o), m = /^(.*[.!?。！？])\s*([^.!?。！？]+[.!?。！？]+)$/s.exec(t.intro), n = m ? [...wrap(o, 'intro', m[1], 36), ...wrap(o, 'intro', m[2], 36)] : wrap(o, 'intro', t.intro, 36), step = n.length > 5 ? 1 : 2, top = 22 - n.length * step;
-  p.put(planet(), 1, 0); p.put(hole(14), 25, -1); p.put(dragon, 5, 6, GREEN); p.put(dragon, 11, 3, RED);
-  [[19, 7], [22, 4], [16, 9], [23, 9]].forEach(([x, y]) => p.put(drop, x, y, YELLOW));
-  if (n.length > 9) throw new Error(`intro-${o}.txt: the story has ${n.length} lines, 9 are the most`);
-  n.forEach((s, i) => p.text('intro', 2, top + i * step, i === n.length - 1 && n.length > 1 ? YELLOW : WHITE, { line: s, align: RTL[o] ? 'right' : 'middle', wide: 36 })); return p.stars(34, 7, 0, 0, W, 12).foot(0); };
+// A sheet of paper with a folded corner: only its edge is drawn, the letters on it are light on black like all others.
+const sheet = (w, h) => picture(w, h, (x, y) => { const R = w * 8 - 3, B = h * 8 - 4, fold = x - (R - 13) - (y - 3); if (x < 2 || x > R || y < 3 || y > B || fold > 0) return false;
+  return x === 2 || y === 3 || y === B || (x === R && y >= 16) || fold === 0 || (y === 16 && x >= R - 13) || (x === R - 13 && y < 16); }, () => LIGHT);
+// The letter (its signature on the far side, then the postscript), and below the paper what the dragons say to it.
+const story = (l, t, o) => { const p = new Page(l, t, o), [letter, answer] = t.intro.split(' // '), [body, name, ps] = letter.split(' / ').map((x) => wrap(o, 'intro', x, 34)), far = !RTL[o];
+  if (!answer || !ps) throw new Error(`intro-${o}.txt: the story is "LETTER / SIGNATURE / POSTSCRIPT // ANSWER"`);
+  const n = body.length + name.length + ps.length, step = n > 6 ? 1 : 2, air = step > 1 ? 0 : Math.min(2, 11 - n), h = (n - 1) * step + 1 + air + 2, top = 21 - h; if (n > 11) throw new Error(`intro-${o}.txt: the letter has ${n} lines, 11 are the most`);
+  if (size(o, 'intro', answer) > 36) throw new Error(`intro-${o}.txt: the answer has more than 36 letters`);
+  p.put(planet(), 0, 0); p.put(hole(8), 31, 0); p.put(dragon, 4, 5, GREEN); p.put(dragon, 12, 2, RED);
+  [[20, 3], [24, 1], [23, 5], [28, 4]].forEach(([x, y]) => p.put(drop, x, y, YELLOW));
+  for (let y = top; y < 22; y++) p.cells[y].fill(null); p.put(sheet(38, h), 1, top);
+  let y = top + 1; const put = (list, right) => list.forEach((s) => { p.text('intro', 3, y, WHITE, { line: s, align: right ? 'right' : 'left', wide: 34 }); y += step; });
+  put(body, !far); if (air) y++; put(name, far); if (air > 1) y++; put(ps, !far);                                // (up to six lines with an empty one between them)
+  return p.text('intro', 2, 21, YELLOW, { line: answer, align: 'middle', wide: 36 }).stars(24, 7, 0, 0, W, top).foot(0); };
 const controls = (l, t, o) => { const p = new Page(l, t, o), A = 7, B = 24, C = 32;
   p.put(dragon, 11, 0, GREEN); p.put(dragon, B, 0, GREEN); p.put(dragon, C + 1, 0, RED);
   p.put(joystick, 0, 4); p.latin('JOY 2', A, 6, WHITE); p.key(';', 16, 3).key('Z', 13, 6).key('/', 16, 6).key('X', 19, 6); p.latin('JOY 2', B, 6, WHITE).latin('JOY 1', C + 1, 6, WHITE);
@@ -158,7 +166,6 @@ STREAM_COLOURS = ${at(3, first)}
 .define REST_STREAMS ${rest.map((_, i) => at(i, rest)).join(', ')}
 DOT_ON = ${cell(16, 24)[0]}
 DOT_OFF = ${cell(18, 24)[0]}
-SAVE_SUMS = ${(() => { const b = fs.readFileSync(OUT + 'mentes.prg'); return `$${b[b.length - 1].toString(16)}${b[2 + 18].toString(16).padStart(2, '0')}`; })()}      ; the check bytes of the file MENTES on a new disk
 .macro intro_classes
         .byte ${classBytes(packed)}
 .endmacro

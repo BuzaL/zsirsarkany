@@ -4,6 +4,7 @@
 ;
 ;   ca65 stubrom.s && ld65 -C stubrom.cfg -o stubrom.bin stubrom.o
 ;
+; (NAME,S opens a SEQ file, as with the real one.)
 ; It knows:  LISTEN, TALK, UNLISTEN, UNTALK, OPEN and reading channel 0 (a PRG by its name,
 ; "*" = the first), the command channel with M-R, M-W, M-E and UJ, the status "00, OK".
 ; Like the real one it needs about a second after a reset, keeps the head's track in $22,
@@ -23,6 +24,7 @@ eoi:    .res 1
 n:      .res 1
 len:    .res 1                          ; of what is in cmd
 name_n: .res 1
+type:   .res 1
 tmp:    .res 1
 t:      .res 1
 s:      .res 1
@@ -281,14 +283,24 @@ execute:
         bne @done
         jmp ($fffc)
 @done:  rts
-@open:  ldx #0
+@open:  ldx #$82                        ; a program, if the name does not end with ",S"
+        stx type
+        ldx #0
 :       lda cmd,x
+        cmp #','
+        beq :+
         sta name,x
         inx
         cpx len
         bne :-
         stx name_n
         rts
+:       stx name_n
+        lda cmd+1,x
+        cmp #'S'
+        bne :+
+        dec type
+:       rts
 @memory:
         lda cmd+3
         sta answer
@@ -431,7 +443,7 @@ send_file:
         tax
         lda DATA+3,x                    ; (DATA+0 is the $07, so everything is one on)
         and #$87
-        cmp #$82
+        cmp type
         bne @no
         ldy #0
 @cmp:   lda name,y

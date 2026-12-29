@@ -1,5 +1,5 @@
-# The texts of the introduction (tools/intro.js). The story breaks into lines of up to 36 letters, best not more than five; its last sentence is a line of its own. The others: "HEADING: EXPLANATION", lines of up to 22 letters.
-intro        = "GARGANTUA, THE BLACK HOLE, HAS EATEN ALL THE GREASE OF THE GALAXY. THE LITTLE ONES AT HOME ARE HUNGRY. TWO DRAGONS SET OUT TO BRING IT BACK. GO FOR IT!"
+# The texts of the introduction (tools/intro.js). The story is a letter; " / " begins the signature, then the postscript, " // " the answer of the dragons, below the paper. The letter breaks into lines of up to 34 letters, best not more than 6 in all, 11 are the most. The others: "HEADING: EXPLANATION", lines of up to 22 letters.
+intro        = "GARGANTUA, THE BLACK HOLE, HAS EATEN ALL OUR GREASE, TUB AND ALL. WE ARE HUNGRY, AND ALL WE CAN BREATHE IS SMOKE. / LOVE, THE LITTLE ONES / P.S. THE TUB IS THE NEIGHBOUR'S. // - LET'S GO!"
 intro_grease = "GREASE: MAKES YOU STRONG"
 intro_shield = "SHIELD: NOTHING HURTS YOU"
 intro_bomb   = "BOMB: SMASHES EVERYTHING"

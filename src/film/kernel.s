@@ -16,6 +16,7 @@
 ; $F088 variables, $F100 one block
 ; ---------------------------------------------------------------------------
 .include "film.inc"
+.include "../filetype.inc"
 .ifdef CART
 .include "film-game-cart.inc"
 .include "unlang.inc"
@@ -430,7 +431,7 @@ add:    clc
         lda #0
         sta tune_on                     ; (it comes over the music)
         sta $d418
-again:  ldx #<(slow_names + 4)
+again:  ldx #<(slow_names + 6)
         jsr slow_load
         bcs again
         cli
@@ -1127,7 +1128,7 @@ sector: lda #THIS_ONE
 entry_: sta place
         tay
         lda BUFFER + 2,y
-        cmp #$82
+        cmp #FILE_TYPE
         bne next
         lda BUFFER + 9,y                ; four letters?
         cmp #$a0
@@ -1681,7 +1682,7 @@ slow_load:
         ldy #1                          ; to the address in the file
 slow_device: ldx #8
         jsr $ffba                       ; SETLFS
-        lda #4
+        lda #6
 slow_name: ldx #<slow_names
         ldy #>slow_names
         jsr $ffbd                       ; SETNAM
@@ -1691,7 +1692,7 @@ slow_name: ldx #<slow_names
         lda #$35
         sta $01
         jmp slow_loaded
-slow_names: .byte "END1GAMEFILM"
+slow_names: .byte "END1", FILE_SUFFIX, "GAME", FILE_SUFFIX, "FILM", FILE_SUFFIX
 slow_kept = $02a7                       ; (the KERNAL does not use these)
 .segment "SLOWTAIL"
 slow_loaded:
@@ -1711,7 +1712,7 @@ slow_over: sei
         lda #$0b
         sta $d011
 :
-        ldx #<(slow_names + 8)
+        ldx #<(slow_names + 12)
         jsr slow_load
         bcs :-
         jmp FILM_KERNEL + 3

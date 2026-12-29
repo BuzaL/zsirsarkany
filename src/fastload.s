@@ -31,6 +31,7 @@ CLK_LO  = $10
 DATA_LO = $20
 
 .include "introdef.inc"
+.include "filetype.inc"
 PAGES   = $a000                 ; one page for every sector of the track, up to $bfff
 BAR     = SCREEN + 22*40 + 10   ; the progress bar: 20 characters, 160 steps
 BAR_LEN = 20
@@ -38,17 +39,16 @@ CH_BAR  = 240                   ; 9 characters, made by fast_start
 MAX_BAD = 16                    ; that many damaged sectors, then the KERNAL may try
 
 ; the files, as listed in "names"
-F_SAVE = 0
-F_GAME = 1
-F_MENU = 2
+F_MENU = 0                      ; the first job is these two, the last one
+F_SAVE = 1                      ; ... these two
+F_GAME = 2
 F_FLAGS = 3                     ; one for each continent
-F_LANGS = 9                     ; all languages: the menu reads its part of it (langload.s)
-F_INTRO = 10                    ; the introduction (intro.s), may be missing
-F_LOGO = 11                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, FILM
-FILES = 16
+F_INTRO = 9                     ; the introduction (intro.s), may be missing
+F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, FILM
+FILES = 15
 PICTURES = FILES - F_LOGO
 FLAGS_END = 9
-LANGS_SLOW = $9103              ; where the menu has its own way of loading the language with the KERNAL
+LANGS_SLOW = $9003              ; where the menu has its own way of loading the language with the KERNAL
 
 .segment "SPARE" : absolute
 have:   .res 32                 ; sectors of this track that are here, in PAGES
@@ -104,6 +104,8 @@ stage2: ldx #$ff
         jmp slow
 :       sta track
         sta phase
+        ldx #$80                        ; the drive must not take the sector that it has sent last for one of ours: the
+        stx bad                         ; introduction reads the save file's before it writes it
         ldx #$ff
         stx arrived
         lda load_from
@@ -123,7 +125,6 @@ file:   sta want_t
         ldy #4
         sty begin
         ldy #0
-        sty bad
         cmp track
         beq :+
         jsr enter_track
@@ -373,6 +374,7 @@ take_file:
         jmp file
 all_loaded:
         lda load_from
+        cmp #F_SAVE
         bne leave
         ldx #PICTURES - 1               ; for the game: where its pictures begin, and which disk this is
 :       lda first_t + F_LOGO,x
@@ -473,6 +475,7 @@ bar_dots: sta BAR + 8,x
         inx
         bne @file
 @done:  lda load_from
+        cmp #F_SAVE
         bne :++
         lda $dd0e                       ; has the KERNAL needed less than 65 ms for the whole game? Then it is an emulator that
         and #1                          ; answers LOAD itself, and the game may load whenever it likes
@@ -512,9 +515,9 @@ load:   jsr SETNAM
         beq @end                        ; damaged sector: count its blocks if we know them
         stx ptr                         ; (C = 0)
         ldx now
-        cpx #F_MENU + 1
+        cpx #F_GAME + 1
         bcc :+
-        ldx #F_MENU                     ; INTRO begins there, too
+        ldx #F_GAME                     ; INTRO begins there, too
         clc
 :       lda ptr
         sbc from_lo,x
@@ -751,14 +754,15 @@ find_files:
 @entry: sta ptr
         ldy #2
         lda (ptr),y
-        and #$bf                        ; a complete PRG, locked or not
-        cmp #$82
+        and #$bf                        ; complete, locked or not
+        cmp #FILE_TYPE
         bne @next
         ldx part
         lda name_at,x
         tax
         ldy #5
 @same:  lda names,x
+        cmp #','
         beq @end
         cmp (ptr),y
         bne @next
@@ -801,32 +805,30 @@ find_files:
         jmp @file
 :       rts
 
-names:  .byte "MENTES", 0
-name_game:
-        .byte "GAME", 0
-name_menu:
-        .byte "MENU", 0
+names:  .byte "MENU", FILE_SUFFIX
+name_save: .byte "MENTES", FILE_SUFFIX
+name_game: .byte "GAME", FILE_SUFFIX
 name_flags:
         .repeat FLAGS_END - F_FLAGS, i
-        .byte "FLAG.", '1' + i, 0
+        .byte "F.", '1' + i, FILE_SUFFIX
         .endrepeat
-name_langs: .byte "LANGUAGES", 0
-name_intro: .byte "INTRO", 0
-name_logo: .byte "LOGO", 0
-name_hole: .byte "HOLE", 0
-name_show: .byte "TOP1", 0, "TOP2", 0, "FILM", 0
+name_intro: .byte "INTRO", FILE_SUFFIX
+name_logo: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "FILM", FILE_SUFFIX
         .assert * - names < 256, error
-name_at: .byte 0, name_game - names, name_menu - names
+name_at: .byte 0, name_save - names, name_game - names
         .repeat FLAGS_END - F_FLAGS, i
-        .byte name_flags - names + 7 * i
+        .byte name_flags - names + 5 * i
         .endrepeat
-        .byte name_langs - names, name_intro - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names, name_show + 10 - names
-name_length: .byte 6, 4, 4, 6, 6, 6, 6, 6, 6, 9, 5
-        .assert F_INTRO = 10, error, "name_length"
+        .byte name_intro - names
+        .repeat PICTURES, i
+        .byte name_logo - names + 6 * i
+        .endrepeat
+name_length: .byte 6, 8, 6, 5, 5, 5, 5, 5, 5, 7
+        .assert F_INTRO = 9, error, "name_length"
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT
-from_lo: .lobytes $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0334 - 3, $0801 - 3, $0801 - 3
+from_lo: .lobytes $0801 - 3, $0334 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0801 - 3, $0334 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"
@@ -846,8 +848,9 @@ fast_start:
         bne @move
         stx fast
         stx langs_todo
-        lda #F_MENU                     ; the first job: the menu, and where the flags are
+        lda #F_MENU                     ; the first job: the menu, what was saved, and where the flags are
         sta load_from
+        lda #F_SAVE
         sta load_to
         ldx $ba                         ; the drive this program came from
         cpx #8

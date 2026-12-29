@@ -81,11 +81,12 @@ static int sector_at(int t, int s) {
   if (s >= per[t < 18 ? 0 : t < 25 ? 1 : t < 31 ? 2 : 3]) return -1;
   o = (o + s) * 256; return o + 256 <= image_size ? o : -1;
 }
-static int find_file(const u8 *name, int len) {  /* sector offset of its first block, or -1 */
-  int o = sector_at(18, 1);
+static int find_file(const u8 *name, int len) {  /* sector offset of its first block, or -1; "NAME,S": a SEQ file */
+  int o = sector_at(18, 1), type = 2;
+  for (int i = 0; i + 1 < len; i++) if (name[i] == ',') { type = name[i + 1] == 'S' ? 1 : name[i + 1] == 'U' ? 3 : 2; len = i; }
   for (int guard = 0; o >= 0 && guard < 40; guard++) {
     for (int e = 0; e < 8; e++) { const u8 *d = image + o + e * 32;
-      if ((d[2] & 7) != 2 || !(d[2] & 128)) continue;                       /* closed PRG files only */
+      if ((d[2] & 7) != type || !(d[2] & 128)) continue;                    /* closed files only */
       int i = 0, ok = 1;
       for (; i < len && ok; i++) { if (name[i] == '*') { i = 16; break; } if (i >= 16 || (name[i] != '?' && name[i] != d[5 + i])) ok = 0; }
       if (ok && (i >= 16 || d[5 + i] == 0xa0)) return sector_at(d[3], d[4]); }
