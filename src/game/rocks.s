@@ -856,6 +856,7 @@ found:  clc
         jsr random
         sta r_xl,x
         jsr random_speed
+        jsr with_song
         lda fall_way
         lsr
         bcc :+
@@ -868,6 +869,36 @@ found:  clc
         sbc r_vh,x
         sta r_vh,x
 :       rts
+.endproc
+
+.proc with_song                         ; rock X as much faster as the third round's song is (music_scale / 128); keeps X
+        lda music_scale
+        beq out
+        lda r_vl,x                      ; tmp = its speed, tmp+2 = halves and quarters of it
+        sta tmp
+        sta tmp+2
+        lda r_vh,x
+        sta tmp+1
+        sta tmp+3
+        lda music_scale
+part_:  asl                             ; 128, 64, 32: all of it, a half, a quarter
+        beq last
+        pha
+        bcc :+
+        jsr more
+:       lsr tmp+3
+        ror tmp+2
+        pla
+        jmp part_
+last:   bcc out
+more:   lda r_vl,x
+        clc
+        adc tmp+2
+        sta r_vl,x
+        lda r_vh,x
+        adc tmp+3
+        sta r_vh,x
+out:    rts
 .endproc
 
 .proc random_speed
@@ -1025,8 +1056,10 @@ no:     rts
         adc #$70
         clc
         adc tempo_push
-        bcc :+
-        lda #$ff
+        bcs :+
+        adc music_scale
+        bcc :++
+:       lda #$ff
 :       sta tmp+1                       ; speed: slow
         jsr random
         cmp m_fast

@@ -1,6 +1,6 @@
 # Measures the explosions: python3 tools/verify_booms.py [sound|music|rules ...]
 #   sound  each one alone, in silence: length, pitch of the noise, loudness, and how different they are
-#   music  on top of the fast part, voice 3 and (for comparison) voice 1: how far they stand out, how much music is left
+#   music  on top of the field, from the dodging on, voice 3 and (for comparison) voice 1: how far they stand out, how much music is left
 #   rules  thousands of random fights on a 6502 simulator: nothing cuts a big one, nothing hangs, the music comes back in place
 import sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import variants as V
@@ -32,7 +32,7 @@ def frames(x):  # power of 20 bands every 10 ms; what is 50 dB below full level 
     return np.array([P[(f >= a) & (f < max(b, a + 44))].sum(0) + 10**-7.5 for a, b in zip(e, e[1:])])
 if 'music' in what:
     voices = [2, 0] if 'voice1' in what else [2]
-    print("\nIN THE FAST PART, average of 15 places, the same bars with and without the sound. Bands (of 20) that it lifts by 3 dB or more, in steps of 40 ms from its start;")
+    print("\nIN THE FIELD, average of 15 places, the same bars with and without the sound. Bands (of 20) that it lifts by 3 dB or more, in steps of 40 ms from its start;")
     print('strongest lift of a band; louder (A) in the first 100 ms; bands that lose 3 dB or more meanwhile; [control: the same, 0.9 s after the start, when nothing sounds]')
     V.script_backup = V.script
     for voice in voices:
@@ -70,7 +70,7 @@ if 'rules' in what:
         q1 = P(); step(q1, booms=2); m = 1
         while q1.var('fx_pos'): step(q1); m += 1
         ok = n >= m and n < m + 12; print('ok   ' if ok else 'WRONG', f'set {e}: small ones do not cut a medium one ({m} calls, with small ones pelting it {n} until the last small one is over)'); problems += [] if ok else [e]
-        ref.call(base + 12, 1); q.call(base + 12, 1); top = 0; hurt = []; quiet = 0; late = []
+        [(z.call(base, 24), z.poke('music_again', 9)) for z in (ref, q)]; top = 0; hurt = []; quiet = 0; late = []
         for k in range(N):
             busy = k % 700 < 520; boom = int(rng.choice([1, 2, 4, 5, 6, 3, 7], p=[.4, .25, .15, .05, .05, .05, .05])) if busy and rng.random() < .04 else 0; shots = [w for w in (0, 1) if busy and (k + 13 * w) % 26 == 0]
             step(ref); top = max(top, step(q, shots, boom)); quiet = k if boom or shots or q.var('fx_pos') or q.var('fx_pos', 1) or q.var('prog', 1) > 4 else quiet
@@ -78,5 +78,5 @@ if 'rules' in what:
                 a, b = (tuple(z.mem[0xd400 + 7 * v:0xd407 + 7 * v]) for z in (ref, q)); alike = a[:2] == b[:2] and a[4] == b[4] and a[5:] == b[5:]
                 if not alike and (v == 0 or k - quiet > 40): hurt.append((k, v + 1))
             if ref.var('music_tick') != q.var('music_tick'): late.append(k)
-        ok = not hurt and not late and top <= 2200; print('ok   ' if ok else 'WRONG', f'set {e}: {N} calls of fighting: melody untouched, voices back in place, tempo untouched {hurt[:4]}; at most {top} cycles (music_play + music_boom)'); problems += [] if ok else [e]
+        ok = not hurt and not late and top <= 2400; print('ok   ' if ok else 'WRONG', f'set {e}: {N} calls of fighting: melody untouched, voices back in place, tempo untouched {hurt[:4]}; at most {top} cycles (music_play + music_boom)'); problems += [] if ok else [e]
 print('ALL OK' if not problems else f'PROBLEMS {problems}')

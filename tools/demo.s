@@ -1,10 +1,10 @@
-; One version of a tune or of the explosions for a listening .sid; tools/variants.py assembles it once per
+; One version of the explosions for a listening .sid; tools/variants.py assembles it once per
 ; version, links each to its own address and puts a switch in front.
-;   -D WHAT=0 victory, 1 menu, 2 lead-in and asteroid field, 3 a fight, 4 single explosions in silence (for measuring)
+;   -D WHAT=3 a fight, 4 single explosions in silence (for measuring)
 .include "config.inc"
 .include "song.inc"
-.import music_init, music_play, music_shot, music_part, music_boom, sfx_play
-.import music_bar, music_loop_end, music_loop_to, shot_mode
+.import music_init, music_play, music_shot, music_boom, sfx_play
+.import music_bar, music_scale, music_again, shot_mode, rate
 .export demo_init, demo_play
 .segment "HEADER"
 .segment "MUSICVAR"
@@ -16,27 +16,21 @@ last:   .res 1
 demo_init:
         lda #SHOT_CLASSIC
         sta shot_mode
-.if WHAT < 3
-        lda #.lobyte(WHAT = 0) * MUSIC_WIN + .lobyte(WHAT = 1) * MUSIC_MENU + .lobyte(WHAT = 2) * MUSIC_SLOW
-        jmp music_part
-demo_play = music_play
-.else
         lda #1                          ; the next round is the first half of the script
         sta phase
         jsr turn_over
         lda #0                          ; not set before the first music_play
         sta music_bar
 .if WHAT = 3
-        lda #MUSIC_FAST
-        jmp music_part
+        sta music_scale
+        lda #BAR_ZIG
+        jsr music_init
+        lda #255                        ; the field again and again
+        sta music_again
+        rts
 .else
         lda #BAR_SILENT
-        jsr music_init
-        lda #BAR_SILENT
-        sta music_loop_to
-        lda #BAR_SILENT + 1
-        sta music_loop_end
-        rts
+        jmp music_init
 .endif
 
 demo_play:
@@ -80,9 +74,14 @@ demo_play:
 playing:
         lda music_bar
         pha
+.if WHAT = 4
+        lda #0                          ; the song stands still
+        sta rate
+        sta rate+1
+.endif
         jsr music_play
         pla
-        cmp music_bar                   ; the part begins again: the other half of the script
+        cmp music_bar                   ; the field begins again: the other half of the script
         bcc :+
         beq :+
         jmp turn_over
@@ -103,4 +102,3 @@ turn_over:
 half_lo: .lobytes half0, half1
 half_hi: .hibytes half0, half1
 .include "script.inc"
-.endif

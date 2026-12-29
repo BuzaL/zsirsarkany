@@ -474,23 +474,41 @@ done:   rts
 limit:  .byte 10, 10, 6, 10
 .endproc
 
-.proc tempo_now                         ; A = tempo of the song in this bar
-        lda bar
-        ldx #TEMPOS
-:       dex
-        cmp tempo_bar,x                 ; (the first one is bar 0)
-        bcc :-
-        lda tempo_is,x
+.proc tempo_now                         ; A = tempo of the song as it is written, without music_scale: music_speed * 2.9375 / 256
+        lda music_speed+1
+        lsr
+        lsr
+        lsr
+        lsr
+        eor #$ff                        ; three times the high byte, less a sixteenth of it ...
+        sec
+        adc music_speed+1
+        clc
+        adc music_speed+1
+        clc
+        adc music_speed+1
+        ldx music_speed                 ; ... and three times the low byte
+        cpx #$55
+        adc #0
+        cpx #$ab
+        adc #0
         rts
 .endproc
-.proc draw_tempo
+.proc draw_tempo                        ; as it is heard
         jsr tempo_now
-        ldy #$ff
-        sec
-:       iny
-        sbc #100
-        bcs :-
-        adc #100
+        sta tmp
+        ldy #0
+        jsr hundreds
+        ldx music_scale                 ; and as many 128ths of it on top
+        stx tmp+1
+:       asl tmp+1
+        bcc :+
+        clc
+        adc tmp
+        jsr hundreds
+:       lsr tmp
+        ldx tmp+1
+        bne :--
         pha
         tya
         ldx #HP_TEMPO
@@ -509,4 +527,12 @@ limit:  .byte 10, 10, 6, 10
         adc #CH_0
         dex
         jmp hud_put
+hundreds:                               ; takes them away from A (+ 256 with carry) and counts them in Y
+        bcs :++
+:       cmp #100
+        bcc :++
+:       sbc #100
+        iny
+        bne :--
+:       rts
 .endproc

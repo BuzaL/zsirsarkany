@@ -1,14 +1,12 @@
-# Builds every version of the tunes and of the explosions into out/: one .sid each for victory, menu, lead-in and
-# explosions (three versions = three songs in it), and an MP3 of every version, all equally loud.
-#   python3 tools/variants.py [win|menu|lead|boom ...] [--sid]     --sid: no MP3s
-# Each version is the same block that the game gets, only linked to an address of its own.
-import subprocess, os, sys, re, numpy as np, soundfile as sf
+# Makes the listening files in out/: MP3s of the songs of the stages and of the sad tune (from build/zsirsarkany.sid: run make first),
+# and every version of the explosions, one .sid (three versions = three songs in it) and an MP3 of each. All equally loud.
+#   python3 tools/variants.py [songs|boom ...] [--sid]     --sid: no MP3s
+import subprocess, os, sys, re, json, numpy as np, soundfile as sf
 from scipy import signal
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); W = 'build/variants'; os.makedirs(W, exist_ok=True); SR = 44100
-GROUPS = {'win': ('gyozelem', 'WIN_TUNE', 0, 'Zsirsarkany gyozelem', 75), 'menu': ('menu', 'MENU_TUNE', 1, 'Zsirsarkany menu', 90),
-          'lead': ('felvezeto', 'LEAD_IN', 2, 'Zsirsarkany felvezeto', 0), 'boom': ('robbanas', 'EXPLOSIONS', 3, 'Zsirsarkany robbanas', 0)}
+GROUPS = {'boom': ('robbanas', 'EXPLOSIONS', 3, 'Zsirsarkany robbanas', 0)}
 CONFIG = open('src/config.inc').read()
-chosen = {k: int(re.search(rf'^{k}\s*=\s*(\d+)', CONFIG, re.M)[1]) for k in ('LEAD_IN', 'WIN_TUNE', 'MENU_TUNE', 'EXPLOSIONS')}
+chosen = {k: int(re.search(rf'^{k}\s*=\s*(\d+)', CONFIG, re.M)[1]) for k in ('EXPLOSIONS',)}
 def run(*a, env=None, out=None):
     r = subprocess.run([str(x) for x in a], capture_output=True, text=True, env={**os.environ, **{k: str(v) for k, v in (env or {}).items()}})
     if r.returncode: raise SystemExit(f'{" ".join(map(str, a))}\n{r.stderr}')
@@ -64,25 +62,39 @@ def build(group, defs=()):
     file, const, what, title, _ = GROUPS[group]
     blocks = [version(what, 0x1000 + 0x2000 * i, 0xcf00 - 0x100 * i, {const: i + 1}, f'{file}-{i + 1}', defs) for i in range(3)]
     sid(f'out/{file}.sid', blocks, title); print(f'out/{file}.sid', os.path.getsize(f'out/{file}.sid'), 'bytes; blocks', [len(b[0]) for b in blocks]); return f'out/{file}.sid'
-def wav(path, song, seconds, mute=()):  # a recording of a file made by sid(), from its very first moment
-    run('sidplayfp', '-q', '--delay=0', f'-os{song}', f'-t{seconds + 3}', '-mof', '-vpf', f'-f{SR}', *mute, f'-w{W}/x.wav', f'{W}/rec/{os.path.basename(path)}')
+def wav(path, song, seconds, mute=()): return record(f'{W}/rec/{os.path.basename(path)}', song, seconds, mute)  # a recording of a file made by sid(), from its very first moment
+def record(path, song, seconds, mute=()):
+    run('sidplayfp', '-q', '--delay=0', f'-os{song}', f'-t{int(seconds + 3)}', '-mof', '-vpf', f'-f{SR}', *mute, f'-w{W}/x.wav', path)
     x = sf.read(f'{W}/x.wav')[0]; x = x if x.ndim == 1 else x.mean(1); a = 2 + DELAY * 63 * 156 / 985248 - SWALLOWED; return x[int(a * SR):int((a + seconds) * SR)]
 def clean(x): return signal.sosfiltfilt(signal.butter(2, 28, 'high', fs=SR, output='sos'), x - x.mean())  # the 6581 thumps below hearing; the C64's output removes that too
 def lufs(path):
     r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
     return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1]), float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', r)[-1])
-def seconds(group, i):
-    js = "const S=require('./tools/song.js'),g=(a,b)=>S.GRID[b*4]-S.GRID[a*4],p=S.PARTS.find(p=>p.id===process.argv[1]);console.log(g(p.from,p.end),g(p.loop,p.end))"
-    whole, loop = map(float, run('node', '-e', js, {'win': 'win', 'menu': 'menu', 'lead': 'slow', 'boom': 'fast'}[group], env={**chosen, GROUPS[group][1]: i}).stdout.split())
-    return {'win': whole + loop * 1.5, 'menu': whole * 2.2, 'lead': whole, 'boom': whole * 2}[group], whole, loop
+# The songs of build/zsirsarkany.sid as src/music/sidheader.s starts them: number in SONGS (song.js), music_scale, music_again
+SID_SONGS = [(0, 0, 0), (1, 0, 0), (2, 64, 1), (2, 96, 1), (2, 128, 2), (4, 0, 0), (7, 0, 0), (5, 0, 0), (6, 0, 0)]
+LISTEN = {'felvezeto-2-palya2': 2, 'palya3-gyors-50': 3, 'palya3-gyors-75': 4, 'palya3-gyors-100': 5, 'palya5': 6, 'szomoru': 7}
+JS = '''const S=require('./tools/song.js'),[n,scale,again,rounds]=process.argv.slice(1).map(Number),bars=S.heard(n,again,rounds),f=1+scale/128;let slow=false,t=0;const T=[0];
+for(const b of bars){if(b===S.SWALLOW&&n<5)slow=true;for(let i=0;i<4;i++){t+=(S.GRID[b*4+i+1]-S.GRID[b*4+i])/(slow?1:f);T.push(t);}}
+const at={};bars.forEach((b,i)=>(at[b]??=[]).push(i));const all=(ev)=>ev.flatMap((e)=>(at[e[3]]??[]).map((i)=>[e[0]+(i-e[3])*4,e[1]+(i-e[3])*4,e[2],i])).sort((x,y)=>x[0]-y[0]);
+const v=(k)=>all(S.songEvents(k).filter((e)=>e.midi.length).map((e)=>[e.start,e.end,e.midi[0],e.bar]));
+console.log(JSON.stringify({bars,T,swallow:bars.indexOf(S.SWALLOW),feel:bars.map((b)=>S.sectionOf(b).feel),v:[v(0),all(S.arps().filter((e)=>e.midi!==null).map((e)=>[e.start,e.end,e.midi,e.bar])),v(1)],drums:all(S.drumHits().map((h)=>[h[0],h[0],h[1],Math.floor(h[0]/4)]))}))'''
+def score(song, rounds=1):  # what is heard in that song: bars, start of every beat in seconds, notes [beat, beat, midi, index of the bar]
+    n, scale, again = SID_SONGS[song - 1]; return json.loads(run('node', '-e', JS, n, scale, again, rounds).stdout)
+def song_wav(song, seconds, mute=()):  # a recording, from its very first moment
+    if not os.path.exists(f'{W}/songs.sid') or os.path.getmtime(f'{W}/songs.sid') < os.path.getmtime('build/zsirsarkany.sid'):
+        run('ca65', '-I', 'src', '-I', 'build', '-D', f'DELAY={DELAY}', '-o', f'{W}/s.o', 'src/music/sidheader.s'); run('ld65', '-C', 'cfg/sid.cfg', '-o', f'{W}/songs.sid', *(f'build/{m}.o' for m in ('player', 'instruments', 'data')), f'{W}/s.o')
+    return record(f'{W}/songs.sid', song, seconds, mute)
+def mp3(x, t, path, fade, note=''):
+    n = np.arange(len(x)) / SR; x = clean(x * np.clip((t - n) / fade, 0, 1) * np.clip(n / .005, 0, 1)); sf.write(f'{W}/y.wav', x, SR); loud, peak = lufs(f'{W}/y.wav')
+    run('ffmpeg', '-y', '-i', f'{W}/y.wav', '-af', f'volume={TARGET - loud:.2f}dB,alimiter=limit=0.84:level=false', '-ac', '1', '-b:a', '160k', path)
+    print(f'  {path}: {t:.0f} s{note}, from the SID {loud:.1f} LUFS (peak {peak:.1f}), in the MP3 {lufs(path)[0]:.1f}, peak {lufs(path)[1]:.1f} dB')
 TARGET = -17  # LUFS: as loud as music on a phone usually is
 if __name__ == '__main__':
-    want = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
-    for g in want:
-        path = build(g)
-        if '--sid' in sys.argv: continue
-        for i in (1, 2, 3):
-            t, whole, loop = seconds(g, i); x = wav(path, i, t); n = np.arange(len(x)) / SR; x = x * np.clip((t - n) / (1.5 if g != 'lead' else .3), 0, 1) * np.clip(n / .005, 0, 1)
-            x = clean(x); sf.write(f'{W}/y.wav', x, SR); loud, peak = lufs(f'{W}/y.wav'); gain = TARGET - loud; mp3 = f'out/{GROUPS[g][0]}-{i}.mp3'
-            run('ffmpeg', '-y', '-i', f'{W}/y.wav', '-af', f'volume={gain:.2f}dB,alimiter=limit=0.84:level=false', '-ac', '1', '-b:a', '160k', mp3)
-            print(f'  {mp3}: {t:.0f} s (one round {loop:.1f} s), from the SID {loud:.1f} LUFS (peak {peak:.1f}), in the MP3 {lufs(mp3)[0]:.1f}, peak {lufs(mp3)[1]:.1f} dB')
+    want = [a for a in sys.argv[1:] if a in ('songs', 'boom')] or ['songs', 'boom']
+    if 'songs' in want and '--sid' not in sys.argv:
+        for name, song in LISTEN.items():
+            s = score(song, 2); t = s['T'][-1] if song == 7 else s['T'][(s['swallow'] + 1) * 4]  # a stage: until everything has fallen
+            mp3(song_wav(song, t), t, f'out/{name}.mp3', 1.5 if song == 7 else .3)
+    if 'boom' in want:
+        path = build('boom')
+        for i in (1, 2, 3) if '--sid' not in sys.argv else (): mp3(wav(path, i, 43), 43, f'out/robbanas-{i}.mp3', 1.5)

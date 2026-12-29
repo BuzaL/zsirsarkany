@@ -3,8 +3,6 @@
 ; gone, then one of two pages comes: the question whether to go on (ask.s) or the table of the round (tally.s). After a
 ; round that was survived the picture dies like that of an old television, and the next round begins.
 ; ---------------------------------------------------------------------------
-MUSIC_SAD = MUSIC_MENU ; XXX
-SFX_TICK = SFX_MENU ; XXX
 SCENE_FADE  = 0                 ; values of "scene"
 SCENE_ASK   = 1
 SCENE_TALLY = 2
@@ -12,9 +10,6 @@ DIM_ROWS    = 5                 ; rows for each frame
 DIM_STEPS   = 4                 ; three times darker, then nothing
 FIRE_REST   = 14                ; frames
 DIM_WAIT    = 40                ; "rows" between two steps
-
-.segment "RODATA"
-part_bars:  .byte BAR_START, BAR_FIELD, 20, 28, BAR_HOLE, BAR_HOLE ; XXX where the parts of the song begin
 
 .segment "CODE3"
 .proc calm_start                        ; A = the page that comes
@@ -35,11 +30,7 @@ part_bars:  .byte BAR_START, BAR_FIELD, 20, 28, BAR_HOLE, BAR_HOLE ; XXX where t
         bne ask
         lda set_go_on                   ; alone, and he has chosen to go on by himself
         bne go_on
-ask:    lda #MUSIC_SAD
-        sei
-        jsr music_part
-        cli
-        lda #SCENE_ASK
+ask:    lda #SCENE_ASK                  ; (after a silent bar the sad tune begins by itself)
         jmp calm_start
 .endproc
 
@@ -65,6 +56,7 @@ half:   lda score,x                     ; decimal digits: what comes from the hi
         sta score
         lda #1
         sta score_new
+        sta back_part
         jmp play_on
 bit_3:  .byte 8
 .endproc

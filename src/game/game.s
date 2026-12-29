@@ -7,8 +7,8 @@
 .include "settings.inc"
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
-.import music_bar, music_tick, music_section, music_loop_end, music_loop_to
 .import __DRAGONS_LOAD__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
+.import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
@@ -302,14 +302,17 @@ clear:  sta $7a00,x
         lda #0
         sta front_on
         sta won
-        ldx back_part
-        lda part_bars,x
-        sta ready_bar
+        lda back_part
+        bne :+
+        jsr stage_music
+        jmp :++
+:       lda stage
         sei
-        jsr music_init
-        lda ready_bar                   ; until the first music_play it would say the old bar
-        sta music_bar
+        jsr music_continue
+        jsr stage_scale
         cli
+:       lda music_bar
+        sta ready_bar
         lda #$ff
         sta last_tick
         lda #24
@@ -500,11 +503,16 @@ out:    lda $d012                       ; when it was done, for test/load.py
         cmp last_tick
         bne :+
         rts
-:       sta last_tick
-        tax
-        and #7                          ; tick n+1 is due, so n = 1 is on the beat
-        cmp #1
-        bne no_beat
+:       ldx last_tick
+        dex
+        stx tmp
+        sta last_tick
+        tax                             ; tick n+1 is due, so n = 1 is on the beat (or 2: a fast song may be a tick ahead)
+        dex
+        txa
+        eor tmp
+        and #$18
+        beq no_beat
         jsr beat
 no_beat:
         lda music_bar

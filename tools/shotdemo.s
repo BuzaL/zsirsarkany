@@ -1,11 +1,12 @@
 ; A .sid for listening to one laser sound: tools/render_shots.py assembles it with
-; -D MODE=0..1 (2 = no shots at all, to compare). The fast part in a loop, two players.
+; -D MODE=0..1 (2 = no shots at all, to compare). The field, from the dodging on, two players.
 ;   song 1  player 1 fires four times, a bar of rest, player 2 fires four times
 ;   song 2  both fire at exactly the same moments
 ;   song 3  autofire for three bars, player 2 half an interval later
 ; Before every burst there is a bar of music without shots.
 .include "config.inc"
-.import music_init, music_play, music_shot, music_part, music_bar, shot_mode, part_bar
+.include "song.inc"
+.import music_init, music_play, music_shot, music_bar, music_scale, music_again, shot_mode
 AUTOFIRE = 26                           ; calls between two shots, as in the game
 FIRST    = 7                            ; the first shot, calls after the bar line
 .segment "HEADER"
@@ -51,9 +52,14 @@ init:   asl
 .if MODE < 2
         lda #MODE
         sta shot_mode
+        lda #0
 .endif
-        lda #1                          ; the fast part
-        jmp music_part
+        sta music_scale
+        lda #BAR_ZIG
+        jsr music_init
+        lda #255                        ; the field again and again
+        sta music_again
+        rts
 
 play:
 .if MODE < 2
@@ -65,7 +71,7 @@ play:
         jsr music_play
         lda music_bar                   ; a new plan for this bar?
         sec
-        sbc part_bar+1
+        sbc #BAR_ZIG
         and #3
         ora song
         tay

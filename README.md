@@ -79,8 +79,8 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi (4 blokk); a loader a `$0375` címre tölti a játék előtt |
 | `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a magyar szövegekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2 perc. Más nyelven: `make tape LANGUAGE=de` |
-| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1 = az egész, 2-5 = a négy rész, 6 = győzelem, 7 = menü |
-| `out/*.sid`, `out/*.mp3` | az összes zenei változat és robbanás (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
+| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
+| `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 
 ## Mit hol lehet átírni?
 
@@ -104,8 +104,10 @@ Minden túlélt pálya után tűzijáték jön, aztán a következő. Ha elveszt
 | A sárkány, a pajzs, a betűk | `gfx/ship.txt`, `gfx/small.txt`, `gfx/font.txt` |
 | Nyitókép | `gfx/title/`, csere: `tools/title.js` |
 | Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a szövegfájlokban |
-| **Melyik felvezető, győzelmi zene, menüzene, robbanás szól** | `src/config.inc` eleje: `LEAD_IN`, `WIN_TUNE`, `MENU_TUNE`, `EXPLOSIONS`, mindegyik 1, 2 vagy 3 |
-| Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-end.js`, `5-win.js`, `6-menu.js`; dobminta: `tools/song.js` |
+| **Melyik robbanás szól** | `src/config.inc` eleje: `EXPLOSIONS`, 1, 2 vagy 3 |
+| Melyik pályán melyik felvezető szól | `SONGS` a `tools/song.js` elején |
+| Mennyivel gyorsabb a harmadik pálya | `fast_scale`, `fast_again` a `src/game/stages.s`-ben |
+| Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-sad.js`, `5-win.js`, `6-menu.js`, `7-vortex.js`; dobminta: `tools/song.js` |
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
 | Nyelvválasztó | `src/globe.s`, adatai: `tools/globe.js`, memória: `cfg/globe.cfg` |
@@ -115,7 +117,7 @@ Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatá
 
 Források és szerzők: [`CREDITS.md`](CREDITS.md), a gyorstöltőé: [`CREDITS-loader.md`](CREDITS-loader.md).
 
-A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
+A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
 
 ## Fordítás
 
@@ -123,10 +125,11 @@ A motor felépítése: `docs/JATEKMOTOR.md`. Generált, kézzel ne módosítsd: 
     make run      # indítás VICE-ban
     make test     # a zene lemérése emulált 6581-en
     make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
-    python3 tools/variants.py        # minden változat: out/*.sid és .mp3
-    python3 tools/verify_tunes.py    # az új zenék ellenőrzése hangról hangra
+    python3 tools/variants.py        # a pályák zenéje és a robbanások: out/*.sid és .mp3
+    python3 tools/verify_tunes.py    # minden dal ellenőrzése hangról hangra, folytatás minden szakasztól
+    python3 tools/verify_shots.py 5  # a lézerhangok a leggyorsabb zenében (szám nélkül: az első pályán)
     python3 tools/verify_booms.py    # a robbanások: külön, zenében, egymás ellen
-    node tools/lint_tunes.js         # az új dallamok összhangja
+    node tools/lint_tunes.js         # a dallamok összhangja
 
 Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VICE `c1541` programja (GPL). A játékban idegen kód nincs.
 

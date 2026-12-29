@@ -9,7 +9,7 @@ WORK = OBJ + '/shots'; os.makedirs(WORK, exist_ok=True)
 run = lambda *a: subprocess.run([str(x) for x in a], check=True, capture_output=True)
 def render(n, mute=()):
     sid = f'{OUT}/loves-{n + 1}-{NAMES[n]}.sid' if n < 2 else f'{WORK}/music.sid'
-    run('ca65', '-I', SRC, '-D', f'MODE={n}', '-o', f'{WORK}/demo.o', 'tools/shotdemo.s')
+    run('ca65', '-I', SRC, '-I', OBJ, '-D', f'MODE={n}', '-o', f'{WORK}/demo.o', 'tools/shotdemo.s')
     run('ld65', '-C', 'cfg/sid.cfg', '-o', sid, *(f'{OBJ}/{m}.o' for m in ('player', 'instruments', 'data')), f'{WORK}/demo.o')
     parts = []
     for song in (1, 2, 3):

@@ -4,7 +4,7 @@
 ; ---------------------------------------------------------------------------
 NORMAL_CLOCK = 51               ; the dragon's own time; near the hole see hole_clock
 .segment "LEVEL"
-;                    start  field  dodge  dense  hole  horizon silence end     victory menu
+;                    start  field  dodge  dense  hole  horizon silence end     victory menu   vortex
 lv_step:        .byte 24 , 12 , 8  , 6  , 10 , 9     ; 32nd notes between new rocks, 0 = none
 lv_big:         .byte 0  , 38 , 44 , 30 , 0  , 0     ; chance of a big rock (of 256)
 lv_small:       .byte 128, 90 , 110, 140, 200, 220     ; chance of a small one, the rest is medium
@@ -12,7 +12,7 @@ lv_aim:         .byte 0  , 60 , 90 , 70 , 40 , 40     ; chance to come at the dr
 lv_speed_lo:    .byte $b0, $b0, $d0, $e0, $20, $30     ; slowest rock (2 pixels / 256)
 lv_speed_rand:  .byte $3f, $7f, $7f, $9f, $3f, $3f     ; random extra, and-mask
 lv_pebbles:     .byte 18 , 10 , 7  , 4  , 5  , 5     ; 32nd notes between new pebbles, 0 = none
-lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0,      3,      0   ; star speed
+lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0,      3,      0,     3   ; star speed
 lv_end:
 .assert lv_end - lv_stars = SECTION_KINDS && lv_big - lv_step = S_VOID, error, "one column per kind of section, please"
 
@@ -21,6 +21,7 @@ lv_end:
 ; chosen ones to m_... when a game begins (same order as in vars.s), so nothing has to look up the mode
 ; while it runs.
 MODE_STEPS      = 5
+.segment "BEHIND"
 .macro front_ends s0, s1, s2, s3, s4
         .byte 160 - 160 * s0 / 100, 160 - 160 * s1 / 100, 160 - 160 * s2 / 100, 160 - 160 * s3 / 100, 160 - 160 * s4 / 100
 .endmacro
@@ -42,6 +43,7 @@ df_damage:      .byte DAMAGE_SMALL, DAMAGE_MEDIUM, DAMAGE_BIG   ; three lines
 df_front:       front_ends FRONT_PERCENT        ; where the red front stops (2-pixel units from the left)
 df_tempo:       .byte TEMPO_PUSH
 MODE_ROWS       = (* - modes) / MODE_STEPS
+.segment "LEVEL"
 ; which setting moves which line; the numbers are those of the texts set0, set1...
 row_setting:    .byte 0, 1, 2, 2, 3, 4, 4, 7, 6, 6, 8, 9, 5, 5, 5, 10, 11
 SETTINGS        = 12

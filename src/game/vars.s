@@ -31,6 +31,7 @@ SFX_GREASE = 10
 SFX_SHIELD = 11
 SFX_THUD   = 12
 SFX_CLANK  = 13
+SFX_TICK   = 15                 ; a second of a countdown
 ; bits of "booms"
 BOOM_VACUUM = 8
 
@@ -361,7 +362,7 @@ hud_shown:    .res 48           ; characters in the score lines, two of 24
 tally:        .res TALLY_SIZE   ; what has happened in this round, see tally.s
 .segment "GAP"                          ; (not cleared at the start)
 hud_colour:   .res 16           ; of the 16 sprites
-back_part:    .res 1            ; the part of the song in which the last dragon has fallen
+back_part:    .res 1            ; 1 = not from the beginning of the round: from that of the part in which the last dragon fell
 ready_bar:    .res 1            ; the first bar of this go
 ask_digit:    .res 1
 blast_owner:  .res 1            ; the dragon whose ring or bomb it is

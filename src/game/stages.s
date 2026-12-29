@@ -59,6 +59,33 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
         rts
 .endproc
 
+.proc stage_music                       ; its song from the beginning
+        lda stage
+        sei
+        jsr music_part
+        jsr stage_scale
+        beq :+
+        lda fast_again,y                ; so that it does not end too soon, the field is played more than once
+        sta music_again
+:       cli
+        rts
+.endproc
+.proc stage_scale                       ; the third stage is faster, how much depends on the setting of the rocks' speed. Z: another stage
+        lda stage
+        eor #2
+        beq :+
+        lda #0
+        rts
+:       ldy #2
+        jsr setting_step
+        tay
+        lda fast_scale,y
+        sta music_scale
+        rts
+.endproc
+fast_scale:   .byte 32, 64, 96, 128, 128        ; 25 %, easy 50, normal 75, hard 100 % faster, see music_part in music/player.s
+fast_again:   .byte 0, 1, 1, 2, 2
+
 .proc stage_bar                         ; a new bar; "part" is right already
         lda stage
         cmp #VORTEX
@@ -134,6 +161,7 @@ lane:   sty band
         sta r_vl,x
         lda wave_speed+1
         sta r_vh,x
+        jsr with_song
         lda wave_colour
         sta r_col,x
         lda #0

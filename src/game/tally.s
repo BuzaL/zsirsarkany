@@ -18,6 +18,7 @@ number_cols:  .byte 29, 35                      ; one dragon
 icon_x:       .byte 12 + 22*4, 12 + 17*4        ; where a big rock begins
 tally_inks:   .byte 10, 13                      ; bumped into, shot
 shine:        .byte 1, 7, 1, 15
+.segment "BEHIND"
 icon_bits:                                      ; two pictures of 2 x 2 characters, the left half first
         .byte %00000001,%00010001,%00001001,%00000101,%01110111,%00011111,%00001111,%01111111
         .byte %00001111,%00011111,%01110111,%00000101,%00001001,%00010001,%00000001,%00000000
@@ -67,11 +68,13 @@ keep:   ldx #0
 ; --- the page -----------------------------------------------------------------------------
 .proc tally_open
         jsr rocks_clear
+        look_behind
         ldx #63
 :       lda icon_bits,x
         sta CHARSET + ICONS*8,x
         dex
         bpl :-
+        look_front
         ldx players                     ; who has fallen comes back, but it is sad
 ship:   dex
         bmi :++

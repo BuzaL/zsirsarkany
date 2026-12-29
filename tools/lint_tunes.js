@@ -1,15 +1,9 @@
-// Looks at the new tunes as music:   node tools/lint_tunes.js
+// Looks at the tunes as music:   node tools/lint_tunes.js
 // Lists every accented or long melody note outside its chord that does not move on by step, leaps above an octave,
 // seconds between the two melodies, and parallel fifths or octaves between them and between melody and bass.
-const { execFileSync } = require('child_process');
-if (!process.env.LINT) {
-  for (const [name, n] of [['LEAD_IN', 3], ['WIN_TUNE', 3], ['MENU_TUNE', 3]]) for (let k = 1; k <= n; k++)
-    process.stdout.write(execFileSync('node', [__filename], { env: { ...process.env, LINT: name, [name]: k } }));
-  process.exit();
-}
-const S = require('./song.js'), which = process.env.LINT, id = { LEAD_IN: 'slow', WIN_TUNE: 'win', MENU_TUNE: 'menu' }[which];
-const part = S.PARTS.find((p) => p.id === id), end = id === 'slow' ? S.SONG.sections.find((s) => s.feel === 'field').from + 1 : part.end;
-const inside = (e) => e.midi != null && e.bar >= part.from && e.bar < end;
+const S = require('./song.js');
+for (const part of S.PARTS) {
+const inside = (e) => e.midi != null && e.bar >= part.from && e.bar < part.end;
 const flat = (v) => S.songEvents(v).filter((e) => e.midi.length && inside({ ...e, midi: 1 })).map((e) => ({ ...e, midi: e.midi[0] }));
 const lead = flat(0), bass = flat(1), two = S.arps().filter((e) => inside(e) && S.SONG.bars[e.bar][3]?.two);
 const name = (m) => ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'][m % 12] + (Math.floor(m / 12) - 1);
@@ -27,4 +21,5 @@ lead.forEach((e, i) => {
   if (s && s2 && next.midi !== e.midi && s.midi !== s2.midi && [0, 7].includes(d) && Math.abs(next.midi - s2.midi) % 12 === d) out.push(`bar ${e.bar - part.from + 1} beat ${beat + 1}: parallel ${d ? 'fifths' : 'octaves'}`);
 });
 const secs = S.GRID[part.end * 4] - S.GRID[part.loop * 4], range = lead.map((e) => e.midi);
-console.log(`${which} ${process.env[which]}: ${part.end - part.from} bars, ${name(Math.min(...range))}-${name(Math.max(...range))}, ${(100 * tones / notes).toFixed(0)} % of the melody's time on chord notes${out.map((x) => '\n    ' + x).join('')}`);
+console.log(`${part.id}: ${part.end - part.from} bars, ${name(Math.min(...range))}-${name(Math.max(...range))}, ${(100 * tones / notes).toFixed(0)} % of the melody's time on chord notes${out.map((x) => '\n    ' + x).join('')}`);
+}

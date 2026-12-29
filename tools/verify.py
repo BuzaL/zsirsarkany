@@ -1,8 +1,11 @@
-# Plays the .sid on an emulated 6581 and checks it against song.js: pitch, timing, balance, CPU time.
-import subprocess, json, sys, numpy as np, soundfile as sf
+# Plays the song of the first stage on an emulated 6581 and checks it against song.js: pitch, timing, balance, CPU time.
+import subprocess, os, sys, numpy as np, soundfile as sf
 from scipy import signal
-ev = json.loads(subprocess.run(['node', '-e', "const S=require('./tools/song.js');const M=S.MAIN_BARS,f=v=>S.songEvents(v).filter(e=>e.midi.length&&e.bar<M).map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi[0],e.bar]);console.log(JSON.stringify({v1:f(0),v3:f(1),v2:S.arps().filter(e=>e.midi!==null&&e.bar<M).map(e=>[S.secAt(e.start),S.secAt(e.end),e.midi,e.bar]),drums:S.drumHits().filter(h=>h[0]<M*4).map(h=>[S.secAt(h[0]),h[1]]),sec:S.SONG.sections.filter(s=>s.from<S.MAIN_BARS).map(s=>[s.feel,S.GRID[s.from*4]]),end:S.GRID[S.MAIN_BARS*4],fall:S.SWALLOW,hor:S.SONG.sections.find(s=>s.feel==='horizon').from}))"], capture_output=True, text=True, check=True).stdout)
-L = int(ev['end']) + 5; FALL = ev['fall']  # seconds to record; the bar in which everything falls
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import variants
+z = variants.score(1); T = z['T']; at = lambda b: T[int(b)] + (b % 1) * (T[min(int(b) + 1, len(T) - 1)] - T[int(b)]); FALL = z['swallow']; END = (FALL + 2) * 4  # until the sad tune
+f = lambda v: [[at(a), at(e), n, i] for a, e, n, i in z['v'][v] if a < END]; feels = z['feel'][:FALL + 2]
+ev = {'v1': f(0), 'v2': f(1), 'v3': f(2), 'drums': [[at(a), d] for a, _, d, i in z['drums'] if a < END], 'sec': [[k, T[i * 4]] for i, k in enumerate(feels) if i == 0 or k != feels[i - 1]], 'end': T[END], 'hor': feels.index('horizon')}
+L = int(ev['end']) + 5  # seconds to record; FALL: the bar in which everything falls
 for name, mute in (('mix', []), ('v1', ['-u2', '-u3']), ('v2', ['-u1', '-u3']), ('v3', ['-u1', '-u2'])):
     subprocess.run(['sidplayfp', '-q', '-os', f'-t{L}', '-mof', '-vpf', '-f44100', *mute, f'-wout/{name}.wav', 'build/zsirsarkany.sid'], check=True, capture_output=True)
 A = {k: sf.read(f'out/{k}.wav')[0] for k in ('mix', 'v1', 'v2', 'v3')}; SR = 44100
@@ -24,12 +27,12 @@ for (n, a), (_, b) in zip(secs, secs[1:]): print(f'{n:8}', ' '.join(f"{k} {np.sq
 print('peak', np.abs(A['mix']).max().round(2))
 # CPU time of music_play, measured on a 6502 simulator
 from py65.devices.mpu6502 import MPU
-d = open('build/zsirsarkany.sid', 'rb').read()[0x7e:]; m = MPU(); m.memory = [0]*65536; m.memory[0x1000:0x1000+len(d)] = list(d)
+d = open('build/zsirsarkany.sid', 'rb').read()[0x7e:]; m = MPU(); m.memory = [0]*65536; m.memory[0x1000:0x1000+len(d)] = list(d); h = open('build/zsirsarkany.sid', 'rb').read(12)
 def call(a, A=0):
     m.pc = a; m.a = A; m.sp = 0xfd; m.memory[0x1fe] = 0xfe; m.memory[0x1ff] = 0xff; c = m.processorCycles
     while m.pc != 0xffff: m.step()
     return m.processorCycles-c
-call(0x1000); c = []; regs = []
+call(h[10] * 256 + h[11]); c = []; regs = []
 lab = {l.split()[2][1:]: int(l.split()[1], 16) for l in open('build/sid.lbl')}
 for _ in range(int(ev['end'] * 985248 / (63 * 156)) - 2): c.append(call(0x1003)); regs.append(([m.memory[0xd400+7*v]+256*m.memory[0xd401+7*v] for v in range(3)], [m.memory[lab['prog']+v] for v in range(3)], [m.memory[0xd404+7*v] & 1 for v in range(3)]))
 RATE = 985248/(63*156)

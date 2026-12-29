@@ -4,9 +4,6 @@
 ; faster and faster together with the music, for about a minute; who still flies at the end has survived.
 ; ---------------------------------------------------------------------------
 VORTEX      = 4                 ; the stage
-.ifndef BAR_VORTEX_END
-BAR_VORTEX_END = 36
-.endif
 VX_SIZE     = 1                 ; which of the four holes: the larger ones leave no room for the dragons, and take too long to draw
 VX_W        = HOLE1_W
 VX_H        = HOLE1_H
@@ -18,6 +15,8 @@ VX_REACH_Y  = 15                ; (lines)
 VX_GRAVITY  = 4                 ; on a rock, to the side: 2 pixels / 256
 VX_FALL     = 2                 ; and up or down: 1/64 pixel
 VX_FASTEST  = 112               ; up or down: 1/64 pixel per frame
+VX_ROCKS    = 9                 ; never more of them at once, with two dragons
+VX_ROCKS_2  = 7
 VX_FLASH    = 9                 ; frames of the flash in which a rock appears at the upper or lower edge
 
 .segment "TITLES"                       ; (there is some room; not cleared at the start)
@@ -251,7 +250,7 @@ one_step:                               ; Y towards A by one; A = the new one. Z
         rts
 .endproc
 
-.segment "CODE"
+.segment "CODE2"
 .proc vortex_draw                       ; when there is time: the hole at its new place
         lda vx_draw
         beq :+
@@ -470,7 +469,7 @@ moved:  stx save_x
         ldx save_x
         lda r_link,x
         beq done
-        lda r_dir,x                     ; both copies alike
+        lda r_dir,x                     ; both copies alike: what changes here
         asl
         txa
         bcs :+
@@ -478,7 +477,19 @@ moved:  stx save_x
         bcc :++
 :       sbc #SLOTS
 :       tay
-        jsr copy_rock
+        lda r_xl,x
+        sta r_xl,y
+        lda r_xh,x
+        sta r_xh,y
+        lda r_vl,x
+        sta r_vl,y
+        lda r_vh,x
+        sta r_vh,y
+        lda r_y,x
+        sta r_y,y
+        sta r_cy,y
+        lda r_amp,x
+        sta r_amp,y
 done:   jmp skip
 over:   lda tmp+2                       ; X = where it lives now
         asl
@@ -633,6 +644,19 @@ out:    rts
 :       sta until_rock
         lda hole_shown                  ; the hole first
         bmi out
+        ldy #VX_ROCKS                   ; not more than the computer can move in time
+        lda first_slot
+        beq :+
+        ldy #VX_ROCKS_2
+:       ldx #ROCKS-1
+@count: lda r_kind,x
+        beq :+
+        cmp #K_BIG
+        bcs :+
+        dey
+        beq out
+:       dex
+        bpl @count
         jsr random
         ldy #K_SMALL
         and #7

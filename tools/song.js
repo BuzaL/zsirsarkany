@@ -1,26 +1,26 @@
-// The whole piece: joins the four parts in tools/song/ (notes, chords, sections, tempo are written there)
-// and works out times, drums and arpeggios. The page, the MIDI, the SID data and the game all read this.
+// The whole music: joins the parts in tools/song/ (notes, chords, sections, tempo are written there) and works out times,
+// drums and arpeggios. The page, the MIDI, the SID data and the game all read this.
 // The syntax of the bars is explained in song/common.js.
 //
-// Which lead-in, win tune and menu tune are built in is chosen in src/config.inc (LEAD_IN, WIN_TUNE, MENU_TUNE).
-// An environment variable of the same name wins over the file: that is how tools/variants.py builds them all.
-const config = require('fs').readFileSync(require('path').join(__dirname, '../src/config.inc'), 'utf8');
-const choose = (name, list) => {
-  const n = +(process.env[name] ?? config.match(new RegExp(`^${name}\\s*=\\s*(\\d+)`, 'm'))?.[1]);
-  if (!list[n]) throw Error(`${name} = ${n}: there are only ${Object.keys(list).join(', ')}`);
-  return list[n];
-};
+// The bars lie one after the other in this order. First the main line: it begins with the longest lead-in, so everything
+// behind it has the same bar number whatever is heard before it. The other two lead-ins and the vortex lie at the end and
+// jump into it ("to"); for the game their bars count from 0 as well.
+const LEAD = require('./song/1-leadin.js');
 const PARTS = [
-  { id: 'slow', sections: [...choose('LEAD_IN', require('./song/1-leadin.js')), ...require('./song/1-slow.js')] },
-  { id: 'fast', sections: require('./song/2-fast.js') },
-  { id: 'hole', sections: require('./song/3-hole.js') },
-  { id: 'end', sections: require('./song/4-end.js') },
-  // Not played by the piece itself: the game starts these two on its own, and they go round.
-  { id: 'win', extra: true, sections: choose('WIN_TUNE', require('./song/5-win.js')) },
-  { id: 'menu', extra: true, sections: choose('MENU_TUNE', require('./song/6-menu.js')) },
+  { id: 'lead3', stage: true, to: 'field', sections: LEAD[3] },
+  { id: 'field', sections: [...require('./song/1-slow.js'), ...require('./song/2-fast.js')] }, // may be played several times
+  { id: 'hole', sections: require('./song/3-hole.js') }, // the last two bars: everything falls, silence
+  { id: 'sad', sections: require('./song/4-sad.js') }, // goes round after the silence
+  { id: 'win', extra: true, sections: require('./song/5-win.js') },
+  { id: 'menu', extra: true, sections: require('./song/6-menu.js') },
+  { id: 'lead1', extra: true, stage: true, to: 'field', sections: LEAD[1] },
+  { id: 'lead2', extra: true, stage: true, to: 'field', sections: LEAD[2] },
+  { id: 'vortex', extra: true, stage: true, to: 'swallow', sections: require('./song/7-vortex.js') },
 ];
+// What the player can start (music_part): the songs of the five stages, then the other tunes.
+const SONGS = [['stage1', 'lead1'], ['stage2', 'lead2'], ['stage3', 'lead3'], ['stage4', 'lead1'], ['vortex', 'vortex'], ['win', 'win'], ['menu', 'menu'], ['sad', 'sad']];
 // The kinds of sections, in the order of the columns in src/music/instruments.s and src/game/level.s.
-const FEELS = ['start', 'field', 'zig', 'field2', 'hole', 'horizon', 'void', 'over', 'win', 'menu'];
+const FEELS = ['start', 'field', 'zig', 'field2', 'hole', 'horizon', 'void', 'sad', 'win', 'menu', 'vortex'];
 const SONG = {
   title: 'Zsírsárkány',
   tempo: 160,
@@ -43,9 +43,18 @@ for (const part of PARTS) {
   }
   part.end = SONG.bars.length;
 }
-const MAIN_BARS = PARTS.filter((p) => !p.extra).at(-1).end; // the piece from beginning to end, without the extras
+const MAIN_BARS = PARTS.filter((p) => !p.extra).at(-1).end; // the main line
+const part = (id) => PARTS.find((p) => p.id === id);
+// The bars that are heard when song n of SONGS starts: again = how many more times the field is played, rounds = how
+// often a tune goes round. Every bar as its number in SONG.bars; the first bar of what comes after them is "next".
+const heard = (n, again = 0, rounds = 1) => {
+  const p = part(SONGS[n][1]), run = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), field = part('field'), sad = part('sad');
+  const end = [...run(SWALLOW, sad.from), ...run(sad.from, sad.end)]; // what follows when nobody goes on
+  if (!p.stage) return [...run(p.from, p.end), ...Array(rounds - 1).fill(run(p.loop, p.end)).flat()];
+  if (p.to === 'swallow') return [...run(p.from, p.end), ...end];
+  return [...run(p.from, p.end), ...Array(again + 1).fill(run(field.from, field.end)).flat(), ...run(field.end, SWALLOW), ...end];
+};
 const sectionOf = (bar) => SONG.sections.filter((s) => s.from <= bar).pop();
-const lastBar = (bar) => !SONG.bars[bar + 1] || SONG.scenes[bar + 1] !== undefined; // of its section
 // Beats to seconds and back, since every section has its own speed.
 const rateAt = (beat) => SONG.rit[beat] ?? sectionOf(Math.floor(beat / 4)).rate;
 const GRID = [0]; // start of every beat in seconds, at the written tempo
@@ -129,8 +138,7 @@ const drumHits = () => SONG.bars.flatMap((row, bar) => {
   const each = (list, d, g) => list.forEach((t) => hit(t, d, g));
   const own = row[3]?.drums ?? drums?.[n % drums.length]; // written out: sixteen steps, see common.js
   if (own !== undefined) { if (own.length !== 16) throw Error('drums need 16 steps: ' + own); [...own].forEach((c, i) => { if (c !== '-') hit(i / 4, DRUM_KEYS[c]); }); return hits; }
-  if (feel === 'start') { if (n < 2) each([0, 1, 2, 3], 'hat', 0.8); else { each([0, 1, 2, 3], 'kick'); each([0.5, 1.5, 2.5], 'hat'); if (lastBar(bar)) each([3, 3.25, 3.5, 3.75], 'snare', 0.8); } }
-  else if (feel === 'field' || feel === 'field2' || feel === 'zig') {
+  if (feel === 'field' || feel === 'field2' || feel === 'zig') {
     each(n % 2 ? [0, 1.5, 2.5] : [0, 2, 2.75], 'kick'); each([1, 3], 'snare'); each(feel === 'field' ? [0.5, 3.5] : [0.5, 2.25, 3.5], 'hat');
     if (feel !== 'zig' && n % 2) hit(3.5, 'zap');
     if (feel === 'zig' && n % 4 === 3) { each([0.5, 1.5], 'zap'); hit(3.5, 'snare', 0.9); }
@@ -138,17 +146,13 @@ const drumHits = () => SONG.bars.flatMap((row, bar) => {
     each([0, 1, 2, 3], 'kick'); each(n < 4 ? [1.5, 3.5] : [0.5, 1.5, 2.5, 3.5], 'snare', 0.8);
     each(n < 8 ? [0.75, 2.75] : [0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75], 'hat', 0.9);
   } else if (feel === 'horizon' && bar !== SWALLOW) for (let t = 0; t < 4; t += 0.25) hit(t, t % 0.5 ? 'snare' : 'kick', n ? 0.75 + t / 16 : 0.7);
-  else if (feel === 'over' && n < 4) { each(n === 3 ? [0, 1] : [0, 1, 2, 3], 'hat', 0.6); if (n === 3) hit(2, 'kick', 0.8); }
   return hits;
 });
-// The chip's third voice: broken chords in sixteenths, in thirty-seconds at the event horizon. Chord symbols show the notes.
+// The chip's third voice: broken chords in sixteenths. Chord symbols show the notes.
 // Other ways to break them, as [start, length, which of the eight notes], in 32nds of a bar:
 const STYLES = {
-  full: Array.from({ length: 16 }, (_, k) => [k * 2, 2, k % 8]),
   eighth: [0, 1, 2, 3, 4, 3, 2, 1].map((n, k) => [k * 4, 4, n]),
-  off: [1, 2, 3, 2].flatMap((n, k) => [[k * 8 + 4, 2, n], [k * 8 + 6, 2, n + 1]]), // two sixteenths on every off-beat
-  stab: [0, 1, 2, 3].flatMap((k) => [0, 1, 2, 3].map((n) => [k * 8 + 4 + n, 1, n])), // the whole chord, very fast, on the off-beats
-  box: [3, 2, 4, 2, 5, 2, 4, 2].map((n, k) => [k * 4, 4, n]), // like a musical box
+  fast: Array.from({ length: 32 }, (_, k) => [k, 1, k % 8]),
   none: [],
 };
 const chordNotes = (root, kind) => {
@@ -158,9 +162,9 @@ const chordNotes = (root, kind) => {
 };
 const chordsOf = (bar) => [...bar[0].matchAll(/([A-G][#b]?)(m|dim7|)@(\d)/g)].map((m) => ({ name: m[1] + m[2], at: m[3] / 2, notes: chordNotes(m[1], m[2]) }));
 const arps = () => SONG.bars.flatMap((bar, i) => { // midi: null = a rest
-  const { feel, arp } = sectionOf(i), style = bar[3]?.arp ?? arp, ev = (from, to, midi) => ({ bar: i, start: i * 4 + from, end: i * 4 + to, midi });
+  const { feel, arp } = sectionOf(i), style = bar[3]?.arp ?? arp ?? (feel === 'horizon' && i !== SWALLOW ? 'fast' : undefined), ev = (from, to, midi) => ({ bar: i, start: i * 4 + from, end: i * 4 + to, midi });
   if (bar[3]?.two) return parseVoice(bar[3].two).map((e) => ev(e.at / 2, (e.at + e.len) / 2, e.notes.length ? parsePitch(e.notes[0]).midi : null));
-  const chords = chordsOf(bar); if (!chords.length || feel === 'over') return [];
+  const chords = chordsOf(bar); if (!chords.length) return [];
   if (style) {
     const out = []; let at = 0;
     for (const [t, len, n] of [...STYLES[style], [32, 0, 0]]) {
@@ -172,7 +176,6 @@ const arps = () => SONG.bars.flatMap((bar, i) => { // midi: null = a rest
   }
   const { notes } = chords[0];
   if (i === SWALLOW) return Array.from({ length: 12 }, (_, k) => ev(4 * (k / 12) ** 1.5, 4 * ((k + 1) / 12) ** 1.5, notes[7 - k % 8]));
-  const step = feel === 'horizon' ? 0.125 : 0.25;
-  return Array.from({ length: 4 / step }, (_, k) => ev(k * step, (k + 1) * step, notes[k % 8]));
+  return Array.from({ length: 16 }, (_, k) => ev(k / 4, (k + 1) / 4, notes[k % 8]));
 });
-module.exports = { PARTS, FEELS, SWALLOW, SONG, MAIN_BARS, chordsOf, parseVoice, parsePitch, accidentalTracker, beamed, songToAbc, songEvents, secAt, rateAt, sectionOf, drumHits, arps, GRID };
+module.exports = { PARTS, SONGS, heard, part, FEELS, SWALLOW, SONG, MAIN_BARS, chordsOf, parseVoice, parsePitch, accidentalTracker, beamed, songToAbc, songEvents, secAt, rateAt, sectionOf, drumHits, arps, GRID };

@@ -1,54 +1,76 @@
 ; ---------------------------------------------------------------------------
 ; Zsirsarkany SID player. Call music_play at a steady 100 Hz (twice a frame).
 ;
-;   music_init  A = first bar       start playing there
+;   music_part  A = MUSIC_...       start a tune (numbers in build/song.inc): MUSIC_STAGE1 + stage (0-4) the song of a stage;
+;                                   MUSIC_SAD, MUSIC_WIN (its first bars only once), MUSIC_MENU go round for ever.
+;                                   Speed 100 %, field once. For something else, set these right after it:
+;     music_scale                   everything is faster: 0 = 100 %, 64 = 150 %, 96 = 175 %, 128 = 200 % (+ 1/128 each).
+;                                   May change at any time, it counts from the next beat on
+;     music_again                   how many more times the field (BAR_FIELD to the hole) is played before the hole comes
+;   music_continue  A = the stage   the same song once more, but from the first bar of the section that was played last
+;                                   (lead-in, field, dodging, denser, hole; a third of the vortex), with the rest of music_again.
+;                                   Other tunes may have been played meanwhile. music_scale is 0 again: set it as above
+;   music_init  A = first bar       the main line from there, first bar of a section: BAR_SWALLOW when nobody flies any
+;                                   more (everything falls, silence, the sad tune), BAR_HOLE ... Leaves music_scale alone
 ;   music_play                      one step; changes A, X, Y
 ;   sfx_play    A = program number  sound effect on the arpeggio voice, at once
 ;   music_shot  A = player 0/1      the laser; how it sounds depends on shot_mode. Call it just
 ;                                   before music_play, player 0 first; changes A, X, Y
-;   music_part  A = MUSIC_...       play one part of the song in a loop: 0..3 the piece, 4 victory, 5 menu
-;                                   (victory: its first bars only once). Numbers in build/song.inc
 ;   music_boom  A = 1 small + 2 medium + 4 big + 8 vacuum bomb    rocks explode, several at once if need be. Call it
 ;                                   just before music_play; changes A, X, Y. See "The explosions"
-;   music_loop_end / music_loop_to  bars; on reaching the end, jump back
 ;   shot_mode                       SHOT_CLASSIC or SHOT_PREMIX. Set it once at
 ;                                   the start: it is not cleared here, not even by music_init
 ;   music_bar, music_tick, music_section, music_note   read these to sync the game
+;   music_speed                     speed of the song without music_scale, 16 bits: beats per minute = music_speed * 2.9375 / 256
+;   (music_part, music_continue and music_init with the interrupt off, please: sei ... cli)
 ;
-; sfx_play numbers: 0-3 the song's drums, 4 boom, 5 blip, 6-8 lasers (better: music_shot),
-; 16 small, 17 medium, 18 big rock (the same as music_boom)
+; music_bar: every stage begins with bar 0, but the lead-ins differ in length; from BAR_FIELD on the numbers mean the same in
+; every stage (a shorter lead-in leaves some out). The vortex counts from 0 to BAR_VORTEX_END - 1 and goes on with BAR_SWALLOW.
+; BAR_SWALLOW, BAR_SILENT, BAR_OVER (the sad tune) follow in any case, if the game does not start anything else.
+;
+; sfx_play numbers: 0-3 the song's drums, 4 boom, 5 blip, 6-8 lasers (better: music_shot), 10-13 see instruments.s,
+; 15 a second of the countdown, 16 small, 17 medium, 18 big rock (the same as music_boom)
 ;
 ; Tempo is a 16-bit fraction added on every call; each overflow is one tick (a
-; 32nd note). So any speed works, and it may change on every beat.
+; 32nd note). So any speed works, and it may change on every beat. Notes, gates, broken chords and the rhythm of the drums are
+; counted in ticks and follow music_scale by themselves. What is counted in calls stays as it is (vibrato, sweeps, envelopes,
+; lasers, explosions), except for the two things that would not fit between two notes any more: the song's own drums take
+; half as many calls and slides are twice as fast, from FAST on.
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
-.export music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
-.export music_bar, music_tick, music_section, music_note, music_loop_end, music_loop_to
-.import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
+.export music_init, music_play, sfx_play, music_shot, music_part, music_continue, music_boom, shot_mode
+.export music_bar, music_tick, music_section, music_note, music_scale, music_again, music_speed, rate
+.import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase
 .import filt_base, filt_env, prog_lo, prog_hi, prog_waves
 .importzp WAVES
 .import premix_mask
-.import freq_lo, freq_hi, run_bar, run_kind, run_lo, run_hi, fall_lo, fall_hi, bar_lo1, bar_lo2, bar_lo3, bar_hi1, bar_hi2, bar_hi3
+.import freq_lo, freq_hi, run_bar, run_kind, run_lo, run_hi, rise_lo, rise_hi, fall_lo, fall_hi, bar_lo1, bar_lo2, bar_lo3, bar_hi1, bar_hi2, bar_hi3
 .import patterns, plain_len, event_note, event_len, part_bar, part_loop, part_end
 .import fx_data
 .import FX_MEDIUM, FX_BIG, FX_VACUUM
-.importzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISE_KIND, RISE_LO, RISE_HI, RISE_FROM
+.importzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISES, RISE_FROM, STAGE_SONGS, STAGE_BARS, FIELD, HOLE, HORIZON, SAD
 .import PREMIX_LEN
 
 SID = $d400
+FAST = 32                       ; music_scale from which on drums and slides are short: 125 %
 
 .segment "MUSICVAR"
 music_bar:      .res 1          ; bar being played
 music_tick:     .res 1          ; 0..31 inside the bar (next tick)
 music_section:  .res 1          ; 0..SECTION_KINDS-1
 music_note:     .res 3          ; note number of each voice, 0 = rest
-music_loop_end: .res 1
-music_loop_to:  .res 1
-next_bar:       .res 1
+music_scale:    .res 1
+music_again:    .res 1
+loop_end:       .res 1          ; on reaching this bar go on with the other one
+loop_to:        .res 1
+next_bar:       .res 1          ; its place in the tables; music_bar = this - bar_base
+bar_base:       .res 1
+run:            .res 1          ; the run of bars being played, see data.s
 fall:           .res 1
 acc:            .res 2
 speed_part:     .res 1          ; 1/256 of the speed, while it rises (directly in front of it)
-speed:          .res 2
+music_speed:    .res 2
+rate:           .res 2          ; music_speed with music_scale: added on every call
 ins:            .res 3          ; index into the instrument tables
 pat_lo:         .res 3
 pat_hi:         .res 3
@@ -82,19 +104,20 @@ fx_strike:      .res 1          ; <> 0: start the envelope again
 fx_flip:        .res 1          ; whose turn it is when two explode
 
 .segment "MUSICENTRY"           ; (the game does not load these: they are for the .sid and its tests)
-; Fixed entry points at $1000, $1003, $1006, $1009, $100c, $100f
+; Fixed entry points at $1000, $1003, $1006, $1009, $100c, $100f, $1012
         jmp music_init
         jmp music_play
         jmp sfx_play
         jmp music_shot
         jmp music_part
         jmp music_boom
+        jmp music_continue
 
 .segment "MUSIC"
 sid_ofs: .byte 0, 7, 14
 
 .proc music_init
-        sta next_bar
+        pha
         lda #0
         ldx #$18
 :       sta SID,x
@@ -110,28 +133,42 @@ sid_ofs: .byte 0, 7, 14
         sta vib_hi,x
         sta cur_lo,x
         sta cur_hi,x
-        sta ins,x
         dex
         bpl :-
         sta music_tick
-        sta music_loop_to
+        sta music_again
         sta env
         sta shot_mix
         sta fx_pos
         sta fx_pos+1
         sta fx_strike
         sta fx_flip
-        lda #<SONG_BARS
-        sta music_loop_end
+        sta rate+1
         lda #$ff                ; the first call is a tick
         sta acc
         sta acc+1
-        lda #0
-        sta speed+1
         lda #1
-        sta speed
+        sta rate
         lda #$1f                ; low-pass, full volume
         sta SID+$18
+        pla
+        jsr main_line
+begin:  sta next_bar            ; (also from music_continue)
+        sec
+        sbc bar_base
+        sta music_bar
+        ldy next_bar
+        tya
+        jmp run_at              ; the game may want to know the speed at once
+.endproc
+
+.proc main_line                 ; the song goes on in the main line; keeps A
+        ldx #<SONG_BARS
+        stx loop_end
+        ldx #<SAD
+        stx loop_to
+        ldx #0
+        stx bar_base
         rts
 .endproc
 
@@ -143,10 +180,36 @@ sid_ofs: .byte 0, 7, 14
         pla
         tax
         lda part_loop,x
-        sta music_loop_to
+        sta loop_to
         lda part_end,x
-        sta music_loop_end
-        rts
+        sta loop_end
+        lda #0
+        sta music_scale
+        cpx #<STAGE_SONGS
+        bcs :+
+        sta music_bar           ; the bars of a stage count from 0
+        lda part_bar,x
+        sta bar_base
+:       rts
+.endproc
+
+.proc music_continue
+        tax
+        lda #0                  ; written by run_at. (On the stack, because music_part itself comes to a new section)
+check_bar = * - 1
+        pha
+        lda #0
+check_again = * - 1
+        pha
+        txa
+        jsr music_part
+        pla
+        sta music_again
+        pla
+        cmp #<SONG_BARS         ; past the lead-in?
+        bcs :+
+        jsr main_line
+:       jmp music_init::begin
 .endproc
 
 .proc sfx_play
@@ -174,7 +237,7 @@ sid_ofs: .byte 0, 7, 14
 ; --- the sound of one voice, every call --------------------------------------
 ; Written out for each voice, because it takes most of the player's time.
 .macro voice v
-        .local mine, tone, fixed, close, open, control, done
+        .local mine, tone, fixed, open, control, done
         .if v = ::FX_VOICE
         lda fx_pos              ; is something exploding?
         ora fx_pos+1
@@ -268,34 +331,19 @@ fixed:  clc
         adc inst_pwbase,y
         sta SID + 7*v + 3
 
-        lda count + v           ; time to let go of the note?
-        .if v = 1               ; the arpeggio plays its notes to the end
-        beq close
-        .else
-        cmp inst_cut - 5*v,y    ; (that table has no line for it)
-        beq close
-        bcc close
-        .endif
         .if v = 0               ; the lead breathes between notes
+        lda count + v
         cmp #1
-        bne :+
+        bne open
         lda acc+1
         cmp #GATE_CUT
-        bcs close
-:
-        .endif
-open:   lda inst_wave,y
-        ora gate + v
-        bne control             ; always
-close:
-        .if v = ::FX_VOICE
-        lda fx_pos              ; between the slices of an explosion the gate stays on
-        ora fx_pos+1
-        bne open
+        bcc open
+        lda inst_wave,y         ; time to let go of the note
+        bcs control             ; always
+open:
         .endif
         lda inst_wave,y
         ora gate + v
-        and #$fe
 control:
         sta SID + 7*v + 4
 
@@ -322,10 +370,10 @@ done:
 .proc music_play                ; (not before the first music_init)
         clc
         lda acc
-        adc speed
+        adc rate
         sta acc
         lda acc+1
-        adc speed+1
+        adc rate+1
         sta acc+1
         bcc :+
         jsr tick
@@ -343,7 +391,7 @@ done:
 ;            arpeggio goes on counting underneath, so it comes back in place.
 ; Two shots at the same moment become one effect that plays both.
 ; ---------------------------------------------------------------------------
-P_HURT = 4                      ; effect numbers in instruments.s
+P_HURT = 4                      ; the first one that is not the song's. Effect numbers in instruments.s
 P_ZAP  = 6
 P_ZAP2 = 7
 P_BOTH = 8
@@ -386,39 +434,27 @@ out:    rts
         beq :+
         jmp same_bar
 :       lda next_bar
-        cmp music_loop_end
+        cmp loop_end
         bcc :+
-        lda music_loop_to
-        sta next_bar
+        lda loop_to
+        cmp #<SONG_BARS
+        bcs :+
+        jsr main_line           ; a lead-in is over, or the vortex
+:       cmp #<HOLE              ; the field: once more?
+        bne :+
+        ldx music_again
+        beq :+
+        dec music_again
+        lda #<FIELD
 :       tay
-        sty music_bar
+        sec
+        sbc bar_base
+        sta music_bar
         iny
         sty next_bar
         dey
         tya
-        ldx #<RUNS
-:       dex                     ; does a run of bars begin here? (one of them begins with every jump of the song)
-        bmi same_run
-        cmp run_bar,x
-        bne :-
-        lda run_lo,x
-        sta speed
-        lda run_hi,x
-        sta speed+1
-        lda #<RISE_FROM
-        sta speed_part
-        lda run_kind,x
-        and #$80
-        sta fall
-        eor run_kind,x
-        sta music_section
-        sta ins
-        clc
-        adc #<SECTION_KINDS
-        sta ins+1
-        adc #<SECTION_KINDS
-        sta ins+2
-same_run:
+        jsr run_at
         .repeat 3, i            ; the pattern of every voice
         lda .ident(.sprintf("bar_lo%d", i+1)),y
         sta pat_lo+i
@@ -448,21 +484,43 @@ same_bar:
         lsr
         tax
         lda fall_lo,x
-        sta speed
+        sta music_speed
         lda fall_hi,x
-        sta speed+1
-:       lda music_section
-        cmp #<RISE_KIND
-        bne no_beat
-        clc
+        sta music_speed+1
+:       ldx run
+        cpx #<RISES
+        bcs :+
         lda speed_part
-        adc #<RISE_LO
+        adc rise_lo,x           ; (carry is clear)
         sta speed_part
-        lda speed
-        adc #<RISE_HI
-        sta speed
-        bcc no_beat
-        inc speed+1
+        lda music_speed
+        adc rise_hi,x
+        sta music_speed
+        bcc :+
+        inc music_speed+1
+:       lda music_speed         ; rate = music_speed * (1 + music_scale / 128)
+        sta rate
+        sta tmp
+        lda music_speed+1
+        sta rate+1
+        sta tmp+1
+        lda music_scale
+        beq no_beat
+bit7:   asl                     ; its first bit: as much again, the next one: half of that ...
+        bcc :+
+        tay
+        clc
+        lda rate
+        adc tmp
+        sta rate
+        lda rate+1
+        adc tmp+1
+        sta rate+1
+        tya
+:       lsr tmp+1
+        ror tmp
+        tay
+        bne bit7
 no_beat:
         ldx #2
 next:   dec count,x
@@ -477,6 +535,44 @@ next:   dec count,x
         lda #0
         sta music_tick
 :       rts
+.endproc
+
+.proc run_at                    ; A, Y = a bar: does a run of bars begin here? (one of them begins with every jump of the song.) Keeps Y
+        ldx #<RUNS
+:       dex
+        bmi out
+        cmp run_bar,x
+        bne :-
+        stx run
+        lda run_lo,x
+        sta music_speed
+        lda run_hi,x
+        sta music_speed+1
+        lda #<RISE_FROM
+        sta speed_part
+        lda run_kind,x
+        and #$80
+        sta fall
+        beq :+
+        asl                     ; 0
+        sta music_scale         ; whatever comes after that is as fast as it is written
+        lda #$80
+:       eor run_kind,x
+        sta music_section
+        sta ins
+        clc
+        adc #<SECTION_KINDS
+        sta ins+1
+        adc #<SECTION_KINDS
+        sta ins+2
+        cpy #<HORIZON           ; here a game can go on later: not in the last bars, and not in the other tunes
+        bcc :+
+        cpy #<STAGE_BARS
+        bcc out
+:       sty music_continue::check_bar
+        lda music_again
+        sta music_continue::check_again
+out:    rts
 .endproc
 
 ; --- read one event, see tools/song2sid.js: tmp = note, tmp+1 = length-1 (+$80 slide, +$40 tie, +$20 drum) ---
@@ -557,15 +653,20 @@ note_on:
         bpl jump
         lda tmp
         beq jump
-        lda #SLIDE_CALLS        ; step = (goal - current) / 8
-        sta slide,x
+        ldy #3                  ; step = (goal - current) / 8
+        lda music_scale
+        cmp #FAST
+        lda #SLIDE_CALLS
+        bcc :+
+        dey                     ; or / 4
+        lsr
+:       sta slide,x
         sec
         lda goal_lo,x
         sbc cur_lo,x
         sta step_lo,x
         lda goal_hi,x
         sbc cur_hi,x
-        ldy #3
 :       cmp #$80
         ror
         ror step_lo,x
@@ -688,9 +789,19 @@ pitch:  pla
         bne :+
         lda #$f0                ; drums bypass the filter
         sta SID+$17
-:       sec
+:       lda music_scale         ; in a fast song its drums skip every other line, but not the first two
+        cmp #FAST
+        bcc no_skip
+        lda prog,x
+        cmp #P_HURT+1
+        bcs no_skip
+        lda prog_pos,x
+        cmp #3
+        bcc no_skip
+        jsr next_line
+no_skip:
+        sec
         rts
-
 .endproc
 
 .proc unheard                   ; the effect of voice X goes on, but this line of it is not played

@@ -45,6 +45,12 @@ no:     rts
         lda bar
         cmp plan_last,y
         bcs no
+        lda music_scale                 ; a faster song: only if the field will be played again (twice, for a slow one)
+        beq :+
+        lda music_again
+        cmp plan_again,y
+        bcc no
+:
         jsr random                      ; two dragons keep the computer busy: high up they shoot over it less,
         and plan_rows,y                 ; and it is slow
         clc
@@ -74,6 +80,7 @@ slow:   ora #1
 no:     rts
 plan_last: .byte PLANET_LAST, PLANET_SLOW
 plan_rows: .byte 15, 3
+plan_again: .byte 1, 2
 .endproc
 .segment "CODE"
 .assert PLANET_START = 40, error, "see planet_comes"

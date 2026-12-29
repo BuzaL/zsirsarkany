@@ -48,7 +48,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 ## A dal vezérli
 
-`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (`BAR_SWALLOW`), utána csend (`BAR_SILENT`), majd a kék képernyő (`BAR_OVER`). Az ütemszámok a `build/song.inc`-ben vannak, a felvezető hosszától függnek. A győzelem és a menü zenéje a dal vége után áll, a `music_part` indítja.
+`follow_song` figyeli a `music_bar`, `music_tick`, `music_section` értékeket. A `level.s` egy oszlopa a dal egy része. Ha a sárkány elpusztul vagy elnyelik, a dal a zuhanó ütemre ugrik (`BAR_SWALLOW`), utána csend (`BAR_SILENT`), majd a kék képernyő a szomorú zenével (`BAR_OVER`). Az ütemszámok a `build/song.inc`-ben vannak, és minden pályán ugyanazt jelentik, bár a felvezetők különböző hosszúak. Indítás, gyorsítás, folytatás: `ZENE.md`. Ha a gyors zene egy képkockán belül két lépést tesz, az ütés akkor sem marad ki (`follow_song`).
 
 ## Nyitókép és menü
 

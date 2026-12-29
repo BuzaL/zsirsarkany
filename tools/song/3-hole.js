@@ -1,4 +1,4 @@
-// Part 3, the black hole and death: the theme gets slower and slower while the beat speeds up.
+// The black hole and death: the theme gets slower and slower while the beat speeds up.
 const { FLAT, up, slow, row, THEME } = require('./common.js');
 const HALF = [...slow(up(THEME[0], 4), 2), ...slow(up(THEME[1], 4), 2)];
 const QUARTER = [...slow(up(THEME[0], 5, FLAT), 4), ...slow(up(THEME[1], 5, FLAT), 4)];

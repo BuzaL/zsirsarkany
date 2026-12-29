@@ -1047,8 +1047,6 @@ eat:
         bne :+                          ; the other one flies on
         lda saved_count
         bne victory
-        lda part
-        sta back_part
         lda bar
         cmp #SWALLOW_BAR
         beq :+

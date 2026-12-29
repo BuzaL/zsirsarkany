@@ -1,14 +1,9 @@
-// The lead-in: what is heard before the asteroid field. LEAD_IN in src/config.inc chooses one.
-// All of them grow out of the first demo's four bars (D-E-F, then E and G) and end on a chord that wants to go to D minor.
-const { FLAT, up, slow, row, long, usual, play, THEME } = require('./common.js');
+// The lead-ins: what is heard before the asteroid field. The stage decides which one: 1, 2, 3, then 1 again (PARTS in ../song.js).
+// All of them grow out of the same call (D-E-F, then E and G) and end on a chord that wants to go to D minor.
+const { FLAT, up, slow, long, usual, play, THEME } = require('./common.js');
 const low = (s) => up(s, -24, FLAT); // the theme in the bass voice
 const HALF = [...slow(THEME[0], 2), ...slow(THEME[1], 2)];
 module.exports = {
-  0: [ // the first demo
-    { name: 'Rajt', feel: 'start', rate: 1, bars: [
-      row('Dm', 'r:8'), row('Dm', 'r:8'), row('Bb', 'D5:3 r:1 D5:1 E5:1 F5:2'), row('C', 'E5:4 G5:2 r:2'),
-    ] },
-  ],
   1: [ // Awakening, 12 bars: one layer after the other, the same call climbs higher and higher
     { name: 'Ébredés', feel: 'start', rate: 1, bars: [
       play(long, 'Dm', 'r:8', { arp: 'none', drums: 'h---h---h---h---' }),

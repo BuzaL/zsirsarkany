@@ -1,14 +1,14 @@
 ; ---------------------------------------------------------------------------
-; Stand-alone music program. Keys: 1-7 play on from a section, SPACE from the
-; beginning, F1 F3 F5 F7 play one of the four parts in a loop, 8 the tune of victory, 9 that of
-; the menu, L fires the laser and K that of the second player (hold for autofire), M changes the
+; Stand-alone music program. Keys: 1-3 the songs of the first three stages (SPACE: the first one), 4 5 play on from the
+; dodging and from the black hole, 6 the vortex, 7 the sad tune, 8 the tune of victory, 9 that of
+; the menu, F1 F3 F5 F7 play 0, 50, 75, 100 % faster, L fires the laser and K that of the second player (hold for autofire), M changes the
 ; way the laser sounds, A S D blow up a small, a medium and a big rock.
 ; Shows how the game will drive the player: two raster interrupts per frame.
 ; ---------------------------------------------------------------------------
 .include "config.inc"
+.include "song.inc"
 .import music_init, music_play, music_shot, music_part, sfx_play, shot_mode
-.import music_bar, music_section, music_note, section_bar
-.importzp SONG_BARS
+.import music_bar, music_section, music_note, music_scale, music_again
 
 SCREEN = $0400
 COLORS = $d800
@@ -48,8 +48,8 @@ start:  sei
         sta last_bar
         jsr draw_screen
         jsr show_mode
-        lda #0
-        jsr music_init
+        lda #MUSIC_STAGE1
+        jsr music_part
         lda #$1b
         sta $d011
         lda #PLAY_LINE_A
@@ -130,16 +130,24 @@ pressed:
         cpx #KEY_SHOT
         bcs shot
         sei
-        cpx #KEY_PART
-        bcs part
-        ldy key_section,x
-        lda section_bar,y
-        jsr music_init
-        cli
-        rts
-part:   txa                             ; (carry is set)
-        sbc #KEY_PART
+        lda key_tune,x
+        bmi speed
+        cmp #FROM_BAR
+        bcs bar
         jsr music_part
+        cpx #<STAGE_THREE               ; (music_part leaves its number in X)
+        bne :+
+        lda #96                         ; as in the game's normal mode
+        sta music_scale
+        lda #1
+        sta music_again
+:       cli
+        rts
+bar:    sbc #FROM_BAR                   ; (carry is set)
+        jsr music_init
+        lda #0
+speed:  asl                             ; the bits below bit 7
+        sta music_scale
         cli
         rts
 boom:   txa                             ; (carry is set)
@@ -175,11 +183,13 @@ shot:   lda #AUTOFIRE
 key_col:     .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $7f,  $fe, $fe, $fe, $fe, $f7, $ef, $df, $ef, $ef, $fd, $fd, $fb
 key_row:     .byte $01, $08, $01, $08, $01, $08, $01, $10,  $10, $20, $40, $08, $08, $01, $04, $20, $10, $04, $20, $04
 KEYS     = * - key_row
-KEY_PART = 8
 KEY_SHOT = 14
 KEY_MODE = 16
 KEY_BOOM = 17
-key_section: .byte 0,   1,   2,   3,   4,   5,   7,   0     ; sections as in level.s
+FROM_BAR = 16                           ; + a bar: play from there; $80 + half of music_scale
+STAGE_THREE = MUSIC_STAGE3
+key_tune:    .byte MUSIC_STAGE1, MUSIC_STAGE2, MUSIC_STAGE3, FROM_BAR + BAR_ZIG, FROM_BAR + BAR_HOLE, MUSIC_VORTEX, MUSIC_SAD, MUSIC_STAGE1
+             .byte $80, $80 + 32, $80 + 48, $80 + 64, MUSIC_WIN, MUSIC_MENU
 
 ; --- texts --------------------------------------------------------------------
 draw_screen:
@@ -259,28 +269,28 @@ lines:  entry 2, 14, 13, t_title
 t_title: .byte "ZSIRSARKANY", 0
 t_sub:   .byte "HAROM SZOLAM, 6581 SID, PAL", 0
 t_author: .byte "BLZ ES CLAUDE", 0
-t_bar:   .byte "UTEM:   /", 0
+t_bar:   .byte "UTEM:", 0
 t_v1:    .byte "SZOLO", 0
 t_v2:    .byte "ARP.", 0
 t_v3:    .byte "BASSZUS", 0
 t_shot:  .byte "LOVES", 0
-t_keys:  .byte "1 RAJT  2 ASZTEROIDAK  3 CIKAZAS", 0
-t_keys2: .byte "4 SURUBB  5 FEKETE LYUK  6 HORIZONT", 0
-t_keys3: .byte "7 VEGE 8 GYOZELEM 9 MENU SPACE ELOLROL", 0
-t_keys4: .byte "F1 LASSU  F3 GYORS  F5 LYUK  F7 VEGE", 0
+t_keys:  .byte "1 2 3 PALYA  4 CIKAZAS  5 FEKETE LYUK", 0
+t_keys2: .byte "6 ORVENY  7 SZOMORU  SPACE ELOLROL", 0
+t_keys3: .byte "8 GYOZELEM  9 MENU", 0
+t_keys4: .byte "F1 F3 F5 F7 TEMPO 100 150 175 200 %", 0
 t_keys5: .byte "L K LOVES M LOVESHANG A S D ROBBANAS", 0
 t_modes: .byte "CLASSIC PREMIX  "    ; 8 characters each
 ; 16 characters each
 names:   .byte "RAJT            ASZTEROIDAMEZO  CIKAZAS         EGYRE SURUBB    "
-         .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           JATEK VEGE      "
-         .byte "GYOZELEM!       MENU            "
+         .byte "FEKETE LYUK!    ESEMENYHORIZONT CSEND           SZOMORU         "
+         .byte "GYOZELEM!       MENU            ORVENY          "
 row_lo:  .repeat 25, i
          .byte <(SCREEN + i*40)
          .endrepeat
 row_hi:  .repeat 25, i
          .byte >(SCREEN + i*40)
          .endrepeat
-bar_colour: .byte 3, 13, 7, 8, 10, 2, 11, 14, 7, 3
+bar_colour: .byte 3, 13, 7, 8, 10, 2, 11, 14, 7, 3, 4
 
 .segment "CODE"
 show_bar:
@@ -294,10 +304,6 @@ show_bar:
         jsr two_digits
         sta SCREEN + 8*40 + 13
         stx SCREEN + 8*40 + 12
-        lda #<SONG_BARS
-        jsr two_digits
-        sta SCREEN + 8*40 + 16
-        stx SCREEN + 8*40 + 15
         lda music_section
         tax
         asl

@@ -66,10 +66,10 @@ tape: build/tape.prg build/tape2-$(LANGUAGE).prg build/game-tape.prg
 # --- the music ---
 src/music/data.s: $(SONG) tools/song2sid.js
 	node tools/song2sid.js > $@
-build/%.o: src/music/%.s src/config.inc
-	ca65 -g -I src -o $@ $<
-build/%.o: src/%.s src/config.inc
-	ca65 -g -I src -o $@ $<
+build/%.o: src/music/%.s src/config.inc build/song.inc
+	ca65 -g -I src -I build -o $@ $<
+build/%.o: src/%.s src/config.inc build/song.inc
+	ca65 -g -I src -I build -o $@ $<
 build/zsirsarkany.sid: $(MUSIC) build/sidheader.o cfg/sid.cfg
 	ld65 -C cfg/sid.cfg -o $@ -Ln build/sid.lbl $(MUSIC) build/sidheader.o
 build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg

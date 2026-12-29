@@ -7,7 +7,7 @@ A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 báj
 | Mikor | Mi töltődik | Mennyi idő |
 |---|---|---|
 | indulás | a nyitókép a játékkal együtt jön | - |
-| a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk 54 s-nál jön |
+| a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
 | végképernyő, menü | a nyitókép (`LOGO`) | kb. 12 s, a menü 15 s után mutatná |
 
 ## Hogyan

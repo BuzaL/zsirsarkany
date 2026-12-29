@@ -2,18 +2,8 @@
 ; Everything worth tweaking lives here or in src/music/instruments.s
 ; ---------------------------------------------------------------------------
 
-; --- which version is built in? Change a number, then "make" ---------------------------
-; (tools/song.js reads the first three from here too: keep the form NAME = number, at the
-; start of the line. To hear them all: out/*.sid, described in out/valtozatok.md)
-.ifndef LEAD_IN
-LEAD_IN         = 1             ; before the asteroid field: 1 awakening, 2 countdown, 3 long road; 0 = the first demo's four bars
-.endif
-.ifndef WIN_TUNE
-WIN_TUNE        = 1             ; survived: 1 fanfare, 2 dance, 3 homecoming
-.endif
-.ifndef MENU_TUNE
-MENU_TUNE       = 1             ; menu: 1 starry road, 2 on tiptoe, 3 musical box
-.endif
+; --- which explosions are built in? Change the number, then "make" (to hear them all: out/robbanas.sid) ---
+; (keep the form NAME = number, at the start of the line: tools/variants.py reads it)
 .ifndef EXPLOSIONS
 EXPLOSIONS      = 1             ; rocks: 1 rumble, 2 drum, 3 arcade
 .endif

@@ -40,6 +40,7 @@ step_colour:  .byte 5, 13, 7, 8, 10
 .endproc
 
 .proc mode_settings                     ; the chosen steps to m_..., see level.s
+        look_behind                     ; both tables lie there
         ldx #0
         stx tempo_push
         stx tmp
@@ -75,6 +76,8 @@ next:   ldy row_setting,x
         sta tmp
         dey
         bpl :-
+        look_front
+        lda tmp
         lsr
         lsr
         iny                             ; 0: to two decimal digits
@@ -93,7 +96,7 @@ next:   ldy row_setting,x
         sta m_factor
         rts
 .endproc
-.segment "RODATA"
+.segment "BEHIND"
 ; What a rock is worth: the points of all settings, in quarters, make a number from 1 to 50: easy 10, normal 20, hard 40.
 ; How much a setting counts was measured with robots (rocks and damage most, bombs least).
 step_points:

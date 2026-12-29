@@ -1,13 +1,13 @@
 ; ---------------------------------------------------------------------------
 ; Sounds. One column per part of the song (see the section list in data.s):
-;   0 start  1 field  2 zigzag  3 denser  4 black hole  5 horizon  6 silence  7 game over
-;   8 victory  9 menu: these two depend on the tune chosen in config.inc, their numbers are in "sound" below
+;   0 start  1 field  2 zigzag  3 denser  4 black hole  5 horizon  6 silence  7 sad
+;   8 victory  9 menu  10 vortex
 ;
 ; ADSR rule: attack, decay and release use the SAME digit within a voice. That
 ; way the SID's envelope bug (late notes) can never strike, without hard restarts.
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
-.export inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase, inst_cut
+.export inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase
 .export filt_base, filt_env, prog_lo, prog_hi, prog_waves
 .exportzp WAVES
 .export premix_mask, fx_data
@@ -15,68 +15,31 @@
 .importzp SECTION_KINDS
 .segment "MUSIC"
 
-; The sounds of victory and menu: waveforms of the three voices; attack+decay and sustain+release of the lead, the
-; same of the arpeggio and the bass (their attack+decay is $11); vibrato; pulse width of lead and arpeggio: sweep, narrowest;
-; ticks by which lead and bass are cut short; filter base and envelope.
-.macro sound kind, w1, w2, w3, ad1, sr1, sr2, sr3, vib, ps1, pb1, ps2, pb2, cut1, cut3, fbase, fenv
-        .ident(.concat(kind, "_w1")) = w1
-        .ident(.concat(kind, "_w2")) = w2
-        .ident(.concat(kind, "_w3")) = w3
-        .ident(.concat(kind, "_ad1")) = ad1
-        .ident(.concat(kind, "_sr1")) = sr1
-        .ident(.concat(kind, "_sr2")) = sr2
-        .ident(.concat(kind, "_sr3")) = sr3
-        .ident(.concat(kind, "_vib")) = vib
-        .ident(.concat(kind, "_ps1")) = ps1
-        .ident(.concat(kind, "_pb1")) = pb1
-        .ident(.concat(kind, "_ps2")) = ps2
-        .ident(.concat(kind, "_pb2")) = pb2
-        .ident(.concat(kind, "_cut1")) = cut1
-        .ident(.concat(kind, "_cut3")) = cut3
-        .ident(.concat(kind, "_fbase")) = fbase
-        .ident(.concat(kind, "_fenv")) = fenv
-.endmacro
-.if WIN_TUNE = 1                ; fanfare: broad lead, second voice nearly as strong
-        sound "win", $40,$40,$20, $22,$c2,$71,$e1, 1, 2,3, 1,2, 0,0, $40,$58
-.elseif WIN_TUNE = 2            ; dance: thin, short notes
-        sound "win", $40,$40,$20, $11,$e1,$71,$f1, 1, 5,2, 2,1, 1,1, $44,$58
-.else                           ; homecoming: hollow lead, round bass
-        sound "win", $40,$40,$10, $22,$d2,$61,$f1, 2, 1,6, 1,3, 0,0, $50,$30
-.endif
-.if MENU_TUNE = 1               ; starry road: the same as the lead-in
-        sound "menu", $40,$40,$20, $22,$b2,$51,$e1, 1, 3,3, 1,1, 0,0, $38,$48
-.elseif MENU_TUNE = 2           ; on tiptoe: thin and short, dark bass
-        sound "menu", $40,$40,$20, $11,$e1,$71,$f1, 1, 4,2, 2,1, 1,1, $30,$40
-.else                           ; musical box: only triangles
-        sound "menu", $10,$10,$10, $22,$f2,$b1,$f1, 1, 0,8, 0,8, 0,0, $60,$10
-.endif
-
 ; Tables are laid out as voice 1 (lead) row, voice 2 (arpeggio) row, voice 3 (bass) row.
 ; Waveforms: $10 triangle, $20 sawtooth, $40 pulse, $80 noise
-inst_wave:    .byte $40,$40,$40,$40,$20,$20,$40,$40, win_w1, menu_w1
-              .byte $40,$40,$40,$40,$40,$40,$40,$40, win_w2, menu_w2
-              .byte $20,$20,$20,$20,$20,$40,$20,$40, win_w3, menu_w3
-inst_ad:      .byte $22,$22,$11,$22,$22,$22,$22,$22, win_ad1, menu_ad1
-              .byte $11,$11,$11,$11,$11,$11,$11,$11, $11, $11
-              .byte $11,$11,$11,$11,$11,$11,$11,$11, $11, $11
-inst_sr:      .byte $b2,$b2,$b1,$b2,$c2,$d2,$02,$92, win_sr1, menu_sr1
-              .byte $51,$41,$41,$41,$51,$61,$01,$01, win_sr2, menu_sr2
-              .byte $e1,$e1,$e1,$e1,$e1,$f1,$01,$b1, win_sr3, menu_sr3
-inst_vib:     .byte 1,1,1,1,2,3,0,0, win_vib, menu_vib  ; vibrato depth, 1 = about a quarter semitone; only the lead
-inst_pwspeed: .byte 3,3,5,3,3,3,0,0, win_ps1, menu_ps1  ; pulse width sweep per call
-              .byte 1,1,1,1,2,3,0,0, win_ps2, menu_ps2
-              .byte 0,0,0,0,0,4,0,0, 0, 0
-inst_pwbase:  .byte 3,3,2,3,3,3,8,8, win_pb1, menu_pb1  ; narrowest pulse width (high nibble, $8 = square)
-              .byte 1,1,1,1,1,1,8,8, win_pb2, menu_pb2
-              .byte 8,8,8,8,8,4,8,8, 8, 8
-inst_cut:     .byte 0,0,0,0,0,0,0,2, win_cut1, menu_cut1 ; close the gate this many ticks early (lead, bass)
-              .byte 0,0,0,0,0,0,0,2, win_cut3, menu_cut3
+;                    start field zig denser hole horizon silence sad victory menu vortex
+inst_wave:    .byte $40,$40,$40,$40,$20,$20,$40,$10, $40,$40,$40
+              .byte $40,$40,$40,$40,$40,$40,$40,$40, $40,$40,$40
+              .byte $20,$20,$20,$20,$20,$40,$20,$20, $20,$20,$20
+inst_ad:      .byte $22,$22,$11,$22,$22,$22,$22,$33, $22,$22,$22
+              .byte $11,$11,$11,$11,$11,$11,$11,$11, $11,$11,$11
+              .byte $11,$11,$11,$11,$11,$11,$11,$11, $11,$11,$11
+inst_sr:      .byte $b2,$b2,$b1,$b2,$c2,$d2,$02,$e3, $c2,$b2,$c2
+              .byte $51,$41,$41,$41,$51,$61,$01,$31, $71,$51,$51
+              .byte $e1,$e1,$e1,$e1,$e1,$f1,$01,$c1, $e1,$e1,$e1
+inst_vib:     .byte 1,1,1,1,2,3,0,2, 1,1,1      ; vibrato depth, 1 = about a quarter semitone; only the lead
+inst_pwspeed: .byte 3,3,5,3,3,3,0,1, 2,3,4      ; pulse width sweep per call
+              .byte 1,1,1,1,2,3,0,1, 1,1,2
+              .byte 0,0,0,0,0,4,0,0, 0,0,0
+inst_pwbase:  .byte 3,3,2,3,3,3,8,8, 3,3,2      ; narrowest pulse width (high nibble, $8 = square)
+              .byte 1,1,1,1,1,1,8,4, 2,1,1
+              .byte 8,8,8,8,8,4,8,8, 8,8,8
 
 ; Bass filter (6581): cutoff = base + envelope, the envelope restarts on every bass note.
-filt_base:    .byte $38,$38,$3c,$40,$44,$50,$30,$40, win_fbase, menu_fbase
-filt_env:     .byte $48,$50,$50,$58,$68,$60,$00,$40, win_fenv, menu_fenv
-.assert filt_env - filt_base = 10, error, "one column per kind of section, please"
-.assert SECTION_KINDS = 10, error, "FEELS in tools/song.js and the columns here do not match"
+filt_base:    .byte $38,$38,$3c,$40,$44,$50,$30,$38, $40,$38,$40
+filt_env:     .byte $48,$50,$50,$58,$68,$60,$00,$20, $58,$48,$58
+.assert filt_env - filt_base = 11, error, "one column per kind of section, please"
+.assert SECTION_KINDS = 11, error, "FEELS in tools/song.js and the columns here do not match"
 
 ; ---------------------------------------------------------------------------
 ; Drums and effects: a waveform, then one pitch (high byte) for every 10 ms, until another waveform comes. 0 ends.
@@ -87,8 +50,8 @@ TRI   = WAVES
 PULSE = WAVES + 1
 NOISE = WAVES + 2
 prog_waves: .byte $10, $40, $80
-prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum
-prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum
+prog_lo: .lobytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum, second
+prog_hi: .hibytes kick, snare, hat, zap, boom, blip, zap, zap2, zap12, crash, grease, shield, thud, clank, vacuum, second
 
 kick:   .byte NOISE,$50,PULSE,$10,$0c,$09,$06,TRI,$05,$04,0
 snare:  .byte PULSE,$12,NOISE,$58,$50,$48,$40,$38,$30,$2a,0
@@ -104,6 +67,9 @@ shield: .byte TRI,$4e,$75,$58,$84,$62,$94,$75,$b0,$84,$c5,$94,$eb,$b0,$eb,$eb,$e
 ; bad news are short: a pebble's dull knock, a hard clank from a big rock that still holds
 thud:   .byte NOISE,$10,PULSE,$0a,$08,$06,$05,0
 clank:  .byte NOISE,$90,PULSE,$a0,$62,$a0,$62,$9c,$60,0
+
+; one second of a countdown: a click and a short, high D
+second: .byte PULSE,$9d,$4e,$4e,$4e,0
 
 ; The laser. CLASSIC: zap = player 1, zap2 = player 2, zap12 = both at the same moment.
 zap2:   .byte PULSE,$5c,$4b,$3d,$32,$29,$22,$1c,$18,$14,$11,$0f,$0d,$0c,$0b,0

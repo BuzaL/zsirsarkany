@@ -24,9 +24,14 @@ front_short: .byte FRONT_SHORT
         lda front_on
         bne :+
         rts
-:       lda front_xl
+:       lda music_scale                 ; a faster song leaves less time for its way
+        lsr
+        clc
+        adc #FRONT_SPEED
+        sta tmp
+        lda front_xl
         sec
-        sbc #FRONT_SPEED
+        sbc tmp
         sta front_xl
         bcs same
         dec front_x
