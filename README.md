@@ -14,7 +14,11 @@ The rest of this page is in Hungarian.
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
 
-**Menü:** fel-le választ sort, jobbra-balra állít, a tűzgomb indít. Játék közben a RUN/STOP visz vissza ide. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü.
+**Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü.
+
+**Kiszállás:** játék közben a RUN/STOP (böngészőben Esc vagy a Menü gomb) befejezi a játékot: jön a pálya statisztikája, és ha belefér, a név a toplistára. Még egy RUN/STOP rögtön a menübe visz. Az ÖRÖK LÁNG módból is így lehet kilépni.
+
+**Alsó sor játék közben:** `R.1 L.3` = hányadik kör (mind az öt pálya egy kör) és hányadik pálya, mellette a zene tempója és a csúcs.
 
 A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható.
 
@@ -22,9 +26,9 @@ Két játékosnál a menüben piros CPU felirat jelzi, ha valamelyik sárkány f
 
 Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebeznek, a fekete lyuk és a piros vonal viszont igen.
 
-**Beállítások:** a NEHÉZSÉG soron a tűzgomb becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyiken állsz. Amint bármit átállítasz, a mód EGYÉNI lesz. INDULÁS: rögtön játék; VISSZA (vagy RUN/STOP): vissza a menübe, közben mentés.
+**Beállítások:** a menüben a szóköz becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyik a NEHÉZSÉG soron áll. Amint bármit átállítasz, a mód EGYÉNI lesz. A szóköz (vagy RUN/STOP) visszavisz a menübe, közben mentés; a tűzgomb rögtön indít.
 
-**Toplista:** az öt legjobb pont, hatbetűs névvel. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név). A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
+**Toplista:** az öt legjobb pont, hatbetűs névvel; az elején öt kezdő név áll benne, őket kell legyőzni. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név). A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
 
 **Mentés:** a toplista és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
@@ -73,9 +77,9 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 
 A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felénél már csak megfordulva lehet előle menekülni, az elsőn finomabb. A bolygók is vonzanak, a kövek pályáját láthatóan elhajlítják. A 3. pályán a kövek és a zene könnyűn 50, normálon 75, nehezen 100%-kal gyorsabbak.
 
-**A pálya vége:** a tűzijáték után eltűnik a lyuk, és megjelenik a statisztika. Soronként egy kőméret (kavics, kicsi, közepes, nagy), az első oszlop az ütközés, a második a találat, legalul a halálok száma. Két játékosnál középre kerül, a jobb érték fényes. Tűzre a tévé kikapcsol, és jön a következő pálya. Az ötödik után a 2-5. ismétlődik, egyre sűrűbben és gyorsabban.
+**A pálya vége:** győzelemkor a lyuk megáll és elhalványul, tűzijáték jön (egy másodperc után tűzgombbal átugorható), aztán a statisztika. Soronként egy kőméret (kavics, kicsi, közepes, nagy), az első oszlop az ütközés, a második a találat, legalul a halálok száma. Két játékosnál középre kerül, a jobb érték fényes. Tűzre a tévé kikapcsol, és jön a következő pálya. Az ötödik után újra az első jön, és eggyel nő a kör száma.
 
-**Halál után:** 9-től visszaszámol a „Folytatod?”. A sárkány maga mutatja a választást: balra-jobbra repül át az igen és a nem között, tűz (egy másodperc után) vagy Y/N dönt, magától nem. Aki folytatja, annak a szakasz elejéről megy tovább a játék tele zsírral, de a pontjai felével. Egy játékosnál a menü HALÁL UTÁN sorában az ÖRÖK LÁNG módot is lehet választani: ott kérdés nélkül megy tovább, a halálokat a statisztika számolja.
+**Halál után:** 9-től visszaszámol a „Folytatod?”. A sárkány maga mutatja a választást: a NEM mögött szomorú, az IGEN-hez előre kirepül a képből, és a másik oldalon jön vissza. Tűz (egy másodperc után) vagy Y/N dönt, magától nem. Aki folytatja, annak a szakasz elejéről megy tovább a játék tele zsírral, de a pontjai felével. Egy játékosnál a menü HALÁL UTÁN sorában az ÖRÖK LÁNG módot is lehet választani: ott kérdés nélkül megy tovább, a halálokat a statisztika számolja.
 
 | Fájl | Mi ez |
 |---|---|
@@ -145,6 +149,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 ## Próbák (Python, numpy, VICE)
 
     python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
+    python3 test/behind.py           # öt pálya után is bájtra ugyanaz-e a program a memóriában
     python3 test/cart.py             # a cartridge: egy kör, F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett

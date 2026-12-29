@@ -261,3 +261,25 @@ Javítás: A címke nevet kapott (`@table`). Hosszabb rutinban ne legyen névtel
 **60. Egy próbaképen hibás volt az életerőcsík és a bomba.** *(felhasználó, v30)*  
 Ok: A teszt 90 életerőt írt be, de a legnagyobb érték 40, ezért a csík túlfutott.  
 Javítás: A teszt 40-et ír be. A játék hibátlan volt.
+
+## 2026. 12. 29.: folytatás, örvény, közös memória
+
+**61. Az örvényben a lyuk néha szaggatott.** *(felhasználó, v33)*  
+Ok: A lyukat két felében rajzoltuk át, és a két fél sokszor más képkockára esett, így egy pillanatra szétcsúszott.  
+Javítás: A két fél mindig ugyanabban a képkockában kerül ki. Pályánként kb. 450 szétcsúszott képkockából kb. 50 maradt.
+
+**62. A második játék elején rossz zene szólt, és rögtön jött a „Folytatod?”.** *(automata teszt, v33)*  
+Ok: Az I/O mögötti RAM-ba kód került, és egy régi indító sor (`$DD02`) onnan már nem a chipbe, hanem ebbe a kódba írt. Az elrontott utasítás később a zene programját rontotta el.  
+Javítás: A sor oda került, ahol a chip látszik. A `test/behind.py` öt pálya után bájtról bájtra összeveti a kódot a fájllal.
+
+**63. A piros vonal utáni győzelemnél a statisztika helyett a „Folytatod?” jött volna.** *(automata teszt, v33)*  
+Ok: Az azonnali elhalványulás után ugyanabban a képkockában még lefutott az ütemváltás, és a győzelmi zene ütemszámát zuhanásnak nézte.  
+Javítás: Győzelem után az ütemváltás már nem dönthet a vereségről.
+
+**64. Folyamatos lövésnél a „Folytatod?” azonnal nemet választott.** *(automata teszt, v33)*  
+Ok: Az autofire és a még lenyomott gomb válasznak számított.  
+Javítás: A gomb csak azután számít, hogy 14 képkockáig senki nem nyomta, és az első másodpercben egyáltalán nem.
+
+**65. Két játékosra váltva a menüben „DRACHE 2 TOD” állt.** *(átnézés, v33)*  
+Ok: Ugyanabban a sorban egy játékosnál hosszabb szöveg van, és a vége ott maradt.  
+Javítás: Minden sor a szöveg után letörli a maradékot.

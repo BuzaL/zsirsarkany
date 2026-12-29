@@ -261,3 +261,25 @@ Fix: The label got a name (`@table`). Longer routines should not have unnamed la
 **60. A test picture showed a broken health bar and bomb.** *(the player, v30)*  
 Cause: The test had set health to 90, but the highest value is 40, so the bar ran over.  
 Fix: The test sets it to 40. The game had no fault.
+
+## 29 December 2026: going on, the vortex, shared memory
+
+**61. In the vortex the hole stuttered now and then.** *(the player, v33)*  
+Cause: The hole was redrawn in two halves, and the halves often fell into different frames, so for a moment it was torn.  
+Fix: Both halves appear in the same frame. Of about 450 torn frames in a round about 50 are left.
+
+**62. The second game began with the wrong tune and went straight to "Continue?".** *(automatic test, v33)*  
+Cause: Code had moved into the RAM behind the I/O chips, and an old line of the start-up (`$DD02`) no longer wrote into the chip but into that code. The broken instruction later damaged the music program.  
+Fix: The line now stands where the chip is visible. After five rounds `test/behind.py` compares the code with the file, byte by byte.
+
+**63. A victory behind the red front would have led to "Continue?" instead of the statistics.** *(automatic test, v33)*  
+Cause: The fade begins at once, but the change of bar still ran in the same frame and took the bar number of the victory tune for the fall.  
+Fix: After a victory the change of bar can no longer decide that the round is lost.
+
+**64. Who kept shooting answered "Continue?" with no at once.** *(automatic test, v33)*  
+Cause: Autofire and a button that was still down counted as an answer.  
+Fix: The button counts only after nobody has pressed it for 14 frames, and not at all in the first second.
+
+**65. With two players the menu read "DRACHE 2 TOD".** *(review, v33)*  
+Cause: With one player the same line holds a longer text, and its end stayed there.  
+Fix: Every line wipes what is left behind its text.
