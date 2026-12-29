@@ -66,7 +66,9 @@ offset_lo     = offset_width + 16
 offset_hi     = offset_lo + 16
 tables0: picture_tables0
 tables1: picture_tables1
+.endif
 
+.ifdef WITH_PICTURE
 .proc picture_open                      ; a black screen, everything ready to fade in
         jsr blank
         jsr more_letters                ; what the name means, in the lower border: as long as the letters are still there
@@ -84,6 +86,9 @@ tables1: picture_tables1
         .endrepeat
         inx
         bne :-
+.ifdef CART
+        jsr cart_picture
+.else
         ldx #47
 :       lda tables0,x
         sta offset_width,x
@@ -112,6 +117,7 @@ tables1: picture_tables1
         lda #>STILL
         sta unpack::dst+1
         jsr unpack
+.endif
         lda #0
         jsr fill_screen
         lda #((SCREEN & $3c00) >> 6)    ; bitmap at $4000
@@ -166,7 +172,7 @@ tables1: picture_tables1
         rts
 .endproc
 
-.ifndef TAPE
+.ifdef WITH_PICTURE
 .proc caption                           ; its colour follows the picture's fade
         lda fade
         ldx fade_out

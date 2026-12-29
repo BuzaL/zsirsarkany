@@ -69,6 +69,20 @@ tape: build/tape.prg build/game-tape.prg build/gfx.inc build/title.bin
 	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg build/zsirsarkany-$(subst $(space),-,$(LANGUAGES)).tap
 	rm build/tape2.prg
 
+# --- the cartridge: everything in one .crt for EasyFlash ---
+build/languages.bin: tools/langpack.js tools/letters.js build/gfx.inc gfx/languages.txt
+	node tools/langpack.js
+build/globe-cart-raw.prg: src/globe.s src/tune.s src/cart.inc cfg/globe.cfg build/globe.inc build/languages.bin
+	ca65 -g -D CART -I src -I build --bin-include-dir build -o build/globe-cart.o src/globe.s
+	ld65 -C cfg/globe.cfg -o $@ -m build/globe-cart.map -Ln build/globe-cart.lbl build/globe-cart.o
+build/game-cart-raw.prg: build/languages.bin $(GAME) src/cart.inc src/unlang.s build/pictures.o $(MUSIC) cfg/game.cfg tools/cartcfg.js
+	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
+	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
+	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(MUSIC)
+build/zsirsarkany.crt: build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
+	node tools/cart.js
+cart: build/zsirsarkany.crt
+
 # --- the music ---
 src/music/data.s: $(SONG) tools/song2sid.js
 	node tools/song2sid.js > $@
@@ -103,4 +117,4 @@ undoc:
 	cp -r Makefile cfg gfx tools build/undoc/
 	mkdir -p build/undoc/build
 	$(MAKE) -C build/undoc all
-.PHONY: tape undoc all test run clean
+.PHONY: cart tape undoc all test run clean

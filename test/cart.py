@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""The cartridge (make cart) in VICE: python3 test/cart.py [play] [keys] [all] [save] [drive]   (without a word: everything)
+  play   language menu, a whole round with the black hole, back to the menu, the picture again
+  keys   F3 through the short list, F5 back, F7 to the big menu and another language; the scores stay; reset
+  all    each of the languages, against build/lang-xx.prg byte for byte
+  save   what is written into the flash ROM is there after switching off; a full flash ROM
+  drive  the same start with a disk drive and without one
+Pictures: /tmp/cart-*.png"""
+import os, re, shutil, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'
+sys.path[:0] = [HERE + '/vicetools', HERE]
+from play import Vice, load_labels, CPU_HZ, FIRE, DOWN
+import robot
+CRT = '/tmp/cart-clean.crt'; shutil.copy(B + 'zsirsarkany.crt', CRT); MENU, GAME, BOOT = (load_labels(B + n) for n in ('globe-cart.lbl', 'game-cart.lbl', 'cart.lbl'))
+LANGS = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split(); SHORT = 'hu ur en de fr es pl zh ru'.split()
+INC = {l.split(' = ')[0]: int(l.split(' = ')[1], 0) for l in open(B + 'gfx.inc') if re.match(r'^\w+ = \d+$', l)}
+RECORD, PICTURE, TITLE, TABLE = 0xdf20, 4, 0, 6; bad = 0
+def say(ok, text):
+    global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
+def language(l):                                # the three parts of a language file, unpacked (tools/lz.js)
+    d = open(f'{B}lang-{l}.prg', 'rb').read()[6:]; parts = []; p = 0
+    for _ in range(3):
+        o = bytearray()
+        while d[p]:
+            t = d[p]; p += 1
+            if t < 64: o += d[p:p + t]; p += t
+            else:
+                back = d[p]; p += 1
+                for _ in range(t - 0x7d): o.append(o[-back])
+        p += 1; parts.append(bytes(o))
+    return parts
+def differs(v, l):                              # does the game have exactly this language?
+    front, texts, title = language(l); slot = 0x4000 + INC['CH_SLOT'] * 8; out = []
+    for k in range(4):
+        if v.mem(slot + k * 0x800, len(front), 'ram') != front: out.append(f'letters {k}')
+    if v.mem('texts', len(texts), 'ram') != texts: out.append('texts')
+    if v.mem('name_text', len(title), 'ram') != title: out.append('titles')
+    lo, hi = (v.mem(n, INC['TEXT_COUNT'], 'ram') for n in ('text_lo', 'text_hi')); at = v.sym('texts')
+    for i in range(len(lo)):
+        if lo[i] + 256 * hi[i] != at: out.append(f'pointer {i}'); break
+        k = at - v.sym('texts')
+        while True:
+            k += 1
+            if texts[k - 1] & 128: break
+        at = v.sym('texts') + k
+    if v.byte(RECORD + 2, 'io') != LANGS.index(l): out.append('number')
+    return out
+def until(v, cond, limit, each=None):
+    n = 0
+    while not cond() and n < limit: each() if each else v.run_frames(1); n += 1
+    return n
+def start(extra=(), crt=CRT, **kw):             # switch on, wait for the language menu. (Nothing in port 1: VICE's test joystick there hides the keyboard)
+    v = Vice(crt, labels=B + 'globe-cart.lbl', entry=MENU['begin_picture'], sound=False, extra=('-controlport1device', '0', '+easyflashcrtwrite') + tuple(extra), **kw); v.since = v.clock(); v.run_frames(70); return v
+def in_menu(v): v.labels = MENU
+def choose(v, steps=0):                         # a language; returns the time until the opening picture begins to appear
+    v.labels = MENU
+    for _ in range(abs(steps)): v.joy(DOWN if steps > 0 else 1); v.run_frames(3); v.joy(0); v.run_frames(12)
+    v.run_frames(30); v.joy(FIRE); v.run_until(BOOT['play']); t = v.clock(); v.joy(0); v.labels = GAME; v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.run_frames(5); return t
+steady = lambda v, s: v.byte('state') == s and not v.byte('fade')
+def tap(v, b): v.joy(b); v.run_frames(6); v.joy(0); v.run_frames(6)
+def to_menu(v):                                 # from the picture
+    until(v, lambda: steady(v, PICTURE), 200); tap(v, FIRE); until(v, lambda: steady(v, TITLE) and v.byte('idle'), 300)
+def press(v, key):                              # a function key; returns the time until everything is drawn again and begins to appear
+    v.key(key); t = v.clock(); v.run_until('cart_switch'); shots = 0
+    v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.key(key, False); v.run_frames(3); return t
+def shot(v, n): v.screenshot(f'/tmp/cart-{n}.png')
+hole = open(B + 'cart-hole.bin', 'rb').read(); there = lambda v: v.mem(0xe000, len(hole), 'ram') == hole
+NAMES = bytes(x for i in range(5) for x in [65 + ord(c) - 65 for c in 'PROBA'] + [0, 0x50 + i, 0x12, 5 - i])
+def put_scores(v): v.poke('table', NAMES); v.poke('unsaved', b'\1')
+scores = lambda v: v.mem('table', 45, 'ram')
+
+def play():
+    v = start(); say(v.since / CPU_HZ < 1.5, f'the language menu, from switching on: {v.since / CPU_HZ:.2f} s'); shot(v, 'menu'); t = choose(v); say(t < 3, f'from the choice to the opening picture: {t:.2f} s'); say(not differs(v, 'hu') or v.byte('state') == PICTURE, 'the game has begun')
+    v.frame = 20; say(there(v), 'the black hole is in memory'); robot.start(v, 1); until(v, lambda: v.byte('state') == 1 and v.byte('music_bar') < 9, 300); d = differs(v, 'hu'); say(d == [] or d == ['letters 0'], f'Hungarian texts {d}'); pilot = robot.Robot(v); lost = v.byte('lost')
+    def fly(): pilot.play(1); v.poke('safe', b'\x40\x40')
+    until(v, lambda: v.byte('music_bar') >= robot.HOLE + 12 or v.byte('state') != 1, 5000, fly); shot(v, 'hole'); say(v.byte('hole_shown') < 4, f"the hole is on the screen: size {v.byte('hole_shown')} in bar {v.byte('music_bar')}, frames that came late: {v.byte('lost') - lost & 255}"); say(there(v), 'its data are complete')
+    v.key('f3'); v.run_frames(4); v.key('f3', False); v.key('f7'); v.run_frames(4); v.key('f7', False); say(v.byte('state') == 1, 'F3 and F7 do nothing during a round')
+    v.joy(0, 2); v.run_until('play_frame'); v.poke('stop_key', b'\1'); v.run_frames(20); until(v, lambda: steady(v, TITLE), 300); say(steady(v, TITLE), 'back in the menu'); until(v, lambda: v.byte('state') == PICTURE, 3000); until(v, lambda: steady(v, PICTURE), 200); shot(v, 'picture'); say(steady(v, PICTURE), 'the picture comes again by itself')
+    art = b''.join(open(f'{ROOT}/gfx/title/{n}.bin', 'rb').read() for n in ('bitmap', 'screen', 'colour')); got = v.mem(0x4000, 8000, 'ram') + v.mem(0x6000, 1000, 'ram') + bytes(x & 15 for x in v.mem(0xd800, 1000, 'io')); say(got == art[:9000] + bytes(x & 15 for x in art[9000:]), 'it is complete'); v.close()
+
+def keys():
+    v = start(); choose(v); to_menu(v); put_scores(v); times = []; v.poke('set_colour', b'\6')
+    def switch(key, l, picture=False):
+        t = press(v, key); times.append(t); until(v, lambda: steady(v, PICTURE if picture else TITLE), 200); d = differs(v, l) if not picture else [x for x in differs(v, l) if 'letters' not in x]; say(not d and there(v), f'{key} -> {l} {d}')
+    v.key('f3'); v.run_until('cart_switch'); v.run_frames(12); v.key('f3', False); shot(v, 'switch'); v.run_until('fade_start'); v.run_frames(3); until(v, lambda: steady(v, TITLE) and v.byte('idle'), 300); say(not differs(v, 'ur'), 'f3 -> ur'); shot(v, 'ur')
+    for l in SHORT[2:] + ['hu']: switch('f3', l); shot(v, l)
+    for l in SHORT[:0:-1]: switch('f5', l)
+    say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); print(f'      from the key to the new page: {min(times):.2f} to {max(times):.2f} s')
+    until(v, lambda: v.byte('state') == PICTURE, 2000); until(v, lambda: steady(v, PICTURE), 100); switch('f5', 'hu', True); shot(v, 'picture-hu'); until(v, lambda: v.byte('state') == TITLE, 1000); until(v, lambda: steady(v, TITLE), 100); say(not differs(v, 'hu'), 'over the picture; and the menu after it')
+    until(v, lambda: v.byte('state') == TABLE, 3000); v.run_frames(40); shot(v, 'table'); switch('f3', 'ur'); say(True, 'over the table')
+    # F7: the big menu, another language, one that is not in the short list
+    v.key('f7'); v.run_until('cart_record'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); t = (v.clock() - t) / CPU_HZ; v.key('f7', False); v.run_frames(60); shot(v, 'menu-again'); say(t < 1.5, f'F7 to the language menu: {t:.2f} s'); choose(v, 2); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]
+    say(not differs(v, l) and l not in SHORT, f'another language: {l} {differs(v, l)}'); say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); switch('f3', 'hu')
+    # reset in the middle of a round
+    v.joy(FIRE); v.run_frames(4); v.joy(0); v.run_frames(200); say(v.byte('state') == 1, 'a round'); v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); print(f'      from the reset to the menu: {v.clock() / CPU_HZ:.2f} s'); v.run_frames(60); shot(v, 'reset'); choose(v); to_menu(v); say(scores(v) == NAMES and not differs(v, 'hu'), 'reset: menu, game, scores'); v.close()
+
+def every():
+    v = start(); choose(v); to_menu(v); wrong = []; times = []
+    for i, l in enumerate(LANGS):               # it takes the place of the first one of the short list
+        v.poke('short_language', bytes([i])); v.poke(RECORD + 2, bytes([255]), 'io'); v.key('f3'); v.run_until('cart_language'); t = v.clock(); v.run_until('cart_record'); times.append(((v.clock() - t) / CPU_HZ, l)); v.key('f3', False); v.run_until('fade_start'); v.run_frames(3); until(v, lambda: steady(v, TITLE), 200); d = differs(v, l)
+        if d or not there(v): wrong.append((l, d))
+        if l in ('ko', 'zh', 'vi', 'th', 'fr'): shot(v, 'all-' + l)
+    say(not wrong, f'{len(LANGS)} languages are what their files say {wrong}'); print(f'      unpacking one, and bringing back the hole: {min(times)[0]:.2f} ({min(times)[1]}) to {max(times)[0]:.2f} s ({max(times)[1]}), on average {sum(t for t, _ in times) / len(times):.2f} s'); v.close()
+
+def records(crt):                               # the 80-byte records in the flash ROM of a .crt file
+    d = open(crt, 'rb').read(); at = 64; out = []
+    while at < len(d):
+        bank, load, n = (int.from_bytes(d[at + k:at + k + 2], 'big') for k in (10, 12, 14))
+        if bank >= 8 and load == 0x8000: x = d[at + 16:at + 16 + n]; out += [(bank, k, x[k * 80:k * 80 + 80]) for k in range(102) if x[k * 80] != 255]
+        at += int.from_bytes(d[at + 4:at + 8], 'big')
+    return out
+def save():
+    copy = '/tmp/cart-save.crt'; shutil.copy(CRT, copy); w = ('-easyflashcrtwrite',)
+    v = start(w, copy); choose(v, 1); to_menu(v); put_scores(v); v.key('f7'); v.run_until('save_game'); t = v.clock(); v.run_until('cart_record'); v.run_until('cart_record'); print(f'      writing: {(v.clock() - t) / CPU_HZ * 1000:.0f} ms'); v.key('f7', False); v.labels = MENU; v.run_until('begin_picture'); v.run_frames(30); v.close()
+    r = records(copy); say(len(r) == 1 and r[0][:2] == (8, 0), f'one record in the flash ROM {[x[:2] for x in r]}')
+    v = start(w, copy); v.run_frames(20); shot(v, 'saved'); choose(v); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]; say(scores(v) == NAMES and l == 'mt' and not differs(v, l), f'switched off and on: the scores are there, the language is {l}')
+    for k in range(3): v.poke('table', bytes([66 + k])); v.poke('unsaved', b'\1'); v.key('f7'); v.labels = MENU; v.run_until('begin_picture'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v)
+    v.close(); say(len(records(copy)) == 4, f'{len(records(copy))} records'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 68, 'the last one counts')
+    v.close()
+    # a full flash ROM: it is erased, then the record is the first one again
+    d = bytearray(open(copy, 'rb').read()); at = 64
+    while int.from_bytes(d[at + 10:at + 12], 'big') != 8: at += 0x2010
+    one = bytes(d[at + 16:at + 96]); full = (one * 102).ljust(0x2000, b'\xff'); head = bytes(d[at:at + 16]); d = d[:at] + b''.join(head[:10] + bytes([0, b]) + head[12:] + full for b in range(8, 16)); open(copy, 'wb').write(d)
+    v = start(w, copy); choose(v); to_menu(v); say(scores(v) == NAMES, 'full: the last record is read'); v.poke('table', b'\x5a'); v.poke('unsaved', b'\1'); v.key('f7'); v.run_until('save_game'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); print(f'      with erasing: {(v.clock() - t) / CPU_HZ:.2f} s'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v)[0] == 90, 'the new scores'); v.close(); r = records(copy)
+    say(len(r) == 1 and r[0][:2] == (8, 0), f'erased, one record: {[x[:2] for x in r[:3]]}'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 90, 'and it is read'); v.close()
+
+def drive():
+    out = []
+    for name, extra in (('no drive', ('-drive8type', '0')), ('a 1541', ('-drive8type', '1541', '-drive8truedrive', '-attach8ro', '-8', B + 'zsirsarkany.d64'))):
+        v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f7'); v.labels = MENU; v.run_until('begin_picture'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
+
+if __name__ == '__main__':
+    todo = {'play': play, 'keys': keys, 'all': every, 'save': save, 'drive': drive}
+    for n in sys.argv[1:] or todo: print(f'--- {n}'); todo[n]()
+    print('all is well' if not bad else f'{bad} WRONG'); sys.exit(bad > 0)

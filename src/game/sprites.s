@@ -5,6 +5,7 @@
 ; ---------------------------------------------------------------------------
 UNFOLD = $e000                  ; free RAM for the loaded form, before other pictures move there
 
+.ifndef CART
 .segment "BOOT2"
 .proc unfold_sprites
         ldx #0                          ; copy both parts, the sprites behind the dragons
@@ -75,6 +76,7 @@ byte:   sty tmp
         bne picture
 done:   rts
 .endproc
+.endif
 
 ; Everything to its place: the packed picture behind the I/O chips, the pictures of planet
 ; and holes behind the KERNAL.
@@ -86,13 +88,19 @@ done:   rts
         .assert __BEHIND_SIZE__ <= $500 && __BEHIND2_SIZE__ <= $200 && __BEHIND3_SIZE__ <= $100, lderror, "one more page, please"
         move_pages __BEHIND_LOAD__, __BEHIND_RUN__, 5
         jsr behind_code
+.ifdef CART                             ; (tools/cart.js has unfolded them already)
+        move_pages __DRAGONS_LOAD__, __DRAGONS_RUN__, 8
+.else
         jsr unfold_sprites
+.endif
         ldx #0
         move_pages __LATE_LOAD__, __LATE_RUN__, 5
         move_pages __LATE2_LOAD__, __LATE2_RUN__, 6
+.ifndef CART                            ; the ROM brings the language and the picture
         jsr take_texts                  ; (its titles lie behind that)
         ldx #0
         move_pages __PACKED_LOAD__, __PACKED_RUN__, $13
+.endif
         lda #$35
         sta $01
         rts

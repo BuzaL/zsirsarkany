@@ -16,7 +16,15 @@
 ; ---------------------------------------------------------------------------
 .segment "TABLES"
 .include "globe.inc"
+.ifndef CART
 .include "core.inc"             ; addresses inside the fast loader
+.else                           ; cartridge: the flags are here from the start, nothing has to be loaded (src/cart.s)
+.include "cart.inc"
+.include "unlang.inc"
+menu_languages
+fast = one                      ; (not 0)
+one:    .byte 1
+.endif
 
 SCREEN  = $c000
 BITMAP  = $e000
@@ -199,9 +207,17 @@ start:  sei
         jsr prepare
         jsr still_picture
         jsr tune_init
+.ifdef CART
+        ldx RECORD + REC_CONTINENT      ; the last choice
+.else
         ldx #FIRST_CONTINENT
+.endif
         jsr enter
+.ifdef CART
+        lda RECORD + REC_LINE
+.else
         lda #FIRST_ITEM
+.endif
         sta item
         lda #0
         sta wheel
@@ -456,6 +472,11 @@ prepare:
         tay
         sta p
         ldx #>ARCS
+.ifdef CART
+        lda #>PACKS                     ; the flags are there already
+        jsr clear
+        ldx #$c0
+.endif
         lda #$c4
         jsr clear
         ldx #$d8
@@ -2794,6 +2815,12 @@ enter:                                  ; continent X; the same language as befo
 ; times inside a burst are those of fastload.s. A burst needs seven lines without badlines, sprites
 ; and interrupts: there are enough of them between line 213 and the top of the next picture.
 ; ===========================================================================
+.ifdef CART
+stream  = nothing_to_do
+slow_later = nothing_to_do
+slow_first = nothing_to_do
+nothing_to_do: rts
+.else
 stream: lda wire
         bmi @out
         bne @go
@@ -3053,7 +3080,12 @@ sector_here:
         sta state,x
 :       rts
 
+.endif
+.ifndef CART
 state:  .res CONTINENTS                 ; 0 = not here, 1 = on its way, 2 = here, 3 = there is none
+.else
+state:  .res CONTINENTS, 2
+.endif
 track:  .res CONTINENTS
 sector: .res CONTINENTS
 place_lo: .res CONTINENTS
@@ -3062,6 +3094,7 @@ begun:  .res CONTINENTS
 base_lo: .res CONTINENTS
 base_hi: .res CONTINENTS
 
+.ifndef CART
 ; --- another drive than a 1541: the KERNAL loads, and nothing moves meanwhile ---
 slow_first:                             ; before the picture is there: if it takes no time, get everything
         lda #$ff
@@ -3166,6 +3199,7 @@ slow_load:                              ; the flags of continent X
         lda $dc0d
         rts
 pack_name: .byte "FLAG.1"
+.endif
 
 ; ===========================================================================
 ; The choice has been made
@@ -3184,6 +3218,16 @@ finish: lda #1
         beq :-
         bne finish
 @still: sei
+.ifdef CART
+        lda item
+        clc
+        adc first
+        tax
+        lda item_language,x
+        ldx cont
+        ldy item
+        jmp BOOT_PLAY
+.else
         lda #0
         sta $d01a
         jsr freeze
@@ -3212,7 +3256,9 @@ finish: lda #1
         sta $dc0d
         cli
         jmp stage2
+.endif
 
+.ifndef CART
 freeze:                                 ; everything becomes characters, so that nobody needs to look after the picture
         lda #0
         sta $d015
@@ -3351,6 +3397,7 @@ freeze:                                 ; everything becomes characters, so that
         rts
 dot:    .byte 0, 0, 0, 0, 0, $18, $18, 0
 lit:    .byte 0, $80, $c0, $e0, $f0, $f8, $fc, $fe, $ff
+.endif
 
 ; ===========================================================================
 sea:    .incbin "globe-sea.bin"

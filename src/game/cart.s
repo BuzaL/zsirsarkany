@@ -1,0 +1,521 @@
+; ---------------------------------------------------------------------------
+; Cartridge version (CART, together with TAPE: no disk, one language in memory, the black hole there from the start).
+;   cart_keys     F7: back to the language menu. F3, F5: the next or the last language of a short list. In the menu, over the
+;                 opening picture and over the table; called once in every frame
+;   cart_fetch    a piece of the ROM into memory
+;   save_game     the table and the settings into the cartridge's flash ROM
+; What the ROM holds: tools/cart.js; the program that starts everything: src/cart.s; docs/CARTRIDGE.md
+; ---------------------------------------------------------------------------
+.include "unlang.inc"
+.include "../cart.inc"
+.import __HOLES_RUN__, __UNLANG_RUN__
+ITEM_UNLANG  = CL_ITEMS                 ; the pieces behind those of the languages, see tools/cart.js
+ITEM_HOLE    = CL_ITEMS + 1
+ITEM_BITMAP  = CL_ITEMS + 2             ; the opening picture as it is on the screen
+ITEM_COLOURS = CL_ITEMS + 3
+ITEM_EAPI    = CL_ITEMS + 4
+SLICE        = 64                       ; bytes that are copied without a pause
+SLICE_LINES  = 19                       ; and the raster lines that this takes, badlines included
+MESSAGE_TIME = 60                       ; frames
+MESSAGE_ROW  = 12
+EAPI         = $4c00                    ; its 768 bytes: they lie there only while something is saved
+KEY_F7       = $08
+KEY_F3       = $20
+KEY_F5       = $40
+MENU_VALUES  = set_stage + 1 - set_players
+.assert REC_MENU + MENU_VALUES = REC_GO_ON, error, "RECORD (src/cart.inc) has another number of places"
+.assert REC_SAVED + SAVE_SIZE <= REC_SUM, error, "the saved file is too long for RECORD"
+
+.segment "UNLANG"                       ; it runs in the copy of the still picture, which is drawn again afterwards
+CL_WINDOW = $e000                       ; the hole's place: it has to come back afterwards
+CL_MODEL  = $5400                       ; the hole's characters: not in use outside of a round
+CL_STREAM = $5c00
+.assert CL_MODEL_SIZE <= $400 && CL_STREAM_SIZE <= $400 && hole0_packed = CL_WINDOW, lderror, "unlang.s: these places have changed"
+cl_fetch  = cart_fetch
+.include "../unlang.s"
+
+.segment "ZEROPAGE"
+cart_from:    .res 2
+cart_to:      .res 2
+cart_left:    .res 1
+cart_bank:    .res 1
+.segment "PAGE1"                        ; (not cleared at the start)
+fkeys:        .res 1                    ; those that are down
+new_line:     .res 1                    ; in the short list
+until:        .res 1
+
+.macro rom_on                           ; bank cart_bank of the ROM at $8000-$bfff. The interrupts must not find it in place of
+        php                             ; our memory; RESTORE has been made silent by nmi_block
+        sei
+        lda cart_bank
+        sta CART_BANK
+        lda #$37
+        sta $01
+.endmacro
+.macro rom_off
+        lda #$35
+        sta $01
+        plp
+.endmacro
+
+.segment "CODE2"
+.proc cart_fetch                        ; piece A to X + 256 * Y, in slices that fit between two interrupts: nothing on the
+        stx cart_to                     ; screen or in the music notices
+        sty cart_to+1
+        ldx #0                          ; the directory: 4 bytes for each piece, from the first byte of the ROM on
+        stx cart_bank
+        stx cart_from+1
+        asl
+        rol cart_from+1
+        asl
+        rol cart_from+1
+        sta cart_from
+        lda cart_from+1
+        ora #$80
+        sta cart_from+1
+        rom_on
+        ldy #3
+:       lda (cart_from),y
+        pha
+        dey
+        bpl :-
+        pla
+        sta cart_from
+        pla
+        sta cart_from+1
+        pla
+        sta cart_bank
+        pla
+        sta cart_left                   ; slices
+        rom_off
+next:   lda $d01a                       ; (at the start there are no interrupts yet)
+        beq go
+        ldx event
+        lda ev_line,x                   ; is there time enough until the next one?
+        sec
+        sbc $d012
+        cmp #SLICE_LINES
+        bcc next
+go:     rom_on
+        ldy #0
+:       .repeat 4
+        lda (cart_from),y
+        sta (cart_to),y                 ; (what lies below the ROM is written all the same)
+        iny
+        .endrepeat
+        cpy #SLICE
+        bne :-
+        rom_off
+        tya
+        clc
+        adc cart_to
+        sta cart_to
+        bcc :+
+        inc cart_to+1
+        clc
+:       tya
+        adc cart_from
+        sta cart_from
+        bcc :+
+        inc cart_from+1
+        lda cart_from+1
+        cmp #>CART_END                  ; (no slice lies across the end of a bank, tools/cart.js sees to it)
+        bne :+
+        lda #$80
+        sta cart_from+1
+        inc cart_bank
+:       dec cart_left
+        bne next
+        rts
+.endproc
+
+; ---- the start --------------------------------------------------------------------------------------------------------------------
+.segment "BOOT3"
+.proc cart_saved                        ; what was saved to the place where the disk's loader leaves it; take_save comes next
+        ldx #SAVE_SIZE-1
+:       lda RECORD + REC_SAVED,x
+        sta SAVED,x
+        dex
+        bpl :-
+        rts
+.endproc
+.segment "CODE2"
+.proc cart_begin                        ; everything else has its first value; no interrupts yet
+        lda #$ff
+        sta fkeys
+        lda RECORD + REC_MENU
+        bmi no                          ; nothing saved
+        ldx #MENU_VALUES-1
+:       lda RECORD + REC_MENU,x
+        sta set_players,x
+        dex
+        bpl :-
+        lda RECORD + REC_GO_ON
+        sta set_go_on
+no:     lda RECORD + REC_LANGUAGE
+        jsr cart_language
+        lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
+        sta $dd0e
+        sta $dd05
+        lda #8
+        sta $dd04
+        lda #$81
+        sta $dd0d
+        lda #$19
+        sta $dd0e
+        rts
+.endproc
+
+.proc cart_language                     ; language A: its texts and letters
+        pha
+        lda #ITEM_UNLANG
+        ldx #<__UNLANG_RUN__
+        ldy #>__UNLANG_RUN__
+        jsr cart_fetch
+        pla
+        jsr unlang::language_unpack
+        lda #ITEM_HOLE                  ; that was its place, too
+        ldx #<CL_WINDOW
+        ldy #>CL_WINDOW
+        jmp cart_fetch
+.endproc
+.proc cart_picture                      ; the opening picture: bitmap and both kinds of colours
+        lda #ITEM_BITMAP
+        ldx #<CHARSET
+        ldy #>CHARSET
+        jsr cart_fetch
+        lda #ITEM_COLOURS
+        ldx #<STILL
+        ldy #>STILL
+        jsr cart_fetch
+        ldx #39                         ; variables lie right behind the colours: the last ones come behind the bitmap
+:       lda CHARSET + 8000,x
+        sta STILL_COLOURS + 960,x
+        dex
+        bpl :-
+        rts
+.endproc
+
+; ---- the function keys ---------------------------------------------------------------------------------------------------------------
+.proc cart_keys
+        lda state
+        beq look                        ; S_TITLE
+        cmp #S_PICTURE
+        beq look
+        cmp #S_TABLE
+        bne none
+        lda naming
+        bne none
+look:   lda #$ff
+        sta $dc00
+        cmp $dc01                       ; joystick 1 looks like keys
+        bne out
+        lda #$fe
+        jsr keys_down
+        ldx #$ff
+        stx $dc00
+        and #KEY_F7 | KEY_F3 | KEY_F5
+        tax
+        eor fkeys
+        stx fkeys
+        and fkeys                       ; just gone down
+        beq out
+        cmp #KEY_F7
+        beq home
+        tay
+        ldx #SHORT_COUNT-1              ; where are we in the list?
+        lda RECORD + REC_LANGUAGE
+:       cmp short_language,x
+        beq :+
+        dex
+        bpl :-                          ; ($ff: nowhere, so the first or the last one is next)
+:       cpy #KEY_F3
+        bne back
+        inx
+        cpx #SHORT_COUNT
+        bcc :+
+        ldx #0
+:       jmp cart_switch
+back:   dex
+        bmi last
+        cpx #SHORT_COUNT
+        bcc :-
+last:   ldx #SHORT_COUNT-1
+        bne :-
+none:   lda #$ff                        ; (what is down when the menu opens does not count)
+        sta fkeys
+out:    rts
+home:   jsr save_game                   ; to the language menu: as after the start, but RECORD stays
+        jsr cart_record
+        sei
+        lda #0
+        sta $d01a
+        sta $d418
+        sta $d015
+        sta CART_BANK
+        lda #$0b
+        sta $d011
+        lda #$37
+        sta $01
+        ldx #0
+:       lda BOOT_ROM,x
+        sta BOOT_COLD,x
+        lda BOOT_ROM + $100,x
+        sta BOOT_COLD + $100,x
+        inx
+        bne :-
+        jmp BOOT_AGAIN
+.endproc
+
+.proc cart_switch                       ; to line X of the short list
+        stx new_line
+        lda state
+        pha
+        jsr blank
+        pla
+        pha
+        cmp #S_PICTURE
+        bne kept
+        ldx #0                          ; the picture lies where the letters belong, see menu_open
+:       .repeat 4, i
+        lda FIXED_CHARS + i*$100,x
+        sta CHARSET + i*$100,x
+        sta CHARSET + $800 + i*$100,x
+        sta CHARSET + $1000 + i*$100,x
+        sta CHARSET + $1800 + i*$100,x
+        .endrepeat
+        lda #0
+        sta FIXED_CHARS,x
+        sta FIXED_CHARS + $100,x
+        inx
+        bne :-
+        lda #$ff
+        ldx #3
+:       sta live_id,x
+        dex
+        bpl :-
+kept:   lda #S_TITLE                    ; (0)
+        sta state
+        sta page_slide
+        sta hidden
+        jsr latin_letters               ; (some languages have others in their place)
+        lda #1
+        jsr fill_screen
+        ldx #0                          ; find the country
+        ldy new_line
+        beq found
+:       lda short_names,x
+        inx
+        asl
+        bcc :-
+        dey
+        bne :-
+found:  stx tmp
+        ldy #MESSAGE_LEN                ; and count all letters
+:       lda short_names,x
+        inx
+        iny
+        asl
+        bcc :-
+        sty tmp+1
+        lda #40
+        sec
+        sbc tmp+1
+        lsr
+        tay
+        ldx #0
+:       lda message,x
+        jsr put
+        cpx #MESSAGE_LEN
+        bne :-
+        ldx tmp
+:       lda short_names,x
+        pha
+        jsr put
+        pla
+        bpl :-
+        lda #$c8
+        sta $d016
+        lda set_bits
+        sta charset_bits
+        sta $d018
+        lda #$1b
+        sta screen_mode
+        sta $d011
+        lda frame
+        sta until
+        ldx new_line
+        lda short_continent,x
+        sta RECORD + REC_CONTINENT
+        lda short_line,x
+        sta RECORD + REC_LINE
+        lda short_language,x
+        sta RECORD + REC_LANGUAGE
+        jsr cart_language
+        jsr cart_record
+:       lda frame                       ; long enough to read it
+        sec
+        sbc until
+        cmp #MESSAGE_TIME
+        bcc :-
+        pla
+        cmp #S_PICTURE
+        beq :+
+        jsr menu_open
+        jmp on
+:       jsr picture_open
+on:     ldx #$ff                        ; (cart_keys does not come back)
+        txs
+        jmp frame_done
+put:    and #$7f                        ; A to column Y; the letters have the numbers of ASCII
+        cmp #' '
+        bne :+
+        lda #0
+:       sta SCREEN + MESSAGE_ROW * 40,y
+        inx
+        iny
+        rts
+.endproc
+.assert CH_0 = 'Z' + 1 && S_TITLE = 0, error, "the letters have other numbers now"
+message: .byte "SWITCHING TO LANGUAGE OF "
+MESSAGE_LEN = * - message
+        short_list
+
+; ---- saving --------------------------------------------------------------------------------------------------------------------------
+.proc cart_record                       ; what is worth keeping to RECORD
+        lda #'Z'
+        sta RECORD
+        lda #'S'
+        sta RECORD+1
+        ldx #MENU_VALUES-1              ; (the language and its place in the menu are there already)
+:       lda set_players,x
+        sta RECORD + REC_MENU,x
+        dex
+        bpl :-
+        lda set_go_on
+        sta RECORD + REC_GO_ON
+        ldx #2                          ; as in the file MENTES, see save.s
+:       lda save_magic,x
+        sta RECORD + REC_SAVED,x
+        lda high,x
+        sta RECORD + REC_SAVED + 3,x
+        dex
+        bpl :-
+        ldx #SETTINGS-1
+:       lda custom,x
+        sta RECORD + REC_SAVED + 6,x
+        dex
+        bpl :-
+        ldx #TABLE_SIZE-1
+:       lda table,x
+        sta RECORD + REC_SAVED + SAVE_TABLE,x
+        dex
+        bpl :-
+        lda #REC_SAVED
+        ldx #REC_SAVED + SAVE_SUM1
+        jsr sum
+        lda #REC_SAVED
+        ldx #REC_SAVED + SAVE_SIZE - 1
+        jsr sum
+        lda #0
+        ldx #REC_SUM
+sum:    sta from+1                      ; from byte A to X - 1; the result goes to X. As save_sum does it
+        stx to+1
+        lda #$a5
+        clc
+        php
+:       dex
+        plp
+        eor RECORD,x
+        rol
+        php
+from:   cpx #0
+        bne :-
+        plp
+to:     ldx #0
+        sta RECORD,x
+        rts
+.endproc
+
+.proc save_game                         ; one record more in the flash ROM; the picture and the music wait for 1/20 s
+        lda unsaved
+        bne :+
+        rts
+:       lda #0
+        sta unsaved
+        jsr cart_record
+        lda #ITEM_EAPI                  ; the driver: some cartridges put their own one in place of ours in the ROM
+        ldx #<EAPI
+        ldy #>EAPI
+        jsr cart_fetch
+        lda #0
+        sta $d015                       ; (while it writes, the VIC sees ROM in place of some sprites)
+        rom_on
+        jsr EAPI + 20
+        bcs done                        ; another kind of memory: the record stays in the RAM only
+        jsr first_bank
+search: ldx #SAVE_RECORDS               ; the first place where nothing has been written yet
+:       ldy #0
+        lda (p),y
+        cmp #$ff
+        beq write
+        lda p
+        clc
+        adc #REC_SIZE
+        sta p
+        bcc :+
+        inc p+1
+:       dex
+        bne :--
+        inc tmp
+        jsr bank
+        lda tmp
+        cmp #SAVE_BANK + 8
+        bne search
+        beq wipe
+write:  jsr record
+        bcc done
+wipe:   lda #0                          ; full, or not as empty as it looked: all 64 KB. Once in 800 times, it takes a second
+        sta $d418
+        lda #SAVE_BANK
+        ldy #$80
+        jsr EAPI_ERASE
+        lda #$1f
+        sta $d418
+        bcs done
+        jsr first_bank
+        jsr record
+done:   lda #$07
+        sta CART_MODE
+        rom_off
+        rts
+first_bank:
+        lda #SAVE_BANK
+        sta tmp
+bank:   lda #0                          ; the beginning of bank tmp
+        sta p
+        lda #$80
+        sta p+1
+        lda tmp
+        jmp EAPI_BANK
+record: ldy #0
+:       sty tmp+1
+        lda RECORD,y
+        sta tmp+2
+        tya
+        clc
+        adc p
+        tax
+        lda p+1
+        adc #0
+        tay
+        lda tmp+2
+        jsr EAPI_WRITE
+        ldy tmp+1
+        bcs :+
+        iny
+        cpy #REC_SIZE
+        bcc :-
+        clc
+:       rts
+.endproc

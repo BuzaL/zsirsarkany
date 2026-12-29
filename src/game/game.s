@@ -7,7 +7,10 @@
 .include "settings.inc"
 .import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
 .include "song.inc"
-.import __DRAGONS_LOAD__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
+.if .defined(CART) || (!.defined(TAPE))
+WITH_PICTURE = 1                ; from tape it comes before the game
+.endif
+.import __DRAGONS_LOAD__, __DRAGONS_RUN__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
 .import __BEHIND2_LOAD__, __BEHIND2_RUN__, __BEHIND2_SIZE__, __BEHIND3_LOAD__, __BEHIND3_RUN__, __BEHIND3_SIZE__
 .import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
@@ -28,6 +31,9 @@ main:   lda ready                       ; wait until the last frame is on screen
         eor #32
         sta back
         jsr read_input
+.ifdef CART
+        jsr cart_keys
+.endif
         ldx state
         lda state_hi,x
         pha
@@ -88,6 +94,9 @@ DRAGON_DATA:
 .include "ask.s"
 .include "tally.s"
 .include "table.s"
+.ifdef CART
+.include "cart.s"
+.endif
 
 S_TITLE = 0
 S_PLAY  = 1
@@ -137,6 +146,9 @@ start:  sei
         dex
         bpl :-
         pla
+.ifdef CART
+        jsr cart_saved
+.endif
 .ifdef TAPE
         jsr take_save                   ; (needs $0200-$03ff as it was)
 .else
@@ -197,6 +209,9 @@ clear:  sta $7a00,x
         sta $fffa
         lda #>nmi
         sta $fffb
+.ifdef CART
+        jsr cart_begin
+.endif
         lda #1
         sta $d01a
         sta $d019

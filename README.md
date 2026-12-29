@@ -82,6 +82,7 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md`; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi (4 blokk); a loader a `$0375` címre tölti a játék előtt |
+| `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba, F7 nyelvválasztó, F3/F5 nyelvváltás, lásd `docs/CARTRIDGE.md` |
 | `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a nyelvekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2,5 perc. Töltés közben az 1-4 gomb választ nyelvet (magyar, angol, német, francia). Más nyelvekkel (egytől négyig): `make tape LANGUAGES="es pt"` |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
 | `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
@@ -131,6 +132,7 @@ A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. G
     make          # minden: játék, zeneprogram, .sid, .d64
     make run      # indítás VICE-ban
     make test     # a zene lemérése emulált 6581-en
+    make cart     # cartridge: build/zsirsarkany.crt
     make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
     python3 tools/variants.py        # a pályák zenéje és a robbanások: out/*.sid és .mp3
     python3 tools/verify_tunes.py    # minden dal ellenőrzése hangról hangra, folytatás minden szakasztól
@@ -143,6 +145,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 ## Próbák (Python, numpy, VICE)
 
     python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
+    python3 test/cart.py             # a cartridge: egy kör, F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért

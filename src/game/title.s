@@ -501,6 +501,11 @@ show_something:                         ; in turns: the table and the picture
         inc shows
         lda shows
         lsr
+.ifdef CART
+        bcs :+
+        jsr picture_open
+        jmp frame_done
+.endif
 .ifndef TAPE
         bcs :+
         lda disk_have                   ; the picture is not back yet: the table once more, the picture next

@@ -104,7 +104,8 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         rts
 .endproc
 
-.ifdef TAPE
+.ifdef CART                             ; save_game: cart.s
+.elseif .defined(TAPE)
 .proc save_game                         ; there is no disk
         rts
 .endproc

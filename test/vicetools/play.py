@@ -135,7 +135,7 @@ class Vice:
     def __init__(self, prg, labels=None, entry=None, sound=True, raw_audio=None,
                  warp=True, joyport=2, sid=256, extra=(), timeout=60,
                  palette=None):
-        self.prg = os.path.abspath(prg)
+        self.prg = os.path.abspath(prg)         # (a .crt is a cartridge: entry = where the first stop is)
         if not os.path.exists(self.prg):
             raise FileNotFoundError(self.prg)
         self.labels = {}
@@ -218,7 +218,7 @@ class Vice:
         self._log = open(os.path.join(self._dir, "vice.log"), "wb")
         # resid.raw is written to the current directory
         self._proc = subprocess.Popen(
-            cmd + extra + ["-autostart", self.prg], cwd=self._dir, env=env,
+            cmd + extra + ["-cartcrt" if self.prg.endswith(".crt") else "-autostart", self.prg], cwd=self._dir, env=env,
             preexec_fn=hook,
             stdout=self._log, stderr=subprocess.STDOUT)
         t0 = time.time()
@@ -238,6 +238,8 @@ class Vice:
         self._regnames = self._reg_table()
         self._banks = self._bank_table()
         self.joy(0)
+        if self.prg.endswith(".crt"):       # (it looks at both ports at once)
+            self.joy(0, 3 - self.joyport)
         if self.raw_audio:
             # Any change of the SID output starts the raw file; do it here, at
             # a known clock, so that sample k belongs to clock _raw_clk + k.
