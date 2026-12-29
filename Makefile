@@ -109,12 +109,12 @@ build/top1.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/show1.bin > $@
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
-build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zene.prg build/mentes.prg build/languages.bin tools/d64.js
+build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 # (what is loaded after the choice lies on one side, in the order in which it is needed)
 	node tools/d64.js $@ languages build/languages.prg 1
 	node tools/d64.js $@ game build/game.prg 8 10
-	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2" -write build/zene.prg "zene"
+	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
 BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0
@@ -141,6 +141,53 @@ build/best-%.prg: build/best/%-raw.prg tools/pack.js src/unpack.s src/decrunch.i
 build/best-%.d64: build/best-%.prg
 	c1541 -format "best $*,26" d64 $@ -write $< "best $*"
 .PRECIOUS: build/best/%-raw.prg build/best-%.prg
+# --- a preview of ending A3: make end-a3. Its pictures are ready-made: endings/a3/art/render.sh ---
+A3SRC = main sound unpack card stage picture
+build/a3/data.inc: endings/a3/tools/assets.js $(wildcard endings/a3/gfx/*) tools/pack.js tools/letters.js gfx/font.txt
+	node endings/a3/tools/assets.js
+build/a3/player.s: src/music/player.s
+	mkdir -p build/a3
+	sed -e 's/^SID = .d400/SID = $$0380/' -e 's/"..\/config.inc"/"config.inc"/' $< > $@
+	grep -q '^SID = .0380' $@
+build/a3/player.o: build/a3/player.s src/config.inc
+	ca65 -g -I src -o $@ $<
+build/a3/%.o: endings/a3/src/%.s endings/a3/src/a3.inc build/a3/data.inc build/song.inc src/decrunch.inc $(wildcard endings/a3/src/*.s)
+	ca65 -g -I endings/a3/src -I src -I build --bin-include-dir build -o $@ $<
+build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) build/a3/player.o build/instruments.o build/data.o endings/a3/cfg/a3.cfg
+	ld65 -C endings/a3/cfg/a3.cfg -o $@ -m build/end-a3.map -Ln build/end-a3-raw.lbl $(filter %.o,$^)
+build/end-a3.prg: build/end-a3-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+	node tools/pack.js $< $@ 080d
+build/end-a3.d64: build/end-a3.prg
+	c1541 -format "zsirsarkany a3,a3" d64 $@ -write $< "end-a3"
+end-a3: build/end-a3.prg build/end-a3.d64
+.PHONY: end-a3
+# --- endings to look at, each a program of its own (endings/a1, endings/a2); their pictures and paths are ready made in gen/,
+# "make end-pictures" calculates them again (Python 3, numpy, Pillow) ---
+END_COMMON = $(wildcard endings/common/*.inc) build/song.inc $(MUSIC)
+END_FLAGS = -g -I src -I build -I endings/common --bin-include-dir endings/$*
+build/end-%.o: endings/%/*.s endings/%/gen/* $(END_COMMON)
+	ca65 $(END_FLAGS) -I endings/$* -o $@ endings/$*/$*.s
+build/end-a1-raw.prg: build/end-a1.o endings/a1/a1.cfg
+	ld65 -C endings/a1/a1.cfg -o $@ -m build/end-a1.map -Ln build/end-a1-raw.lbl build/end-a1.o $(MUSIC)
+# A2 has the homecoming tune: the player once more with its own setting
+build/end-a2-data.s: $(SONG) tools/song2sid.js
+	WIN_TUNE=3 node tools/song2sid.js > $@
+build/end-a2-data.o: build/end-a2-data.s
+	ca65 -g -I src/music -I src -D WIN_TUNE=3 -o $@ $<
+build/end-a2-%.o: src/music/%.s src/config.inc
+	ca65 -g -I src/music -I src -D WIN_TUNE=3 -o $@ $<
+build/end-a2-raw.prg: build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o endings/a2/a2.cfg
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o
+build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+	node tools/pack.js $< $@ 080d
+build/end-%.d64: build/end-%.prg
+	c1541 -format "ending $*,26" d64 $@ -write $< "ending-$*"
+end-a1 end-a2: end-%: build/end-%.prg build/end-%.d64
+end-pictures:
+	python3 endings/a1/tunnel.py && python3 endings/a1/sprites.py && python3 endings/a1/story.py && python3 endings/a1/sky.py && python3 endings/a1/skystory.py
+	python3 endings/a2/pictures.py && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
+.PRECIOUS: build/end-%.o build/end-a2-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
+.PHONY: end-a1 end-a2 end-pictures
 
 test: all
 	python3 tools/verify.py

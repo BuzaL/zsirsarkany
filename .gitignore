@@ -11,3 +11,7 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# films of the endings: python3 endings/look.py a1
+/endings/*/*.mp4
+endings/**/*.mp4

@@ -83,7 +83,8 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 
 | Fájl | Mi ez |
 |---|---|
-| `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md`; a `ZENE` program csak a zenét játssza |
+| `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
+| `build/zene.prg` | külön program, csak a zenét játssza (nincs a lemezen) |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi; ebből lesz a szalag, és ebből csomagolja össze a `tools/langpack.js` mind a 72-t |
 | `build/languages.prg` | mind a 72 nyelv egyben: a lemez `LANGUAGES` fájlja (140 blokk a korábbi kb. 300 helyett) |
