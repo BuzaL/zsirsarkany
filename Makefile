@@ -42,26 +42,31 @@ build/globe-raw.prg: src/globe.s src/tune.s cfg/globe.cfg build/globe.inc build/
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
 	node tools/pack.js $< $@ 080d 0334
 
-# --- the tape version: one language, one program ---
-# The picture and the language come first, so the game itself has neither (TAPE). Another language: make tape LANGUAGE=de
-LANGUAGE ?= hu
+# --- the tape version: up to four languages, chosen while it loads, one program ---
+# The picture and the languages come first, so the game itself has neither (TAPE). Others: make tape LANGUAGES="es pt"
+LANGUAGES ?= hu en de fr
 build/tape.prg: src/tape.s src/tape.inc cfg/tape.cfg
 	ca65 -I src -o build/tape.o src/tape.s
 	ld65 -C cfg/tape.cfg -o $@ build/tape.o
-build/tape2-%.prg: src/tape2.s src/tape.inc src/decrunch.inc cfg/tape2.cfg build/gfx.inc build/title.bin tools/tapename.js
-	node tools/tapename.js $*
+define TAPE2
+	node tools/tapename.js $(1)
 	ca65 -I src -I build --bin-include-dir build -o build/tape2.o src/tape2.s
-	ld65 -C cfg/tape2.cfg -o $@ build/tape2.o
+	ld65 -C cfg/tape2.cfg -o build/tape2.prg build/tape2.o
+endef
+build/tape2.prg: src/tape2.s src/tape.inc src/decrunch.inc cfg/tape2.cfg build/gfx.inc build/title.bin tools/tapename.js
+	$(call TAPE2,hu en de fr)
 build/game-tape-raw.prg: build/gfx.inc $(GAME) build/title.bin build/pictures.o $(MUSIC) cfg/game.cfg tools/tapecfg.js
 	node tools/tapecfg.js cfg/game.cfg build/game-tape.cfg
 	ca65 -g -D TAPE -I src -I src/game -I build --bin-include-dir build -o build/game-tape.o src/game/game.s
 	ld65 -C build/game-tape.cfg -o $@ -m build/game-tape.map -Ln build/game-tape.lbl build/game-tape.o build/pictures.o $(MUSIC)
 build/game-tape.prg: build/game-tape-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
 	node tools/pack.js $< $@ 080d
-build/zsirsarkany.tap: build/tape.prg build/tape2-hu.prg build/game-tape.prg tools/tap.js
-	node tools/tap.js build/tape.prg build/tape2-hu.prg build/game-tape.prg $@
-tape: build/tape.prg build/tape2-$(LANGUAGE).prg build/game-tape.prg
-	node tools/tap.js $^ build/zsirsarkany-$(LANGUAGE).tap
+build/zsirsarkany.tap: build/tape.prg build/tape2.prg build/game-tape.prg tools/tap.js
+	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg $@
+tape: build/tape.prg build/game-tape.prg build/gfx.inc build/title.bin
+	$(call TAPE2,$(LANGUAGES))
+	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg build/zsirsarkany-$(subst $(space),-,$(LANGUAGES)).tap
+	rm build/tape2.prg
 
 # --- the music ---
 src/music/data.s: $(SONG) tools/song2sid.js

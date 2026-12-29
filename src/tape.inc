@@ -8,3 +8,8 @@ BITMAP  = $e000
 COLOURS = $d800
 BAR     = SPRITES + 11*3        ; its left end
 ENTRY   = $080d
+; src/tape2.s changes these two places in the loading routine, when there is more than one language on the tape
+HOOK    = LOADER + $88          ; bit $ffff: once for every byte
+LEAVE   = LOADER + $a9          ; jmp ENTRY
+KEYS    = $c800                 ; its own routine: which language has been chosen?
+LANGS   = $9000                 ; the languages until the game is there: up to $9fff

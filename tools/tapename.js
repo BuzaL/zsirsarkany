@@ -1,7 +1,15 @@
-// The name of the game as it stands below the opening picture while the tape loads: node tools/tapename.js hu
-// -> build/tape-name.bin: 8 sprites, of each the upper 8 rows of 3 letters
-const fs = require('fs'), letters = require('./letters.js'), lang = process.argv[2];
-const text = /^name\s*= "(.*)"/m.exec(fs.readFileSync(`src/texts/${lang}.txt`, 'utf8'))[1], row = letters.compose(lang, 'name', text).map((p) => p.split(',').map(Number));
-row.unshift(...new Array((24 - row.length) >> 1).fill(new Array(8).fill(0))); while (row.length < 24) row.push(new Array(8).fill(0));
+// What the second program on the tape needs to know about its languages: node tools/tapename.js hu en de fr
+// -> build/tape-name.bin: 8 sprites, of each the upper 8 rows of 3 letters: below the opening picture while the tape loads stands
+//    the name of the game in the only language, or, with two to four of them, which key chooses which
+//    build/tape-lang.bin: the language files one after the other (without their addresses), build/tape-lang.inc: where they begin
+const fs = require('fs'), letters = require('./letters.js'), langs = process.argv.slice(2), n = langs.length;
+if (n < 1 || n > 4) throw new Error('one to four languages');
+const own = /^name\s*= "(.*)"/m.exec(fs.readFileSync(`src/texts/${langs[0]}.txt`, 'utf8'))[1], wide = 24 / n;
+const text = n === 1 ? own : langs.map((l, i) => `${i + 1} ${l.toUpperCase()}`.padEnd(wide)).join('');
+const row = letters.compose(n === 1 ? langs[0] : 'en', 'name', text).map((p) => p.split(',').map(Number));
+if (n === 1) row.unshift(...new Array((24 - row.length) >> 1).fill(new Array(8).fill(0))); while (row.length < 24) row.push(new Array(8).fill(0));
 const out = []; for (let s = 0; s < 8; s++) for (let y = 0; y < 8; y++) for (let k = 0; k < 3; k++) out.push(row[s * 3 + k][y]);
-fs.writeFileSync('build/tape-name.bin', Buffer.from(out)); fs.copyFileSync(`build/lang-${lang}.prg`, 'build/tape-lang.prg');
+fs.writeFileSync('build/tape-name.bin', Buffer.from(out));
+const files = langs.map((l) => fs.readFileSync(`build/lang-${l}.prg`).subarray(2)), at = files.map((f, i) => files.slice(0, i).reduce((a, g) => a + g.length, 0));
+fs.writeFileSync('build/tape-lang.bin', Buffer.concat(files));
+fs.writeFileSync('build/tape-lang.inc', `TAPE_LANGS = ${n}\nTAPE_SPRITES = ${8 / n}\n.define TAPE_STARTS ${at.map((a) => 'LANGS + ' + a).join(', ')}\n`);

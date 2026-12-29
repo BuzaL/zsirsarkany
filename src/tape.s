@@ -148,7 +148,9 @@ load:   jsr get
         sta bar
         bcc same
         inc bar+1
-same:   lda start_
+same:   .assert * = HOOK, error, "HOOK in tape.inc is wrong"
+        bit $ffff                       ; (keeps A and the carry, Y = 0)
+        lda start_
         cmp end_
         lda start_+1
         sbc end_+1
@@ -162,7 +164,8 @@ same:   lda start_
         sta $d011
         lda #$37                        ; motor off
         sta 1
-:       jmp ENTRY
+:       .assert * = LEAVE, error, "LEAVE in tape.inc is wrong"
+        jmp ENTRY
 wrong:  lda #$37
         sta 1
         lda #2                          ; red border: the tape could not be read
