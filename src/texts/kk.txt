@@ -85,6 +85,7 @@ stage0   = "1. ЖҰЛДЫЗ ТОЗАҢЫ"
 stage1   = "2. ТАС БҰРШАҒЫ"
 stage2   = "3. ТАС ТАСҚЫНЫ"
 stage3   = "4. ОҚИҒАЛАР КӨКЖИЕГІ"
+stage4   = "5. ТАС БҰРШАҒЫ"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "МАЙЛЫ АЙДАҺАР"
 # Over the table of the five best scores (at most 24 letters)

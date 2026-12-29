@@ -85,6 +85,7 @@ stage0   = "1. तारा धूल"
 stage1   = "2. शिला बरसात"
 stage2   = "3. शिला सैलाब"
 stage3   = "4. घटना क्षितिज"
+stage4   = "5. शिला बरसात"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "घी ड्रैगन"
 # Over the table of the five best scores (at most 24 letters)

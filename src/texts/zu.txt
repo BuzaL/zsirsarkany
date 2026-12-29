@@ -85,6 +85,7 @@ stage0   = "1. UTHULI LWEZINKANYEZI"
 stage1   = "2. ISICHOTHO"
 stage2   = "3. ISIKHUKHULA"
 stage3   = "4. UMKHATHIZWE"
+stage4   = "5. ISICHOTHO"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "UDRAKO WAMAFUTHA"
 # Over the table of the five best scores (at most 24 letters)

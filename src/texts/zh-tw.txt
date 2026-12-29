@@ -85,6 +85,7 @@ stage0   = "1. 星塵"
 stage1   = "2. 石頭雨"
 stage2   = "3. 土石流"
 stage3   = "4. 事件視界"
+stage4   = "5. 石頭雨"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "豬油龍"
 # Over the table of the five best scores (at most 24 letters)

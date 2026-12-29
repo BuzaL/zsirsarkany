@@ -85,6 +85,7 @@ stage0   = "1. POUSYÈ ZETWAL"
 stage1   = "2. LAGRÈL WÒCH"
 stage2   = "3. INONDASYON WÒCH"
 stage3   = "4. ORIZON EVÈNMAN"
+stage4   = "5. LAGRÈL WÒCH"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "DRAGON GRÈS"
 # Over the table of the five best scores (at most 24 letters)

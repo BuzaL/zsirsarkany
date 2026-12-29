@@ -85,6 +85,7 @@ stage0   = "1. STJÖRNURYK"
 stage1   = "2. GRJÓTHRÍÐ"
 stage2   = "3. GRJÓTFLÓÐ"
 stage3   = "4. SJÓNDEILD"
+stage4   = "5. GRJÓTHRÍÐ"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "FITUDREKI"
 # Over the table of the five best scores (at most 24 letters)

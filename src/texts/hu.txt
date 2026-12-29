@@ -40,11 +40,12 @@ turn     = "FORDULJ! JOBB-BAL ÉS TŰZ / SHIFT"
 over     = "* JÁTÉK VÉGE *"
 survived = "* TÚLÉLTED! *"
 newhigh  = "ÚJ CSÚCS!"
-# The two answers to that question
 yes      = "IGEN"
+# The dragon has fallen: the question and its two answers
 no       = "NEM"
 mainmenu = "FŐMENÜ"
 continue = "FOLYTATOD?"
+# A line of the menu for one player: what happens then. He is asked, or he always goes on (the name of that way to play)
 go_on    = "HALÁL UTÁN"
 go_on0   = "KÉRDEZ"
 go_on1   = "ÖRÖK LÁNG"
@@ -85,6 +86,7 @@ stage0   = "1. CSILLAGPOR"
 stage1   = "2. KŐZÁPOR"
 stage2   = "3. KŐÁRADAT"
 stage3   = "4. ESEMÉNYHORIZONT"
+stage4   = "5. ÖRVÉNY"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = ""
 # Over the table of the five best scores (at most 24 letters)

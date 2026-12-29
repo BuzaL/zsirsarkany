@@ -85,6 +85,7 @@ stage0   = "1. ЗОРНЫ ПЫЛ"
 stage1   = "2. КАМЕННЫ ГРАД"
 stage2   = "3. КАМЕННАЯ ПАВОДКА"
 stage3   = "4. ГАРЫЗОНТ ПАДЗЕЙ"
+stage4   = "5. КАМЕННЫ ГРАД"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "САЛЬНЫ ЦМОК"
 # Over the table of the five best scores (at most 24 letters)

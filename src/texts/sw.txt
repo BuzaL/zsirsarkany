@@ -85,6 +85,7 @@ stage0   = "1. VUMBI LA NYOTA"
 stage1   = "2. MVUA YA MAWE"
 stage2   = "3. MAFURIKO YA MAWE"
 stage3   = "4. UPEO WA TUKIO"
+stage4   = "5. MVUA YA MAWE"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "JOKA LA GRISI"
 # Over the table of the five best scores (at most 24 letters)

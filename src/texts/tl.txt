@@ -85,6 +85,7 @@ stage0   = "1. ALABOK NG BITUIN"
 stage1   = "2. ULAN NG BATO"
 stage2   = "3. BAHA NG BATO"
 stage3   = "4. EVENT HORIZON"
+stage4   = "5. ULAN NG BATO"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "MAGRASANG DRAGON"
 # Over the table of the five best scores (at most 24 letters)

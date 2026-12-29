@@ -85,6 +85,7 @@ stage0   = "1. तारकांची धूळ"
 stage1   = "2. दगडांचा मारा"
 stage2   = "3. दगडांचा पूर"
 stage3   = "4. घटना क्षितिज"
+stage4   = "5. दगडांचा मारा"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "तूप ड्रॅगन"
 # Over the table of the five best scores (at most 24 letters)

@@ -85,6 +85,7 @@ stage0   = "1. غبار النجوم"
 stage1   = "2. عاصفة صخور"
 stage2   = "3. طوفان صخور"
 stage3   = "4. أفق الحدث"
+stage4   = "5. عاصفة صخور"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "تنين الشحم"
 # Over the table of the five best scores (at most 24 letters)

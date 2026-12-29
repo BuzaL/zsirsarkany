@@ -85,6 +85,7 @@ stage0   = "1. STJERNESTØV"
 stage1   = "2. STEINHAGL"
 stage2   = "3. STEINFLOM"
 stage3   = "4. HENDELSESHORISONT"
+stage4   = "5. STEINHAGL"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "FETTDRAGEN"
 # Over the table of the five best scores (at most 24 letters)
