@@ -198,6 +198,7 @@ spread: lda #<READY
         bne @no
         lda READY
         cmp langs_number
+        sec
         bne @no
         sta LEFT_NUMBER
         ldx #19
@@ -632,7 +633,7 @@ times_21: .repeat 8, i
 ask_:   lda track_want
         jsr send_byte
         lda sector_want
-        ora #$20                        ; only this one
+        ora #$a0                        ; only this one; not to be marked as sent: the file loader wants it from the drive, too
         ora damaged
         jsr send_byte
         lda #0

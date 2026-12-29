@@ -115,9 +115,9 @@ turn:   pha
         lda $dc01
 @quiet: ora #0
         bmi @go_on
-        lda leaving
+        lda stopped                     ; (once)
         bne @go_on
-        inc leaving
+        inc stopped
         ldx #$ff
         txs
         jmp back
@@ -130,6 +130,7 @@ turn:   pha
 pictures: .byte 0, 1, 2, 3, 4, 5, 6, 5, 6
 delays:   .byte 25, 4, 3, 2, 3, 4, 60, 1, 1
 STEPS   = 7
+stopped: .byte 0
 
 back:   lda #1                          ; the first side, then the menu as at the beginning
         sta backwards
@@ -282,7 +283,6 @@ stack:  .byte 0
 pause:  .byte 0
 step:   .byte 0
 delay:  .byte 25
-leaving: .byte 0
 maps_lo: .repeat 7, i
         .lobytes maps + i * DISK_W * DISK_H
         .endrepeat
