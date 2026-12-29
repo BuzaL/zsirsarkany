@@ -9,6 +9,7 @@ A tömörített nyitókép (4827 bájt) és a fekete lyuk négy képe (4644 báj
 | indulás | a nyitókép a játékkal együtt jön | - |
 | a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
 | egy vesztett kör statisztikája, menü | a toplista-műsor (`TOP2`, `TOP1`) | kb. 19 s; addig az egyszerű toplista látszik |
+| az 5. pálya megnyert körének statisztikája | a filmtöltő (`FILM`), lásd `BEFEJEZES.md` | kb. 6,5 s |
 | menü a toplista után | a nyitókép (`LOGO`) | kb. 10 s, a menü 15 s után mutatja |
 
 Ha senki nem nyúl a menühöz, a műsor és a kép felváltva jön; nyolc lap után a meghajtó pihen.

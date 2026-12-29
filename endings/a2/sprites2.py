@@ -138,7 +138,7 @@ def pictures():
     for n in range(4): names[f'STAR{n}'] = one(star(n))
     return pics, pose, names
 if __name__ == '__main__':
-    p, pose, names = pictures(); print(len(p), 'sprites', names); b = b''.join(p); z = pack(b); open(GEN + '/sprites.lz', 'wb').write(z); print(len(b), '->', len(z))
+    p, pose, names = pictures(); print(len(p), 'sprites', names); b = b''.join(p); open(GEN + '/sprites.bin', 'wb').write(b)
     if len(sys.argv) > 1:
         im = np.zeros((((len(p) + 15) // 16) * 22, 16 * 25), int)
         for i, s in enumerate(p):

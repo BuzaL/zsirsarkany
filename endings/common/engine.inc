@@ -585,6 +585,9 @@ late:   clc                     ; go on two or three lines later, an even number
         inc held
         lda #1
         sta button
+.ifdef HAS_LEAVE
+        jmp skip_film
+.endif
 out:    rts
 up:     lda #0
         sta held
@@ -782,8 +785,8 @@ all:    sta s_en
 bit_of:  .byte 1, 2, 4, 8, 16, 32, 64, 128
 not_bit: .byte $fe, $fd, $fb, $f7, $ef, $df, $bf, $7f
 
+.ifndef OWN_UNPACK
 ; --- unpacking (see pack in c64art.py) --------------------------------------------
-.segment "CODE2"
 .segment "CODE2"
 .proc unpack                    ; A/Y = from, lz_dst = to
         sta lz_src
@@ -857,3 +860,4 @@ skip:   clc
         inc lz_src+1
         bcs run
 .endproc
+.endif

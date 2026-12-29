@@ -13,6 +13,7 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .import __DRAGONS_LOAD__, __DRAGONS_RUN__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
 .import __BEHIND2_LOAD__, __BEHIND2_RUN__, __BEHIND2_SIZE__, __BEHIND3_LOAD__, __BEHIND3_RUN__, __BEHIND3_SIZE__
 .import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
+.import __NEAR_RUN__, __NEAR_SIZE__
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
@@ -100,6 +101,7 @@ DRAGON_DATA:
 .ifdef CART
 .include "cart.s"
 .endif
+.include "film.s"
 
 S_TITLE = 0
 S_PLAY  = 1
@@ -220,8 +222,11 @@ clear:  sta $7a00,x
         sta $d01a
         sta $d019
         cli
+.if .defined(TAPE) && (!.defined(CART))
         jsr picture_open
-
+.else
+        jsr first_screen
+.endif
         jmp main
 
 .segment "CODE"

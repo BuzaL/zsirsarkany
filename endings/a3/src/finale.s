@@ -10,6 +10,7 @@ S_WORD   = 8                    ; text at its place, once more: away
 S_LETTER = 10
 S_LOOP   = 12
 S_OVER   = 14
+LONGEST_END = 6                 ; letters of the last question: columns 28-39
 .macro do what, arg, frames
         .byte what, arg, frames
 .endmacro
@@ -51,7 +52,7 @@ tale:   do S_SHAKE, 0, 60
         do S_SHAKE, 3, 50
         a_burp 4
         do S_SHAKE, 0, 50
-        .repeat 5
+        .repeat LONGEST_END
         do S_LETTER, 0, 9
         .endrepeat
 tail:   do S_SHAKE, 0, 110
@@ -113,33 +114,54 @@ do_loop: lda #<tail
         sta step
         lda #>tail
         sta step+1
-        inc letter                      ; (counts the rounds, too)
-        lda letter
-        cmp #5 + 4
+        inc rounds
+        lda rounds
+        cmp #4
         bcc :+
 do_over: inc over
 :       rts
 
 ; ---- words ---------------------------------------------------------------------------
-do_word: tay                            ; a letter of BÖFFF!
-        ldx burp_text,y
+do_word: ldy #T_BURP                    ; a letter of BÖFFF!
+        jsr letter_of
+        beq no_letter
         asl
         adc #27
         ldy #1
         jmp big_letter
-do_letter: ldy letter
+letter_of:                              ; X = letter A of text Y, zero flag: it has not that many; keeps A
+        cmp text_len,y
+        bcs :+
+        pha
+        ldx text_lo,y
+        stx q
+        ldx text_hi,y
+        stx q+1
+        tay
+        lda (q),y
+        tax
+        pla
+        ldy #1                          ; (zero flag clear)
+        rts
+:       ldy #0
+no_letter: rts
+do_letter: lda letter
         inc letter
-        ldx end_text,y
-        tya
-        asl
-        adc #28
+        ldy #T_END
+        jsr letter_of
+        beq no_letter
+        sta q
+        lda #33                         ; so the word ends at the right edge; five letters begin at column 28
+        sec
+        sbc text_len + T_END
+        clc
+        adc q
+        adc q
         ldy #17
         jsr big_letter
         lda #SFX_TICK
         jmp sfx
-.import text_burp, text_theend
-burp_text = text_burp
-end_text  = text_theend
+.import text_len
 
 .proc big_letter                        ; X = letter, A = column, Y = row: flips its 16 x 16 dots and colours them line by line
         sta w
@@ -232,7 +254,6 @@ half:   ldx row
         rts
 .endproc
 FLI_BITMAP = $6000
-GLYPHS = $3800
 .segment "BSS"
 c40:    .res 2
 .segment "RODATA"

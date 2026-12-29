@@ -181,9 +181,10 @@ others: rock 1, half, (half <> 0)
 :       jmp stop_glowing
 .endmacro
 
-.segment "BSS"
+.segment "NEAR"
 rock_bits:    .res 1            ; which bits of msb are for rocks
 other_bits:   .res 1            ; the dragons' bits
+.segment "BSS"
 .segment "CODE"
 
 .proc rocks_update
@@ -948,16 +949,35 @@ out:    rts
 :       rts
 .endproc
 
-; Everything but place and speed for new_kind in slot X
-.proc set_kind
-        ldy new_kind
-        tya
-        sta r_kind,x
+; The pictures of a rock of kind Y in slot X
+.proc set_pictures
         lda k_base,y
         sta r_base,x
         sta r_ptr,x
         lda k_span,y
         sta r_span,x
+        rts
+.endproc
+
+.segment "LATE"
+.proc burst_pictures                    ; slot X shows an explosion
+        lda #SPR_EXPLOSION
+        sta r_base,x
+        sta r_ptr,x
+        lda #EXPLOSION_FRAMES
+        sta r_span,x
+        lda #1
+        sta r_step,x
+        rts
+.endproc
+.segment "CODE"
+
+; Everything but place and speed for new_kind in slot X
+.proc set_kind
+        ldy new_kind
+        tya
+        sta r_kind,x
+        jsr set_pictures
         lda k_wobble,y
         sta r_amp,x
         lda #0
@@ -1639,13 +1659,7 @@ none:   rts
         sta r_cy,x
         lda #K_BOOM
         sta r_kind,x
-        lda #SPR_EXPLOSION
-        sta r_base,x
-        sta r_ptr,x
-        lda #EXPLOSION_FRAMES
-        sta r_span,x
-        lda #1
-        sta r_step,x
+        jsr burst_pictures
         lda #0
         sta r_frame,x
         sta r_spin,x

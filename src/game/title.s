@@ -72,10 +72,10 @@ SWAPS = 8                       ; so many times nobody has touched the menu: fro
         sta lz_dst
         lda #>(CHARSET + DYN*8)
         sta lz_dst+1
-        look_behind
+        jsr behind
 :       jsr lz_token
         bcc :-
-        look_front
+        jsr front_again
 LOGO_MAP = CHARSET + DYN*8 + LOGO_CHARS*8
         lda #<LOGO_MAP
         sta q
@@ -654,6 +654,10 @@ f7_table:                               ; somebody wants to see the table
         sta bombs+1
         sta shows
         jsr new_score
+        ldx #4                          ; what a film may want to know (film.s)
+:       sta lap_rocks,x
+        dex
+        bpl :-
         jmp play_start
 .endproc
 

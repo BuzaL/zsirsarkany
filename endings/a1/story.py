@@ -4,7 +4,7 @@ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 import numpy as np, sprites
 from paths import *
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen'); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b))
-EV = {n: i for i, n in enumerate('nothing part boom sound speed paper colour0 colour1 spark light reveal logo sea scroll dusk rise words glint'.split())}
+EV = {n: i for i, n in enumerate('nothing part boom sound speed paper colour0 colour1 spark light reveal logo sea scroll dusk rise words glint over'.split())}
 
 # ---- the tunnel ------------------------------------------------------------------------------
 END = 684                               # the flash: ten bars of the fast part
@@ -13,8 +13,8 @@ t = np.arange(END + 64)
 sx = 206 + 34 * np.sin(t / 61 + .5) + 8 * np.sin(t / 23); sy = 100 + 20 * np.sin(t / 47 + 2) + 7 * np.sin(t / 19)
 calm = np.clip((t - 560) / 90, 0, 1); calm = calm * calm * (3 - 2 * calm); sx = sx * (1 - calm) + 200 * calm; sy = sy * (1 - calm) + 100 * calm
 S, T = np.clip(248 - sx, 0, 96), np.clip(128 - sy, 0, 56)
-(s0, ds), (t0, dt) = steps(S), steps(T)
-out('tunnel-way.bin', bytes([s0 & 255, s0 >> 8, t0 & 255, t0 >> 8]) + bytes(v & 255 for p in zip(ds, dt) for v in p))
+(s0, ds), (t0, dt) = steps(S), steps(T); assert max(map(abs, ds + dt)) < 8
+out('tunnel-way.bin', bytes([s0 & 255, s0 >> 8, t0 & 255, t0 >> 8]) + bytes((a & 15) << 4 | (b & 15) for a, b in zip(ds, dt)))   # one byte for four pictures
 # rings, by number: the first 14 are there at the start (dark); one is born every six phases
 FIRE, COLD = [0, 1, 2, 1], [3, 4, 5, 4]; born = lambda f: 13 + (min(f, FULL) // 2 + max(0, f - FULL)) / 6
 rings = []
@@ -56,7 +56,7 @@ one, n1 = shrink(one, 588, 664); two, n2 = shrink(two, 604, 680)
 P1, P2 = wings(N // 4, 0, mouth=[(140, 176), (330, 372)]), wings(N // 4, 1, mouth=[(210, 240), (336, 380)])
 P1 = [num[a] if a else b for a, b in zip(n1, P1)]; P2 = [num[a] if a else b for a, b in zip(n2, P2)]
 out('tunnel-flight.bin', flight([one, two], [P1, P2]))
-ev = [(0, 'part', 1), (0, 'speed', 0), (0, 'spark', 7), (470, 'spark', 3), (0, 'colour0', 5), (0, 'colour1', 10), (FULL, 'speed', 1), (330, 'boom', 2), (500, 'boom', 4), (590, 'sound', 7), (606, 'sound', 8)]
+ev = [(0, 'part', 0), (0, 'speed', 0), (0, 'spark', 7), (470, 'spark', 3), (0, 'colour0', 5), (0, 'colour1', 10), (FULL, 'speed', 1), (330, 'boom', 2), (500, 'boom', 4), (590, 'sound', 7), (606, 'sound', 8)]
 for i, c in enumerate([11, 12, 15, 1]): ev.append((END - 16 + i * 4, 'paper', c))
 ev += [(END - 6, 'boom', 8), (END, 'light', 0)]
 out('tunnel-events.bin', events([(a, EV[b], c) for a, b, c in ev]))

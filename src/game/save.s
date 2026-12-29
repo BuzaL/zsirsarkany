@@ -29,6 +29,11 @@ SAVE_NAME_LEN = * - save_name
 .segment "BOOT2"
 .proc take_save                         ; start-up code: A = device number
         sta save_device
+        ldx #<__NEAR_SIZE__             ; the variables behind the pointers
+        lda #0
+:       sta __NEAR_RUN__ - 1,x
+        dex
+        bne :-
         ldx #SETTINGS-1                 ; without a file: like the normal mode
         lda #2
 :       sta custom,x
@@ -162,6 +167,7 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         sta $0300,x
         inx
         bne :-
+chips_again:                            ; (also src/film/kernel.s)
         lda #$7f
         sta $dc0d
         lda $dc0d

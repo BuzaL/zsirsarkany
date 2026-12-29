@@ -111,7 +111,7 @@ def records(crt):                               # the 80-byte records in the fla
     d = open(crt, 'rb').read(); at = 64; out = []
     while at < len(d):
         bank, load, n = (int.from_bytes(d[at + k:at + k + 2], 'big') for k in (10, 12, 14))
-        if bank >= 8 and load == 0x8000: x = d[at + 16:at + 16 + n]; out += [(bank, k, x[k * 80:k * 80 + 80]) for k in range(102) if x[k * 80] != 255]
+        if 8 <= bank < 16 and load == 0x8000: x = d[at + 16:at + 16 + n]; out += [(bank, k, x[k * 80:k * 80 + 80]) for k in range(102) if x[k * 80] != 255]
         at += int.from_bytes(d[at + 4:at + 8], 'big')
     return out
 def save():

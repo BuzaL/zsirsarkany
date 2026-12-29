@@ -10,6 +10,8 @@ SCREEN_B = $6c00
 SCREEN_P = $6000                ; with the planet
 CHARS    = $6000
 BLANK    = 128
+PARTS    = $8000                ; the logo's characters, the planet's colours: 2 x 680 bytes. (The tunnel's characters are not needed any more)
+FLIGHT   = $4000 + (NEW_SPRITES + NEW_COUNT) * 64
 SHOW_A   = $a8
 SHOW_B   = $b8
 SHOW_P   = $88
@@ -19,7 +21,15 @@ SEA      = 261                   ; (above it, from line 250 on, the horizon gets
 .segment "ZEROPAGE"
 fly_on:       .res 1
 show:         .res 1            ; which screen is on: SHOW_A, SHOW_B
-rows:         .res 2            ; the credits' next row
+rows:         .res 1            ; the credits' next row
+logo_at:      .res 2            ; the logo's next row
+next_char:    .res 1            ; the next free character
+glyph_t:      .res 4            ; for the letters
+glyph_n:      .res 2
+text_at:      .res 2
+glyph_at:     .res 2
+char_at:      .res 2
+logo_t:       .res 4
 row_to:       .res 2
 row_from:     .res 2
 scrolling:    .res 1
@@ -61,6 +71,8 @@ zone_goal:    .res ZONES * 2
 row_class:    .res 26           ; colour of every row: 13 = the logo
 row_ink:      .res 25           ; the colour it has on the screen
 glint_t:      .res 4
+small_of:     .res 96           ; character of every letter
+big_of:       .res 96           ; the first of its four
 
 E_FRAME = 0
 E_MUSIC = 1                     ; 1, 2
@@ -77,6 +89,7 @@ IQ_TOP   = IQ_MORE + 2
 IQ_SHADE = IQ_MORE + 3
 IQ_FLD   = IQ_MORE + 4
 
+.include "gen/logo.inc"
 .segment "CODE"
 lz_to:  sta lz_dst
         stx lz_dst+1
@@ -95,40 +108,339 @@ down:   clc                     ; row_to moves on
         bpl :-
         rts
 .endproc
-.proc next_row                  ; unpacks a row of the credits to row_to; A = its colour
+.segment "CODE3"
+; The credits: one byte for every row. 0 empty, 1 the logo's next row, $20 + n line n of the texts in small letters,
+; $40 + n, $80 + n the upper and the lower half of line n in big ones, $ff nothing any more
+WRITTEN = 0                     ; the lines, as in texts/hu.txt
+AUTHORS = 1
+STORY = 2
+AUTHOR1 = 3
+WORK = 4
+AUTHOR2 = 5
+THANKS = 6
+FLOWN = 7
+LAST = 8
+MARKS1 = 9                      ; accents that stand in the row above the big letters of AUTHORS and LAST
+MARKS2 = 10
+credit_rows: .byte 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0
+        .byte $20 + WRITTEN, $40 + MARKS1, $40 + AUTHORS, $80 + AUTHORS, 0, 0, 0, 0, 0
+        .byte $20 + STORY, 0, $40 + AUTHOR1, $80 + AUTHOR1, 0, 0, 0, 0, 0
+        .byte $20 + WORK, 0, $40 + AUTHOR2, $80 + AUTHOR2, 0, 0, 0, 0, 0
+        .byte $20 + THANKS, 0, $20 + FLOWN, $ff
+.proc next_row                  ; makes a row of the credits at row_to; A = its colour
         jsr empty_row
-        jsr byte_
-        beq none                ; nothing in it
+        ldx rows
+        lda credit_rows,x
         cmp #$ff
-        beq last
-        sta s_t+1
-        jsr byte_
-        sta s_t+2
-        jsr byte_
-        tay
-:       jsr byte_
-        sta (row_to),y
-        iny
-        dec s_t+1
-        bne :-
-        lda s_t+2
+        beq none                ; stay at the end mark
+        inc rows
+        cmp #1
+        bcc none
+        beq logo_row
+        cmp #$40
+        bcs large
+        and #$1f                ; small letters
+        pha
+        jsr small_text
+        pla
+        cmp #FLOWN
+        beq :+
+        lda #3
         rts
-last:   lda rows                ; stay at the end mark
-        bne :+
-        dec rows+1
-:       dec rows
+:       lda #7
+        rts
+large:  pha
+        and #$1f
+        tax
+        pla
+        and #$80
+        jsr big_text
 none:   lda #1
         rts
-byte_:  sty s_t+3
+logo_row: ldy #0
+        lda (logo_at),y
+        sta s_t+1
+        iny
+        lda (logo_at),y
+        clc
+        adc row_to              ; (row_to stays: the row begins at its place)
+        sta char_at
+        lda row_to+1
+        adc #0
+        sta char_at+1
+        lda #2
+        jsr skip
         ldy #0
-        lda (rows),y
-        inc rows
-        bne :+
-        inc rows+1
-:       ldy s_t+3
-        cmp #0
+:       lda (logo_at),y
+        sta (char_at),y
+        iny
+        cpy s_t+1
+        bne :-
+        tya
+        jsr skip
+        lda #13
+        rts
+skip:   clc
+        adc logo_at
+        sta logo_at
+        bcc :+
+        inc logo_at+1
+:       rts
+.endproc
+
+.proc find_text                 ; A = line -> text_at, Y = its length
+        tax
+        lda film_text           ; behind the pictures
+        sta text_at+1
+        lda #0
+        .repeat 3
+        asl text_at+1           ; (at most 95 pictures: 8 * n < 768)
+        rol
+        .endrepeat
+        tay
+        lda text_at+1
+        clc
+        adc #<(film_text + 1)
+        sta text_at
+        tya
+        adc #>(film_text + 1)
+        sta text_at+1
+next:   ldy #0
+:       lda (text_at),y
+        beq :+
+        iny
+        bne :-
+:       dex
+        bmi out
+        iny
+        tya
+        clc
+        adc text_at
+        sta text_at
+        bcc next
+        inc text_at+1
+        bcs next
+out:    rts
+.endproc
+.proc middle                    ; Y = width in characters -> char_at = place in the row; Y = 0
+        sty s_t+1
+        lda #40
+        sec
+        sbc s_t+1
+        lsr
+        clc
+        adc row_to
+        sta char_at
+        lda row_to+1
+        adc #0
+        sta char_at+1
+        ldy #0
+        sty glyph_n
         rts
 .endproc
+.proc picture_of                ; A = letter -> glyph_at
+        sta glyph_at
+        lda #0
+        .repeat 3
+        asl glyph_at
+        rol
+        .endrepeat
+        tay
+        lda glyph_at
+        clc
+        adc #<(film_text + 1 - 8)
+        sta glyph_at
+        tya
+        adc #>(film_text + 1 - 8)
+        sta glyph_at+1
+        rts
+.endproc
+.proc place_of                  ; A = character -> row_from = its dots (row_from is free then)
+        sta row_from
+        lda #0
+        .repeat 3
+        asl row_from
+        rol
+        .endrepeat
+        adc #>CHARS
+        sta row_from+1
+        rts
+.endproc
+
+.proc small_text                ; A = line
+        jsr find_text
+        jsr middle
+each:   ldy glyph_n
+        lda (text_at),y
+        beq out
+        cmp #255
+        beq blank
+        tax
+        lda small_of,x
+        bne have
+        txa
+        jsr picture_of
+        jsr free_char
+        sta small_of,x
+        jsr place_of
+        ldy #7
+:       lda (glyph_at),y
+        sta (row_from),y
+        dey
+        bpl :-
+        lda small_of,x
+have:   ldy glyph_n
+        sta (char_at),y
+blank:  inc glyph_n
+        bne each
+out:    rts
+.endproc
+free_char: lda next_char
+        inc next_char
+        rts
+
+.proc big_text                  ; X = line, A = 0 upper, $80 lower half
+        sta glyph_n+1
+        txa
+        jsr find_text
+        tya
+        asl
+        tay
+        jsr middle
+each:   ldy glyph_n
+        lda (text_at),y
+        beq out
+        cmp #255
+        beq blank
+        tax
+        lda big_of,x
+        bne have
+        lda next_char           ; four characters: left above, right above, left below, right below
+        sta big_of,x
+        clc
+        adc #4
+        sta next_char
+        txa
+        jsr picture_of
+        lda big_of,x
+        jsr place_of
+        jsr enlarge
+have:   lda big_of,x
+        ldy glyph_n+1
+        bpl :+
+        clc
+        adc #2
+:       sta s_t+2
+        lda glyph_n
+        asl
+        tay
+        lda s_t+2
+        sta (char_at),y
+        iny
+        clc
+        adc #1
+        sta (char_at),y
+blank:  inc glyph_n
+        bne each
+out:    rts
+.endproc
+
+.proc enlarge                   ; glyph_at -> 16 x 16 dots at row_from, with rounded corners; keeps X
+        txa
+        pha
+        ldy #0
+line:   sty s_t+3
+        lda #0                  ; the line above, this one, the one below
+        cpy #0
+        beq :+
+        dey
+        lda (glyph_at),y
+        iny
+:       sta glyph_t
+        lda (glyph_at),y
+        sta glyph_t+1
+        iny
+        lda #0
+        cpy #8
+        beq :+
+        lda (glyph_at),y
+:       sta glyph_t+2
+        lda glyph_t+1           ; a corner changes only where above and below differ, and left and right
+        lsr
+        sta s_t+1
+        lda glyph_t+1
+        asl
+        eor s_t+1
+        sta s_t+2
+        lda glyph_t
+        eor glyph_t+2
+        and s_t+2
+        sta s_t+2
+        ldy #0                  ; upper half: with the line above
+        lda glyph_t
+        jsr half_line
+        ldy #1
+        lda glyph_t+2
+        jsr half_line
+        ldy s_t+3
+        iny
+        cpy #8
+        bne line
+        pla
+        tax
+        rts
+half_line: sty glyph_t+3        ; A = the line next to this half. A dot takes the neighbour where that one is like the side's
+        tax
+        eor glyph_t+1
+        and s_t+2
+        pha                     ; dots that may change
+        txa
+        eor s_t+1               ; left neighbour like this one?
+        eor #$ff
+        sta logo_t
+        pla
+        pha
+        and logo_t
+        eor glyph_t+1
+        sta logo_t+1            ; the left ones of the double dots
+        lda glyph_t+1
+        asl
+        sta logo_t
+        txa
+        eor logo_t
+        eor #$ff
+        sta logo_t
+        pla
+        and logo_t
+        eor glyph_t+1
+        sta logo_t+2            ; the right ones
+        ldx #8
+:       asl logo_t+1
+        rol logo_t+3
+        rol logo_t
+        asl logo_t+2
+        rol logo_t+3
+        rol logo_t
+        dex
+        bne :-
+        lda s_t+3               ; line 2 * n + half, in the upper or the lower pair of characters
+        asl
+        ora glyph_t+3
+        cmp #8
+        bcc :+
+        adc #8 - 1
+:       tay
+        lda logo_t
+        sta (row_from),y
+        tya
+        clc
+        adc #8
+        tay
+        lda logo_t+3
+        sta (row_from),y
+        rts
+.endproc
+.segment "CODE"
 .proc prepare                   ; the other screen: everything one row higher, a new row below
         ldx #>SCREEN_B
         ldy #>SCREEN_A
@@ -252,44 +564,63 @@ same:   lda #40
         adc #2
 :       cmp pictures
         bne :-
-        ; --- the first 2 KB of the tunnel's characters make room for zeros, see do_open
-        inc kept
+        ; --- zeros at the beginning of the bank, see do_open
         ldx #0
+        txa
 :       .repeat 8, i
-        lda $4000 + i * 256,x
-        sta $c000 + i * 256,x
-        lda #0
         sta $4000 + i * 256,x
         .endrepeat
+        sta CHARS + $400,x      ; and the empty character
         inx
         bne :-
         ; --- unpack: nothing of it can be seen
-        lda #<CHARS
-        ldx #>CHARS
+        lda #<PARTS
+        ldx #>PARTS
         jsr lz_to
-        lda #<lz_chars
-        ldy #>lz_chars
+        lda #<pack_1
+        ldy #>pack_1
         jsr unpack
-        lda #<($4000 + REST * 64)
-        ldx #>($4000 + REST * 64)
+        ldx #0                  ; characters 0-126, 129-
+:       .repeat 4, i
+        lda PARTS + i * 256,x
+        sta CHARS + i * 256,x
+        .endrepeat
+        .repeat 2, i            ; (and something behind them: the letters come there)
+        lda PARTS + 127 * 8 + i * 256,x
+        sta CHARS + 129 * 8 + i * 256,x
+        .endrepeat
+        .repeat 7, i            ; the tunnel's sprites, from the third bank's copy
+        lda $f800 + i * 256,x
+        sta $4000 + OLD_SPRITES * 64 + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        txa
+        ldx #15
+:       sta CHARS + 127 * 8,x
+        dex
+        bpl :-
+        ldx #192                ; no letter has a character
+:       sta small_of-1,x
+        dex
+        bne :-
+        lda #LOGO_CHARS + 2
+        sta next_char
+        lda #<($4000 + NEW_SPRITES * 64)
+        ldx #>($4000 + NEW_SPRITES * 64)
         jsr lz_to
-        lda #<lz_sprites
-        ldy #>lz_sprites
+        lda #<pack_2            ; more sprites, and the flight
+        ldy #>pack_2
         jsr unpack
-        lda #<$8800
-        ldx #>$8800
-        jsr lz_to
-        lda #<lz_flight
-        ldy #>lz_flight
-        jsr unpack
-        jsr keep_sprites
         lda #0
         sta $7fff
         ; --- the first screen
-        lda #<credits
+        lda #0
         sta rows
-        lda #>credits
-        sta rows+1
+        lda #<logo_rows
+        sta logo_at
+        lda #>logo_rows
+        sta logo_at+1
         lda #<SCREEN_A
         sta row_to
         lda #>SCREEN_A
@@ -422,54 +753,6 @@ after:  jmp planet_part
 
 ; --- rows -----------------------------------------------------------------------
 .segment "CODE3"
-.proc keep_sprites              ; the sprites for the planet: most of them the tunnel has, too
-        lda #0                  ; the new ones to $8f00 first
-        ldx #$8e
-        jsr lz_to
-        lda #<lz_stay
-        ldy #>lz_stay
-        jsr unpack
-        lda #<($4000 + STAY * 64)
-        sta row_to
-        lda #>($4000 + STAY * 64)
-        sta row_to+1
-        ldx #0
-each:   stx s_t
-        lda stay_from,x
-        cmp #$ff
-        beq out
-        asl
-        ldy #$f8                ; the third bank's copy of the tunnel's sprites
-        bcc :+
-        ldy #$8e
-:       sty s_t+1
-        lda stay_from,x         ; times 64
-        lsr
-        lsr
-        and #$1f
-        clc
-        adc s_t+1
-        sta row_from+1
-        lda stay_from,x
-        lsr
-        ror
-        ror
-        and #$c0
-        sta row_from
-        ldy #63
-:       lda (row_from),y
-        sta (row_to),y
-        dey
-        bpl :-
-        lda #64
-        jsr down
-        ldx s_t
-        inx
-        cpx #18
-        bne each
-out:    rts
-.endproc
-
 ; --- the planet -------------------------------------------------------------------
 .proc planet_part               ; the credits have gone, the screen is empty
         ldx #0                  ; one more empty screen, under the characters that are not needed any more
@@ -503,61 +786,57 @@ out:    rts
         sta $db00,x
         inx
         bne :-
-        lda #<(CHARS + BLANK * 8)
-        ldx #>(CHARS + BLANK * 8)
-        jsr lz_to
-        lda #<lz_last
-        ldy #>lz_last
-        jsr unpack
-        ldx #0                  ; pictures of the dragon that looks to the left: four that find room here
-:       lda $4000 + REST * 64,x
-        sta $4000 + LEFT * 64,x
-        inx
-        bne :-
-        ldx #S_POSES - 1
-:       lda P_POSE_LEFT,x
-        sta pose_left,x
-        lda P_POSE_RIGHT,x
-        sta pose_right,x
+        ldx #95                 ; the last line gets the characters 129 to 199, the credits' ones are free again
+        lda #0
+:       sta big_of,x
         dex
         bpl :-
+        lda #129
+        sta next_char
         lda #<(CHARS + 5 * 320)
         ldx #>(CHARS + 5 * 320)
         jsr lz_to
-        lda #<lz_bitmap
-        ldy #>lz_bitmap
+        lda #<pack_3
+        ldy #>pack_3
         jsr unpack
-        lda #<(SCREEN_P + 200)
-        ldx #>(SCREEN_P + 200)
-        jsr lz_to
-        lda #<lz_screen
-        ldy #>lz_screen
-        jsr unpack
-        lda #<($d800 + 200)
-        ldx #>($d800 + 200)
-        jsr lz_to
-        lda #<lz_colour
-        ldy #>lz_colour
-        jsr unpack
-        ldx #35
-:       lda last_line,x
-        sta SCREEN_P + 42,x
-        lda last_line+36,x
-        sta SCREEN_P + 82,x
-        lda last_line+72,x
-        sta SCREEN_P + 122,x
-        dex
-        bpl :-
+        ldx #0                  ; the planet's colours, 680 bytes each
+:
+        lda PARTS + LOGO_CHARS * 8 + 0,x
+        sta SCREEN_P + 200 + 0,x
+        lda PARTS + LOGO_CHARS * 8 + 680 + 0,x
+        sta $d800 + 200 + 0,x
+        lda PARTS + LOGO_CHARS * 8 + 256,x
+        sta SCREEN_P + 200 + 256,x
+        lda PARTS + LOGO_CHARS * 8 + 680 + 256,x
+        sta $d800 + 200 + 256,x
+        lda PARTS + LOGO_CHARS * 8 + 424,x
+        sta SCREEN_P + 200 + 424,x
+        lda PARTS + LOGO_CHARS * 8 + 680 + 424,x
+        sta $d800 + 200 + 424,x
+        inx
+        bne :-
+        lda #<(SCREEN_P + 40)
+        ldy #0
+        ldx #MARKS2
+        jsr last_half
+        lda #<(SCREEN_P + 80)
+        ldy #0
+        ldx #LAST
+        jsr last_half
+        lda #<(SCREEN_P + 120)
+        ldy #$80
+        ldx #LAST
+        jsr last_half
         lda #$f0
         sta $d01b
         lda #$1b
         sta v_d011
-        lda #0
-        sta button
-end:    lda button              ; fire or space: from the beginning
-        beq end
-        sei
-        jmp restart
+end:    jmp end                 ; until the event "over" or fire
+last_half: sta row_to
+        lda #>SCREEN_P
+        sta row_to+1
+        tya
+        jmp big_text
 .endproc
 
 ; --- the interrupts under the sky ----------------------------------------------------
@@ -1064,6 +1343,7 @@ zone_from:   .word .loword(-110 * 64), .loword(-70 * 64), .loword(-30 * 64), 10 
 zone_to:     .word 28 * 64, 186 * 64, 218 * 64, SEA * 64
 
 ; --- what moves under the sky -----------------------------------------------------------
+.segment "CODE4"
 .proc sky_logic
         lda scene
         cmp #2
@@ -1274,8 +1554,8 @@ ev_reveal:
         sta zone_goal,x
         dex
         bpl :-
-        lda #<$8800
-        ldy #>$8800
+        lda #<FLIGHT
+        ldy #>FLIGHT
         jsr take_flight
         inc fly_on
         rts
@@ -1405,31 +1685,66 @@ ev_glint: sta glints            ; 0: the dragons have landed, 1: sparks
         bpl :-
         rts
 
-.segment "STORE5"
-credits:   .incbin "gen/credits.bin"
-        .byte $ff
+.segment "CODE"
 sky_events: .incbin "gen/sky-events.bin"
-stay_from: .incbin "gen/stay-from.bin"
-zones:     .incbin "gen/zones.bin"
-.segment "STORE4"
-lz_bitmap: .incbin "gen/sky-bitmap.lz"
-lz_sprites: .incbin "gen/sky-sprites.lz"
-lz_colour: .incbin "gen/sky-colour.lz"
-.segment "STORE3"
-lz_screen: .incbin "gen/sky-screen.lz"
+.segment "STORE"
+pack_3: .incbin "gen/sky-3.pak"
 .segment "STORE2"
-lz_chars:  .incbin "gen/sky-chars.lz"
-last_line: .incbin "gen/last-line.bin"
+logo_rows: .incbin "gen/logo-rows.bin"
+zones:     .incbin "gen/zones.bin"
 star_bands: .incbin "gen/star-bands.bin"
-lz_stay:   .incbin "gen/sky-stay.lz"
 movable:     .byte 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
-gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
 twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 14, 15, 15, 1, 1, 14, 12, 14, 15, 1, 3, 1, 15, 14
          .byte 14, 1, 15, 1, 12, 14, 1, 1, 15, 14, 14, 1, 3, 14, 15, 1
-         .res 16, 1
-
-
-.segment "STORE1"
-lz_flight: .incbin "gen/sky-flight.lz"
-.segment "STORE1"
+         .res 11, 1              ; (all white)
 row_fade: .byte 6, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
+.segment "STORE3"
+        .byte $ff               ; (see the end of a1.s)
+pack_1: .incbin "gen/sky-1.pak"
+.segment "DATA"
+pack_2: .incbin "gen/sky-2.pak"
+gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
+
+; --- unpacking what tools/pack.js has packed (endings/common/strong.js) -------------------------------------
+LONG_BITS  = 3
+SHORT_BITS = 3
+.include "decrunch.inc"
+.segment "ZEROPAGE"
+bitbuf:       .res 1
+len:          .res 2
+offs:         .res 2
+class:        .res 1
+.segment "CODE2"
+.proc unpack                    ; A/Y = from: 48 bytes of offset classes, the packed bytes. lz_dst = to
+src = lz_src
+dst = lz_dst
+from = lz_from
+offset_width = tab              ; (the tunnel's colours are not needed any more)
+offset_lo = tab + 16
+offset_hi = tab + 32
+        sta lz_src
+        sty lz_src+1
+        ldy #47
+:       lda (lz_src),y
+        sta tab,y
+        dey
+        bpl :-
+        lda lz_src
+        clc
+        adc #48
+        sta lz_src
+        bcc :+
+        inc lz_src+1
+:       lda #$80
+        sta bitbuf
+        ldy #0
+        decrunch_main
+finish: rts
+        decrunch_subs
+copy_literals = copy
+getbyte: lda (src),y
+        inc src
+        bne :+
+        inc src+1
+:       rts
+.endproc

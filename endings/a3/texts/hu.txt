@@ -1,0 +1,16 @@
+# The words of ending A3, in this order; letters as in src/texts. At most 7 letters where he speaks, 6 for burp and end,
+# 20 on a card (two cards of two lines each).
+question = "?"
+shout  = "!"
+nyam   = "NYAM!"
+csam   = "CSÁMCS!"
+ham    = "HAMM!"
+ropp   = "ROPP!"
+glutty = "GLUTTY!"
+burp   = "BÖFFF!"
+mmm    = "MMM!"
+end    = "VÉGE?"
+card1  = "GARGANTUA"
+card2  = "MEGEBÉDELVE"
+card3  = "KICSIVEL"
+card4  = "KÉSŐBB..."

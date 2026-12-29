@@ -19,6 +19,7 @@ WHOLE      = $0400                      ; the file, when the KERNAL loads it
 .assert WHOLE + LANGS_BYTES <= LANGS_RUN, error, "LANGUAGES is too long for the KERNAL's way"
 BLOCK      = $b600                      ; what the drive sends, as in SECTOR
 ; where the game looks (src/game/texts.s)
+LEFT_NUMBER = $03fd                     ; for the films between the laps (src/film/film.inc)
 LEFT_MARK   = $0300                     ; the mark, then the last 16 bytes of the letters
 LEFT_FRONT  = $0375                     ; their first 136
 FRONT       = $03fd - LEFT_FRONT
@@ -115,6 +116,8 @@ unpack_it:
         dex
         cpx #$ff
         bne :-
+        lda langs_number
+        sta LEFT_NUMBER
         ldx #3
 :       lda langs_mark,x
         sta LEFT_MARK,x

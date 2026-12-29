@@ -71,6 +71,7 @@ bob_vy:   .res 2
 bob_vyf:  .res 2
 bob_no:   .res 2                ; which of the six stars
 letter:   .res 1
+rounds:   .res 1
 busy:     .res 1
 landed:   .res 1
 over:     .res 1                ; <> 0: it is over

@@ -953,7 +953,12 @@ alive:  sta hp,y
         lda #K_FREE
         sta r_kind,x
         cpy #K_SHIELD
-        bcc heal
+        bcs :+
+        inc lap_grease
+        bne heal
+        inc lap_grease+1
+        bne heal                        ; always
+:
         beq protect
         ldy player                      ; a vacuum bomb
         lda bombs,y
@@ -1044,6 +1049,7 @@ eat:
         lda tally + FALLS,y
         adc #1                          ; carry is clear
         sta tally + FALLS,y
+        inc lap_falls
 :
         lda #0
         sta ship_time,y

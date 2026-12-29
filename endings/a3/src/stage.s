@@ -15,7 +15,6 @@
 .import text_lo, text_hi, slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi
 .import squares_lo, squares_hi, row40_lo, row40_hi
 .export stage, scene_late
-GLYPHS   = $3800
 CRUMBS   = 12
 STARS    = 20                   ; half of them move in every frame
 BX = 0                          ; the five springs: body, head, belly

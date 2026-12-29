@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The other side (A1): characters and rows of the credits, the planet, the sprites of this part."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common')); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, subprocess; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common')); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from planet import *
 import sprites
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen'); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b))
+LOGO_MAX = 168
 BLANK = 128                             # the empty character: its place is free in the planet's picture, too
 F = font(); pack8 = lambda g: bytes(np.packbits(np.asarray(g).astype(np.uint8), axis=1)[:, 0])
 # ---- the name of the game, from the opening picture, without the stars and the hole ----
@@ -15,44 +16,28 @@ def logo():
             if p[y, x] in (8, 9) and (kind[y, x - 1] == 3 or kind[max(0, y - 1), x] in (2, 3)) and x < 128: kind[y, x] = 2
     kind[52:, 120:134][kind[52:, 120:134] == 2] = 0
     return kind
-def small(s): return [[('s', c) for c in s]]
-BASE = dict(zip('ÁÉÍÓÖŐÚÜŰ', 'AEIOOOUUU'))
-def large(s):                           # letters of 16 x 16 dots, their accents in a row of their own above
-    return [[(('a', c, x) if c in BASE else ' ') for c in s for x in (0, 1)]] + [[(('b', BASE.get(c, c), y * 2 + x) if c != ' ' else ' ') for c in s for x in (0, 1)] for y in (0, 1)]
-def accent(c):
-    g = np.zeros((8, 16), int)
-    if c in 'ÁÉÍÓÚ': bars = [(8, 0)]
-    elif c in 'ŐŰ': bars = [(4, 0), (9, 0)]
-    else: g[3:6, 3:6] = 1; g[3:6, 8:11] = 1; return g
-    for x, _ in bars:
-        for y in range(5): g[1 + y, x - y // 1 + 1:x - y // 1 + 4] = 1
-    return g
-def glyph(k):
-    if k[0] == 's': return pack8(F[k[1]])
-    if k[0] == 'a': return pack8(accent(k[1])[:, k[2] * 8:k[2] * 8 + 8])
-    b = big(F[k[1]]); y, x = k[2] >> 1, k[2] & 1; return pack8(b[y * 8:y * 8 + 8, x * 8:x * 8 + 8])
+LOOK = []
 class Chars:
-    def __init__(self, free): self.free = list(free); self.of = {bytes(8): BLANK}
+    def __init__(self): self.free = [n for n in range(256) if n not in (BLANK, 127)]; self.of = {bytes(8): BLANK}
     def put(self, g):
         if g not in self.of: self.of[g] = self.free.pop(0)
         return self.of[g]
-    def table(self): t = bytearray(2048); [t.__setitem__(slice(n * 8, n * 8 + 8), g) for g, n in self.of.items()]; return bytes(t)
-def credits():
-    ch = Chars([n for n in range(256) if n not in (BLANK, 127)]); rows = []                  # (first column, characters, colour)
-    k = logo(); cells = (k.reshape(7, 8, 40, 4).transpose(0, 2, 1, 3) * [64, 16, 4, 1]).sum(3).astype(np.uint8).reshape(280, 8); used = np.unique(cells, axis=0); print('logo', len(used), 'characters')
-    for y in range(7): rows.append((0, [ch.put(bytes(cells[y * 40 + x])) for x in range(40)], 13))
-    def gap(n): rows.extend([(0, [], 1)] * n)
-    def text(l, colour):
-        for r in l: rows.append(((40 - len(r)) // 2, [BLANK if c == ' ' or c[1] == ' ' else ch.put(glyph(c)) for c in r], colour))
-    gap(6)
-    for head, name in (('ÍRTA', 'BLZ ÉS CLAUDE'), ('TÖRTÉNET ÉS ÖTLETEK', 'BLZ'), ('PROGRAM, RAJZ, HANG', 'CLAUDE')): text(small(head), 3); text(large(name), 1); gap(5)
-    text(small('KÖSZÖNJÜK,'), 3); gap(1); text(small('HOGY VELÜNK REPÜLTÉL!'), 7); print('credits', len(ch.of), 'characters', len(rows), 'rows')
-    data = bytearray()
-    for x, r, c in rows:
-        while r and r[-1] == BLANK: r = r[:-1]
-        while r and r[0] == BLANK: r = r[1:]; x += 1
-        data += bytes([len(r)] + ([c, x] + r if r else []))
-    out('credits.bin', data); out('sky-chars.bin', ch.table()); return len(rows)
+def credits():                          # the logo's characters and rows; the letters come from the text block when the program runs
+    ch = Chars(); k = logo(); cells = (k.reshape(7, 8, 40, 4).transpose(0, 2, 1, 3) * [64, 16, 4, 1]).sum(3).astype(np.uint8).reshape(280, 8); rows = []
+    # the letters of the texts need characters, too: join those that differ least, until there are LOGO_MAX
+    two = lambda c: np.unpackbits(c, axis=1).reshape(-1, 8, 4, 2) @ [2, 1]; u, name, count = np.unique(cells, axis=0, return_inverse=True, return_counts=True); name = name.reshape(-1); Z = PAL[[6, 13, 11, 5]].astype(float) / 255
+    alive = [i for i in range(len(u)) if u[i].any()]; pic = Z[two(u)]; soft = lambda q: q + np.pad(q, ((0, 0), (0, 0), (1, 1), (0, 0)))[:, :, 2:] * .5 + np.pad(q, ((0, 0), (1, 1), (0, 0), (0, 0)))[:, 2:] * .5; view = soft(pic); lost = 0
+    while len(alive) > LOGO_MAX:
+        d = ((view[alive][:, None] - view[alive][None]) ** 2).sum((2, 3, 4)) * np.minimum(count[alive][:, None], count[alive][None]) + np.eye(len(alive)) * 1e9; a, b = np.unravel_index(d.argmin(), d.shape); a, b = alive[a], alive[b]
+        if count[a] < count[b]: a, b = b, a
+        lost += int((two(u[[a]]) != two(u[[b]])).sum() * count[b]); name[name == b] = a; count[a] += count[b]; alive.remove(b)
+    cells = u[name]; print('logo: other double dots', lost)
+    for y in range(7):
+        r = [ch.put(bytes(cells[y * 40 + x])) for x in range(40)]; x = 0
+        while r[-1] == BLANK: r.pop()
+        while r[0] == BLANK: r.pop(0); x += 1
+        rows += [len(r), x] + r
+    n = len(ch.of) - 1; print('logo', n, 'characters', len(rows)); LOOK.append(cells); out('logo-rows.bin', bytes(rows)); out('logo-chars.bin', b''.join(g for g, c in ch.of.items() if c != BLANK)); return n
 # ---- the planet: rows 5 to 21 of a multicolour picture ----
 ROWS = 17
 def mix(stops):
@@ -80,8 +65,8 @@ def planet_files():
             new = [b if n is None else n for n, b in zip(new, before)]; q = d[s].copy(); d[s] = np.vectorize(lambda v: way.get(v, 0))(q); c[y, x] = new; before = new
     b = (d.reshape(ROWS * 8, 40, 4) * [64, 16, 4, 1]).sum(2).astype(np.uint8).reshape(ROWS, 8, 40).transpose(0, 2, 1).reshape(-1)
     scr = (c[..., 0] << 4 | c[..., 1]).astype(np.uint8); return d, c, b.tobytes(), scr.tobytes(), c[..., 2].astype(np.uint8).tobytes()
-# ---- sprites: 18 that stay while the planet's picture takes the place of the rest, and the others ----
-STAY, REST = 238, 192
+# ---- sprites: those of the tunnel again (OLD), and new ones ----
+OLD, NEW = 80, 32
 def stars(n):
     r = np.random.default_rng(n + 40); p = np.zeros((21, 24), int)
     for i in range(4): y, x = [(1, 3), (6, 18), (11, 8), (16, 19)][i][0] + r.integers(0, 4), [(1, 3), (6, 18), (11, 8), (16, 19)][i][1] + r.integers(-3, 4); p[y, x] = 1
@@ -90,33 +75,27 @@ def stars(n):
 def glint(n):
     y, x = np.mgrid[0:21, 0:24]; dx, dy = np.abs(x - 11), np.abs(y - 10); r = [1, 3, 6][n]; return hires(((dx == 0) & (dy <= r)) | ((dy == 0) & (dx <= r)) | (dx + dy <= r // 3))
 def pictures():
-    stay, rest, pose = [], [], {'none': (0, 0)}
-    def add(l, first, b):
-        for m, f in ((stay, STAY), (rest, REST)):
-            if b in m: return f + m.index(b)
-        l.append(b); return first + len(l) - 1
-    def two(l, first, name, p):
-        q = (p[:, :12], p[:, 12:]) if p.shape[1] > 12 else (p,); n = [add(l, first, sprite(k)) for k in q]; pose[name] = tuple((n + [0])[:2])
+    old, new, pose = sprites.tunnel()[0], [], {'none': (0, 0)}
+    def add(b):
+        if b in old: return OLD + old.index(b)
+        if b not in new: new.append(b)
+        return NEW + new.index(b)
+    def two(name, p): q = (p[:, :12], p[:, 12:]) if p.shape[1] > 12 else (p,); n = [add(sprite(k)) for k in q]; pose[name] = tuple((n + [0])[:2])
     full = sprites.full; boom = [np.vectorize(lambda c: {0: 0, 11: 1, 1: 3}.get(c, 2))(q[:, ::2]) for q in sheet('explosion', 24, 21, 6)]; turn = [np.vectorize(lambda c: {0: 0, 11: 1, 1: 3}.get(c, 2))(q[:, ::2]) for q in sheet('dragon-turn', 48, 21, 5)]
-    star = [add(stay, STAY, stars(n)) for n in (0, 1)]
-    for t in range(3): two(stay, STAY, f'R{t}', full(t, 0))
-    def size(l, first, n, wing):
-        w, h = [(19, 15), (15, 12), (12, 9), (9, 7), (6, 5)][n]; q = scaled(full(2 * wing, 0)[:19], w, h, 24 if w > 12 else 12, 21); two(l, first, f'R{"abcde"[n]}{wing}', q)
-    size(stay, STAY, 0, 0); size(stay, STAY, 1, 0)
-    for n in (2, 3, 4): size(stay, STAY, n, 0); size(stay, STAY, n, 1) if n < 3 else None
-    for n, k in enumerate((1, 3)): two(stay, STAY, f'puff{n}', boom[k])
-    glints = [add(stay, STAY, glint(n)) for n in (1, 2)]; print('sprites that stay', len(stay))
-    for t in range(3): two(rest, REST, f'L{t}', full(t, 0)[:, ::-1])
-    two(rest, REST, 'R1o', full(1, 1)); two(rest, REST, 'L1o', full(1, 1)[:, ::-1])
-    for n in (1, 2, 3): two(rest, REST, f'T{n}', turn[n])
-    size(rest, REST, 0, 1); size(rest, REST, 1, 1); print('other sprites', len(rest)); return stay, rest, pose, star, glints
+    star = [add(stars(n)) for n in (0, 1)]
+    for t in range(3): two(f'R{t}', full(t, 0))
+    def size(n, wing): w, h = [(19, 15), (15, 12), (12, 9), (9, 7), (6, 5)][n]; two(f'R{"abcde"[n]}{wing}', scaled(full(2 * wing, 0)[:19], w, h, 24 if w > 12 else 12, 21))
+    for n in range(5): size(n, 0); size(n, 1) if n < 3 else None
+    for n, k in enumerate((1, 3)): two(f'puff{n}', boom[k])
+    glints = [add(glint(n)) for n in (1, 2)]
+    for t in range(3): two(f'L{t}', full(t, 0)[:, ::-1])
+    two('R1o', full(1, 1)); two('L1o', full(1, 1)[:, ::-1])
+    for n in (1, 2, 3): two(f'T{n}', turn[n])
+    print('new sprites', len(new)); assert glints[1] == glints[0] + 1; return new, pose, star, glints
+def strong(name, data):                 # for the unpacker in sky.s
+    raw = f'{GEN}/{name}.raw'; open(raw, 'wb').write(data); subprocess.run(['node', ROOT + '/endings/common/strong.js', raw, f'{GEN}/{name}.pak'], check=True); os.remove(raw); print(name, len(data), '->', os.path.getsize(f'{GEN}/{name}.pak'))
 if __name__ == '__main__':
-    n = credits(); d, c, bitmap, screen, colour = planet_files()
-    ch = Chars(range(129, 200)); s = 'ODAÁT IS VAN ZSÍR!'; final = [[BLANK if q == ' ' else ch.put(glyph(q)) for q in r] for r in large(s)]; print('last line', len(ch.of), 'characters')
-    out('last-line.bin', bytes(final[0] + final[1] + final[2])); assert len(ch.of) <= 40; chars = ch.table()[1024:1024 + 40 * 8]
-    out('planet.bin', bitmap); parts = {'chars': open(GEN + '/sky-chars.bin', 'rb').read(), 'bitmap': bitmap, 'screen': screen, 'colour': colour, 'last': chars}
-    stay, rest, pose, star, glints = pictures(); assert len(stay) <= 18 and len(rest) <= 46; parts['sprites'] = b''.join(rest); old, _, _ = sprites.tunnel(); new = [q for q in stay if q not in old]; parts['stay'] = b''.join(new); from_old = [old.index(q) if q in old else 128 + new.index(q) for q in stay]; out('stay-from.bin', bytes(from_old).ljust(18, b'\xff'))
-    for k, v in parts.items(): z = pack(v); out(f'sky-{k}.lz', z); print(k, len(v), '->', len(z))
-    out('credits.lz', pack(open(GEN + '/credits.bin', 'rb').read())); print('credits', os.path.getsize(GEN + '/credits.bin'), os.path.getsize(GEN + '/credits.lz'))
+    n = credits(); d, c, bitmap, screen, colour = planet_files(); open(GEN + '/logo.inc', 'w').write(f'; made by sky.py\nLOGO_CHARS = {n}\n'); logo_chars = open(GEN + '/logo-chars.bin', 'rb').read()
+    strong('sky-1', logo_chars + screen + colour); strong('sky-3', bitmap)           # (sky-2: skystory.py)
     if len(sys.argv) > 1:
-        k = logo(); l = PAL[np.array([6, 13, 0, 5])[np.repeat(k, 2, 1)]]; Image.fromarray(np.vstack([l, show(d, c)])).resize((1280, (56 + ROWS * 8) * 4), 0).save(sys.argv[1])
+        k = np.vstack([logo(), (np.unpackbits(LOOK[0], axis=1).reshape(7, 40, 8, 4, 2) @ [2, 1]).transpose(0, 2, 1, 3).reshape(56, 160)]); l = PAL[np.array([6, 13, 0, 5])[np.repeat(k, 2, 1)]]; Image.fromarray(np.vstack([l, show(d, c)])).resize((1280, (112 + ROWS * 8) * 4), 0).save(sys.argv[1])

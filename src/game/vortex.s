@@ -451,11 +451,7 @@ fly:    lda r_dir,x                     ; a new one (the rest of a medium rock, 
         lda r_frame,x
         beq :+
         ldy r_kind,x
-        lda k_base,y
-        sta r_base,x
-        sta r_ptr,x
-        lda k_span,y
-        sta r_span,x
+        jsr set_pictures
         lda #0
         sta r_frame,x
         lda #$60
@@ -871,25 +867,13 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         bpl :+
         rts
 :
-        lda ship_y,x                    ; how far? The larger one of both distances, in 2-pixel units
-        sec
-        sbc hole_high
-        php                             ; carry: the dragon is below it
-        bcs :+
-        eor #$ff
-        adc #1
-:       lsr
+        jsr hole_up                 ; how far? The larger one of both distances, in 2-pixel units
+        php
+        lsr
         sta tmp
-        lda ship_xh,x
-        clc
-        adc #12
-        sec
-        sbc hole_x
-        php                             ; carry: on its right
-        bcs :+
-        eor #$ff
-        adc #1
-:       sta tmp+1
+        jsr hole_side
+        php
+        sta tmp+1
         cmp tmp
         bcs :+
         lda tmp
@@ -951,23 +935,11 @@ out:    rts
 
 .segment "CODE2"
 .proc vortex_far                        ; A = how far dragon X is from the hole: the larger one of both distances, 2-pixel units
-        lda ship_y,x
-        sec
-        sbc hole_high
-        bcs :+
-        eor #$ff
-        adc #1
-:       lsr
+        jsr hole_up
+        lsr
         sta tmp
-        lda ship_xh,x
-        clc
-        adc #12
-        sec
-        sbc hole_x
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp tmp
+        jsr hole_side
+        cmp tmp
         bcs :+
         lda tmp
 :       rts
@@ -975,23 +947,11 @@ out:    rts
 .proc vortex_eats                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_shown
         bmi no
-        lda ship_xh,x
-        clc
-        adc #12
-        sec
-        sbc hole_x
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #VX_REACH_X
+        jsr hole_side
+        cmp #VX_REACH_X
         bcs no
-        lda ship_y,x
-        sec
-        sbc hole_high
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #VX_REACH_Y
+        jsr hole_up
+        cmp #VX_REACH_Y
         rts
 no:     sec
         rts

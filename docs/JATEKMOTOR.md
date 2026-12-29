@@ -115,8 +115,9 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$4000` | 4 karakterkészlet (vagy a nyitókép), `$6000` képernyő, `$6400` 112 sprite-kép |
 | `$8000` | a lemezolvasás időzített ciklusa (`BURST`, laphatáron), program |
 | `$C000` | mutatók a szövegekhez |
+| `$C0E1` | változók (`NEAR`), a `$CBE8`-nál is van pár (`GAP2`) |
 | `$C100` | a zene változói, `$C160`-tól a játéké |
-| `$C4E0` | program (`EXTRA`) `$C7FF`-ig |
+| `$C4B0` | program (`EXTRA`) `$C7FF`-ig |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a hardver mögötti RAM, csak képeknek és tábláknak: a sárkány 32 képe, felirat, bolygó, ritkán kellő táblák (`BEHIND`). Kb. 1 KB szabad |
 | `$E000` | a nyitókép **vagy** a lyuk négy képe, lásd `HATTERTOLTES.md` |

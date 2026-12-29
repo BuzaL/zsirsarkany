@@ -27,7 +27,8 @@
 FILE_LOGO = 0
 FILE_HOLE = 1
 FILE_TABLE = 2                  ; and + 1: its second part
-FILE_COUNT = 4
+FILE_FILM = 4                   ; the film loader, see film.s
+FILE_COUNT = 5
 NOTHING   = $ff
 HANDOVER  = $0324               ; what the loader knows: tracks and sectors where the files begin, the disk, "BG"
 AGAIN     = 150                 ; frames from a failure to the next try
@@ -391,7 +392,7 @@ burst:  ldx #DATA_LO | BANK
 
 .segment "BOOT2"
 .proc disk_setup                        ; at the start; the opening picture is there already
-        jsr take_save                   ; (A = device number)
+        jsr film_stash                  ; (A = device number; calls take_save)
         lda #0
         sta disk_state
         sta disk_want                   ; FILE_LOGO
@@ -516,8 +517,8 @@ out:    rts
 
 K_LOAD = $ffd5
 .segment "RODATA"
-file_names: .byte "LOGOHOLETOP1TOP2"
-.assert >file_names = >(file_names + 12), error, "names across a page"
+file_names: .byte "LOGOHOLETOP1TOP2FILM"
+.assert >file_names = >(file_names + 16), error, "names across a page"
 .segment "CODE2"
 .proc disk_fetch                        ; A = FILE_...
         ldx disk_alive

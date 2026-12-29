@@ -9,8 +9,10 @@ BLAST_SUCK  = 3                 ; steps of the shrinking ring before it
 
 .segment "BSS"
 bombs:        .res 2            ; how many each dragon carries
+.segment "NEAR"
 blast_top:    .res 1            ; the lines a weapon's ring reaches: first ...
 blast_lines:  .res 1            ; ... and how many
+.segment "BSS"
 .segment "PAGE1"
 part_circle:  .res 4            ; the parts drawn in this step: where their circles are, $ff = none
 part_char:    .res 4

@@ -13,7 +13,10 @@ LINE_HI    = $f500
 STAR_BOBS  = $fb00
 CLOUD_BITS = $f600
 SID        = $d400
-SHADOW     = $0380              ; the player writes here instead of into the chip (see sound.s)
+SHADOW     = $ce00              ; the player writes here instead of into the chip (see sound.s)
+TEXT_AT    = $4000              ; the loader puts the texts there (docs/BEFEJEZES.md)
+GLYPHS     = $3800              ; the letters, twice as big: four characters each, from the second character on
+LETTERS    = 63                 ; there is room for so many
 ; sounds of sound.s
 SFX_WHAT = 0
 SFX_AHA = 1

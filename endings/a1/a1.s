@@ -1,5 +1,5 @@
 ; ---------------------------------------------------------------------------
-; Ending A1: "A tuloldal", the other side. A program of its own.
+; Ending A1: "A tuloldal", the other side. A film between two laps of the game (docs/BEFEJEZES.md); with ALONE a program of its own.
 ; The tunnel: every place of the screen shows the same character all the time; the way of the rings is six phases of
 ; the characters (two banks' worth of switching, no CPU time at all). The CPU moves the middle of the tunnel (a new
 ; screen every second picture, single dots by scrolling) and gives every ring its colour behind the raster beam.
@@ -7,21 +7,28 @@
 SPLIT_AT = 53                   ; when the time slides go on (the timer then says 39 less, see SLIDE)
 ZONE_AT  = 12                   ; the timer when the last visible dots of a line are being shown
 HAS_FLD = 1
+HAS_LEAVE = 1
+OWN_UNPACK = 1
 .define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld
 .include "engine.inc"
 .include "song.inc"
+.include "../../src/film/film.inc"
 .include "copy.inc"
 .include "gen/tunnel.inc"
 .include "gen/sky.inc"
 
-tab = $0400                     ; colours of the places, a page
 .segment "LOADADDR"
         .word $0801
 .segment "EXEHDR"
         .word nextline, 2026
         .byte $9e, "2061", 0
 nextline: .word 0
+        .assert * = $080d, lderror, "the film begins at $080d"
+.ifdef ALONE
+        jmp alone
+.else
         jmp start
+.endif
 
 .segment "ZEROPAGE"
 way:          .res 2            ; the way through the tunnel
@@ -65,38 +72,54 @@ st_now:       .res 1
 pose_left:    .res 40
 pose_right:   .res 40
 
-.segment "CODE"
+.segment "PAGE"
+tab:          .res 256          ; colours of the places
+
+; --- the start: this part and the pictures in their first places are overwritten later -----------------
+.segment "INIT"
 start:  sei
-        lda #$35
-        sta $01
-        ldx #$ff
+        ldx #FILM_STACK
         txs
         cld
+        lda #$35
+        sta $01
         lda #0
         sta $d020
         sta $d021
-        jsr steady_timer
-        jsr first_time
-restart:
-        ldx #$fd
-        lda #0
-:       sta $02 - 1,x
-        dex
-        bne :-
-        sta $d020
-        sta $d021
+        sta $d011
         sta $d015
         sta $d017
         sta $d01c
         sta $d01d
         sta $d01b
-        sta shot_mode
-        jmp tunnel
-
-.segment "INIT"
-.proc first_time                ; the third bank's characters came in four pieces, the sprites once for all three banks
-        lda #$34
+        sta $d418
+        ldx #$f8
+:       sta $02,x               ; (not the player's two bytes)
+        dex
+        bne :-
+        sta $02
+        lda #$34                ; RAM everywhere
         sta $01
+        jsr move
+        jsr turn
+        lda #0                  ; variables
+        tax
+:       sta __BSS_RUN__,x
+        sta __BSS_RUN__ + __BSS_SIZE__ - $100,x
+        sta __BSS2_RUN__,x
+        sta tab,x
+        inx
+        bne :-
+        .assert __BSS_SIZE__ <= 512, lderror, "more variables than are cleared"
+        .assert __BSS2_SIZE__ - 192 <= 256, lderror, "more variables than are cleared" ; (small_of and big_of are cleared when they are needed)
+        lda #$35
+        sta $01
+        inc held                ; the fire that started the film
+        jsr steady_timer
+        jmp tunnel
+        .import __BSS_RUN__, __BSS_SIZE__, __BSS2_RUN__, __BSS2_SIZE__
+
+.proc move                      ; whole pages
         ldx #0
 piece:  ldy #0
         lda from,x
@@ -114,25 +137,146 @@ put:    sta $ff00,y
         dec m_t
         bne get
         inx
-        cpx #8
+        cpx #PIECES
         bne piece
-        lda #$35
-        sta $01
         rts
-from:   .byte $60, $88, $b8, $c0, $78, $78, $68, $70
-to:     .byte $d0, $d8, $e0, $e8, $b8, $f8, $f0, $05
-pages:  .byte 8, 8, 8, 8, 8, 7, 8, 3
+PIECES = 6
+from:   .byte $48, $58, $88, $b4, $78, $78
+to:     .byte $d0, $e0, $f0, $c3, $b8, $f8
+pages:  .byte 8, 8, 8, 5, 8, 7
 .endproc
+
+.proc turn                      ; the lower half of the tunnel is the upper half turned upside down
+        ldx #0                  ; bytes from right to left, in "tab" for now
+:       txa
+        ldy #8
+:       lsr
+        rol m_t
+        dey
+        bne :-
+        lda m_t
+        sta tab,x
+        inx
+        bne :--
+        ldx #5
+set:    stx m_t+4
+        lda sets,x
+        sta m_t+1
+        lda turned,x
+        sta m_t+3
+        lda #0
+        sta m_t
+        sta m_t+2
+        lda #8
+        sta m_t+5
+page:   ldy #0
+dot:    lda (m_t),y
+        tax
+        tya
+        eor #7
+        tay
+        lda tab,x
+        sta (m_t+2),y
+        tya
+        eor #7
+        tay
+        iny
+        bne dot
+        inc m_t+1
+        inc m_t+3
+        dec m_t+5
+        bne page
+        ldx m_t+4
+        dex
+        bpl set
+        .repeat 2, k            ; both maps: row 31 - y, column 61 - x
+        .scope
+        lda #<(map + k * $800)
+        sta m_t
+        lda #>(map + k * $800)
+        sta m_t+1
+        lda #<(map + k * $800 + 31 * 64)
+        sta m_t+2
+        lda #>(map + k * $800 + 31 * 64)
+        sta m_t+3
+        ldx #16
+row:    stx m_t+5
+        ldy #61
+place:  lda (m_t),y
+        sta m_t+4
+        tya
+        eor #63                 ; 63 - y ...
+        tax
+        dex                     ; ... - 2
+        dex
+        tya
+        pha
+        txa
+        tay
+        lda m_t+4
+        sta (m_t+2),y
+        pla
+        tay
+        dey
+        bpl place
+        lda m_t
+        clc
+        adc #64
+        sta m_t
+        bcc :+
+        inc m_t+1
+:       lda m_t+2
+        sec
+        sbc #64
+        sta m_t+2
+        bcs :+
+        dec m_t+3
+:       ldx m_t+5
+        dex
+        bne row
+        .endscope
+        .endrepeat
+        rts
+sets:   .byte $40, $50, $80, $a8, $d0, $e0
+turned: .byte $48, $58, $a0, $b0, $d8, $e8
+.endproc
+
+; --- the end ----------------------------------------------------------------------------------------
+.segment "CODE2"
+skip_film: lda frame+1          ; fire: not in the first second
+        bne :+
+        lda frame
+        cmp #50
+        bcc not_yet
+:       lda #1
+        bne leave
+ev_over: lda #0
+leave:  sei
+        sta film_skip
+        ldx #FILM_STACK
+        txs
+        lda #0
+        sta $d01a
+        sta $d011
+        sta $d015
+        sta $d020
+        sta $d418
+        sta $dd0e
+        lda #$ff
+        sta $d019
+        jmp FILM_OVER
+not_yet: rts
+
 .segment "CODE"
 scene_frame:                    ; called by the frame's interrupt
         lda scene
         beq pair_of_tunnel
         rts
 pair_of_tunnel:                 ; (what is set here is seen one picture later)
-        lda split_line
-        sec
-        sbc #2
-        sta iq_lo+2
+        ldx split_line          ; (its interrupt comes two lines before)
+        dex
+        dex
+        stx iq_lo+2
         lda sub
         bne new
         inc sub                 ; the pair's second picture
@@ -198,14 +342,18 @@ scene_logic:
         jmp streaks
 :       rts
 
-.proc streaks                   ; four streaks of light fly out of the middle (sprites 4-7)
-        ldx #3
+.proc streaks                   ; four streaks of light fly out of the middle (sprites 4-7), two in every picture, two steps at a time
+        lda frame
+        and #1
+        ora #2
+        tax
 each:   stx st_now
         lda st_step,x
         clc
-        adc #1
+        adc #2
+        bmi :+                  ; (negative: it waits)
         cmp #16
-        bne :+
+        bcc :+
         lda st_next
         clc
         adc #5 * 16 + 11
@@ -304,6 +452,7 @@ none:   ldx st_now
         and not_bit+4,x
 put:    sta s_en
         dex
+        dex
         bmi :+
         jmp each
 :       rts
@@ -312,7 +461,7 @@ put:    sta s_en
 .segment "CODE2"
 ; --- events -------------------------------------------------------------------------
 event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_speed-1, ev_paper-1, ev_colour0-1, ev_colour1-1, ev_spark-1, ev_light-1
-        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1
+        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1, ev_over-1
 ev_nothing:                     ; 1: the end of the list, do not go on
         cmp #1
         bne stay
@@ -323,8 +472,15 @@ ev_nothing:                     ; 1: the end of the list, do not go on
         bcs stay
         dec ev_ptr+1
 stay:   rts
-ev_part: sei
+ev_part: sei                    ; 0: the fast field, 1: the tune for a victory
+        cmp #0
+        beq :+
+        lda #MUSIC_WIN
         jsr music_part
+        cli
+        rts
+:       lda #BAR_FIELD
+        jsr music_init
         cli
         rts
 ev_boom: sei
@@ -366,37 +522,8 @@ ev_light: inc cue
 .endproc
 ; --- the tunnel ------------------------------------------------------------------
 .segment "CODE2"
-kept:   .byte 0                 ; <> 0: a part of the first bank is at $c000
-.proc tunnel
-        lda kept
-        beq :++
-        dec kept
-        ldx #0
-:       .repeat 8, i
-        lda $c000 + i * 256,x
-        sta $4000 + i * 256,x
-        .endrepeat
-        inx
-        bne :-
-:       ldx #0                  ; the sprites may have been overwritten under the sky
-:       .repeat 7, i
-        lda $f800 + i * 256,x
-        sta $7800 + i * 256,x
-        .endrepeat
-        inx
-        bne :-
-        lda #<map
-        ldx #>map
-        jsr lz_to
-        lda #<lz_map
-        ldy #>lz_map
-        jsr unpack
-        lda #<dist
-        ldx #>dist
-        jsr lz_to
-        lda #<lz_dist
-        ldy #>lz_dist
-        jsr unpack
+.segment "INIT"
+tunnel:
         lda #4
         sta mo_every
         lda #<tunnel_way
@@ -479,28 +606,50 @@ kept:   .byte 0                 ; <> 0: a part of the first bank is at $c000
         jsr iq_arm
         lda #1
         sta $d01a
-
+        jmp fly_through
+.segment "CODE2"
+.proc fly_through
         jsr next_pair           ; the first pair in full, then always half a pair ahead
-        jsr copy_right
+        jsr copy_right          ; (the start is lost now)
         cli
 loop:
 mark0:  jsr copy_left
-        jsr ring_colours
         jsr aim_colours
 mark1:  lda cue                 ; (the event at the end)
         bne over
         inc ready
 :       lda ready               ; until the frame's interrupt has taken it
         bne :-
-mark2:  jsr next_pair
+mark2:  lda m_t+4               ; phase and youngest ring of the pair that has just come on
+        pha
+        lda m_t+5
+        pha
+        jsr next_pair
         jsr copy_right
+        lda m_t+4
+        sta m_t+2
+        lda m_t+5
+        sta m_t+3
+        pla
+        sta m_t+5
+        pla
+        sta m_t+4
+        lda m_t+2
+        pha
+        lda m_t+3
+        pha
+        jsr ring_colours        ; (now, because here there is time to wait for the beam anyway)
+        pla
+        sta m_t+5
+        pla
+        sta m_t+4
 mark3:
 :       lda D011
         bmi :-
         lda LINE
         cmp #250
         bcs :-
-        cmp #87
+        cmp #118
         bcc :-
 mark4:  jsr copy_colours
         jmp loop
@@ -520,13 +669,21 @@ over:   jmp sky
         bne go
         lda #4
         sta way_wait
-        ldy #0
+        ldy #0                  ; two numbers from -8 to 7
         lda (way),y
+        pha
+        .repeat 4
+        cmp #$80
+        ror
+        .endrepeat
         sta way_ds
-        iny
-        lda (way),y
+        pla
+        and #15
+        eor #8
+        sec
+        sbc #8
         sta way_dt
-        lda #2
+        lda #1
         jsr way_on
 go:     ldx #0
         lda way_ds
@@ -689,9 +846,9 @@ chars:  lda side
         rts
 .endproc
 bank_bits: .byte 2, 1, 0
-bank_page: .byte $60, $88, $c0
-d018_top:  .byte $80, $84, $20, $2a, $04, $08
-d018_low:  .byte $82, $86, $28, $2c, $06, $0a
+bank_page: .byte $60, $88, $c8
+d018_top:  .byte $80, $84, $20, $2a, $24, $28
+d018_low:  .byte $82, $86, $28, $2c, $26, $2a
 
 .proc ring_colours              ; tab: every ring has one colour, which depends on how near it is
         lda m_t+4
@@ -718,20 +875,18 @@ ring_:  ldy m_t+1
         ora m_t+3
         tay
         lda ramps,y
-        cpx m_t+2
-        bcs :++
-:       sta tab,x
-        inx
-        cpx m_t+2
-        bcc :-
-:       inc m_t
+        .repeat 8, k            ; (a ring has eight places at most; the next one overwrites what is too much)
+        sta tab + k,x
+        .endrepeat
+        ldx m_t+2
+        inc m_t
         dec m_t+1
         cpx #87                 ; (no place is farther)
         bcc ring_
         rts
 .endproc
 .include "sky.s"
-.segment "STORE1"
+.segment "INIT"
 streak_first: .byte 3, 9, 13, 6
 streak_wait:  .byte $e8, $ed, $f2, $f7
 iq0_lo: .byte 250, 94, 0
@@ -742,33 +897,64 @@ iq0_do: .byte IQ_FRAME, IQ_MUSIC, IQ_SPLIT, 0
 streak_x: .incbin "gen/streaks.bin", 0, 256
 rings:  .incbin "gen/rings.bin"
 ramps:  .incbin "gen/tunnel-ramps.bin"
-ring_starts: .incbin "gen/ringplaces.bin", 0, 96
-ring_mids: .incbin "gen/ringplaces.bin", 96, 96
-tunnel_way: .incbin "gen/tunnel-way.bin"
+.segment "STORE"
 tunnel_events: .incbin "gen/tunnel-events.bin"
-tunnel_flight: .incbin "gen/tunnel-flight.bin"
-.segment "STORE3"
-lz_map: .incbin "gen/tunnel-map.lz"
 .segment "DATA"
-lz_dist: .incbin "gen/tunnel-dist.lz"
+tunnel_flight: .incbin "gen/tunnel-flight.bin"
 .segment "MAPS"
-map:    .res $800
-dist:   .res $800
-.segment "CHARS0"
-        .incbin "gen/tunnel-chars0.bin"
-.segment "CHARS1A"
-        .incbin "gen/tunnel-chars1.bin", 0, $800
-.segment "CHARS1B"
-        .incbin "gen/tunnel-chars1.bin", $800, $1800
-.segment "PIECE0"
-        .incbin "gen/tunnel-chars2.bin", 0, $800
-.segment "PIECE1"
-        .incbin "gen/tunnel-chars2.bin", $800, $800
-.segment "PIECE2"
-        .incbin "gen/tunnel-chars2.bin", $1000, $800
-.segment "PIECE3"
-        .incbin "gen/tunnel-chars2.bin", $1800, $800
+map:    .incbin "gen/tunnel-map.bin"
+        .res $400
+dist:   .incbin "gen/tunnel-dist.bin"
+        .res $400
+.segment "SET0"
+        .incbin "gen/tunnel-top0.bin"
+.segment "SET1"
+        .incbin "gen/tunnel-top1.bin"
+.segment "SET2"
+        .incbin "gen/tunnel-top2.bin"
+.segment "SET3"
+        .incbin "gen/tunnel-top3.bin"
+.segment "SET4"
+        .incbin "gen/tunnel-top4.bin"
+.segment "SET5"
+        .incbin "gen/tunnel-top5.bin"
 .segment "SPRITES"
         .incbin "gen/tunnel-sprites.bin", 0, 26 * 64
-lz_last = * + $4000             ; (used in the second bank's copy)
-        .incbin "gen/sky-last.lz"
+ring_starts: .incbin "gen/ringplaces.bin", 0, 96 ; (only as long as the tunnel lasts)
+ring_mids: .incbin "gen/ringplaces.bin", 96, 96
+tunnel_way: .incbin "gen/tunnel-way.bin"
+
+; tools/film.js leaves out long rows of zeros, and what lay in the memory before stays there. So no part may begin or end with zeros
+; that it needs.
+.segment "INIT"
+        .byte $ff
+.segment "STORE"
+        .byte $ff
+.segment "STORE3"
+        .byte $ff
+.segment "DATA"
+        .byte $ff
+
+; --- the texts, one language: tools/film.js puts them here. How many pictures of letters, the pictures, then the lines
+.segment "TEXT"
+film_text:
+.ifdef ALONE
+        .incbin "end-a1-text.bin"
+.else
+        .res $300
+.endif
+.ifdef ALONE                    ; to look at it without the game: what the loader would leave
+.segment "ALONE"
+alone:  sei
+        ldx #0
+:       lda stub,x
+        sta FILM_OVER,x
+        inx
+        cpx #stub_end - stub
+        bne :-
+        jmp start
+stub:   lda #$37                ; back to BASIC
+        sta $01
+        jmp $fce2
+stub_end:
+.endif

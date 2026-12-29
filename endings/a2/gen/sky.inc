@@ -1,5 +1,0 @@
-; made by pictures.py
-SKY_LINES = 456
-SKY_HOME = 274
-HORIZON = 178
-PICTURE_LINE = 123

@@ -18,11 +18,12 @@ HOLE_ROWS   = 2                 ; so many of its rows are drawn in one frame
 .segment "ZEROPAGE": zeropage
 stage:        .res 1
 fall_way:     .res 1            ; where rocks fall to: 0 = nowhere (they fly left), 1 = right, 2 = left
-.segment "BSS"
+.segment "NEAR"
 wave_flip:    .res 1            ; bit 7: upside down
 wave_speed:   .res 2
 wave_colour:  .res 1
 wave_kind:    .res 1
+.segment "BSS"
 
 .segment "RODATA"
 ; Lanes of one row of rocks after the other: bit 0 = the top lane; ME = the lane of a dragon; 0 = none. END ends a wave.
@@ -222,8 +223,8 @@ new:    lda #WAVE_PAUSE                      ; time to breathe
         rts
 lane_bit: .byte 1, 2, 4, 8, 16, 32
 .endproc
-.segment "BSS"
 wave_row:     .res 1
+.segment "BSS"
 
 .segment "LATE"
 ; --- stage 3: the hole on its way --------------------------------------------------------
@@ -297,20 +298,7 @@ row:    lda #12 - HOLE3_H/2 + HOLE3_H
         tax
         adc p+1
         sta p+1
-        lda p
-        sta r
-        sta bk
-        sta bc
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta r+1
-        lda p+1
-        clc
-        adc #>(STILL - SCREEN)
-        sta bk+1
-        adc #>(STILL_COLOURS - STILL)
-        sta bc+1
+        jsr other_pointers
         lda #40                         ; columns Y with 0 <= hole_to + Y < 40
         sec
         sbc hole_to
@@ -388,16 +376,9 @@ done:   lda q
 .proc pull_around                       ; the hole pulls dragon X from all sides, the harder the nearer; keeps X
         lda hole_wait
         beq no
-        lda ship_xh,x
-        clc
-        adc #12                         ; its middle
-        sec
-        sbc hole_x
-        php                             ; carry: the dragon is on the right of it
-        bcs :+
-        eor #$ff
-        adc #1
-:       sta tmp                         ; how far
+        jsr hole_side
+        php
+        sta tmp                         ; how far
         eor #$ff                        ; 255 - 1.25 * distance
         sec
         sbc tmp
@@ -466,18 +447,29 @@ up:     sbc tmp+2
 .endproc
 
 .segment "CODE2"
+.proc hole_side                         ; how far is dragon X from the hole's middle, to the side? Carry: it is on the right of it
+        lda ship_xh,x
+        clc
+        adc #12                         ; its own middle
+        sec
+        sbc hole_x
+positive:
+        bcs :+                          ; (what is less than 0 leaves the carry clear)
+        eor #$ff
+        adc #1
+:       rts
+.endproc
+.proc hole_up                           ; and up or down? Carry: it is below it
+        lda ship_y,x
+        sec
+        sbc hole_high
+        jmp hole_side::positive
+.endproc
 .proc around_hole                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_wait
         beq no
-        lda ship_xh,x
-        clc
-        adc #12
-        sec
-        sbc hole_x
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #18
+        jsr hole_side
+        cmp #18
         bcs no
         lda ship_y,x
         sec

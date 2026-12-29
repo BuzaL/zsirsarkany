@@ -89,8 +89,8 @@ build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
 	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(MUSIC)
-build/zsirsarkany.crt: build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
-	node tools/cart.js
+build/zsirsarkany.crt: build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
+	node tools/cart.js $(subst $(space),$(comma),$(FILMS))
 cart: build/zsirsarkany.crt
 
 # --- the music ---
@@ -117,20 +117,43 @@ build/top1.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/show1.bin > $@
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
-# FAR=2 puts the film END2 on tracks 36-40, where 85 blocks are: a .d64 of 40 tracks. It has to be left out of the other films. On a copy
-# with 35 tracks it is missing, and the next lap begins without it.
-FAR ?=
-build/zsirsarkany.d64: $(FAR:%=build/end%.prg) build/intro.prg build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
+# --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
+# go onto the disk; END1 = A3, END2 = A1, END3 = A2. The film FAR lies on tracks 36-40, where 85 blocks are: a .d64 of 40 tracks. On a copy with
+# 35 tracks it is missing, and the next lap begins without it. FAR= puts it to the others, below track 36: the three need 237 blocks there, which is
+# 12 more than there are as long as the languages lie on this side, too ---
+FILMS ?= 1 2 3
+FAR ?= 2
+FAR_FILM = $(filter $(FAR),$(FILMS))
+build/film-game.inc: build/game.prg tools/film.js
+	node tools/film.js --game game
+build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js
+	node tools/film.js --game game-cart
+build/film-cart.prg: src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game-cart.inc build/song.inc src/cart.inc
+	ca65 -g -D CART -I src/film -I src -I build --bin-include-dir build -o build/film-cart.o src/film/kernel.s
+	ld65 -C cfg/film.cfg -o $@ -m build/film-cart.map -Ln build/film-cart.lbl build/film-cart.o
+build/film.prg: src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game.inc build/song.inc
+	ca65 -g -I src/film -I src -I build --bin-include-dir build -o build/film.o src/film/kernel.s
+	ld65 -C cfg/film.cfg -o $@ -m build/film.map -Ln build/film.lbl build/film.o
+build/end1.prg: build/end-a3-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a3/texts/*.txt)
+	node tools/film.js $@ $< music text=4000,endings/a3/texts
+build/end2.prg: build/film-a1-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a1/texts/*.txt)
+	node tools/film.js $@ $< music text=3d00,endings/a1/texts
+build/end3.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
+	node tools/film.js $@ $< music text=5900,endings/a2/texts
+FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
+build/zsirsarkany.d64: $(FILM_FILES) build/intro.prg build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 # (what is loaded after the choice lies on one side, in the order in which it is needed; "logo" is the end of "game"; some flags
 # go where the directory leaves room)
 	node tools/d64.js $@ languages build/languages.prg 1
-	node tools/d64.js $@ game build/game.prg 8 10
+	node tools/d64.js $@ game build/game.prg 8 pace
 	node tools/d64.js $@ logo build/logo.prg =game
 	node tools/d64.js $@ intro build/intro.prg 15 10
 	node tools/d64.js $@ flag.1 build/flag-1.prg 18
 	node tools/d64.js $@ flag.3 build/flag-3.prg 18
-	$(if $(FAR),node tools/d64.js $@ end$(FAR) build/end$(FAR).prg 36 pace)
+	node tools/d64.js $@ film build/film.prg 19 5 2
+	set -e; t=20; for n in $(filter-out $(FAR),$(FILMS)); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
+	$(if $(FAR_FILM),node tools/d64.js $@ end$(FAR_FILM) build/end$(FAR_FILM).prg 36 pace)
 	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,2 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
@@ -159,21 +182,27 @@ build/best-%.d64: build/best-%.prg
 	c1541 -format "best $*,26" d64 $@ -write $< "best $*"
 .PRECIOUS: build/best/%-raw.prg build/best-%.prg
 # --- a preview of ending A3: make end-a3. Its pictures are ready-made: endings/a3/art/render.sh ---
-A3SRC = main sound unpack card stage picture
-build/a3/data.inc: endings/a3/tools/assets.js $(wildcard endings/a3/gfx/*) tools/pack.js tools/letters.js gfx/font.txt
+A3SRC = main letters sound unpack card stage picture
+build/a3/data.inc: endings/a3/tools/assets.js endings/a3/texts/hu.txt $(wildcard endings/a3/gfx/*) tools/pack.js tools/letters.js gfx/font.txt
 	node endings/a3/tools/assets.js
 build/a3/player.s: src/music/player.s
 	mkdir -p build/a3
-	sed -e 's/^SID = .d400/SID = $$0380/' -e 's/"..\/config.inc"/"config.inc"/' $< > $@
-	grep -q '^SID = .0380' $@
+	sed -e 's/^SID = .d400/SID = $$ce00/' -e 's/"..\/config.inc"/"config.inc"/' $< > $@
+	grep -q '^SID = .ce00' $@
 build/a3/player.o: build/a3/player.s src/config.inc
 	ca65 -g -I src -o $@ $<
-build/a3/%.o: endings/a3/src/%.s endings/a3/src/a3.inc build/a3/data.inc build/song.inc src/decrunch.inc $(wildcard endings/a3/src/*.s)
-	ca65 -g -I endings/a3/src -I src -I build --bin-include-dir build -o $@ $<
-build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) build/a3/player.o build/instruments.o build/data.o endings/a3/cfg/a3.cfg
+# (the film uses the game's own player; this one only says where the addresses of the SID stand in it)
+build/a3/sidplaces.inc: build/a3/player.o $(MUSIC) endings/a3/cfg/player.cfg endings/a3/tools/sidplaces.js
+	ld65 -C endings/a3/cfg/player.cfg -o build/a3/player-d400.prg $(MUSIC)
+	ld65 -C endings/a3/cfg/player.cfg -o build/a3/player-shadow.prg build/a3/player.o build/instruments.o build/data.o
+	node endings/a3/tools/sidplaces.js build/a3/player-d400.prg build/a3/player-shadow.prg $@
+build/a3/%.o: endings/a3/src/%.s endings/a3/src/a3.inc build/a3/sidplaces.inc src/film/film.inc build/a3/data.inc build/song.inc src/decrunch.inc $(wildcard endings/a3/src/*.s)
+	ca65 -g -I endings/a3/src -I src/film -I src -I build --bin-include-dir build -o $@ $<
+build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) $(MUSIC) endings/a3/cfg/a3.cfg
 	ld65 -C endings/a3/cfg/a3.cfg -o $@ -m build/end-a3.map -Ln build/end-a3-raw.lbl $(filter %.o,$^)
-build/end-a3.prg: build/end-a3-raw.prg tools/pack.js src/unpack.s
-	node tools/pack.js $< $@ 080d
+build/end-a3.prg: build/end-a3-raw.prg tools/pack.js tools/film.js src/unpack.s src/decrunch.inc endings/a3/texts/hu.txt build/film-game.inc
+	node tools/film.js --alone build/end-a3-alone.prg $< build/end-a3-raw.lbl text=4000,endings/a3/texts
+	node tools/pack.js build/end-a3-alone.prg $@ 080d
 build/end-a3.d64: build/end-a3.prg
 	c1541 -format "zsirsarkany a3,a3" d64 $@ -write $< "end-a3"
 end-a3: build/end-a3.prg build/end-a3.d64
@@ -181,20 +210,32 @@ end-a3: build/end-a3.prg build/end-a3.d64
 # --- endings to look at, each a program of its own (endings/a1, endings/a2); their pictures and paths are ready made in gen/,
 # "make end-pictures" calculates them again (Python 3, numpy, Pillow) ---
 END_COMMON = $(wildcard endings/common/*.inc) build/song.inc $(MUSIC)
-END_FLAGS = -g -I src -I build -I endings/common --bin-include-dir endings/$*
-build/end-%.o: endings/%/*.s endings/%/gen/* $(END_COMMON)
-	ca65 $(END_FLAGS) -I endings/$* -o $@ endings/$*/$*.s
+# A1 as the game's film (build/film-a1-raw.prg, for tools/film.js) and, with one language and a stub for the loader, to look at it (end-a1)
+FILM_A1 = endings/a1/a1.s endings/a1/sky.s $(wildcard endings/a1/gen/*) $(END_COMMON) src/film/film.inc
+build/film-a1.o: $(FILM_A1)
+	ca65 -g -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 -o $@ endings/a1/a1.s
+build/film-a1-raw.prg: build/film-a1.o endings/a1/a1.cfg
+	ld65 -C endings/a1/a1.cfg -o $@ -m build/film-a1.map -Ln build/film-a1-raw.lbl build/film-a1.o $(MUSIC)
+A1_TEXT = hu
+build/end-a1-text.bin: endings/common/filmtext.py $(wildcard endings/a1/texts/*.txt)
+	python3 endings/common/filmtext.py $@ endings/a1/texts/hu.txt endings/a1/texts/$(A1_TEXT).txt
+build/end-a1.o: $(FILM_A1) build/end-a1-text.bin
+	ca65 -g -D ALONE=1 -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 --bin-include-dir build -o $@ endings/a1/a1.s
 build/end-a1-raw.prg: build/end-a1.o endings/a1/a1.cfg
 	ld65 -C endings/a1/a1.cfg -o $@ -m build/end-a1.map -Ln build/end-a1-raw.lbl build/end-a1.o $(MUSIC)
-# A2 has the homecoming tune: the player once more with its own setting
-build/end-a2-data.s: $(SONG) tools/song2sid.js
-	WIN_TUNE=3 node tools/song2sid.js > $@
-build/end-a2-data.o: build/end-a2-data.s
-	ca65 -g -I src/music -I src -D WIN_TUNE=3 -o $@ $<
-build/end-a2-%.o: src/music/%.s src/config.inc
-	ca65 -g -I src/music -I src -D WIN_TUNE=3 -o $@ $<
-build/end-a2-raw.prg: build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o endings/a2/a2.cfg
-	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o
+# A2, the same way
+FILM_A2 = endings/a2/a2.s endings/a2/place.s $(wildcard endings/a2/gen/*) $(END_COMMON) src/film/film.inc
+build/film-a2.o: $(FILM_A2)
+	ca65 -g -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 -o $@ endings/a2/a2.s
+build/film-a2-raw.prg: build/film-a2.o endings/a2/a2.cfg
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/film-a2.map -Ln build/film-a2-raw.lbl build/film-a2.o $(MUSIC)
+A2_TEXT = hu
+build/end-a2-text.bin: endings/common/filmtext.py $(wildcard endings/a2/texts/*.txt)
+	python3 endings/common/filmtext.py $@ endings/a2/texts/hu.txt endings/a2/texts/$(A2_TEXT).txt
+build/end-a2.o: $(FILM_A2) build/end-a2-text.bin
+	ca65 -g -D ALONE=1 -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 --bin-include-dir build -o $@ endings/a2/a2.s
+build/end-a2-raw.prg: build/end-a2.o endings/a2/a2.cfg
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl build/end-a2.o $(MUSIC)
 build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/end-%.d64: build/end-%.prg
@@ -202,8 +243,8 @@ build/end-%.d64: build/end-%.prg
 end-a1 end-a2: end-%: build/end-%.prg build/end-%.d64
 end-pictures:
 	python3 endings/a1/tunnel.py && python3 endings/a1/sprites.py && python3 endings/a1/story.py && python3 endings/a1/sky.py && python3 endings/a1/skystory.py
-	python3 endings/a2/pictures.py && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
-.PRECIOUS: build/end-%.o build/end-a2-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
+	python3 endings/a2/place.py && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
+.PRECIOUS: build/end-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
 .PHONY: end-a1 end-a2 end-pictures
 
 test: all
@@ -216,7 +257,7 @@ clean:
 undoc:
 	rm -rf build/undoc
 	node tools/undoc.js src build/undoc/src
-	cp -r Makefile cfg gfx tools build/undoc/
+	cp -r Makefile cfg gfx tools endings build/undoc/
 	mkdir -p build/undoc/build
 	$(MAKE) -C build/undoc all
 .PHONY: best best-b1 best-b3 best-mix cart tape undoc all test run clean

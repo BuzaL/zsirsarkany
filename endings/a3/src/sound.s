@@ -11,6 +11,8 @@
 .include "a3.inc"
 .import music_init, music_play, music_part, shot_mode
 .export sound_init, music_step, sid_out, sfx, tune, music_on, rnd
+.segment "SHADOW"
+        .res 32
 .segment "BSS"
 buffers:  .res 64               ; two times: 25 registers, then for each voice: strike the envelope again
 music_on: .res 1
@@ -25,10 +27,10 @@ fx_back:  .res 1                ; the arpeggio gets its voice back
 fx_ptr:   .res 2
 snd:      .res 2
 seed:     .res 1
-.segment "CODE"
+.segment "SOUNDCODE"
 .proc sound_init
         lda #0
-        ldx #$7f
+        ldx #$1f
 :       sta SHADOW,x
         dex
         bpl :-
@@ -207,7 +209,7 @@ run:    dec fx_left
         rts
 .segment "BSS"
 kept:   .res 3
-.segment "CODE"
+.segment "SOUNDCODE"
 .endproc
 
 .proc sid_out                           ; X = 0 or 32

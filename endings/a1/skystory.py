@@ -3,10 +3,9 @@
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common')); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, sky, story
 from paths import *
-from c64art import pack
 GEN = sky.GEN; out = sky.out; EV = story.EV
-stay, rest, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
-REVEAL, SCROLL = 40, 264; ROWS_ALL = 43 + 2; GONE = SCROLL + ROWS_ALL * 16 + 16      # the credits have gone
+new, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
+REVEAL, SCROLL = 48, 264; ROWS_ALL = 43 + 2; GONE = SCROLL + ROWS_ALL * 16 + 16      # the credits have gone
 RISE = GONE + 125; RISEN = RISE + 330; LAND = RISEN + 40; END = LAND + 420
 print('credits gone', GONE, 'rise', RISE, 'land', LAND, 'end', END, 'seconds', (END + story.END) / 50)
 def wing(i, shift, side, open_=False): b = [0, 1, 2, 1][(i // 2 + shift) % 4]; return num[f'{side}1o'] if open_ else num[f'{side}{b}']
@@ -43,15 +42,15 @@ for d, (keys, rise, land) in enumerate(((A, 52, LAND + 128), (B, 72, LAND + 142)
         elif t >= GONE - 8 and w[i] in (num['T1'], num['T2'], num['T3']): w[i] = wing(i, d, 'L' if p[min(len(p) - 1, t + 24), 0] < p[t, 0] else 'R')   # only a few pictures stay when the planet comes
     places.append(p); names.append(w)
 vis = [(places[d][i * E], POSES[names[d][i]]) for d in (0, 1) for i in range(n) if names[d][i]]; print('x', min(q[0][0] for q in vis), max(q[0][0] for q in vis), 'y', min(q[0][1] for q in vis), max(q[0][1] for q in vis))
-data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); z = pack(data); out('sky-flight.lz', z); print('flight', len(data), '->', len(z))
+data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); sky.strong('sky-2', b''.join(new) + data)
 # ---- the light sinks behind the horizon ----
 GREY = {13: 1}
-ev = [(0, 'part', 4), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]
+ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]
 for i in range(5): ev.append((REVEAL + 74 + i * 7, 'logo', i))
 for i in range(4): ev.append((REVEAL + 150 + i * 8, 'sea', i))
 ev += [(SCROLL, 'scroll', 1), (GONE - 230, 'dusk', 0), (GONE - 130, 'dusk', 1), (GONE - 110, 'dusk', 2), (GONE - 10, 'dusk', 3), (GONE, 'scroll', 0), (GONE, 'light', 0), (RISE, 'rise', 9)]
 for i, v in enumerate((8, 7, 6, 5, 4, 3, 2)): ev.append((RISE + 170 + i * 22, 'rise', v))
-ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4), (LAND + 205, 'dusk', 5), (LAND + 175, 'words', 0), (LAND + 160, 'glint', 0), (LAND + 330, 'glint', 1)]
+ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4), (LAND + 205, 'dusk', 5), (LAND + 175, 'words', 0), (LAND + 160, 'glint', 0), (LAND + 330, 'glint', 1), (LAND + 620, 'over', 0)]
 z = events([(a, EV[b], c) for a, b, c in ev]); out('sky-events.bin', z); print('events', len(z))
 # ---- sparks: places on the ring and the ball
 c, q = np.cos(-.27), np.sin(-.27); spots = []
@@ -72,7 +71,5 @@ for b in range(12):
     xs = (np.arange(3) * 106 + r.integers(0, 86, 3) + 28) // 2
     for x in xs: band += bytes([int(min(160, x)), star[int(r.integers(0, 2))]])
 out('star-bands.bin', bytes(band))
-LEFT = 149; assert sorted(set(sum((pose[f'L{i}'] for i in range(3)), ()))) == list(range(sky.REST, sky.REST + 4))
-later = {p: tuple(q - sky.REST + LEFT if sky.REST <= q < sky.REST + 4 else q for q in pose[p]) for p in POSES}
-t = lambda k, pose=pose: ', '.join(str(pose[p][k]) for p in POSES)
-open(GEN + '/sky.inc', 'w').write(f'; made by skystory.py\nS_POSE_LEFT: .byte {t(0)}\nS_POSE_RIGHT: .byte {t(1)}\nP_POSE_LEFT: .byte {t(0, later)}\nP_POSE_RIGHT: .byte {t(1, later)}\nLEFT = {LEFT}\nS_POSES = {len(POSES)}\nREST = {sky.REST}\nSTAY = {sky.STAY}\nGLINT = {glints[0]}\nREST_COUNT = {len(rest)}\nPLANET_ROWS = {sky.ROWS}\n')
+t = lambda k: ', '.join(str(pose[p][k]) for p in POSES)
+open(GEN + '/sky.inc', 'w').write(f'; made by skystory.py\nS_POSE_LEFT: .byte {t(0)}\nS_POSE_RIGHT: .byte {t(1)}\nS_POSES = {len(POSES)}\nOLD_SPRITES = {sky.OLD}\nNEW_SPRITES = {sky.NEW}\nNEW_COUNT = {len(new)}\nGLINT = {glints[0]}\nPLANET_ROWS = {sky.ROWS}\n')

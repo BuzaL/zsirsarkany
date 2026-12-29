@@ -16,14 +16,8 @@ const pieces = [];
 function piece(name, at, content) { const d = Buffer.from(content), plan = crunch(d), p = encode(d, plan), sets = [plan.long, plan.short]; if (plan.long.bits !== LONG || plan.short.bits !== SHORT) throw new Error('other class sizes'); fs.writeFileSync(`${OUT}${name}.bin`, p);
   def('P_' + name.toUpperCase(), pieces.length); pieces.push({ name, at, size: d.length, packed: p.length, classes: [...sets.flatMap((c) => c.widths.map((w) => (w >= 8 ? 128 | (w - 8) : w))), ...sets.flatMap((c) => c.bases.map((b) => b & 255)), ...sets.flatMap((c) => c.bases.map((b) => (b & 0xffff) >> 8))] }); }
 
-// ---- letters: those of the game, twice as big with rounded corners; four characters each ---------------
-const TEXTS = { QUESTION: '?', SHOUT: '!', HAM: 'HAMM!', NYAM: 'NYAM!', CSAM: 'CSÁMCS!', ROPP: 'ROPP!', GLUTTY: 'GLUTTY!', PUFF: 'PUFF!', BURP: 'BÖFFF!', THEEND: 'VÉGE?', CARD1: 'GARGANTUA', CARD2: 'MEGEBÉDELVE', CARD3: 'KICSIVEL', CARD4: 'KÉSŐBB...', MMM: 'MMM!', STAR: '*' };
-const used = [...new Set(Object.values(TEXTS).join(''))], glyphs = Buffer.alloc(8 + used.length * 32); if (glyphs.length > 2048) throw new Error('too many letters');
-used.forEach((ch, n) => { const g = letters.glyph(ch), p = (x, y) => (x >= 0 && y >= 0 && x < 8 && y < 8 ? g[y] >> (7 - x) & 1 : 0);
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const e = p(x, y), a = p(x, y - 1), b = p(x + 1, y), c = p(x - 1, y), d = p(x, y + 1), q = a !== d && b !== c ? [c === a ? a : e, a === b ? b : e, c === d ? c : e, d === b ? b : e] : [e, e, e, e];
-    q.forEach((v, k) => { if (v) { const X = x * 2 + (k & 1), Y = y * 2 + (k >> 1); glyphs[8 + n * 32 + ((Y >> 3) * 2 + (X >> 3)) * 8 + (Y & 7)] |= 128 >> (X & 7); } }); } });
-fs.writeFileSync(OUT + 'glyphs.bin', glyphs); Object.entries(TEXTS).forEach(([k, t], i) => def('T_' + k, i)); data.push(...Object.entries(TEXTS).map(([k, t]) => `text_${i(k)}: .byte ${[...t].map((c) => used.indexOf(c) + 1).join(',')},0`)); function i(k) { return k.toLowerCase(); }
-data.push(`text_lo: .lobytes ${Object.keys(TEXTS).map((k) => 'text_' + i(k)).join(', ')}\ntext_hi: .hibytes ${Object.keys(TEXTS).map((k) => 'text_' + i(k)).join(', ')}`);
+// ---- texts: only their numbers; the loader brings them (tools/film.js), src/letters.s makes the big letters ---------------
+const names = [...fs.readFileSync(__dirname + '/../texts/hu.txt', 'utf8').matchAll(/^(\w+)\s*=\s*"/gm)].map((m) => m[1]); names.forEach((n, i) => def('T_' + n.toUpperCase(), i)); def('T_COUNT', names.length);
 
 // ---- sprites of the first scene: slot numbers in the VIC's bank ---------------------------------------
 const S = JSON.parse(fs.readFileSync(G + 'sprites.json')), FIRST_SPRITE = 16, SPLIT = 48, HOLD = 98, pad = (l) => l.flatMap((s) => [...s, 0]), base = 0x4000 + FIRST_SPRITE * 64;
@@ -84,6 +78,6 @@ for (const [x, y, k, col] of [[36, 10, 1, 15], [70, 22, 0, 12], [30, 52, 0, 11],
   def('FACES_AT', 0xf400); def('FACE_BLINK', faces[0].length); if (faces.flat().length > 0x1000000) throw new Error(); piece('faces', 0xf400, faces.flat()); console.log('faces', faces.flat().length); }
 
 unstash('tables_a', 0xfb40, 0x4b0); unstash('tables_b', 0x0400, 0x400); unstash('tables_c', 0x0400, 0x400);
-data.push(`piece_src_lo: .lobytes ${pieces.map((p) => 'packed_' + p.name).join(', ')}\npiece_src_hi: .hibytes ${pieces.map((p) => 'packed_' + p.name).join(', ')}`); lohi('piece_dst', pieces.map((p) => p.at)); data.push('piece_classes:', ...pieces.map((p) => bytes(p.classes)), ...pieces.map((p) => `.segment "${{ fli: 'PACKED2', fli_colours: 'PACKED2', cloud: 'PACKED2', stars: 'PACKED3', slim: 'PACKED3' }[p.name] || 'PACKED'}"\npacked_${p.name}: .incbin "a3/${p.name}.bin"`)); // (where there is room)
+data.push(`piece_src_lo: .lobytes ${pieces.map((p) => 'packed_' + p.name).join(', ')}\npiece_src_hi: .hibytes ${pieces.map((p) => 'packed_' + p.name).join(', ')}`); lohi('piece_dst', pieces.map((p) => p.at)); data.push('piece_classes:', ...pieces.map((p) => bytes(p.classes)), ...pieces.map((p) => `.segment "${{ fli: 'PACKED2', fli_colours: 'PACKED2', stars: 'PACKED3', one: 'PARK', slim: 'PARK', cloud: 'PARK', hole: 'PARK', tables_a: 'PARK' }[p.name] || 'PACKED'}"\npacked_${p.name}: .incbin "a3/${p.name}.bin"`)); // (where there is room)
 fs.writeFileSync(OUT + 'assets.inc', inc.join('\n') + '\n'); fs.writeFileSync(OUT + 'data.inc', data.join('\n') + '\n');
 for (const p of pieces) console.log(`${p.name.padEnd(12)} ${hex(p.at)}-${hex(p.at + p.size - 1)}  ${p.size} -> ${p.packed}`); console.log('packed:', pieces.reduce((a, p) => a + p.packed, 0));

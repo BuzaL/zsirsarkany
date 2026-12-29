@@ -47,13 +47,14 @@ out:    rts
         ldy #0
 .endproc                                ; falls through
 .proc tally_shot                        ; the dragon "shooter" has shot a rock of kind Y; keeps X
-        lda size_of,y
-        clc
-        adc #SHOT_AT
+        inc lap_rocks
+        bne :+
+        inc lap_rocks+1
+:       lda size_of,y
+        ora #SHOT_AT
         ldy shooter
 .endproc                                ; falls through
-.proc tally_add                         ; place A of dragon Y; keeps X
-        cpy #0
+.proc tally_add                         ; place A of dragon Y (which has been loaded last: the zero flag); keeps X
         beq :+
         ora #DRAGON_AT
 :       stx keep+1
@@ -68,18 +69,20 @@ keep:   ldx #0
 ; --- the page -----------------------------------------------------------------------------
 .proc tally_open
         jsr rocks_clear
-        look_behind
+        jsr behind
         ldx #63
 :       lda icon_bits,x
         sta CHARSET + ICONS*8,x
         dex
         bpl :-
-        look_front
+        jsr front_again
 .ifndef TAPE
-        lda saved_count                 ; lost: the table of the high scores is next, now or from the menu
+        lda saved_count
         bne :+
-        lda #FILE_TABLE
+        lda #FILE_TABLE                 ; lost: the table of the high scores is next, now or from the menu
         sta disk_want
+        bne :++                         ; always
+:       jsr film_want
 :
 .endif
         ldx players                     ; who has fallen comes back, but it is sad
@@ -100,7 +103,7 @@ ship:   dex
         beq :+
         lda #174
 :       sta ship_xh,x
-        jmp ship
+        bne ship                        ; always
 :       lda #0
         sta tally_row
         rts
@@ -168,7 +171,11 @@ button: lda calm_time
         beq out
         lda saved_count
         beq :+
+.if .defined(TAPE) && (!.defined(CART))
         jmp quiet_start                 ; the next round
+.else
+        jmp film_go
+.endif
 :       jsr score_entered
         cpx #TABLE_SIZE
         beq :+
@@ -184,11 +191,10 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
 
 .segment "CODE3"
 .proc tally_line                        ; row X of the table appears
-        cpx #0
+        txa
         bne :+
         jmp head
-:       txa
-        pha
+:       pha
         jsr tally_numbers
         pla
         tax
@@ -209,13 +215,7 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
         ldx #5*SLOTS + 1                ; falls: a burst
         lda #K_GREASE
         jsr one
-        lda #SPR_EXPLOSION
-        sta r_base,x
-        sta r_ptr,x
-        lda #EXPLOSION_FRAMES
-        sta r_span,x
-        lda #1
-        sta r_step,x
+        jsr burst_pictures
         lda #$20
         sta r_spinv,x
         lda #7

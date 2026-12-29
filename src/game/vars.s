@@ -256,12 +256,15 @@ live_id:      .res 4            ; and the picture in it
 lost:         .res 1            ; frames that were not ready in time
 old_input:    .res 2
 bomb_key:     .res 4            ; not 0 = down, for both players: bombs, turning round
+.segment "NEAR"                         ; cleared by take_save
 ship_l:       .res 2            ; hit boxes of the dragons: a rock touches one if its
 ship_t:       .res 2
 ship_b:       .res 2
 flick_way:    .res 2            ; the last push to the side: 4 left, 8 right
 busy:         .res 2            ; raster line on which the last frame was finished
+.segment "BSS"
 ; the settings of the chosen mode, see level.s (same order there)
+.segment "GAP2"                        ; between the two parts of the still picture: mode_settings fills them for the menu and for every round
 m_step:       .res 1
 m_pebbles:    .res 1
 m_speed:      .res 1
@@ -277,6 +280,7 @@ m_bomb:       .res 1
 m_damage:     .res 3            ; small, medium, big
 m_front:      .res 1
 m_tempo:      .res 1
+.segment "BSS"
 ; rocks
 r_kind:       .res ROCKS
 r_xl:         .res ROCKS
@@ -348,6 +352,7 @@ set_shot:     .res 1
 set_stage:    .res 1            ; the round that a game from the menu begins with
 ship_colour:  .res 2
 ; hole
+.segment "NEAR"
 hole_next:    .res 1
 planet_line:  .res 1
 planet_row:   .res 1            ; its upper row
@@ -356,6 +361,7 @@ planet_wait:  .res 1            ; until the next one comes, in steps of 8 frames
 planet_ink:   .res 1            ; where its colours begin in planet_palette
 rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
 front_xl:     .res 1
+.segment "BSS"
 set_go_on:    .res 1            ; 1 = who falls goes on by himself
 .segment "PAGE2"
 hud_shown:    .res 48           ; characters in the score lines, two of 24

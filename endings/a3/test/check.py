@@ -12,8 +12,8 @@ R = ROOT + '/build/'
 
 
 def picture():
-    v=Vice(R+'end-a3-raw.prg',sound=False)
-    v.run_frames(200); v.joy(16); v.run_frames(3); v.joy(0); v.run_until('picture'); v._advance_to(100,200); v._advance_to(288,311); v.frame=0
+    v=Vice(R+'end-a3-alone.prg', labels=R+'end-a3-raw.lbl',sound=False)
+    v.run_until('play_stage'); v.run_frames(100); v.poke('scene_over', b'\1'); v.run_until('picture'); v._advance_to(100,200); v._advance_to(288,311); v.frame=0
     a,b,st=map(int,sys.argv[2:5]); v.run_to(a); I=dict(re.findall(r'^(\w+) = \$([0-9a-f]+)',open(R+'a3/assets.inc').read(),re.M)); lo=v.mem(int(I['fli_colour_lo'],16),84); hi=v.mem(int(I['fli_colour_hi'],16),84); adr=np.array([[lo[n]+256*hi[n]+5*k for k in range(5)] for n in range(84)])
     yy,xx=np.mgrid[0:168,0:320]; N=yy//2; bad=[];n=0;sh=set()
     while v.frame<b:
@@ -30,7 +30,7 @@ def picture():
 
 
 def sprites():
-    v=Vice(R+'end-a3-raw.prg',sound=False)
+    v=Vice(R+'end-a3-alone.prg', labels=R+'end-a3-raw.lbl',sound=False)
     v.run_until('play_stage'); v._advance_to(100,200); v._advance_to(288,311); v.frame=0
     a,b,st=map(int,sys.argv[2:5]); v.run_to(a); tot=0; bad=[]; n=0
     A=v.addr('n_x')

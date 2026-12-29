@@ -12,7 +12,7 @@ tint_page:    .res 1
 to_page:      .res 1
 c_t:          .res 2
 .segment "CODE2"
-.macro ROWS_FROM first, size, gap, page ; patch the addresses of 25 rows (every size bytes, gap more after rows 3, 8, 13, 18), 64 bytes apart
+.macro ROWS_FROM first, size, gap, page ; patch the addresses of 25 rows (every size bytes, gap more after rows 7 and 15), 64 bytes apart
         .local j
         .repeat 4, j
         lda map_y
@@ -26,7 +26,7 @@ c_t:          .res 2
         ora map_x
         .repeat (28 - j) / 4, m
           .if m * 4 + j < 25
-        sta first + (m * 4 + j) * size + (m * 4 + j + 1 - (m * 4 + j = 24)) / 5 * gap
+        sta first + (m * 4 + j) * size + ((m * 4 + j) / 8 - (m * 4 + j = 24)) * gap
           .endif
         .endrepeat
         tya
@@ -39,7 +39,7 @@ c_t:          .res 2
             .if m > 0
         adc #1
             .endif
-        sta first + 1 + (m * 4 + j) * size + (m * 4 + j + 1 - (m * 4 + j = 24)) / 5 * gap
+        sta first + 1 + (m * 4 + j) * size + ((m * 4 + j) / 8 - (m * 4 + j = 24)) * gap
           .endif
         .endrepeat
         .endrepeat
@@ -94,12 +94,10 @@ again:  .repeat count, r
         dex
         bpl again
 .endmacro
-.proc copy_colours                      ; a few rows at a time, so it stays behind the beam: start it when four rows have been shown
-        COLOUR_ROWS 0, 4
-        COLOUR_ROWS 4, 5
-        COLOUR_ROWS 9, 5
-        COLOUR_ROWS 14, 5
-        COLOUR_ROWS 19, 6
+.proc copy_colours                      ; a few rows at a time, so it stays behind the beam: start it when eight rows have been shown
+        COLOUR_ROWS 0, 8
+        COLOUR_ROWS 8, 8
+        COLOUR_ROWS 16, 9
         rts
 .endproc
 .proc aim_colours

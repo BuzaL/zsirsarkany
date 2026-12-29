@@ -44,8 +44,8 @@ F_MENU = 2
 F_FLAGS = 3                     ; one for each continent
 F_LANGS = 9                     ; all languages: the menu reads its part of it (langload.s)
 F_INTRO = 10                    ; the introduction (intro.s), may be missing
-F_LOGO = 11                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2
-FILES = 15
+F_LOGO = 11                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, FILM
+FILES = 16
 PICTURES = FILES - F_LOGO
 FLAGS_END = 9
 LANGS_SLOW = $9103              ; where the menu has its own way of loading the language with the KERNAL
@@ -814,13 +814,13 @@ name_langs: .byte "LANGUAGES", 0
 name_intro: .byte "INTRO", 0
 name_logo: .byte "LOGO", 0
 name_hole: .byte "HOLE", 0
-name_show: .byte "TOP1", 0, "TOP2", 0
+name_show: .byte "TOP1", 0, "TOP2", 0, "FILM", 0
         .assert * - names < 256, error
 name_at: .byte 0, name_game - names, name_menu - names
         .repeat FLAGS_END - F_FLAGS, i
         .byte name_flags - names + 7 * i
         .endrepeat
-        .byte name_langs - names, name_intro - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
+        .byte name_langs - names, name_intro - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names, name_show + 10 - names
 name_length: .byte 6, 4, 4, 6, 6, 6, 6, 6, 6, 9, 5
         .assert F_INTRO = 10, error, "name_length"
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more

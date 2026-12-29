@@ -19,8 +19,9 @@ DAMAGE_SETTING = 5              ; line of row_setting
 custom:       .res SETTINGS     ; the player's own, 0-4 each
 .segment "PAGE1"
 edit:         .res SETTINGS     ; what the page shows
-.segment "BSS"
+.segment "NEAR"
 slide_way:    .res 1            ; 0 = to the left
+.segment "BSS"
 .segment "RODATA"
 setting_max:  .byte 4,4,4,4,4,4,4,4, 3, 4,4,4
 setting_kind: .byte 0,0,0,0,0,0, 1,1,1,1, 0,0           ; 1: helps the player, so a high step means little of it

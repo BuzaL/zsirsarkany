@@ -5,7 +5,7 @@ import sys, os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 from PIL import Image, ImageDraw
 from play import Vice
 from film import film
-SHOW = {'a1': ([60, 150, 260, 400, 470, 560, 640, 670, 697, 740, 756, 775, 800, 850, 1060, 1200, 1400, 1640, 1890, 1960, 2060, 2200, 2310, 2420, 2640], 18, 56),
+SHOW = {'a1': ([80, 170, 280, 420, 490, 580, 660, 690, 717, 760, 776, 795, 820, 870, 1080, 1220, 1420, 1660, 1910, 1980, 2080, 2220, 2330, 2440, 2660], 38, 56),
         'a2': ([110, 210, 280, 380, 448, 470, 560, 625, 690, 720, 750, 790, 830, 880, 930, 1000, 1060, 1160, 1240, 1380, 1488, 1580, 1690, 1830, 2010], 18, 48)}
 def sheet(name, frames, across=5):
     v = Vice(f'{ROOT}/build/end-{name}-raw.prg', sound=False, palette='colodore'); out = []

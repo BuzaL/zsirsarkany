@@ -112,7 +112,7 @@ done:   rts
 
 .proc hud_draw
         jsr hud_colour_reset
-        look_behind
+        jsr behind
         lda #<topline
         sta q
         lda #>topline
@@ -125,7 +125,7 @@ done:   rts
         sta q+1
         ldx #24
         jsr hud_text
-        look_front
+        jsr front_again
         ldx #t_lowline
         jsr text_from
         ldx #HP_LABEL

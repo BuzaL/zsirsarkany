@@ -5,8 +5,7 @@
 .include "a3.inc"
 .export unpack, no_work, clear
 .exportzp due, meanwhile
-.export text_burp, text_theend
-.export text_lo, text_hi, slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi
+.export slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi
 LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"
@@ -24,7 +23,7 @@ meanwhile: .res 2
 offset_width: .res 48
 offset_lo = offset_width + 16
 offset_hi = offset_width + 32
-.segment "CODE"
+.segment "SOUNDCODE"
 .proc clear                             ; X pages from page A: 0
         sta dst+1
         lda #0
@@ -123,5 +122,3 @@ go:     jmp (meanwhile)
 no_work = unpack::no_work
 .segment "RODATA"
 .include "a3/data.inc"
-.segment "GLYPHS"
-        .incbin "a3/glyphs.bin"
