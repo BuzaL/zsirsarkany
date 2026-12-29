@@ -461,7 +461,13 @@ early:  clc
         jsr orbs_move
         jsr background_waits
         bcs :+
-        lda #STAR_LINE                  ; a star that stands still for a frame is not noticed, a late frame is
+        lda stage                       ; (in the vortex every other frame will do)
+        eor #VORTEX
+        bne @stars
+        lda frame
+        lsr
+        bcs :+
+@stars: lda #STAR_LINE                  ; a star that stands still for a frame is not noticed, a late frame is
         jsr too_late
         bcs :+
         jsr stars_update
@@ -569,7 +575,12 @@ next:   dex
         bmi done
         lda ship_mode,x
         bne next
-        lda hole_x
+        lda stage
+        cmp #VORTEX
+        bne :+
+        jsr vortex_far                  ; there it counts to all sides
+        jmp steps
+:       lda hole_x
         sec
         sbc #24                         ; the nose
         sbc ship_xh,x

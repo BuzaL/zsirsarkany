@@ -15,8 +15,9 @@ VX_REACH_Y  = 15                ; (lines)
 VX_GRAVITY  = 4                 ; on a rock, to the side: 2 pixels / 256
 VX_FALL     = 2                 ; and up or down: 1/64 pixel
 VX_FASTEST  = 112               ; up or down: 1/64 pixel per frame
-VX_ROCKS    = 9                 ; never more of them at once, with two dragons
-VX_ROCKS_2  = 7
+VX_ROCKS    = 7                 ; never more of them at once, with two dragons
+VX_ROCKS_2  = 5
+VX_LINE     = 185               ; drawing the hole does not begin behind this line
 VX_FLASH    = 9                 ; frames of the flash in which a rock appears at the upper or lower edge
 
 .segment "TITLES"                       ; (there is some room; not cleared at the start)
@@ -26,11 +27,13 @@ vx_phase:     .res 1
 vx_moves:     .res 3            ; the three moves of this round
 vx_beat:      .res 1            ; frames until its next step
 vx_level:     .res 1            ; 0-15: how far the round is
-vx_draw:      .res 1            ; it has moved and must be drawn: 2 on the screen, 1 in the still picture behind it
+vx_draw:      .res 1            ; quarters still to be drawn at its new place
+vx_dx:        .res 1            ; its last step: 1, 0, $ff
+vx_dy:        .res 1
 vx_drift_x:   .res 2            ; how fast the picture moves under the camera: 2 pixels / 256, to the right
 vx_drift_y:   .res 2            ; 1 pixel / 256, down
 
-.segment "LEVEL"
+.segment "BEHIND"
 ; The way of the hole: a sine for the columns, another one for the rows. Each move: speed and start of both; speed 0 = middle
 vx_kx:        .byte 1, 0,  1,  1,  1,  1, 1, 1
 vx_px:        .byte 0, 0,  0,  0,  8,  8, 0, 0
@@ -51,7 +54,8 @@ vx_rows:      .repeat 32, i
               .byte 8 - (8 * (i - 16) * (32 - i) + 32) / 64
               .endif
               .endrepeat
-vx_beats:     .byte 8, 8, 8, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 4, 4      ; frames for a step, by vx_level
+.segment "LEVEL"
+vx_beats:     .byte 8, 8, 8, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 5, 5      ; frames for a step, by vx_level
 vx_step_x:    .byte $ff, $cc, $ab, $92, $80     ; 4 units for a step of 4, 5, 6, 7, 8 frames
 vx_step_yl:   .byte <512, <410, <341, <293, <256
 vx_step_yh:   .byte >512, >410, >341, >293, >256
@@ -89,6 +93,7 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         jmp hole_load
 .endproc
 
+.segment "CODE2"
 .proc vx_still                          ; the camera stands still
         lda #0
         sta vx_drift_x
@@ -98,6 +103,7 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         rts
 .endproc
 
+.segment "EXTRA"
 .proc vx_place                          ; where the hole is, for everything that asks
         lda vx_col
         clc
@@ -115,7 +121,9 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         asl
         clc
         adc #VX_H * 4
-.endproc                                ; falls through
+        jmp hole_height
+.endproc
+.segment "CODE"
 .proc hole_height                       ; A = line of its middle, counted from the top of the picture
         sta hole_y
         clc
@@ -129,12 +137,17 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         rts
 .endproc
 
+.segment "EXTRA"
 .proc vortex_moves                      ; every frame: the way of the hole
         lda hole_shown
         bmi :+
         dec vx_beat
         beq :++
 :       rts
+:       lda vx_draw                     ; not before the last step is on the screen
+        beq :+
+        inc vx_beat
+        rts
 :
         lda bar                         ; how far is it? 40 bars -> 0-15
         cmp #BAR_VORTEX_END
@@ -164,22 +177,32 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         bcc :+
         iny
 :       ldx vx_moves,y
+        look_behind
         lda vx_kx,x                     ; where should it be now?
         ldy vx_px,x
         jsr along_sine
         lda vx_columns,y
         ldy vx_col
         jsr one_step
-        sta vx_col
         php
+        tay
+        sec
+        sbc vx_col
+        sta vx_dx
+        sty vx_col
         lda vx_ky,x
         ldy vx_py,x
         jsr along_sine
         lda vx_rows,y
         ldy vx_row
         jsr one_step
-        sta vx_row
         php
+        tay
+        sec
+        sbc vx_row
+        sta vx_dy
+        sty vx_row
+        look_front
         jsr vx_still                    ; everything else drifts with it
         lda vx_beat
         sec
@@ -208,7 +231,7 @@ sideways:
         dec vx_drift_x+1                ; (to the left: $ffxx)
 :       sta vx_drift_x
 placed: jsr vx_place
-        lda #2
+        lda #4
         sta vx_draw
 out:    rts
 along_sine:                             ; A = speed, Y = start -> Y = place in the table; keeps X
@@ -251,96 +274,128 @@ one_step:                               ; Y towards A by one; A = the new one. Z
 .endproc
 
 .segment "CODE2"
-.proc vortex_draw                       ; when there is time: the hole at its new place
+.proc vortex_draw                       ; when there is time: a quarter of the hole at its new place
         lda vx_draw
         beq :+
-        lda #LOAD_LINE
+        lda #VX_LINE
         jsr too_late
         bcc :++
 :       rts
-:
-        dec vx_draw                     ; first on the screen, in the next frame where nobody sees it
-        bne :+
-        inc hidden                      ; (now all pointers lead to the still picture)
-:       ldx vx_row                      ; the frame of one character around it becomes empty
-        beq :+
-        dex
-        jsr empty_row
-:       lda vx_row
-        clc
-        adc #VX_H
-        cmp #25
+:       dec vx_draw                     ; 3, 2: upper and lower half in the still picture, from which shots take what was behind
+        lda vx_draw                     ; them, 1, 0: on the screen
+        cmp #2
+        bcc :+
+        inc hidden                      ; (all pointers lead to the still picture)
+:       lsr
+        ldx #0
+        ldy #0
         bcs :+
-        tax
-        jsr empty_row
-:       lda h_map_lo + VX_SIZE
-        sta q
-        lda h_map_hi + VX_SIZE
-        sta q+1
-        lda q
-        sta u
-        lda q+1
+        ldy #VX_H / 2 * VX_W
+        ldx #VX_H / 2
+:       tya                             ; its characters
         clc
+        adc h_map_lo + VX_SIZE
+        sta q
+        sta u
+        lda h_map_hi + VX_SIZE
+        adc #0
+        sta q+1
         adc #8                          ; the colours: in the next character set
         sta u+1
-        lda #VX_H
+        txa
+        clc
+        adc vx_row
+        tax
+        ldy vx_dy                       ; the row it has left
+        beq rows
+        bmi from_below
+        cpx vx_row
+        bne rows
+        dex
+        jsr empty_row
+        inx
+        bne rows                        ; always
+from_below:
+        cpx vx_row
+        beq rows
+        txa
+        pha
+        clc
+        adc #VX_H / 2
+        tax
+        jsr empty_row
+        pla
+        tax
+rows:   lda #VX_H / 2
         sta count
-        ldx vx_row
-row:    stx save_x
-        jsr at_column
-        ldy #VX_W - 1
-cell:   lda (q),y
+row:    jsr at_column
+        ldy vx_dx                       ; the column it has left
+        beq cells
+        bpl :+
+        ldy #VX_W
+        jsr empty_cell
+        jmp cells
+:       ldy #0                          ; (one character to the left)
+        dec p
+        dec r
+        lda p
+        cmp #$ff
+        bne :+
+        dec p+1
+        dec r+1
+:       jsr empty_cell
+        inc p
+        inc r
+        bne cells
+        inc p+1
+        inc r+1
+cells:  ldy #VX_W - 1
+        .repeat ::VX_W, i
+        lda (q),y
         sta (p),y
         lda (u),y
         sta (r),y
+        .if i < ::VX_W - 1
         dey
-        bpl cell
-        ldy #VX_W                       ; and what is on its right and left
-        lda vx_col
-        cmp #40 - VX_W
-        bcs :+
-        jsr empty_cell
-:       lda vx_col
-        beq :+
-        lda p                           ; (one character to the left)
-        bne @low
-        dec p+1
-        dec r+1
-@low:   dec p
-        dec r
-        ldy #0
-        jsr empty_cell
-:       lda q
+        .endif
+        .endrepeat
+        lda q
         clc
         adc #VX_W
         sta q
-        bcc :+
-        inc q+1
-        clc
-:       lda u
-        adc #VX_W
         sta u
         bcc :+
+        inc q+1
         inc u+1
-:       ldx save_x
-        inx
+:       inx
         dec count
-        bne row
-        lda #0
+        beq :+
+        jmp row
+:       lda #0
         sta hidden
         rts
-at_column:                              ; the pointers to column vx_col of row X
-        jsr set_row
-        lda p
+at_column:                              ; p, r = column vx_col of row X, tmp = the colour of its stars; keeps X
+        ldy row_layer,x
+        lda layer_colour,y
+        sta tmp
+        lda row_lo,x
         clc
         adc vx_col
         sta p
-        bcc :+
-        inc p+1
-:       ldy row_layer,x
-        lda layer_colour,y
-        sta tmp
-        jmp other_pointers
+        sta r
+        lda row_hi,x
+        adc #0
+        ldy hidden
+        bne :+
+        sta p+1
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        rts
+:       adc #>(STILL - SCREEN)
+        sta p+1
+        adc #>(STILL_COLOURS - STILL)
+        sta r+1
+        rts
 empty_cell:
         lda #0
         sta (p),y
@@ -355,7 +410,6 @@ empty_row:
         bpl :-
         rts
 .endproc
-
 ; --- rocks --------------------------------------------------------------------------------
 ; They live in the places of the bands like all others and pass from band to band like those that fly at an angle (rocks.s,
 ; "cross"), only faster: here they are moved up and down, rocks_update moves them sideways. In this round
@@ -431,8 +485,9 @@ fly:    lda r_dir,x                     ; a new one (the rest of a medium rock, 
         sta r_wob,x
         lda tmp+1
         adc #0
-        beq moved
-        bmi upwards
+        bne :+
+        jmp moved
+:       bmi upwards
         ldy #1
         bne :+
 upwards:
@@ -445,7 +500,39 @@ upwards:
         bne :+
         tya
         sta r_dir,x
-:       lda r_dir,x
+:       lda r_y,x                       ; --- the fast way: it stays between the borders ---
+        sec
+        sbc slot_top,x
+        ldy r_dir,x
+        bmi @up
+        clc
+        adc count
+        ldy r_link,x
+        bne :+
+        cmp #LEAVE_AT
+        bcc @fast
+        bcs @slow
+:       cmp #BAND_H + FIRST_Y
+        bcc @fast
+        bcs @slow
+@up:    sec
+        sbc count
+        ldy r_link,x
+        bne :+
+        cmp #FIRST_Y + 1
+        bcs @fast
+        bcc @slow
+:       clc                             ; (signed)
+        adc #64
+        cmp #64 + LEAVE_AT - BAND_H + 1
+        bcc @slow
+        sbc #64
+@fast:  clc
+        adc slot_top,x
+        sta r_y,x
+        sta r_cy,x
+        jmp moved
+@slow:  lda r_dir,x                     ; --- line by line ---
         sta tmp+2
         lda r_wob,x                     ; (cross wants to count itself)
         pha
@@ -464,9 +551,12 @@ bounced:
         cmp tmp+2
         beq moved
         jsr vx_swap                     ; the place in the next band was taken
-moved:  stx save_x
+moved:  lda pending
+        bmi :+
+        stx save_x
         jsr join_band                   ; it reaches into the next band
         ldx save_x
+:
         lda r_link,x
         beq done
         lda r_dir,x                     ; both copies alike: what changes here
@@ -504,7 +594,7 @@ over:   lda tmp+2                       ; X = where it lives now
         jmp skip
 .endproc
 
-.segment "LATE"
+.segment "LATE2"
 .proc vx_swap                           ; rock X has bounced: is there another place where the next band is free, too?
         lda tmp+2
         sta r_dir,x
@@ -790,9 +880,8 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         tay
         lda vx_level                    ; stronger and stronger
         asl
-        sta tmp+2
         asl
-        adc tmp+2                       ; * 6 (carry is clear)
+        adc vx_level                    ; * 5 (carry is clear)
         adc vx_pull,y
         bcc :+
         lda #$ff
@@ -841,6 +930,28 @@ out:    rts
 .endproc
 
 .segment "CODE2"
+.proc vortex_far                        ; A = how far dragon X is from the hole: the larger one of both distances, 2-pixel units
+        lda ship_y,x
+        sec
+        sbc hole_high
+        bcs :+
+        eor #$ff
+        adc #1
+:       lsr
+        sta tmp
+        lda ship_xh,x
+        clc
+        adc #12
+        sec
+        sbc hole_x
+        bcs :+
+        eor #$ff
+        adc #1
+:       cmp tmp
+        bcs :+
+        lda tmp
+:       rts
+.endproc
 .proc vortex_eats                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_shown
         bmi no

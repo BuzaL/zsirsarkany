@@ -34,8 +34,10 @@ for first, second, turns in ((RIGHT, LEFT, 1), (RIGHT, LEFT, 0), (LEFT, RIGHT, 1
 print('with the stick:', keys_lib.bad, 'wrong')
 v = V(1); v.poke('score', 0x50, 0x04, 0x01)       # a name for the table: every key once, then delete, blank, return
 while v.byte('state') == 1: v.poke('hp', 1, 1); v.poke('safe', 0, 0); v.c.run_frames(2)
-while v.byte('state') != 3: v.c.run_frames(1)
-v.c.run_frames(60); v.hold((), FIRE, 0, 4); v.hold(); v.c.run_frames(300); v.hold(('space',)); v.hold(('space',), frames=30)
+while v.byte('state') != 3 or v.byte('scene') != 1: v.c.run_frames(1)
+v.c.run_frames(20); v.hold(('n',)); v.hold()                              # go on? no
+while v.byte('scene') != 2: v.c.run_frames(1)
+v.c.run_frames(200); v.hold(('space',)); v.hold(('space',), frames=30)
 expect('blank held from the page before', [v.byte('state'), v.byte('table_at')], [6, 0]); v.hold(); name = lambda: [v.byte('table', i) for i in range(6)]
 for i, k in enumerate('abcdefghijklmnopqrstuvwxyz0123456789'): v.hold((k,)); v.hold(); expect('letter ' + k, v.byte('table', min(i, 5)), 65 + i)
 for n in (5, 4, 3, 2, 1, 0, 0): v.hold(('del',)); v.hold(); expect(f'deleted to {n}', name()[n:], [0] * (6 - n))

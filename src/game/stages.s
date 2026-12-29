@@ -343,6 +343,7 @@ done:   lda q
 :       rts
 .endproc
 
+.segment "CODE2"
 .proc hole_place                        ; where its middle is, for everything that asks
         lda hole_to
         clc
@@ -444,7 +445,7 @@ up:     sbc tmp+2
         rts
 .endproc
 
-.segment "LATE"
+.segment "CODE2"
 .proc around_hole                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_wait
         beq no

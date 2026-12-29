@@ -440,6 +440,8 @@ times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
         lda #NORMAL_CLOCK
         cpx #HOLE_PART
         bcc :+
+        cpx #KIND_VORTEX
+        beq :+
         lda bar
         sec
         sbc #HOLE_BAR

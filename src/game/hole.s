@@ -97,7 +97,11 @@ hole_load = hole_bar::load
         lda #1                          ; here, too
         sta vx_beat
         asl
+        asl
         sta vx_draw
+        lda #0
+        sta vx_dx
+        sta vx_dy
         rts
 :       cmp #3
         bne :+

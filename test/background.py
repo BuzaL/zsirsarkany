@@ -34,9 +34,11 @@ n = until(bar(robot.HOLE + 12), 3000, play); shot('hole'); say(v.byte('hole_show
 v.poke('safe', b'\0\0'); v.joy(0, 1); v.joy(0, 2)
 def die():
     if v.byte('state') == 1: v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0')
-until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the end screen'); v.run_frames(100); say(v.byte('disk_file') == 0 and motor(), 'the picture is being loaded')
+until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') == 0 and motor(), 'the picture is being loaded')
+count = [0]
+def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)
 # back to the menu with a new high score: it is saved in the meantime. The disk is a copy: what is on it afterwards?
-v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); v.poke('stop_key', b'\1'); until(lambda: v.byte('state') == 0, 1500); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
+v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); until(lambda: v.byte('state') == 0, 1500, press); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
 if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
 else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))

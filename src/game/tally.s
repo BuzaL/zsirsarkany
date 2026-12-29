@@ -75,6 +75,13 @@ keep:   ldx #0
         dex
         bpl :-
         look_front
+.ifndef TAPE
+        lda saved_count                 ; lost: the menu is next, so the picture may come back from the disk
+        bne :+
+        sta disk_want                   ; (FILE_LOGO)
+        .assert FILE_LOGO = 0, error, "FILE_LOGO"
+:
+.endif
         ldx players                     ; who has fallen comes back, but it is sad
 ship:   dex
         bmi :++
