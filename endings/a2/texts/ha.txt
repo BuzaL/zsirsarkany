@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "FASA DUTSE"
+unit1  = "DUTSE"
+medal2 = "MAI TSIRA"
+unit2  = "MUTUWA"
+medal3 = "SARKIN KITSE"
+unit3  = "ƊIGO"
+last   = "GIDA MAI DAƊI!"

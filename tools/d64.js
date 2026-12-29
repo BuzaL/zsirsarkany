@@ -1,5 +1,5 @@
 // Puts one file into a .d64, on places of our own choice: node tools/d64.js IMAGE NAME FILE TRACK [INTERLEAVE [SKEW]]
-//   From TRACK on, each track in the order that src/langload.s computes (INTERLEAVE there, if none is given), without track 18. With SKEW the
+//   From TRACK on, each track with INTERLEAVE sectors from one block to the next (10, if none is given), without track 18. With SKEW the
 //   file is meant to be read in its order: a track begins that many sectors later than INTERLEAVE behind the end of the last one, because
 //   the head has to move.
 //   INTERLEAVE = "pace": FILE's twin with the ending .pace (tools/pace.js) says how long the film loader is busy with each block; every block
@@ -16,7 +16,7 @@ if (process.argv[3] === '--order') {
   const all = places.map((e) => Buffer.from(d.subarray(e + 2, e + 32))).filter((b) => b[0]), name = (b) => b.toString('latin1', 3, 19).replace(/\xa0+$/, ''), rank = (b) => want.map((w) => w.toUpperCase()).indexOf(name(b)); const lost = all.filter((b) => rank(b) < 0).map(name);
   if (lost.length) throw new Error('d64.js --order: where does this one belong? ' + lost); all.sort((a, b) => rank(a) - rank(b)); places.forEach((e, i) => { d.fill(0, e + 2, e + 32); if (all[i]) all[i].copy(d, e + 2); }); fs.writeFileSync(file, d); return;
 }
-const [image, name, file, first, own, skew] = process.argv.slice(2), data = fs.readFileSync(file), LAST = 40, step = +own || +/^INTERLEAVE = (\d+)/m.exec(fs.readFileSync('src/langload.s', 'utf8'))[1];
+const [image, name, file, first, own, skew] = process.argv.slice(2), data = fs.readFileSync(file), LAST = 40, step = +own || 10;
 let d = fs.readFileSync(image); const DIR = 18, KEEP = [0, 1, 4, 7], per = (t) => (t < 18 ? 21 : t < 25 ? 19 : t < 31 ? 18 : 17), at = (t, s) => { let n = 0; for (let k = 1; k < t; k++) n += per(k); return (n + s) * 256; }, blocks = Math.ceil(data.length / 254);
 const bam = (t, s) => [at(DIR, 0) + t * 4, at(DIR, 0) + t * 4 + 1 + (s >> 3), 1 << (s & 7)], free = (t, s) => { if (t > 35) return !d[at(t, s)] && !d[at(t, s) + 1]; const [, b, bit] = bam(t, s); return d[b] & bit; }, take = (t, s) => { if (!free(t, s)) throw new Error(`d64.js: ${t}/${s} is not free`); if (t > 35) return; const [n, b, bit] = bam(t, s); d[b] &= ~bit; d[n]--; };
 const find = (want) => { // the place of a name in the directory, or of the first free one

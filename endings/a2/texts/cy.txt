@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "MALWR CERRIG"
+unit1  = "CRAIG"
+medal2 = "GOROESWR"
+unit2  = "MARW"
+medal3 = "MEISTR SAIM"
+unit3  = "DIFERYN"
+last   = "GARTREF O'R DIWEDD!"

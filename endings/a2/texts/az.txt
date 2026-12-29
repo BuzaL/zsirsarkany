@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "DAŞQIRAN"
+unit1  = "DAŞ"
+medal2 = "SAĞ QALAN"
+unit2  = "ÖLÜM"
+medal3 = "YAĞ USTASI"
+unit3  = "DAMCI"
+last   = "EVİM, ƏZİZ EVİM!"

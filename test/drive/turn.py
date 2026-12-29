@@ -12,7 +12,7 @@ WAY: swap    the disk is turned when the picture asks for it, and back again
 """
 import re, shutil, socket, sys, time
 from drive import *
-RW = WORK + '/side1.d64'; NAMES = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), 8)[1].split(); wrong = 0
+RW = WORK + '/side1.d64'; NAMES = ALL; wrong = 0
 S, I, G = (load_labels('%s/%s.lbl' % (BUILD, n)) for n in ('side', 'intro', 'game'))
 
 class Monitor:
@@ -55,16 +55,15 @@ def start(name, way, port):
         if v.byte('language_no') != want: facts.append('language number %d' % v.byte('language_no'))
         if any(v.mem(a, len(d), 'ram') != d for a, d in language(name) if a == 0x400): facts.append('wrong texts')
     finally: l.close(); m.s and m.s.close()
-    f = files(RW); own = files(SIDES[0]); check = 0x5a
-    for c in f['LANG.3'][1][2:]: check ^= c
+    f = files(RW); own = files(SIDES[0]); kept = f['LANG'][1]; wanted = open('%s/l.%02d.prg' % (BUILD, want + 1), 'rb').read()
     if way == 'locked': return facts + (['something was written'] if f != before else [])
     if f['MENTES'][1][2] != want: facts.append('MENTES has the number %d' % f['MENTES'][1][2])
-    if want > 1 and (check or f['LANG.3'][1][2] != want): facts.append('LANG.3 is wrong')
-    broken = [n for n in own if n not in ('LANG.3', 'MENTES') and f[n] != own[n]]
+    if name not in QUICK and kept[:len(wanted)] != wanted: facts.append('LANG is wrong')
+    broken = [n for n in own if n not in ('LANG', 'MENTES') and f[n] != own[n]]
     return facts + (['damaged files: %s' % broken] if broken else [])
 
 if __name__ == '__main__':
     shutil.copy(SIDES[0], RW)
-    for k, arg in enumerate(sys.argv[1:] or 'hu:key ja:locked fr:stop fr:swap fr:auto en:hold en:auto fr:key he:swap he:auto'.split()):
+    for k, arg in enumerate(sys.argv[1:] or 'hu:key ja:locked fi:stop fi:swap fi:auto de:hold de:auto fi:key he:swap he:auto zh:key'.split()):
         name, way = arg.split(':'); r = start(name, way, k); wrong += bool(r); print(('WRONG ' if r else 'ok    ') + arg, '; '.join(r), flush=True)
     print('%d wrong' % wrong); sys.exit(wrong > 0)

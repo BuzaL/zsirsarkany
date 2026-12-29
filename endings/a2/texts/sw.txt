@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "MVUNJA MAWE"
+unit1  = "MAWE"
+medal2 = "MNUSURIKA"
+unit2  = "VIFO"
+medal3 = "BINGWA GRISI"
+unit3  = "MATONE"
+last   = "NYUMBANI KWETU!"

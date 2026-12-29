@@ -52,7 +52,7 @@ class VICE(Machine):
 if WHAT in ('disk', 'gone'):
     import drive
     from drive import Load
-    drive.BUILD = B[:-1]; drive.DISK = os.environ.get('DISK') or B + 'zsirsarkany-40.d64'
+    drive.BUILD = B[:-1]; drive.DISK = os.environ.get('DISK') or B + 'zsirsarkany.d64'
     import robot
     m = VICE(); l = Load(disk=drive.DISK, wait=170, line=1 if LANG == 'mt' else 0); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)
 elif CART:
@@ -63,7 +63,7 @@ else:
     sys.path.insert(0, ROOT + '/webc64/test')
     from native import Core
     class Browser(Machine):
-        def __init__(self): self.g = Core(os.environ.get('DISK') or B + 'zsirsarkany-40.d64'); self.n = 0
+        def __init__(self): self.g = Core(os.environ.get('DISK') or B + 'zsirsarkany.d64'); self.n = 0
         def mem(self, a, n=1): return bytes(self.g.ram[a:a + n])
         def poke(self, n, d): a = G[n] if isinstance(n, str) else n; self.g.ram[a:a + len(d)] = list(d)
         def run(self, n): self.g.run_frames(n); self.n += n

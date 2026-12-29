@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "HARRI-HAUSLE"
+unit1  = "HARRI"
+medal2 = "BIZIRAULEA"
+unit2  = "HERIOTZ"
+medal3 = "KOIPE-MAISUA"
+unit3  = "TANTA"
+last   = "ETXEA, ETXE GOZOA!"

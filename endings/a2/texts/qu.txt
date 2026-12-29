@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "RUMI P'AKIQ"
+unit1  = "RUMI"
+medal2 = "QISPIQ"
+unit2  = "WAÑUY"
+medal3 = "WIRA QHAPAQ"
+unit3  = "SUT'UY"
+last   = "MISK'I WASIY!"

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "RAZBIJAČ"
+unit1  = "STIJENA"
+medal2 = "PREŽIVJELI"
+unit2  = "SMRTI"
+medal3 = "AS MASTI"
+unit3  = "KAPI"
+last   = "DOME, SLATKI DOME!"

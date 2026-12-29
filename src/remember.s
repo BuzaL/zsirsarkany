@@ -1,9 +1,8 @@
 ; ---------------------------------------------------------------------------
-; What the next start should know, written to the disk by our program in the drive, block by block over the old ones: the language to LANG.3 if it
-; is not one of the first two (so nobody has to turn the disk again), and its number to MENTES (so the menu begins with it). Included by intro.s;
+; What the next start should know, written to the disk by our program in the drive, block by block over the old ones: the language's file to
+; LANG if it came from the other side (so nobody has to turn the disk again), and its number to MENTES (so the menu begins with it). Included by intro.s;
 ; the page is on the screen meanwhile. On a write protected disk nothing happens. The language loader (src/langload.s) is still in memory.
 ; ---------------------------------------------------------------------------
-COLLECT = $3000                         ; as READY, see src/ready.inc
 OUT     = $3600                         ; 325 + 5 bytes
 SERIAL  = $dd00
 .segment "ZP" : zeropage
@@ -25,19 +24,37 @@ remember:
         stx @stack + 1
         lda #0
         sta langs_errors
-        lda language
-        cmp #2
+        ldx #name_lang - langs_names    ; one that lies on this side?
+        jsr find_file
         bcc @number
-        lda #'3'
-        sta name_ready + 5
-        ldx #name_ready - langs_names
+        ldx #name_saved - langs_names
         jsr find_file
         bcs @number
         jsr read_place
         lda BLOCK + 9                   ; it begins with its address
         cmp language
         beq @number
-        jsr write_ready
+        lda #<(LANG_AT - 2)             ; the file as it has come (it begins with its address), over the old one
+        sta data
+        lda #>(LANG_AT - 2)
+        sta data + 1
+        lda #<LANG_AT
+        sta LANG_AT - 2
+        lda #>LANG_AT
+        sta LANG_AT - 1
+@block: jsr read_place                  ; the next one's place stays as it is
+        jsr one_block
+        lda data
+        clc
+        adc #254
+        sta data
+        bcc :+
+        inc data + 1
+:       lda BLOCK + 6
+        sta langs_s
+        lda BLOCK + 5
+        sta langs_t
+        bne @block
 @number: lda first_t + F_SAVE
         beq @over
         lda SAVED + 1
@@ -98,87 +115,6 @@ read_place:                             ; the block at langs_t, langs_s as it is
         lda langs_s
         sta sector_want
         jmp langs_sector
-
-; --- LANG.3: what lies in memory now ---
-write_ready:
-        lda language
-        sta COLLECT
-        ldx #19
-:       lda $0300,x
-        sta COLLECT + 1,x
-        dex
-        bpl :-
-        ldx #0
-:       lda $0375,x
-        sta COLLECT + 21,x
-        inx
-        cpx #136
-        bne :-
-        ldx #0
-:       .repeat 4, i
-        lda $0400 + i * 255,x
-        sta COLLECT + 157 + i * 255,x
-        .endrepeat
-        inx
-        cpx #255
-        bne :-
-        ldx #47
-:       lda $c800,x
-        sta COLLECT + 157 + 1020,x
-        dex
-        bpl :-
-        lda #<(COLLECT - 2)               ; the file begins with its address
-        sta data
-        lda #>(COLLECT - 2)
-        sta data + 1
-        lda #<READY
-        sta COLLECT - 2
-        lda #>READY
-        sta COLLECT - 1
-        lda #READY_SEED                 ; the check byte
-        ldx #>(READY_SIZE - 1)
-        ldy #0
-        sty to
-        sta @sum + 1
-        lda #>COLLECT
-        sta to + 1
-@page:  jsr @part
-        dex
-        bne @page
-        ldy #0
-:       lda (to),y
-        jsr @add
-        iny
-        cpy #<(READY_SIZE - 1)
-        bne :-
-        lda @sum + 1
-        sta (to),y
-        jmp @write
-@part:  lda (to),y
-        jsr @add
-        iny
-        bne @part
-        inc to + 1
-        rts
-@add:   
-@sum:   eor #0
-        sta @sum + 1
-        rts
-@write:
-@block: jsr read_place                  ; the next one's place stays as it is
-        jsr one_block
-        lda data
-        clc
-        adc #254
-        sta data
-        bcc :+
-        inc data + 1
-:       lda BLOCK + 6
-        sta langs_s
-        lda BLOCK + 5
-        sta langs_t
-        bne @block
-        rts
 
 ; --- the block that has just been read once more, but with 254 bytes from "data": as raw bytes for the disk, 4 bits become 5 ---
 one_block:

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "KIVIMURDJA"
+unit1  = "KIVI"
+medal2 = "ELLUJÄÄJA"
+unit2  = "SURMA"
+medal3 = "RASVAMEISTER"
+unit3  = "TILKA"
+last   = "KODU, KALLIS KODU!"

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "ROMPEROCAS"
+unit1  = "ROCAS"
+medal2 = "SIGUE VIVO"
+unit2  = "MUERTES"
+medal3 = "AS GRASIENTO"
+unit3  = "GOTAS"
+last   = "HOGAR, DULCE HOGAR"

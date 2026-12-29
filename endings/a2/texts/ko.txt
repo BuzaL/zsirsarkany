@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "바위 파괴자"
+unit1  = "바위"
+medal2 = "생존자"
+unit2  = "죽음"
+medal3 = "기름 대장"
+unit3  = "방울"
+last   = "즐거운 나의 집!"

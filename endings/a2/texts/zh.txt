@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "碎石王"
+unit1  = "石头"
+medal2 = "幸存者"
+unit2  = "死亡"
+medal3 = "油大王"
+unit3  = "滴"
+last   = "家, 甜蜜的家!"

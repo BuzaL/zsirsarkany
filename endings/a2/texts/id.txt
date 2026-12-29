@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "PEMECAH BATU"
+unit1  = "BATU"
+medal2 = "PENYINTAS"
+unit2  = "MATI"
+medal3 = "RAJA LEMAK"
+unit3  = "TETES"
+last   = "RUMAHKU ISTANAKU!"

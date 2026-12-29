@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "KIVIMURSKA"
+unit1  = "KIVEÄ"
+medal2 = "SELVIYTYJÄ"
+unit2  = "KUOLOA"
+medal3 = "RASVAÄSSÄ"
+unit3  = "PISARAA"
+last   = "KOTI KULLAN KALLIS!"

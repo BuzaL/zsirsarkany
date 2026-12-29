@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "KRUSZYSKAŁ"
+unit1  = "SKAŁ"
+medal2 = "OCALAŁY"
+unit2  = "ŚMIERCI"
+medal3 = "AS TŁUSZCZU"
+unit3  = "KROPLI"
+last   = "NARESZCIE W DOMU!"

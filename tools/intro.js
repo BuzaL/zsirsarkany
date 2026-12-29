@@ -155,11 +155,11 @@ if (require.main === module && process.argv[2] === '--show') {                  
   // The texts of a language as codes of the game: its Latin letters, the language's own ones from CH_SLOT on and those behind its texts from EXTRA
   // letters downwards (see tools/gfx.js); from 128 on letters that only the introduction needs, they come with it.
   const texts = Object.fromEntries(LANGS.map((l) => [l, Object.entries(read(l))])), FIRST = num('CH_B') - 1, base = letters.order.filter((c) => letters.BASE.includes(c)), latin = new Map(base.map((c, i) => [letters.glyph(c).join(), FIRST + i]));
-  const names = Object.keys(read(LANGS[0])).filter((k) => !['name', 'best'].includes(k)); let inc = '', biggest = 0;
+  const names = Object.keys(read(LANGS[0])).filter((k) => !['name', 'best'].includes(k)); let biggest = 0;
   const block = (l) => { const plan = letters.assign({ [BLANK]: 0, ...Object.fromEntries(latin) }, texts[l].map(([k, t]) => [k, letters.compose(l, k, t)])), codes = new Map([[BLANK, 0], ...latin]), own = []; plan.slots.forEach((g, i) => codes.set(g, num('CH_SLOT') + i)); plan.extra.forEach((g, i) => codes.set(g, letters.EXTRA - i));
     const out = [2, 3, 0].map((i) => pages(l)[i]).map((p) => [...p.texts.flatMap((t) => { const at = t.y * W + t.x, line = t.name ? [names.indexOf(t.name), t.y * W + t.column & 255, t.y * W + t.column >> 8, t.arrow > 2 ? 128 | (t.arrow > 8 ? 1 : 2) : t.arrow & 3 && (t.arrow > 0 ? 1 : 2), t.colour] : [255, at & 255, at >> 8, t.g.length, t.colour, ...t.g.map((g) => { if (!codes.has(g)) { codes.set(g, 128 + own.length); own.push(g); } return codes.get(g); })]; return line; }), 254]);
     if (own.length > 64) throw new Error(`intro-${l}.txt: ${own.length} letters that the game does not have, 64 are the most`); return { own, text: out.flat() }; };
-  const IN_FILE = ['hu', 'en'], have = LANGS.filter((l) => IN_FILE.includes(l));  /* the texts of the others do not fit into this file */ have.forEach((l) => { const b = block(l); biggest = Math.max(biggest, b.text.length); inc += `block_${l}: .byte ${b.own.length}\n${b.own.length ? `        .byte ${b.own.flatMap(bits)}\n` : ''}        .byte ${b.text}\n`; });
+  fs.writeFileSync(OUT + 'intro-texts.json', JSON.stringify(Object.fromEntries(LANGS.map((l) => { const b = block(l), all = [b.own.length, ...b.own.flatMap(bits), ...b.text]; biggest = Math.max(biggest, all.length); return [l, all]; }))));   // for tools/langfile.js
   // how much room the texts of the pages behind the first one need on the C64: place, colour, length, letters
   const lasting = BAR[0] - 1 - most, spare = [0, 3].map((n) => most - common.length - owns[n]);
   const need = LANGS.map((l) => { const ps = pages(l), letters_in = (list) => new Set(list.flatMap((p) => p.texts.flatMap((t) => t.g.filter((g) => g !== BLANK)))).size, different = letters_in(ps), extra = Math.max(0, different - lasting);
@@ -190,12 +190,6 @@ DOT_OFF = ${cell(18, 24)[0]}
 .endmacro
 .macro intro_letters
         .byte ${base.flatMap((c) => letters.glyph(c))}
-.endmacro
-.macro intro_texts
-${inc}.endmacro
-.macro intro_languages
-block_lo: .lobytes ${LANGS.map((l) => 'block_' + (IN_FILE.includes(l) ? l : 'en'))}
-block_hi: .hibytes ${LANGS.map((l) => 'block_' + (IN_FILE.includes(l) ? l : 'en'))}
 .endmacro
 `);
   console.log(`introduction: ${common.length} characters stay, a page has up to ${most}; packed ${Buffer.concat(first).length} + ${Buffer.concat(rest).length} bytes; texts up to ${biggest}`);

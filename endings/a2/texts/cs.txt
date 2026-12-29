@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "DRTIČ SKAL"
+unit1  = "BALVANŮ"
+medal2 = "PŘEŽIVŠÍ"
+unit2  = "SMRTÍ"
+medal3 = "MISTR TUKU"
+unit3  = "KAPEK"
+last   = "DOMA JE DOMA!"

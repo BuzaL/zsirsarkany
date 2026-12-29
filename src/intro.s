@@ -9,6 +9,7 @@
 .include "core.inc"
 .include "langcore.inc"
 .include "ready.inc"
+.include "langfile.inc"
 .include "intro.inc"
 LONG_BITS  = 3
 SHORT_BITS = 3
@@ -102,10 +103,12 @@ n       = class
 :       sta map,x
         inx
         bne :-
-        ldx language                    ; the texts: which character is which letter?
-        lda block_lo,x
+        lda LANG_RAW + TEXTS_AT         ; the texts, they came with the language: which character is which letter?
+        clc
+        adc #<LANG_RAW
         sta block
-        lda block_hi,x
+        lda LANG_RAW + TEXTS_AT + 1
+        adc #>LANG_RAW
         sta block + 1
         lda #LETTERS_TO
         sta next_char
@@ -514,11 +517,10 @@ keep_y: .res 1
 tmp:    .res 1
 latin:  intro_letters
 foot:   intro_foot
-intro_languages
-intro_texts
 first:  .incbin "intro-first.bin"
 rest:   .incbin "intro-rest.bin"
         .assert * - rest = REST_SIZE, error
+        .assert * <= LANG_RAW, lderror, "the introduction lies over the language"
 
 ; ---------------------------------------------------------------------------
 ; What stays

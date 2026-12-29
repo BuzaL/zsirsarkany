@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "STEINKNUSER"
+unit1  = "STEINER"
+medal2 = "OVERLEVER"
+unit2  = "DØDE"
+medal3 = "FETTMESTER"
+unit3  = "DRÅPER"
+last   = "HJEM, KJÆRE HJEM!"

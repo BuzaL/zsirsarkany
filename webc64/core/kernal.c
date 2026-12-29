@@ -1,6 +1,7 @@
 /* A stand-in for the KERNAL: no ROM code, only an interrupt path of our own and host versions
    of the calls a small loader needs. A JAM opcode at the entry point calls kernal_trap(). */
-static int image_size, is_disk;
+static int image_size, is_disk, side_at;         /* a disk may have two sides, one image behind the other */
+enum { SIDE = 174848 };
 enum { CURSOR_ROW = 0xd6, CURSOR_COL = 0xd3, LINE_PTR = 0xd1, COLOUR = 0x286, REVERSE = 0xc7, KEYS_N = 0xc6, KEY_BUF = 0x277 };
 
 static u8 kernal_rom(u16 a) {
@@ -79,9 +80,9 @@ static int sector_at(int t, int s) {
   if (t < 1 || t > 40) return -1;
   for (int k = 1; k < t; k++) o += per[k < 18 ? 0 : k < 25 ? 1 : k < 31 ? 2 : 3];
   if (s >= per[t < 18 ? 0 : t < 25 ? 1 : t < 31 ? 2 : 3]) return -1;
-  o = (o + s) * 256; return o + 256 <= image_size ? o : -1;
+  o = (o + s) * 256; return o + 256 <= (image_size == 2 * SIDE ? SIDE : image_size) ? side_at + o : -1;
 }
-static int find_file(const u8 *name, int len) {  /* sector offset of its first block, or -1; "NAME,S": a SEQ file */
+static int find_on_side(const u8 *name, int len) {  /* sector offset of its first block, or -1; "NAME,S": a SEQ file */
   int o = sector_at(18, 1), type = 2;
   for (int i = 0; i + 1 < len; i++) if (name[i] == ',') { type = name[i + 1] == 'S' ? 1 : name[i + 1] == 'U' ? 3 : 2; len = i; }
   for (int guard = 0; o >= 0 && guard < 40; guard++) {
@@ -93,6 +94,9 @@ static int find_file(const u8 *name, int len) {  /* sector offset of its first b
     if (!image[o]) break;
     o = sector_at(image[o], image[o + 1]); }
   return -1;
+}
+static int find_file(const u8 *name, int len) {  /* nobody has to turn this disk */
+  side_at = 0; int o = find_on_side(name, len); if (o < 0 && image_size == 2 * SIDE) { side_at = SIDE; o = find_on_side(name, len); } return o;
 }
 static void store(u16 a, u8 x) { if ((a & 0xf000) == 0xd000 && io_on) io_write(a, x); else ram[a] = x; }
 /* loads a file (or the plain .prg image) and returns the address after it, 0 = failed */

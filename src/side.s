@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The other side of the disk, please. The language menu loads this (src/langload.s) when the chosen language is not on the side in the drive:
 ; a disk turns round on the screen until LANGUAGES is there, the language is unpacked, the disk turns back, and the game is loaded. No key is
-; needed. RUN/STOP: back to the menu. The introduction then writes the language to LANG.3 on the first side, so that the next start needs no turning.
+; needed. RUN/STOP: back to the menu. The introduction then writes the language to LANG on the first side, so that the next start needs no turning.
 ; ---------------------------------------------------------------------------
 .include "introdef.inc"
 .include "core.inc"
@@ -44,17 +44,18 @@ fast_way:
         sta langs_idle + 2
         lda #0
         sta backwards
-        ldx #name_all - langs_names
+@again: ldx #name_lang - langs_names
         jsr until_there
         jsr hold                        ; the "2" stays while it is read
-        jsr read_pieces
-        jsr unpack_it
+        jsr read_file
+        jsr take
+        bcs @again
         lda #1
         sta backwards
         ldx #name_side - langs_names    ; (that is on the first side only)
         jsr until_there
         jsr hold
-        jmp langs_ready                 ; (the introduction writes it to LANG.3)
+        jmp langs_ready                 ; (the introduction writes it to LANG)
 
 until_there:                            ; file X
         stx wanted
@@ -252,11 +253,12 @@ slow_way:
         lda #0
         sta backwards
 @all:   jsr look
-        ldx #name_all - langs_names
+        ldx #name_lang - langs_names
         jsr kernal_load                 ; (this lies below the KERNAL's ROM)
         bcs @all
         jsr hold
-        jsr unpack_it
+        jsr take
+        bcs @all
         lda #1
         sta backwards
 @first: jsr look                        ; the introduction is what comes next anyway
@@ -270,11 +272,11 @@ name_intro: .byte "INTRO", FILE_SUFFIX, 0
 load_introduction:                      ; langs_load knows only its own names
         ldy #0
 :       lda name_intro,y
-        sta name_ready,y                ; (as long as that one and its end)
+        sta name_lang,y                 ; (there is room)
         beq :+
         iny
         bne :-
-:       ldx #name_ready - langs_names
+:       ldx #name_lang - langs_names
         jmp kernal_load
 
 backwards: .byte 0

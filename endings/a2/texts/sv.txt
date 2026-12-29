@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "STENKROSSARE"
+unit1  = "STENAR"
+medal2 = "ÖVERLEVARE"
+unit2  = "DÖDA"
+medal3 = "FETTMÄSTARE"
+unit3  = "DROPPAR"
+last   = "HEM, LJUVA HEM!"

@@ -5,8 +5,7 @@
 //   node tools/film.js --game NAME                                         build/NAME.lbl, .map, .prg -> build/film-NAME.inc, build/film-dragon.bin
 //
 // The file: the address where it waits when LOAD brings it at once (it ends below $D000, its last two bytes say where it begins);
-// one byte: 1 = the game's music stays, 2 = it has texts; the texts: where to, for every language where its block begins, the length of
-// all blocks, the blocks (length, bytes); the pieces: address, 48 bytes of offset classes, the packed bytes; address 0, the entry.
+// one byte: 1 = the game's music stays, 2 = it has texts, then follows where to; the pieces: address, 48 bytes of offset classes, the packed bytes; address 0, the entry.
 // src/film/kernel.s reads it from front to back and unpacks it on the way.
 'use strict';
 const fs = require('fs'), { crunch, encode } = require('./pack.js'), { pace } = require('./pace.js');
@@ -42,13 +41,11 @@ if (music) { const g = fs.readFileSync('build/game-raw.prg'), bad = []; for (let
 if (music) free.fill(1, 0xc100, 0xc160);
 const zeros = []; for (let a = start; a < END;) { let b = a; while (b < END && !data[b]) b++; if (b - a >= RUN) zeros.push([a, b]); a = b + 1; }
 const textAt = text ? parseInt(text[1], 16) : 0;
-const flags = (music ? 1 : 0) | (text ? 2 : 0), body = [flags]; let texts = 0, block, longest = 0;
-if (text) { // a block: how many letters, their pictures, then the texts, every letter as its number, 255 = blank, 0 = end
-  const letters = require('./letters.js'), [, address, folder] = text, read = (l) => { const f = `${folder}/${l}.txt`; return fs.existsSync(f) ? new Map([...fs.readFileSync(f, 'utf8').matchAll(/^(\w+)\s*=\s*"(.*)"/gm)].map((m) => [m[1], m[2]])) : null; }, order = [...read(LANGS[0]).keys()];
-  block = (l) => { const t = read(l), pics = [], out = []; for (const k of order) { if (!t.has(k)) throw new Error(`film.js: ${folder}/${l}.txt has no ${k}`); for (const pic of letters.compose(l, k, t.get(k))) { if (!/[1-9]/.test(pic)) { out.push(255); continue; } let i = pics.indexOf(pic); if (i < 0) i = pics.push(pic) - 1; out.push(i + 1); } out.push(0); }
-    const b = [pics.length, ...pics.flatMap((p) => p.split(',').map(Number)), ...out]; if (b.length > 768 || pics.length > 64) throw new Error(`film.js: the texts of ${l} are too long: ${b.length} bytes, ${pics.length} letters`); longest = Math.max(longest, b.length); return b; };
-  if (alone) { const at = parseInt(address, 16), b = Buffer.from(block(LANGS[0])), L = labels(options[0]), one = (n) => [...L.get(n)][0], out = Buffer.from(raw), o = (a) => a - start + 2; if (raw.subarray(o(at), o(at) + b.length).some((v) => v)) throw new Error('film.js: there is something in the place of the texts'); b.copy(out, o(at)); out.writeUInt16LE(one('alone'), o(one('leave_film')) + 1); fs.writeFileSync(target, out); return; }
-  const blocks = [], where = new Map(); let at = 0; for (const l of LANGS) if (read(l)) { const b = block(l); where.set(l, at); blocks.push(...word(b.length), ...b); at += b.length + 2; } body.push(...word(parseInt(address, 16)), ...LANGS.flatMap((l) => word(where.get(where.has(l) ? l : 'en'))), ...word(blocks.length), ...blocks); texts = blocks.length; }
+const flags = (music ? 1 : 0) | (text ? 2 : 0), body = [flags]; let longest = 0;
+if (text) { // the texts themselves come with the language (tools/langfile.js); in the film's file only their place
+  const [, address, folder] = text, { block, LONGEST } = require('./filmtext.js'); longest = LONGEST;
+  if (alone) { const at = parseInt(address, 16), b = Buffer.from(block(folder, LANGS[0])), L = labels(options[0]), one = (n) => [...L.get(n)][0], out = Buffer.from(raw), o = (a) => a - start + 2; if (raw.subarray(o(at), o(at) + b.length).some((v) => v)) throw new Error('film.js: there is something in the place of the texts'); b.copy(out, o(at)); out.writeUInt16LE(one('alone'), o(one('leave_film')) + 1); fs.writeFileSync(target, out); return; }
+  body.push(...word(parseInt(address, 16))); }
 // A piece costs about 50 bytes, a run of zeros inside of it only a few. So there are two ways: without any long run of zeros, or only without those
 // in which the texts wait. The shorter one that works.
 function lay(cut) {
@@ -63,4 +60,4 @@ function lay(cut) {
   return { out, map, at, error }; }
 const ways = [zeros, zeros.filter(([a, b]) => text && a < textAt + 768 && b > textAt)].map(lay), good = ways.filter((w) => !w.error).sort((a, b) => a.out.length - b.out.length); if (!good.length) throw new Error('film.js: ' + ways[0].error);
 const { out: whole, map, at } = good[0];
-const file = Buffer.from([...word(at), ...whole]); fs.writeFileSync(cmd, file); fs.writeFileSync(cmd.replace(/\.prg$/, '.pace'), JSON.stringify(pace(file, map.map((m) => [m[0] + 2, m[4]])))); console.log(`${cmd}: ${whole.length + 2} bytes, ${Math.ceil((whole.length + 2) / 254)} blocks: texts ${texts}, ` + map.map(([, a, b, n]) => `${hex(a)}-${hex(b - 1)} ${b - a} -> ${n}`).join(', '));
+const file = Buffer.from([...word(at), ...whole]); fs.writeFileSync(cmd, file); fs.writeFileSync(cmd.replace(/\.prg$/, '.pace'), JSON.stringify(pace(file, map.map((m) => [m[0] + 2, m[4]])))); console.log(`${cmd}: ${whole.length + 2} bytes, ${Math.ceil((whole.length + 2) / 254)} blocks: ` + map.map(([, a, b, n]) => `${hex(a)}-${hex(b - 1)} ${b - a} -> ${n}`).join(', '));

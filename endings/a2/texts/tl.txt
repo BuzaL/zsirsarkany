@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "TAGABASAG"
+unit1  = "BATO"
+medal2 = "NAKALIGTAS"
+unit2  = "PATAY"
+medal3 = "HARING GRASA"
+unit3  = "PATAK"
+last   = "SARAP NG UMUWI!"

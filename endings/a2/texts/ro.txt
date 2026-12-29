@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "SPARGE-ROCI"
+unit1  = "ROCI"
+medal2 = "TOT ÎN VIAȚĂ"
+unit2  = "MORȚI"
+medal3 = "AS UNSUROS"
+unit3  = "STROPI"
+last   = "CASĂ, DULCE CASĂ!"

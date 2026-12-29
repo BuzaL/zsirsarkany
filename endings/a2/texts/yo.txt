@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "AFỌ́KÚTA"
+unit1  = "ÒKÚTA"
+medal2 = "AMÓRÍBỌ́"
+unit2  = "IKÚ"
+medal3 = "ỌBA Ọ̀RÁ"
+unit3  = "Ẹ̀KÁN"
+last   = "ILÉ LÀBỌ̀ ÌSINMI!"

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "STENGKNACKER"
+unit1  = "STENG"
+medal2 = "IWWERLIEWER"
+unit2  = "DOUD"
+medal3 = "FETTCHEF"
+unit3  = "DRËPSEN"
+last   = "ENDLECH DOHEEM!"

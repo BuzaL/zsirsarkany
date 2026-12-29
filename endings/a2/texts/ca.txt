@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "TRENCAROQUES"
+unit1  = "ROQUES"
+medal2 = "SUPERVIVENT"
+unit2  = "MORTS"
+medal3 = "AS DEL GREIX"
+unit3  = "GOTES"
+last   = "LLAR, DOLÇA LLAR!"

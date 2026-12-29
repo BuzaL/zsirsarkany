@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "THYES GURËSH"
+unit1  = "GURË"
+medal2 = "I MBIJETUAR"
+unit2  = "VDEKJE"
+medal3 = "AS YNDYRE"
+unit3  = "PIKA"
+last   = "SHTËPI E ËMBËL!"

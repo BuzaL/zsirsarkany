@@ -17,6 +17,7 @@
 ; ---------------------------------------------------------------------------
 .include "film.inc"
 .include "../filetype.inc"
+.include "langfile.inc"
 .ifdef CART
 .include "film-game-cart.inc"
 .include "unlang.inc"
@@ -45,6 +46,8 @@ CLK_LO   = $10
 DATA_LO  = $20
 REST     = $ff                          ; command to the drive: motor off
 DAMAGED  = $80
+TEXT_LONGEST = 768                      ; the texts of a film (tools/filmtext.js)
+ENGLISH  = 1                            ; for a language that is not there
 THIS_ONE = $20                          ; and no other sector
 SAVE_SIZE = 65                          ; of the file MENTES
 TRIES    = 10                           ; damaged blocks until we give up, if we still can
@@ -82,6 +85,8 @@ len:    .res 2
 offs:   .res 2
 class:  .res 1
 rest:   .res 2
+flags:  .res 1
+entry:  .res 2
 head    = G_save_x - 1                  ; 8 bytes: a block's header and what the end of the transfer writes over
 
 .segment "VARS"
@@ -101,16 +106,14 @@ star_col: .res STARS
 star_dot: .res STARS
 stack:    .res 1
 files:    .res 9                        ; track, sector and length of the film, of GAME and of this file
+languages = SCREEN + 1000               ; (cleared with it) track and sector of L.02 (English), LANG (the saved one) and of the language's own file
 digit:    .res 1
 sum:      .res 1
 colours:  .res 2
 vectors:  .res 6
 fails:    .res 1
 homeward: .res 1                        ; 1 = the game is being loaded, not a film
-flags:    .res 1
-text_at:  .res 2
 kept_at:  .res 1
-entry:    .res 2
 
 .segment "LOADADDR"
         .word FILM_KERNEL
@@ -369,6 +372,8 @@ out:    clc
         sta sct
         lda files + 2,x
         sta total
+.endproc                                ; falls through
+.proc open_block                        ; the same for the file that begins at trk, sct
         lda #THIS_ONE
         jsr ask
         lda #4
@@ -523,7 +528,7 @@ here:   lda #<$0801
         sta SCREEN,x
         sta SCREEN + $100,x
         sta SCREEN + $200,x
-        sta SCREEN + $2e8,x
+        sta SCREEN + $2ee,x             ; (and "languages")
         inx
         bne :-
         ldy #0                          ; stars at eight places, the bar
@@ -872,21 +877,40 @@ HALF_END:
 .proc film_in_2                         ; nothing can go wrong here
         jsr open_screen
         jsr pack_up
+        lda #3                          ; where the languages' files are listed
+        jsr line_of
+        lda film_language
+        asl
+        rol from_at + 1                 ; (the list begins with a page: its low byte is 0)
+        asl
+        rol from_at + 1
+        sta from_at
+        jsr line_at
+        jsr text_take
         lda G_lap                       ; laps: A3, A1, A2, A3 ...
 :       cmp #3
         bcc :+
         sbc #3
         bcs :-
-:       asl
+:       tax
+        clc
+        adc #'1'
+        sta digit
+        txa
+        jsr line_of
+        jsr memory_first
+        jmp show
+line_of:                                ; line ITEM_END + A of the directory: from_at, rom_bank, total
         asl
-        adc #<(ITEM_END * 4)            ; its line in the directory
+        asl
+        adc #<(ITEM_END * 4)
         sta from_at
         lda #>($8000 + ITEM_END * 4)
         adc #0
         sta from_at + 1
         lda #0
         sta rom_bank
-        ldx #$fc
+line:   ldx #$fc
         jsr rom_read
         lda BUFFER + $fc
         sta from_at
@@ -896,10 +920,12 @@ HALF_END:
         sta rom_bank
         lda BUFFER + $ff                ; blocks
         sta total
+        rts
+line_at: jsr line                       ; from_at points to such a line
+memory_first:
         lda #4                          ; (here the file has its address)
         sta place
-        jsr memory_block
-        jmp show
+        jmp memory_block
 .endproc
 .else
 .proc film_in_2
@@ -939,6 +965,11 @@ look:   sta names + 3
         jsr open_file
         bcs no_film
         jsr pack_up                     ; from here on there is no way back but by loading
+        jsr texts_from_disk
+:       jsr forget
+        ldx #0
+        jsr open_file
+        bcs :-
         jmp show
 
 no_film: sei
@@ -983,6 +1014,14 @@ no_film: sei
         sta $d01a
         lda G_save_device
         sta slow_device + 1
+        lda #1
+        sta total
+        jsr texts_by_kernal
+        ldx #2
+:       lda names,x                     ; "END"
+        sta slow_names,x
+        dex
+        bpl :-
         lda FILM_INFO
         sec
 :       sbc #3
@@ -992,10 +1031,11 @@ no_film: sei
         lda #3
 :       ora #'0'
 again:  sta slow_names + 3
+        sta digit
         ldx #<slow_names
         jsr slow_load
         bcc :+
-        lda slow_names + 3
+        lda digit
         cmp #'1'
         beq none
         lda #'1'
@@ -1018,6 +1058,26 @@ none:   jmp FILM_OVER
 
 .endif
 
+.proc text_take                         ; the file's first block is there
+        lda #4 + LANG_HEAD
+        sta place
+        jsr classes
+        lda #<LANG_RAW
+        sta dst
+        lda #>LANG_RAW
+        sta dst + 1
+        jmp unpack
+.endproc
+.ifndef CART
+.proc text_none                         ; no letters, no texts
+        lda #0
+        tax
+:       sta LANG_RAW + TEXTS_AT,x
+        inx
+        bne :-
+        rts
+.endproc
+.endif
 ; ================================================================ the film's file, see tools/film.js
 .proc show
         jsr getbyte
@@ -1031,68 +1091,30 @@ none:   jmp FILM_OVER
         bcs :+
         jmp pieces
 :
-        jsr getbyte                     ; the texts go there
+        jsr getbyte                     ; the texts go there: they have come with the language
         sta dst
         jsr getbyte
         sta dst + 1
-        ldx #0                          ; where our language begins
-:       jsr getbyte
-        cpx film_language
-        bne :+
-        sta offs
-:       jsr getbyte
-        cpx film_language
-        bne :+
-        sta offs + 1
-:       inx
-        cpx #LANGUAGES
-        bne :---
-        jsr getbyte
-        sta len
-        jsr getbyte
-        sta len + 1
-        lda len                         ; len = what lies behind its two bytes of length
-        sec
-        sbc offs
-        sta len
-        lda len + 1
-        sbc offs + 1
-        sta len + 1
-        lda len
-        sec
-        sbc #2
-        sta len
-        bcs :+
-        dec len + 1
-:       lda offs
-        ldx offs + 1
-        jsr skip
-        jsr getbyte
-        sta offs
-        jsr getbyte
-        sta offs + 1
-        lda len                         ; what follows it
-        sec
-        sbc offs
-        sta len
-        lda len + 1
-        sbc offs + 1
-        sta len + 1
-text:   jsr getbyte
+        lda digit                       ; "1", "2", "3"
+        asl
+        tax
+        lda LANG_RAW + TEXTS_AT + 2 - 2 * '1',x
+        clc
+        adc #<LANG_RAW
+        sta from
+        lda LANG_RAW + TEXTS_AT + 3 - 2 * '1',x
+        adc #>LANG_RAW
+        sta from + 1
+        ldx #>TEXT_LONGEST
+        .assert <TEXT_LONGEST = 0, error, "whole pages"
+:       lda (from),y
         sta (dst),y
-        inc dst
-        bne :+
+        iny
+        bne :-
+        inc from + 1
         inc dst + 1
-:       lda offs
-        bne :+
-        dec offs + 1
-:       dec offs
-        lda offs
-        ora offs + 1
-        bne text
-        lda len
-        ldx len + 1
-        jsr skip
+        dex
+        bne :-
 pieces: jsr getbyte
         sta dst
         jsr getbyte
@@ -1113,6 +1135,7 @@ done:   jsr getbyte
 .ifndef CART
 ; --- the directory: films, GAME and this file --- carry set: the drive does not answer
 .proc directory
+        jsr name_language
         lda #0
         sta files
         sta files + 3
@@ -1145,7 +1168,17 @@ name:   stx n
         and #3
         bne :-
         ldy place
-        lda n                           ; 0, 4, 8 -> 0, 3, 6
+        lda n
+        cmp #12
+        bcc film
+        lsr                             ; 12, 16, 20 -> 0, 2, 4
+        tax
+        lda BUFFER + 3,y
+        sta languages - 6,x
+        lda BUFFER + 4,y
+        sta languages - 5,x
+        jmp other
+film:                                   ; 0, 4, 8 -> 0, 3, 6
         lsr
         lsr
         eor #$ff
@@ -1162,7 +1195,7 @@ other:  lda n
         clc
         adc #4
         tax
-        cpx #12
+        cpx #24
         bne name
 next:   lda place
         clc
@@ -1172,11 +1205,107 @@ next:   lda place
         sta sct
         lda BUFFER
         sta trk
-        bne sector
-        clc
+        beq :+
+        jmp sector
+:       clc
 out:    rts
 .endproc
 names:  .byte "END1GAMEFILM"
+        .byte "L.0", '1' + ENGLISH
+        .byte "LANG"
+name_own: .byte "L.01"
+.proc name_language                     ; the name of the language's own file, as in src/langload.s
+        lda G_language_no
+        ldx #'0' - 1
+        sec
+:       inx
+        sbc #10
+        bcs :-
+        adc #'0' + 10 + 1
+        cmp #'9' + 1
+        bcc :+
+        lda #'0'
+        inx
+:       stx name_own + 2
+        sta name_own + 3
+        rts
+.endproc
+
+; --- the language's file (tools/langfile.js): its texts for the films, unpacked to LANG_RAW. Its own one, the saved one if it is that, or English ---
+.proc forget                            ; the drive may hold a block that nobody needs
+        lda trk
+        beq :+
+        jmp receive_again
+:       rts
+.endproc
+.proc texts_from_disk
+        ldx #4
+        jsr try
+        beq found
+        ldx #2
+        jsr try
+        beq found
+        ldx #0
+        jsr try
+        lda languages
+        bne found
+        jmp text_none
+found:  jmp text_take
+try:    lda languages,x
+        beq no
+        stx n
+        jsr forget
+        ldx n
+        lda languages,x
+        sta trk
+        lda languages + 1,x
+        sta sct
+        jsr open_block
+        bcs no
+        jsr getbyte                     ; which one is it?
+        cmp film_language               ; Z: it is the right one
+        rts
+no:     lda #1
+        rts
+.endproc
+.proc texts_by_kernal
+        jsr name_language
+        ldx #name_own - names
+        jsr try
+        beq found
+        ldx #16                         ; "LANG"
+        jsr try
+        beq found
+        ldx #12
+        jsr try
+        lda n
+        bne found
+        jmp text_none                   ; not even that one is there
+found:  lda #<(LANG_AT - 2)             ; (as if its address were there)
+        sta from_at
+        lda #>(LANG_AT - 2)
+        sta from_at + 1
+        jsr memory_block
+        jmp text_take
+try:    ldy #0
+:       lda names,x
+        sta slow_names,y
+        inx
+        iny
+        cpy #4
+        bne :-
+        ldx #<slow_names
+        jsr slow_load
+        lda #0
+        sta n
+        bcs no
+        inc n
+        lda LANG_AT
+        cmp film_language
+        rts
+no:     lda #1
+        rts
+.endproc
 
 .endif
 .ifndef CART

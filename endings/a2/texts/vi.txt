@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "PHÁ ĐÁ"
+unit1  = "ĐÁ"
+medal2 = "SỐNG SÓT"
+unit2  = "MẠNG"
+medal3 = "VUA MỠ"
+unit3  = "GIỌT"
+last   = "NHÀ LÀ NHẤT!"

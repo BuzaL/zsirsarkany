@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "BRISTEOIR"
+unit1  = "CLOCH"
+medal2 = "MARTHANÓIR"
+unit2  = "BÁS"
+medal3 = "RÍ NA GEIRE"
+unit3  = "BRAON"
+last   = "SA BHAILE ARÍS!"

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "KRAZE WÒCH"
+unit1  = "WÒCH"
+medal2 = "SIVIVAN"
+unit2  = "LANMÒ"
+medal3 = "MÈT GRÈS"
+unit3  = "GOUT"
+last   = "LAKAY SE LAKAY!"

@@ -10,7 +10,7 @@ lab = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n) if
 MENU, GAME = lab('globe.lbl'), lab('game.lbl'); LANGS = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split(); SLOT = int(re.search(r'^CH_SLOT = (\d+)', open(B + 'gfx.inc').read(), re.M)[1])
 bad = 0
 for l in sys.argv[1:] or LANGS:
-    g = Core(B + 'zsirsarkany-40.d64'); ram = g.ram; n = 0
+    g = Core(B + 'zsirsarkany-web.d64'); ram = g.ram; n = 0
     while not (ram[MENU['frame']] > 60 and ram[MENU['shown_view']] == ram[MENU['goal_view']]) and n < 2000: g.run_frames(5); n += 5
     ram[MENU['item']] = (list(ram[MENU['item_language']:MENU['item_language'] + 83]).index(LANGS.index(l)) - int(ram[MENU['first']])) & 255
     g.L.joy_raw(2, 16); g.run_frames(10); g.L.joy_raw(2, 0); n = 0

@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "GRJÓTBRJÓTUR"
+unit1  = "STEINAR"
+medal2 = "EFTIRLIFANDI"
+unit2  = "DAUÐAR"
+medal3 = "FITUMEISTARI"
+unit3  = "DROPAR"
+last   = "HEIMA ER BEST!"

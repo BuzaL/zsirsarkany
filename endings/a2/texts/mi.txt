@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "KAIWĀHI TOKA"
+unit1  = "TOKA"
+medal2 = "MŌREHU"
+unit2  = "MATENGA"
+medal3 = "TOA HINU"
+unit3  = "PATA"
+last   = "HOKI KI TE KĀINGA!"

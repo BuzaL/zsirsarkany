@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "LOMILEC SKAL"
+unit1  = "SKAL"
+medal2 = "PREŽIVELI"
+unit2  = "SMRTI"
+medal3 = "AS MASTI"
+unit3  = "KAPLJIC"
+last   = "DOM, LJUBI DOM!"

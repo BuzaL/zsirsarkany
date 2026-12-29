@@ -10,6 +10,6 @@ rest = file('top2.prg')[2:]
 def drive(g, have, want, half, running):              # as the background loader leaves it
     g.ram[SHOW_REST:SHOW_REST + len(rest)] = list(rest); g.poke('disk_file', running); g.poke('disk_have', have); g.poke('disk_want', want); g.poke('table_half', half); g.poke('disk_state', 0)
 for name, args in (('only the second half', (255, 2, 1, 3)), ('the first half on its way', (255, 2, 1, 2)), ('all there', (2, 2, 1, 2)), ('the menu wants the picture again', (255, 0, 1, 0))):
-    g = Game(ROOT + '/build/zsirsarkany-40.d64'); g.menu(); want = g.sets()[0][:8]; g.poke('disk_alive', 0); drive(g, *args); g.tap(FIRE); g.until(lambda: g.b('state') == 1, 600); g.run_frames(5)
+    g = Game(ROOT + '/build/zsirsarkany-web.d64'); g.menu(); want = g.sets()[0][:8]; g.poke('disk_alive', 0); drive(g, *args); g.tap(FIRE); g.until(lambda: g.b('state') == 1, 600); g.run_frames(5)
     ok = g.b('state') == 1 and all(s[:8] == bytes(8) for s in g.sets()) and not g.b('table_half'); bad += not ok; print('ok   ' if ok else 'WRONG', name, [s[:8].hex() for s in g.sets()])
 print(bad, 'wrong'); sys.exit(bad > 0)

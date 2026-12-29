@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "JKISSER BLAT"
+unit1  = "BLATIET"
+medal2 = "GĦADU ĦAJ"
+unit2  = "MEWTIET"
+medal3 = "RE TAX-XAĦAM"
+unit3  = "QTAR"
+last   = "DARI, ĦELWA DARI!"

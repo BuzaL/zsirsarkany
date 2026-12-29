@@ -19,8 +19,7 @@
 .ifndef CART
 .include "core.inc"
 .include "filetype.inc"             ; addresses inside the fast loader
-.include "unlang.inc"
-.include "gfx.inc"
+.include "menu-languages.inc"
 menu_languages
 .else                           ; cartridge: the flags are here from the start, nothing has to be loaded (src/cart.s)
 .include "cart.inc"

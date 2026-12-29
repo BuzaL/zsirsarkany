@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "JEBIYE"
+unit1  = "DHAGAX"
+medal2 = "BADBAADAY"
+unit2  = "GEERI"
+medal3 = "BOQOR DUFAN"
+unit3  = "DHIBIC"
+last   = "GURIGII MACAANAA!"

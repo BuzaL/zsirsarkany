@@ -4,8 +4,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, os.path.join(ROOT, 'test', 'vicetools'))
 from play import Vice, ViceError, CPU_HZ, load_labels
 BUILD = os.path.join(ROOT, 'build'); WORK = os.environ.get('WORK', '/tmp/drivetest'); os.makedirs(WORK, exist_ok=True)
-DISK = os.path.join(BUILD, 'zsirsarkany-40.d64')      # (everything on one side)
-SIDES = [os.path.join(BUILD, 'zsirsarkany%s.d64' % x) for x in ('', '-2')]; LANGS = 'hu mt nl no pl pt'.split(); ENTRY = 0x80d; INTRO = 9   # the languages as they follow each other in the menu
+DISK = os.path.join(BUILD, 'zsirsarkany.d64'); SIDES = [os.path.join(BUILD, 'zsirsarkany%s.d64' % x) for x in ('', '-2')]
+ALL, QUICK = (__import__('re').search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), 8)[1].split() for n in ('LANGS', 'QUICK'))
+LANGS = QUICK; ENTRY = 0x80d; INTRO = 9              # the languages of side 1
 PER = lambda t: 21 if t < 18 else 19 if t < 25 else 18 if t < 31 else 17
 AT = lambda t, s: (sum(PER(k) for k in range(1, t)) + s) * 256
 
@@ -88,7 +89,7 @@ def language(l):
 
 
 class Load:
-    """One start of the loader. wait: frames in the menu before the choice; line: language 0-5, down from Hungarian"""
+    """One start of the loader. wait: frames in the menu before the choice; line: a language of side 1"""
 
     def __init__(self, disk=DISK, line=0, wait=30, dev=8, extra=(), rpm=30000, wobble=0, idle9=False, true=True, stubrom=None, prg=None, rom=None, turn=0, raw=False, rw=False):
         u = str(dev); image = raw if isinstance(raw, str) else g64(disk, WORK + '/raw.g64') if raw else disk
@@ -110,8 +111,7 @@ class Load:
         v.run_frames(self.wait + 20)
         if self.turn:                   # another moment for the choice: the disk turns on meanwhile (the motor stays on in the menu)
             v.run_frames(self.turn // 312 + 1); v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff)
-        for _ in range(self.line):
-            v.joy('down', 2); v.run_frames(3); v.joy(0, 2); v.run_frames(3)
+        v.poke(self.menu['item_language'], bytes([ALL.index(LANGS[self.line])] * 83))
         first = True; v.joy('fire', 2); at = self.lbl['stage2']; cp = v._checkpoint(at, at)
         try:
             for k in range(9000):       # (or the red border: the language could not be loaded)

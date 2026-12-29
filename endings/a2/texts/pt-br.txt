@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "QUEBRA-ROCHA"
+unit1  = "ROCHAS"
+medal2 = "SOBREVIVENTE"
+unit2  = "MORTES"
+medal3 = "ÁS DA BANHA"
+unit3  = "GOTAS"
+last   = "LAR, DOCE LAR!"

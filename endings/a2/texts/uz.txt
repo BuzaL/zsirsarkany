@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "TOSHYORAR"
+unit1  = "TOSH"
+medal2 = "OMON QOLGAN"
+unit2  = "O'LIM"
+medal3 = "YOG' USTASI"
+unit3  = "TOMCHI"
+last   = "UYIM, SHIRIN UYIM!"

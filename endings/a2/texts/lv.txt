@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "AKMEŅLAUZIS"
+unit1  = "AKMEŅI"
+medal2 = "IZDZĪVOTĀJS"
+unit2  = "NĀVES"
+medal3 = "TAUKU DŪZIS"
+unit3  = "PILIENI"
+last   = "MĀJAS, MĪĻĀS MĀJAS!"

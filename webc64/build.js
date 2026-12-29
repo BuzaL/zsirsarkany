@@ -7,7 +7,7 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n);
 const title = opt('--title', 'Zsírsárkány'), [game, out] = args;
 if (!game || !out) { console.error('node build.js GAME.d64|GAME.prg OUT.html [--title "Title"]'); process.exit(1); }
 const here = (f) => path.join(__dirname, f), text = (f) => fs.readFileSync(here(f), 'utf8');
-const image = fs.readFileSync(game), size = image.length, disk = [174848, 175531, 196608, 197376].includes(size);
+const image = fs.readFileSync(game), size = image.length, disk = [174848, 175531, 196608, 197376, 349696 /* both sides */].includes(size);
 if (!disk && (size < 16 || size > 65538)) { console.error(game + ': neither a .prg nor a .d64'); process.exit(1); }
 if (!disk && size >= 174848) { console.error('unknown disk image size ' + size); process.exit(1); }
 

@@ -1,85 +1,63 @@
 ; ---------------------------------------------------------------------------
-; The end of the language menu on the disk: brings the chosen language out of the file LANGUAGES, which holds all of them
-; (tools/langpack.js), and leaves it where the game takes it from (take_texts in src/game/texts.s). Included by globe.s.
-;
-; Only the blocks with the pieces of this one language are read, about nine of 140, each to the place that it would have if the whole
-; file were in memory. The file lies on whole tracks (tools/d64.js), so the place of a block can be computed, and the blocks of a
-; track are read in the order in which they pass the head. Every block names the next one, too: if that is not what we expect,
-; somebody has copied the files to another disk, and we follow the blocks from the first one on.
-; A drive that does not run our program: the KERNAL loads the whole file.
+; Loads the language that has been chosen in src/globe.s: one packed file with everything that is written in it (tools/langfile.js). It unpacks
+; it, puts the game's part where the game looks for it, and leaves the rest at LANG_RAW for the introduction (src/intro.s).
+; Where can the file be? "L.07" is the seventh of LANGS in the Makefile: the ones in QUICK lie on side 1 of the disk, the others on side 2.
+; "LANG" on side 1 is the last one that came from side 2, so nobody has to turn the disk each time (src/remember.s writes it). When both are
+; missing, SIDE is loaded, asks for the other side and goes on from here (src/side.s).
+; With our program in the drive (langs_fast) block after block, else the KERNAL loads the file (langs_slow).
 ;
 ; This part waits behind the I/O chips until it is needed; then nothing of the menu is needed any more, and it goes to LANGS_RUN.
 ; ---------------------------------------------------------------------------
-INTERLEAVE = 8                         ; sectors from one block to the next, no multiple of 3 or 7 (tools/d64.js reads this line)
-GAP        = 6                          ; so many sectors pass while one is sent and put away
-PER_TRACK  = 21
 LANGS_WAIT = $d000
-LANGS_RUN  = $9000                      ; up to $9fff: below the BASIC ROM, above the whole file
-WHOLE      = $0400                      ; the file, when the KERNAL loads it
-.assert WHOLE + LANGS_BYTES <= LANGS_RUN, error, "LANGUAGES is too long for the KERNAL's way"
+LANGS_RUN  = $9000                      ; below the BASIC ROM, above the file and what comes out of it
 unused_place = $0100
 .include "ready.inc"
+.include "langfile.inc"
+LONG_BITS  = 3
+SHORT_BITS = 3
+.include "decrunch.inc"
+.assert LANG_AT + LANG_BLOCKS * 254 <= LANGS_RUN && LANG_RAW + LANG_RAW_MOST <= LANG_AT - 2, error, "the language files are too long"
 ; where the game looks (src/game/texts.s)
 LEFT_NUMBER = $03fd                     ; for the films between the laps (src/film/film.inc)
 LEFT_MARK   = $0300                     ; the mark, then the last 16 bytes of the letters
 LEFT_FRONT  = $0375                     ; their first 136
 FRONT       = $03fd - LEFT_FRONT
 LEFT_TITLES = $c800                     ; the loader puts them into the stack page at the very end, "leave" in fastload.s
-.assert FRONT = 136, error
+texts       = $0400
+TEXT_PART   = 1020
+.assert FRONT = 136 && 20 + FRONT + TEXT_PART + 48 = TEXTS_AT, error
 
 .segment "ZP" : zeropage
 ; places that the menu no longer uses
-u      = s
-bk     = tp
-bc     = land_text
-save_x = leaving
-column = turn
 place  = from                           ; and "to"
 dest   = top                            ; and "open"
 size   = land_is                        ; and "land_pos"
-.segment "CODE"
-CL_WINDOW  = $a000
-CL_MODEL   = $af00
-CL_STREAM  = $b200
-.assert CL_MODEL_SIZE <= CL_STREAM - CL_MODEL && CL_STREAM + CL_STREAM_SIZE <= BLOCK, error, "too little room for the pieces"
-texts      = $0400
-text_lo    = $b800                      ; (the game makes its own)
-text_hi    = $b880
-needed     = passing + $20              ; for each block of the file: <> 0 = to be read
-passing    = $ba00                      ; for each sector of a track: the block that has to be read there, + 1
-.assert BLOCK + 5 + 256 <= text_lo, error
-own        = $b900                      ; the language's own letters
-name_text  = LEFT_TITLES
-best_text  = LEFT_TITLES + 24
-cl_fetch   = langs_fetch
-CL_LETTERS = common_letters
-.macro cl_put_row
-        sta own,x
-.endmacro
 
 .segment "LANGS"
         .assert * = LANGS_RUN, error
         jmp langs_fast
-        .assert * = LANGS_SLOW, error, "fastload.s jumps here"
+        .assert LANGS_SLOW = *, error, "LANGS_SLOW: another address, see src/fastload.s"
         jmp langs_slow
-langs_number: .byte 0
-.include "unlang.s"
+langs_number: .byte 0                   ; the language that is wanted
 
-; Where can a language be? In a file of its own, ready to be copied (LANG.1: the first language, LANG.2: the second, LANG.3: the last other
-; one that has been chosen, see src/side.s), or in LANGUAGES with all the others. That file may lie on the other side of the disk: then
-; SIDE is loaded, asks for it and goes on from here.
 langs_fast:                             ; our program is in the drive
-        jsr which_ready
+        jsr name_it
         jsr find_file
-        bcs all_fast
-        jsr read_file
-        jsr spread
-        bcc langs_ready
-all_fast:   ldx #name_all - langs_names
+        bcc @read
+        ldx #name_saved - langs_names
         jsr find_file
         bcs other_side
-        jsr read_pieces
-        jsr unpack_it
+        lda langs_t                     ; the right one? Its number is the third byte
+        sta track_want
+        lda langs_s
+        sta sector_want
+        jsr langs_sector
+        lda BLOCK + 5 + 4
+        cmp langs_number
+        bne other_side
+@read:  jsr read_file
+        jsr take
+        bcs langs_fail
 langs_ready:
         lda #$36
         sta $01
@@ -93,28 +71,24 @@ langs_fail:
         jmp give_up                     ; which leads to langs_slow
 
 langs_slow:                             ; the KERNAL is there, interrupts are on
-        jsr which_ready
+        jsr name_it
         jsr langs_load
-        bcs @all
-        jsr spread
+        bcs :+
+        jsr take_slowly
         bcc @ready
-@all:   ldx #name_all - langs_names
+        bcs @no                         ; it is broken
+:       ldx #name_saved - langs_names
         jsr langs_load
         bcs @side
-        cpx #<(WHOLE + LANGS_BYTES)     ; LOAD does not notice when a file breaks off
-        bne @no
-        cpy #>(WHOLE + LANGS_BYTES)
-        beq @unpack
-        bne @no
-@side:
-        ldx #name_side - langs_names
+        jsr take_slowly
+        bcc @ready
+@side:  ldx #name_side - langs_names
         jsr langs_load
         bcs @no
         sei
         lda #$35
         sta $01
         jmp SIDE_SLOW
-@unpack: jsr unpack_slowly
 @ready: jmp slow
 @no:    jmp failed                      ; red border, and once more
 kernal_load:                            ; for src/side.s, which lies below the ROM
@@ -131,26 +105,31 @@ langs_to_slow:
         sta $01
         cli
         jmp slow
-unpack_slowly:
+take_slowly:
         sei
         lda #$35
         sta $01
-        jsr unpack_it
+        jsr take
         lda #$37
         sta $01
         cli
         rts
 
-which_ready:                            ; X = the name of the file that may have it ready
-        ldx langs_number
-        cpx #2
+name_it:                                ; X = the name of the language's file
+        lda langs_number                ; + 1, two digits
+        ldx #'0' - 1
+        sec
+:       inx
+        sbc #10
+        bcs :-
+        adc #'0' + 10 + 1
+        cmp #'9' + 1
         bcc :+
-        ldx #2
-:       txa
-        clc
-        adc #'1'
-        sta name_ready + 5
-        ldx #name_ready - langs_names
+        lda #'0'
+        inx
+:       stx name_lang + 2
+        sta name_lang + 3
+        ldx #name_lang - langs_names
         rts
 langs_load:                             ; file X to its address, by the KERNAL ($01 = $37). Carry: not there, or not complete
         txa
@@ -181,60 +160,120 @@ langs_load:                             ; file X to its address, by the KERNAL (
         cmp #1
 @no:    rts
 
-; --- the ready file at READY to where the game looks. Carry: that is another language, or it is broken ---
-spread: lda #<READY
+
+; --- the file at LANG_AT: unpacked, and to where the game looks. Carry: that is another language, or it is broken ---
+take:   lda LANG_AT
+        cmp langs_number
+        beq :+
+@bad:   sec
+        rts
+:       lda LANG_AT + 3                 ; its length: a file that has broken off may have anything there
+        cmp #>(LANG_BLOCKS * 254) + 1
+        bcs @bad
+        lda #<LANG_AT                   ; all bytes together with the check byte
         sta place
-        lda #>READY
+        lda #>LANG_AT
         sta place+1
-        ldx #>READY_SIZE
+        ldx LANG_AT + 3
         ldy #0
-        lda #READY_SEED
+        tya
+        eor #LANG_SEED
+        cpx #0
+        beq :++
 :       eor (place),y
         iny
         bne :-
         inc place+1
         dex
         bne :-
-:       eor (place),y
+:       sta @sum + 1
+        lda LANG_AT + 2                 ; what is left, and the head
+        clc
+        adc #LANG_HEAD
+        sta @end + 1
+        lda #0                          ; (one page more, perhaps)
+        adc #0
+        tax
+@rest:  cpx #0
+        bne @more
+@end:   cpy #0
+        beq @all
+@more:  lda (place),y
+        eor @sum + 1
+        sta @sum + 1
         iny
-        cpy #<READY_SIZE
-        bne :-
-        cmp #0
-        sec
-        bne @no
-        lda READY
-        cmp langs_number
-        sec
-        bne @no
+        bne @rest
+        inc place+1
+        dex
+        jmp @rest
+@all:
+@sum:   lda #0
+        bne @bad
+        jsr unpack
+        lda langs_number
         sta LEFT_NUMBER
         ldx #19
-:       lda READY + 1,x
+:       lda LANG_RAW,x
         sta LEFT_MARK,x
         dex
         bpl :-
         ldx #FRONT - 1
-:       lda READY + 21,x
+:       lda LANG_RAW + 20,x
         sta LEFT_FRONT,x
         dex
         cpx #$ff
         bne :-
         inx
 :       .repeat 4, i
-        lda READY + 21 + FRONT + i * 255,x
+        lda LANG_RAW + 20 + FRONT + i * 255,x
         sta texts + i * 255,x
         .endrepeat
         inx
         cpx #255
         bne :-
         ldx #47
-:       lda READY + 21 + FRONT + 1020,x
+:       lda LANG_RAW + 20 + FRONT + TEXT_PART,x
         sta LEFT_TITLES,x
         dex
         bpl :-
         inx
         stx langs_todo
         clc
-@no:    rts
+        rts
+
+.proc unpack
+src    = shown_view                     ; (twelve bytes that the globe no longer uses)
+dst    = src + 2
+bitbuf = src + 4
+from   = src + 5
+len    = src + 7
+offs   = src + 9
+class  = src + 11
+.assert class = bytes, error, "the variables of the globe have changed"
+        lda #<(LANG_AT + LANG_HEAD + 48)
+        sta src
+        lda #>(LANG_AT + LANG_HEAD + 48)
+        sta src + 1
+        lda #<LANG_RAW
+        sta dst
+        lda #>LANG_RAW
+        sta dst + 1
+        lda #$80
+        sta bitbuf
+        ldy #0
+        decrunch_main
+finish: rts
+        decrunch_subs
+copy_literals = copy
+getbyte: lda (src),y
+        inc src
+        bne :+
+        inc src + 1
+:       rts
+.endproc
+offset_width = LANG_AT + LANG_HEAD
+offset_lo    = offset_width + 16
+offset_hi    = offset_width + 32
 
 ; --- file X in the directory: langs_t, langs_s. Carry: not there ---
 find_file:
@@ -330,307 +369,9 @@ name_from: .byte 0
 entry_at: .byte 0
 from_index: .byte 0
 langs_names:
-name_ready: .byte "LANG.1", FILE_SUFFIX, 0
-name_all: .byte "LANGUAGES", FILE_SUFFIX, 0
-name_side: .byte "SIDE", FILE_SUFFIX, 0
-
-unpack_it:
-        ldx #0                          ; the tables of the pictures, which everybody needs, came with the menu
-:       lda langs_tables,x
-        sta WHOLE + LANGS_TABLES_AT,x
-        inx
-        cpx #LANGS_TABLES_SIZE
-        bne :-
-        lda langs_number
-        jsr unlang::language_unpack
-        ldx #FRONT - 1
-:       lda own,x
-        sta LEFT_FRONT,x
-        dex
-        cpx #$ff
-        bne :-
-        lda langs_number
-        sta LEFT_NUMBER
-        ldx #3
-:       lda langs_mark,x
-        sta LEFT_MARK,x
-        dex
-        bpl :-
-        ldx #LETTER_SLOTS * 8 - FRONT - 1
-:       lda own + FRONT,x
-        sta LEFT_MARK + 4,x
-        dex
-        bpl :-
-        inx
-        stx langs_todo
-        rts
-
-; --- piece A to X + 256 * Y; all of them are in memory now ------------------------------------------------------------------------
-.proc langs_fetch
-        stx dest
-        sty dest+1
-        jsr piece_at
-        clc
-        lda place
-        adc #<WHOLE
-        sta place
-        lda place+1
-        adc #>WHOLE
-        sta place+1
-        ldy #0
-        ldx size+1
-        beq rest
-:       lda (place),y
-        sta (dest),y
-        iny
-        bne :-
-        inc place+1
-        inc dest+1
-        dex
-        bne :-
-rest:   cpy size
-        beq :+
-        lda (place),y
-        sta (dest),y
-        iny
-        bne rest
-:       rts
-.endproc
-piece_at:                               ; place = where piece A begins in the file, size
-        asl
-        tax
-        lda langs_index,x
-        sta place
-        lda langs_index+1,x
-        sta place+1
-        lda langs_index+2,x
-        sec
-        sbc place
-        sta size
-        lda langs_index+3,x
-        sbc place+1
-        sta size+1
-        rts
-; --- the blocks with the pieces that the language needs -------------------------------------------------------------------------------
-.proc read_pieces
-        ldx #0
-        txa
-:       sta needed,x
-        inx
-        bne :-
-        ldx langs_number
-        jsr of_language
-        ldx langs_number
-        lda unlang::cl_parent,x
-        cmp #$ff
-        beq :+
-        tax
-        jsr of_language
-:       ldx langs_number                ; its pictures
-        lda langs_kind,x
-        lsr
-        lsr
-        lsr
-        lsr
-        clc
-        adc #CL_PICTURES
-        jsr mark
-        lda #0
-        sta track_no
-track_: lda langs_t           ; what do we need from this track?
-        clc
-        adc track_no
-        sta track_want
-        ldx #PER_TRACK - 1
-        lda #0
-        sta found_
-:       sta passing,x
-        dex
-        bpl :-
-        ldx track_no
-        lda times_21,x
-        tax                             ; block
-        ldy #0                          ; its sector
-:       lda needed,x
-        beq :+
-        inc found_
-        txa
-        clc
-        adc #1
-        sta passing,y
-:       inx
-        tya
-        clc
-        adc #INTERLEAVE
-        cmp #PER_TRACK
-        bcc :+
-        sbc #PER_TRACK
-:       tay
-        bne :---                        ; back at sector 0: all 21
-        lda found_
-        beq done
-        lda #0
-        sta sector_want
-next:   lda sector_want                 ; the first one that comes by after a short while
-        clc
-        adc #GAP
-        cmp #PER_TRACK
-        bcc :+
-        sbc #PER_TRACK
-:       tax
-:       lda passing,x
-        bne :+
-        inx
-        cpx #PER_TRACK
-        bne :-
-        ldx #0
-        beq :-
-:       stx sector_want
-        sec
-        sbc #1
-        sta block_here
-        lda #0
-        sta passing,x
-        jsr langs_sector
-        ldx block_here                  ; does it name the next one as it should? (The last one names none)
-        inx
-        cpx #LANGS_BLOCKS
-        beq :++
-        txa
-        ldx #$ff
-:       inx
-        sec
-        sbc #PER_TRACK
-        bcs :-
-        eor #$ff                        ; how many are missing to the next track
-        sta tmp
-        stx tmp+1
-        lda langs_t
-        clc
-        adc tmp+1
-        cmp BLOCK + 5
-        bne follow
-        lda tmp                         ; 20 - the number within the track, so count from sector 0 backwards
-        clc
-        adc #1
-        tax
-        lda #0
-@back:  sec
-        sbc #INTERLEAVE
-        bcs @on
-        adc #PER_TRACK
-@on:    dex
-        bne @back
-        cmp BLOCK + 6
-        bne follow
-:       jsr put_away
-        dec found_
-        beq done
-        jmp next
-done:   inc track_no
-        lda track_no
-        cmp #(LANGS_BLOCKS + PER_TRACK - 1) / PER_TRACK
-        beq :+
-        jmp track_
-:       rts
-follow: lda #0                          ; another disk: one block after the other
-        sta block_here
-        lda langs_t
-        ldx langs_s
-:       sta track_want
-        stx sector_want
-        jsr langs_sector
-        ldx block_here
-        lda needed,x
-        beq :+
-        jsr put_away
-:       inc block_here
-        ldx block_here
-        cpx #LANGS_BLOCKS
-        beq :+
-        ldx BLOCK + 6
-        lda BLOCK + 5
-        bne :--
-        jmp langs_fail                  ; it ends too early
-:       rts
-of_language:                            ; the piece of language X, and its tables
-        txa
-        pha
-        jsr mark
-        pla
-        tax
-        lda langs_kind,x
-        and #15
-        clc
-        adc #CL_MODELS
-mark:   jsr piece_at                    ; the blocks of piece A
-        lda place                       ; the file begins with its address
-        clc
-        adc #2
-        sta place
-        bcc :+
-        inc place+1
-:       ldx #0
-:       lda place
-        sec
-        sbc #254
-        tay
-        lda place+1
-        sbc #0
-        bcc :+
-        sty place
-        sta place+1
-        inx
-        bne :-
-:       lda size                        ; bytes from the beginning of block X on
-        clc
-        adc place
-        sta size
-        bcc :+
-        inc size+1
-:       lda #1
-        sta needed,x
-        inx
-        lda size
-        sec
-        sbc #254
-        tay
-        lda size+1
-        sbc #0
-        sty size
-        sta size+1
-        bcc :+
-        ora size
-        bne :-
-:       rts
-.endproc
-times_21: .repeat 8, i
-        .byte i * PER_TRACK
-        .endrepeat
-
-.proc put_away                          ; BLOCK is block block_here: to its place
-        lda #<(WHOLE - 2)
-        sta dest
-        lda #>(WHOLE - 2)
-        sta dest+1
-        ldx block_here
-        beq :+++
-:       lda dest
-        clc
-        adc #254
-        sta dest
-        bcc :+
-        inc dest+1
-:       dex
-        bne :--
-:       ldy #0
-:       lda BLOCK + 7,y
-        sta (dest),y
-        iny
-        cpy #254
-        bne :-
-        rts
-.endproc
+name_lang:  .byte "L.01", FILE_SUFFIX, 0, 0
+name_saved: .byte "LANG", FILE_SUFFIX, 0
+name_side:  .byte "SIDE", FILE_SUFFIX, 0
 
 ; --- one sector, as "ask", "stream" and "sector_here" of the menu do it ---------------------------------------------------------------
 .proc langs_sector
@@ -763,16 +504,8 @@ bad:    lda #$80
 unused_: .byte 0
 .endproc
 
-block_here: .byte 0
-track_no: .byte 0                       ; of the file
-found_: .byte 0                         ; blocks still to be read from this track
 track_want: .byte 0
 sector_want: .byte 0
 damaged: .byte 0
 langs_errors: .byte 0
-langs_mark: .byte LANGS_MARK
-common_letters: .incbin "langs-font.bin"
-langs_tables: .incbin "languages.bin", LANGS_TABLES_AT, LANGS_TABLES_SIZE
-langs_kind: .byte LANGS_KIND
-langs_index: .incbin "languages.bin", 0, (CL_ITEMS + 1) * 2
 langs_end:

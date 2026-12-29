@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE);
 from native import Core
 AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
 raw = open(ROOT + '/build/game-raw.prg', 'rb').read(); file = lambda a: raw[2 + a - 0x801]; bad = 0
-g = Core(ROOT + '/build/zsirsarkany-40.d64'); b = lambda n: int(g.ram[AT[n]])
+g = Core(ROOT + '/build/zsirsarkany-web.d64'); b = lambda n: int(g.ram[AT[n]])
 def tap(j, n=6): g.L.joy_raw(2, j); g.run_frames(n); g.L.joy_raw(2, 0); g.run_frames(8)
 def until(f, n=9000):
     while not f() and n: g.run_frames(1); n -= 1

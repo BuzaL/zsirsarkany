@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "UMPHAHLAZI"
+unit1  = "AMATSHE"
+medal2 = "OSINDILE"
+unit2  = "UKUFA"
+medal3 = "UMAFUTHA"
+unit3  = "ITHONSI"
+last   = "IKHAYA ELIMNANDI!"

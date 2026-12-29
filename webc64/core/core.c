@@ -33,7 +33,7 @@ static u8 irq_d1, irq_d2;       /* interrupt line as sampled in the last cycles 
 static u8 nmi_line, nmi_edge, nmi_d1, nmi_d2;
 static u8 irq_vic, irq_cia;
 
-static u8 image[1 << 18];                        /* .prg or .d64 as handed over by the page */
+static u8 image[1 << 19];                        /* .prg or .d64 as handed over by the page */
 static u8 kernal_rom(u16 a);
 
 #include "sid.c"

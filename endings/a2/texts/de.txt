@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "STEINBRECHER"
+unit1  = "STEINE"
+medal2 = "ÜBERLEBENDER"
+unit2  = "TODE"
+medal3 = "FETTMEISTER"
+unit3  = "TROPFEN"
+last   = "TRAUTES HEIM!"
