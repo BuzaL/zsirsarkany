@@ -34,7 +34,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
-**Gyorstöltő:** az első programot (12 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 6 másodperc alatt a nyelvi fájl és a játék (sima LOAD-dal ez egy perc körül van). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
+**Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 8 másodperc alatt a nyelv és a játék (sima LOAD-dal ez több perc: ott a `LANGUAGES` fájl egészben jön be). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
 **Gombok egy játékosnál:** joystick a 2-es portban, vagy billentyűk: Z balra, X jobbra, ; (vagy :) fel, / le, szóköz a tűz (a W A S D is jó). Megfordulás: bármelyik Shift. Bomba: B vagy Q, joystick mellett a szóköz is.
 
@@ -85,8 +85,9 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 |---|---|
 | `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md`; a `ZENE` program csak a zenét játssza |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
-| `build/lang-xx.prg` | egy nyelv szövegei és saját betűi (4 blokk); a loader a `$0375` címre tölti a játék előtt |
-| `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba, F7 nyelvválasztó, F3/F5 nyelvváltás, lásd `docs/CARTRIDGE.md` |
+| `build/lang-xx.prg` | egy nyelv szövegei és saját betűi; ebből lesz a szalag, és ebből csomagolja össze a `tools/langpack.js` mind a 72-t |
+| `build/languages.prg` | mind a 72 nyelv egyben: a lemez `LANGUAGES` fájlja (140 blokk a korábbi kb. 300 helyett) |
+| `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba, F1 nyelvválasztó, F3/F5 nyelvváltás, lásd `docs/CARTRIDGE.md` |
 | `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a nyelvekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2,5 perc. Töltés közben az 1-4 gomb választ nyelvet (magyar, angol, német, francia). Más nyelvekkel (egytől négyig): `make tape LANGUAGES="es pt"` |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
 | `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
@@ -151,7 +152,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
     python3 test/behind.py           # öt pálya után is bájtra ugyanaz-e a program a memóriában
     python3 test/table.py            # a toplista-műsor: magától, F7, játék után, sokszor egymás után
-    python3 test/cart.py             # a cartridge: egy kör, F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
+    python3 test/cart.py             # a cartridge: egy kör, F1/F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett
     python3 test/sprites.py 0 2      # minden sprite-képpont összevetése azzal, amit a játék kért

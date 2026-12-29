@@ -32,7 +32,7 @@ walk_lo:      .res 2            ; two walks through all cells, one LAG frames be
 walk_hi:      .res 2
 idle:         .res 2            ; frames without anybody touching anything
 
-.segment "RODATA"
+.segment "LATE"
 dark: .byte 0, 12, 9, 14, 6, 11, 0, 8, 9, 0, 2, 0, 11, 5, 6, 12
 
 .segment "CODE"

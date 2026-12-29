@@ -8,6 +8,7 @@
 ;   ENTRY                     address to jump to when everything is unpacked
 ;   IMAGE_START               first address of the unpacked image
 ;   PACKED_SIZE               length of the packed data in bytes
+;   TOP                       where it ends while it is being unpacked (exclusive)
 ;   LONG_BITS, SHORT_BITS     width of the offset class number, by match type
 ;   offset_tables (macro)     tables offset_width, offset_lo, offset_hi, first
 ;                             the classes for matches of 3 or more bytes, then
@@ -17,7 +18,8 @@
 ; What happens after RUN:
 ;   1. The decruncher is copied to $0200 and the bottom of
 ;      the stack page ($0100), the packed data to the top of RAM so that it
-;      ends just below the vectors at $FFFA.
+;      ends just below the vectors at $FFFA (the language menu: below the picture
+;      at $C000, because the fast loader stays above it).
 ;   2. The image is unpacked from IMAGE_START upwards. The write pointer never
 ;      overtakes the read pointer; pack.js checks this for every file.
 ;   3. Memory is banked back to normal ($01 = $37), interrupts stay disabled,
@@ -47,7 +49,6 @@ BANK      = $01
 BORDER    = $d020
 CONTROL   = $d011               ; bit 4: picture on
 VEC_NMI   = $fffa
-TOP       = VEC_NMI             ; the packed data ends here (exclusive)
 ALL_RAM   = $34
 NORMAL    = $37
 

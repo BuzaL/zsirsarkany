@@ -353,12 +353,14 @@ col:    lda tmp
         sta tmp+1
 row:    lsr tmp+1
         bcc no
+        jsr behind
         txa
         ldy #TYPE_RETURN
 :       cmp type_keys,y
         beq found
         dey
         bpl :-
+        jsr front_again
 no:     inx
         txa
         and #7
@@ -367,14 +369,15 @@ no:     inx
         rol tmp
         bcs col
         ldy #$ff                        ; none
-found:  cpy last_key
+found:  jsr front_again
+        cpy last_key
         beq same
         sty last_key
         iny
         sty typed
 same:   rts
 .endproc
-.segment "RODATA"
+.segment "BEHIND3"                      ; (jsr behind first)
 type_keys: .byte $0a, $1c, $14, $12, $0e, $15, $1a, $1d, $21, $22, $25, $2a, $24, $27, $26, $29 ; A-P
         .byte $3e, $11, $0d, $16, $1e, $1f, $09, $17, $19, $0c                  ; Q-Z
         .byte $23, $38, $3b, $08, $0b, $10, $13, $18, $1b, $20                  ; 0-9

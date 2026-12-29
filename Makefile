@@ -39,11 +39,11 @@ build/loader.prg: tools/core.js src/loader.s src/fastload.s src/drive1541.s cfg/
 # the language menu: src/globe.s, loaded by it
 build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
 	node tools/globe.js
-build/globe-raw.prg: src/globe.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg
+build/globe-raw.prg: src/globe.s src/langload.s src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/languages.bin
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
-	node tools/pack.js $< $@ 080d 0334
+	node tools/pack.js $< $@ 080d 0334 c000
 
 # --- the tape version: up to four languages, chosen while it loads, one program ---
 # The picture and the languages come first, so the game itself has neither (TAPE). Others: make tape LANGUAGES="es pt"
@@ -109,8 +109,12 @@ build/top1.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/show1.bin > $@
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
-build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zene.prg build/mentes.prg
-	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany" -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/game.prg "game" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2" $(foreach l,$(LANGS),-write build/lang-$(l).prg "lang.$(lastword $(subst -, ,$(l)))") -write build/zene.prg "zene"
+build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zene.prg build/mentes.prg build/languages.bin tools/d64.js
+	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
+# (what is loaded after the choice lies on one side, in the order in which it is needed)
+	node tools/d64.js $@ languages build/languages.prg 1
+	node tools/d64.js $@ game build/game.prg 8 10
+	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2" -write build/zene.prg "zene"
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
 BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0

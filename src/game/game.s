@@ -334,7 +334,7 @@ clear:  sta $7a00,x
         jsr music_continue
         jsr stage_scale
         cli
-:       lda music_bar
+:       jsr which_bar
         sta ready_bar
         lda #$ff
         sta last_tick
@@ -568,7 +568,7 @@ next:   lda ship_mode,x
         beq no_beat
         jsr beat
 no_beat:
-        lda music_bar
+        jsr which_bar
         cmp bar
         beq same
         sta bar

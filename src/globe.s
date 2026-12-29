@@ -18,6 +18,9 @@
 .include "globe.inc"
 .ifndef CART
 .include "core.inc"             ; addresses inside the fast loader
+.include "unlang.inc"
+.include "gfx.inc"
+menu_languages
 .else                           ; cartridge: the flags are here from the start, nothing has to be loaded (src/cart.s)
 .include "cart.inc"
 .include "unlang.inc"
@@ -508,6 +511,21 @@ prepare:
         sta $fc00 + $2fa,x
         inx
         bne :-
+.ifndef CART
+        lda #$34                        ; what loads the language later waits behind the I/O chips
+        sta $01
+        ldy #LANGS_PAGES
+@langs: lda __LANGS_LOAD__,x
+@wait:  sta LANGS_WAIT,x
+        inx
+        bne @langs
+        inc @langs+2
+        inc @wait+2
+        dey
+        bne @langs
+        lda #$35
+        sta $01
+.endif
         stx $d020
         stx $d021
         stx $d01b
@@ -3235,21 +3253,32 @@ finish: lda #1
         clc
         adc first
         tax
-        lda file_1,x                    ; the letters of the language's file
-        sta names+5
-        lda file_2,x
-        sta names+6
+        lda item_language,x
+        pha
+        lda #$34                        ; what brings the language waits behind the I/O chips
+        sta $01
+        ldy #LANGS_PAGES
+        ldx #0
+@page:  lda LANGS_WAIT,x
+@to:    sta LANGS_RUN,x
+        inx
+        bne @page
+        inc @page+2
+        inc @to+2
+        dey
+        bne @page
+        lda #$35
+        sta $01
+        pla
+        sta langs_number
         lda #0
         sta load_from
-        lda #2
+        lda #1
         sta load_to
-        lda #13                         ; and look for what the game loads by itself (FILES - 1 in fastload.s)
-        sta find_to
+        sta langs_todo
         lda fast
         beq :+
-        lda #$36
-        sta $01
-        jmp stage2
+        jmp langs_fast
 :       lda #$37
         sta $01
         lda #$81
@@ -3397,6 +3426,13 @@ freeze:                                 ; everything becomes characters, so that
         rts
 dot:    .byte 0, 0, 0, 0, 0, $18, $18, 0
 lit:    .byte 0, $80, $c0, $e0, $f0, $f8, $fc, $fe, $ff
+.endif
+
+.ifndef CART
+.import __LANGS_LOAD__
+.include "langload.s"
+LANGS_PAGES = >(langs_end - LANGS_RUN + $ff)
+.segment "CODE"
 .endif
 
 ; ===========================================================================

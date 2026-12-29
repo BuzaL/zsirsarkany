@@ -9,8 +9,10 @@
 ;   CL_WINDOW   $F00 bytes of RAM at the beginning of a page: the letters of both languages, one byte each; later the pictures
 ;   CL_MODEL    a page for the tables: CL_MODEL_SIZE bytes; CL_STREAM: CL_STREAM_SIZE bytes for the packed piece
 ;   zero page   p, q, r, u, bk, bc (pointers), tmp (4 bytes), count, save_x, column: what the game's main program has anyway
-;   the places of the result, as the game knows them: CHARSET (with the 44 common letters), CH_SLOT, LETTER_SLOTS, EXTRA_LETTERS,
-;               CENTRED, texts, text_lo, text_hi, TEXT_COUNT, TEXT_BYTES, name_text, best_text
+;   CL_LETTERS  the pictures of the 44 letters that every language has
+;   cl_put_row  a macro that stores A, byte X (0-151) of the language's own letters
+;   the places of the texts: texts, text_lo, text_hi, name_text, best_text; the numbers CH_SLOT, LETTER_SLOTS, EXTRA_LETTERS, CENTRED,
+;               TEXT_COUNT, TEXT_BYTES (build/gfx.inc)
 ; "language_unpack" with A = number of the language does it all, interrupts may go on. The code changes itself: RAM only.
 ; ---------------------------------------------------------------------------
 .scope unlang
@@ -52,7 +54,9 @@ stop   = index                          ; END, or in a picture a number that nev
         jsr refill
 .endmacro
 .proc language_unpack                   ; A = its number
-        ldx #0
+        ldx #$ff
+        stx model
+        inx
         stx pixels
         stx has_parent
 @chain: sta chain,x                     ; first the parents
@@ -101,9 +105,9 @@ stop   = index                          ; END, or in a picture a number that nev
 
         ldy #0                          ; the pictures: the common letters come first
         ldx #2
-        lda #<(CHARSET + 65*8)
+        lda #<CL_LETTERS
         sta from
-        lda #>(CHARSET + 65*8)
+        lda #>CL_LETTERS
         sta from+1
         lda #>CL_FONT
         sta tab+1
@@ -172,6 +176,9 @@ stop   = index                          ; END, or in a picture a number that nev
         jsr cl_fetch
         lda CL_STREAM
         and #15
+        cmp model                       ; a language and its parent often have the same tables
+        beq same
+        sta model
         clc
         adc #CL_MODELS
         ldx #0
@@ -184,7 +191,7 @@ stop   = index                          ; END, or in a picture a number that nev
         sta CL_MODEL + CL_CLASSES + 2,x
         dex
         bpl :-
-        lda CL_STREAM+1
+same:   lda CL_STREAM+1
         sta fresh
         lda #<(CL_STREAM + 2)
         sta next_byte+1
@@ -609,10 +616,7 @@ slot:   lda text_no
         lda #0
         bcs @put
         jsr row
-@put:   sta CHARSET + CH_SLOT*8,x
-        sta CHARSET + $800 + CH_SLOT*8,x
-        sta CHARSET + $1000 + CH_SLOT*8,x
-        sta CHARSET + $1800 + CH_SLOT*8,x
+@put:   cl_put_row
         inx
         iny
         cpy #8
@@ -852,4 +856,5 @@ chain_n: .res 1
 has_parent: .res 1
 letters_n: .res 1
 rows:   .res 1
+model:  .res 1
 .endscope

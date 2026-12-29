@@ -4,15 +4,16 @@
 import sys, os, re, ctypes
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [(os.environ.get('WEBC64') or ROOT + '/webc64') + '/test']
 import native; from native import Core, W, H
+sys.path.insert(0, HERE + '/drive'); import drive
 from PIL import Image
 AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
 PALETTE = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171, 0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2]
 class Game(Core):
     def __init__(self, lang):
-        real = native.library; file = open(f'{ROOT}/build/lang-{lang}.prg', 'rb').read()[2:]
-        def library():                                       # the language file must be there before the program starts
+        real = native.library; left = drive.language(lang)
+        def library():                                       # what the disk's loader leaves must be there before the program starts
             L = real(); boot = L.boot
-            def with_language(n): e = boot(n); ctypes.memmove(L.memory() + 0x375, file, len(file)); return e
+            def with_language(n): e = boot(n); [ctypes.memmove(L.memory() + a, d, len(d)) for a, d in left]; return e
             class Wrapped:
                 def __getattr__(self, n): return with_language if n == 'boot' else getattr(L, n)
             return Wrapped()

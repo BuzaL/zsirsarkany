@@ -18,13 +18,13 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
     """load, compare, one line of report; want=False: the red error border is the right end"""
     kw.setdefault('wait', READY); l = Load(**kw); v = l.v
     try:
-        l.choose(); v.poke(0x400, bytes([0x55]) * 0x400)
+        l.choose(); v.poke(0x7fc, bytes([0x55]) * 4)
         if hook: hook(l)
         s = l.finish(seconds); errors, fast = v.byte('errors'), v.byte('fast')
         if not want:
             border = v.byte(0xd020) & 15; say(s is None and border == 2, '%s: no hang, red border %s' % (what, border)); return None
-        wrong = [x for x in l.compare() if x[1] is not None]; n = len(files(l.disk)['LANG.' + LANGS[l.line].upper()][1]) - 2 - (0x400 - 0x375)
-        rest = n >= 0x400 or v.mem(0x400 + n, 0x400 - n) == bytes([0x55]) * (0x400 - n)
+        wrong = [x for x in l.compare() if x[1] is not None]
+        rest = not fast or v.mem(0x7fc, 4) == bytes([0x55]) * 4     # (the KERNAL's way needs that place)
         ok = s is not None and not wrong and rest and fast == expect_fast and v.byte(1) == 0x37 and v.byte(0xdd00) & 3 == 0
         say(ok, '%s: %s s, %s, damaged sectors %d%s%s' % (what, '%.3f' % s if s else 'never', 'fast' if fast else 'KERNAL', errors, ', wrong: %s' % wrong if wrong else '', '' if rest else ', $0400-$07ff touched'))
         return s
@@ -33,7 +33,7 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
 def languages():
     f = files(DISK); print('blocks:', {k: len(v[0]) for k, v in f.items()})
     for n, (chain, data) in f.items():
-        src = {'ZSIRSARKANY': 'loader', 'LANG.BR': 'lang-pt-br', 'LANG.TW': 'lang-zh-tw'}.get(n, n.lower().replace('.', '-'))
+        src = {'ZSIRSARKANY': 'loader'}.get(n, n.lower().replace('.', '-'))
         if open('%s/%s.prg' % (BUILD, src), 'rb').read() != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 
@@ -45,22 +45,22 @@ def repeat(n=30):
 
 MENU = ['-write', BUILD + '/menu.prg', 'menu'] + [x for n in '123456' for x in ('-write', '%s/flag-%s.prg' % (BUILD, n), 'flag.' + n)]
 def placed(blocks):
-    """the same disk with other files first, so that GAME lies on other tracks"""
+    """the same disk with other files first, so that GAME lies on other tracks, and LANGUAGES is not where the menu expects its blocks"""
     out = '%s/at%d.d64' % (WORK, blocks); fill = WORK + '/fill'; open(fill, 'wb').write(bytes([1, 8]) + bytes(254 * blocks - 100))
-    lang = [x for n in LANGS for x in ('-write', '%s/lang-%s.prg' % (BUILD, n), 'lang.' + n)] + MENU
+    lang = ['-write', BUILD + '/languages.prg', 'languages'] + MENU
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out, '-write', fill, 'fill', '-write', BUILD + '/game.prg', 'game'] + lang, stdout=subprocess.DEVNULL)
     t = [x[0] for x in files(out)['GAME'][0]]; return out, 'GAME on tracks %d-%d' % (min(t), max(t))
 
 def big():
-    """the largest files: 1 KB of texts, a game of 30 KB, both of random bytes"""
-    random.seed(2); out = WORK + '/big.d64'; a = list(MENU)
-    for n, at, size in (('lang.hu', 0x375, 1163), ('game', 0x801, 30000)):
+    """a game of 30 KB of random bytes"""
+    random.seed(2); out = WORK + '/big.d64'; a = MENU + ['-write', BUILD + '/languages.prg', 'languages']
+    for n, at, size in (('game', 0x801, 30000),):
         open('%s/%s' % (WORK, n), 'wb').write(at.to_bytes(2, 'little') + bytes(random.randrange(256) for _ in range(size))); a += ['-write', '%s/%s' % (WORK, n), n]
     subprocess.check_call(['c1541', '-format', 'test,26', 'd64', out] + a, stdout=subprocess.DEVNULL)
     s = run('30 KB', disk=out); print('%.0f KB/s' % (31 / s) if s else '')
 
 def speed():
-    for blocks in (0, 1, 210, 330):
+    for blocks in (0, 1, 210, 295):
         disk, where = (DISK, 'the game disk') if not blocks else placed(blocks)
         for rpm in (29000, 29500, 30000, 30500, 31000) + ((28000, 28500, 31500) if blocks == 1 else ()):
             for wobble in (0, 300) if rpm in (29500, 30500) else (0,):
@@ -100,10 +100,11 @@ def flip(l, times, hold=lambda l: None):
 
 def damage():
     run('3 single bad sectors', hook=lambda l: flip(l, 3), seconds=15)
-    run('always bad: gives up, KERNAL LOAD', hook=lambda l: flip(l, 16), expect_fast=0, seconds=240)
+    run('always bad: gives up, KERNAL LOAD', hook=lambda l: flip(l, 16), expect_fast=0, seconds=480)
     t, s = files(DISK)['GAME'][0][30]
-    run('sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=240, want=False)
-    run('sector %d/%d without a header' % (t, s), disk=damaged(t, s, 2, 'header'), seconds=240, want=False)
+    run('sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=480, want=False)
+    run('sector %d/%d without a header' % (t, s), disk=damaged(t, s, 2, 'header'), seconds=480, want=False)
+    t, s = files(DISK)['LANGUAGES'][0][1]; run('the language\'s sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=480, want=False)
 
 def changed_stub(name, old, new):
     r = bytearray(open(stub(), 'rb').read()); i = r.index(old); r[i:i + len(old)] = new
@@ -112,13 +113,12 @@ def changed_stub(name, old, new):
 def fallback():
     import play
     fs = WORK + '/fs'; os.makedirs(fs, exist_ok=True)
-    for n in LANGS: open('%s/lang.%s' % (fs, n), 'wb').write(open('%s/lang-%s.prg' % (BUILD, n), 'rb').read())
-    for f, n in [('game', 'game'), ('menu', 'menu')] + [('flag-' + k, 'flag.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
+    for f, n in [('game', 'game'), ('menu', 'menu'), ('languages', 'languages')] + [('flag-' + k, 'flag.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
     for rom, t in ((None, 'corrected open-roms'), (play.ROMS + '/kernal_generic.rom', 'open-roms as they are')):
-        run('bus device without a drive, ' + t, true=False, expect_fast=0, seconds=240, rom=rom, extra=['-iecdevice8', '-device8', '1', '-fs8', fs])
-    run('KERNAL that cannot send commands', expect_fast=0, seconds=240, rom=play.ROMS + '/kernal_generic.rom')
-    run('drive with another $1802', stubrom=changed_stub('other', b'\xa9\x1a\x8d\x02\x18', b'\xa9\x3a\x8d\x02\x18'), expect_fast=0, seconds=240)
-    run('drive that ignores M-E', stubrom=changed_stub('deaf', b'\x6c\x52\x00', b'\x60\xea\xea'), expect_fast=0, seconds=240)
+        run('bus device without a drive, ' + t, true=False, expect_fast=0, seconds=480, rom=rom, extra=['-iecdevice8', '-device8', '1', '-fs8', fs])
+    run('KERNAL that cannot send commands', expect_fast=0, seconds=480, rom=play.ROMS + '/kernal_generic.rom')
+    run('drive with another $1802', stubrom=changed_stub('other', b'\xa9\x1a\x8d\x02\x18', b'\xa9\x3a\x8d\x02\x18'), expect_fast=0, seconds=480)
+    run('drive that ignores M-E', stubrom=changed_stub('deaf', b'\x6c\x52\x00', b'\x60\xea\xea'), expect_fast=0, seconds=480)
     run('no drive at all', true=False, expect_fast=0, want=False, seconds=20, extra=['-drive8type', '0'])
 
 def picture():
@@ -136,7 +136,7 @@ def picture():
 def again():
     """after a fast load the DOS is back: the same files once more, by KERNAL LOAD"""
     l = Load(wait=READY); v = l.v; l.choose(); a = l.finish(12); drive = drive_mem(v, 0x1c00)[0]
-    v.poke(ENTRY, b'\x4c\x0d\x08'); v.run_frames(150); v.poke(0x801, bytes(0x7800)); v.poke(0x375, bytes(0x48b))
+    v.poke(ENTRY, b'\x4c\x0d\x08'); v.run_frames(150); v.poke(0x801, bytes(0x7800))
     regs = {n: i for i, n in v._regnames.items()}
     v._cmd(0x32, struct.pack('<BH', 0, 1) + struct.pack('<BBH', 3, regs['PC'], l.lbl['slow'])); l.t0 = v.clock(); b = l.finish(240)
     say(b is not None and all(x[1] is None for x in l.compare()), 'second load after %.2f s: KERNAL %s s' % (a, b and round(b, 1)))

@@ -469,3 +469,19 @@ no:     sec
         rts
 .endproc
 
+
+.segment "LATE"
+.proc which_bar                         ; A = the bar as the game counts: three of the vortex tune are two
+        lda music_bar
+        ldy music_section
+        cpy #KIND_VORTEX
+        bne out
+        asl
+        ldy #$ff
+        sec
+loop:   iny
+        sbc #3
+        bcs loop
+        tya
+out:    rts
+.endproc

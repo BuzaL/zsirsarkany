@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The cartridge (make cart) in VICE: python3 test/cart.py [play] [keys] [all] [save] [drive] [table]   (without a word: everything)
   play   language menu, a whole round with the black hole, back to the menu, the picture again
-  keys   F3 through the short list, F5 back, F7 to the big menu and another language; the scores stay; reset
+  keys   F3 through the short list, F5 back, F1 to the big menu and another language; the scores stay; reset
   all    each of the languages, against build/lang-xx.prg byte for byte
   save   what is written into the flash ROM is there after switching off; a full flash ROM
   table  the show of the high scores
@@ -75,7 +75,7 @@ def play():
     v.frame = 20; say(there(v), 'the black hole is in memory'); robot.start(v, 1); until(v, lambda: v.byte('state') == 1 and v.byte('music_bar') < 9, 300); d = differs(v, 'hu'); say(d == [] or d == ['letters 0'], f'Hungarian texts {d}'); pilot = robot.Robot(v); lost = v.byte('lost')
     def fly(): pilot.play(1); v.poke('safe', b'\x40\x40')
     until(v, lambda: v.byte('music_bar') >= robot.HOLE + 12 or v.byte('state') != 1, 5000, fly); shot(v, 'hole'); say(v.byte('hole_shown') < 4, f"the hole is on the screen: size {v.byte('hole_shown')} in bar {v.byte('music_bar')}, frames that came late: {v.byte('lost') - lost & 255}"); say(there(v), 'its data are complete')
-    v.key('f3'); v.run_frames(4); v.key('f3', False); v.key('f7'); v.run_frames(4); v.key('f7', False); say(v.byte('state') == 1, 'F3 and F7 do nothing during a round')
+    v.key('f3'); v.run_frames(4); v.key('f3', False); v.key('f1'); v.run_frames(4); v.key('f1', False); say(v.byte('state') == 1, 'F3 and F1 do nothing during a round')
     v.joy(0, 2); v.run_until('play_frame'); v.poke('stop_key', b'\1'); until(v, lambda: v.byte('state') == 3, 50); v.run_frames(150)
     for _ in range(8):                          # past the statistics (and the table, if there is one)
         if v.byte('state') == TITLE: break
@@ -93,8 +93,8 @@ def keys():
     say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); print(f'      from the key to the new page: {min(times):.2f} to {max(times):.2f} s')
     until(v, lambda: v.byte('state') == PICTURE, 2000); until(v, lambda: steady(v, PICTURE), 100); switch('f5', 'hu', True); shot(v, 'picture-hu'); until(v, lambda: v.byte('state') == TITLE, 1000); until(v, lambda: steady(v, TITLE), 100); say(not differs(v, 'hu'), 'over the picture; and the menu after it')
     until(v, lambda: v.byte('state') == TABLE, 3000); v.run_frames(40); shot(v, 'table'); switch('f3', 'ur'); say(True, 'over the table')
-    # F7: the big menu, another language, one that is not in the short list
-    v.key('f7'); v.run_until('cart_record'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); t = (v.clock() - t) / CPU_HZ; v.key('f7', False); v.run_frames(60); shot(v, 'menu-again'); say(t < 1.5, f'F7 to the language menu: {t:.2f} s'); choose(v, 2); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]
+    # F1: the big menu, another language, one that is not in the short list
+    v.key('f1'); v.run_until('cart_record'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); t = (v.clock() - t) / CPU_HZ; v.key('f1', False); v.run_frames(60); shot(v, 'menu-again'); say(t < 1.5, f'F1 to the language menu: {t:.2f} s'); choose(v, 2); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]
     say(not differs(v, l) and l not in SHORT, f'another language: {l} {differs(v, l)}'); say(v.byte('set_colour') == 6 and scores(v) == NAMES, 'scores and settings have stayed'); switch('f3', 'hu')
     # reset in the middle of a round
     v.joy(FIRE); v.run_frames(4); v.joy(0); v.run_frames(200); say(v.byte('state') == 1, 'a round'); v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); print(f'      from the reset to the menu: {v.clock() / CPU_HZ:.2f} s'); v.run_frames(60); shot(v, 'reset'); choose(v); to_menu(v); say(scores(v) == NAMES and not differs(v, 'hu'), 'reset: menu, game, scores'); v.close()
@@ -116,17 +116,17 @@ def records(crt):                               # the 80-byte records in the fla
     return out
 def save():
     copy = '/tmp/cart-save.crt'; shutil.copy(CRT, copy); w = ('-easyflashcrtwrite',)
-    v = start(w, copy); choose(v, 1); to_menu(v); put_scores(v); v.key('f7'); v.run_until('save_game'); t = v.clock(); v.run_until('cart_record'); v.run_until('cart_record'); print(f'      writing: {(v.clock() - t) / CPU_HZ * 1000:.0f} ms'); v.key('f7', False); v.labels = MENU; v.run_until('begin_picture'); v.run_frames(30); v.close()
+    v = start(w, copy); choose(v, 1); to_menu(v); put_scores(v); v.key('f1'); v.run_until('save_game'); t = v.clock(); v.run_until('cart_record'); v.run_until('cart_record'); print(f'      writing: {(v.clock() - t) / CPU_HZ * 1000:.0f} ms'); v.key('f1', False); v.labels = MENU; v.run_until('begin_picture'); v.run_frames(30); v.close()
     r = records(copy); say(len(r) == 1 and r[0][:2] == (8, 0), f'one record in the flash ROM {[x[:2] for x in r]}')
     v = start(w, copy); v.run_frames(20); shot(v, 'saved'); choose(v); to_menu(v); l = LANGS[v.byte(RECORD + 2, 'io')]; say(scores(v) == NAMES and l == 'mt' and not differs(v, l), f'switched off and on: the scores are there, the language is {l}')
-    for k in range(3): v.poke('table', bytes([66 + k])); v.poke('unsaved', b'\1'); v.key('f7'); v.labels = MENU; v.run_until('begin_picture'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v)
+    for k in range(3): v.poke('table', bytes([66 + k])); v.poke('unsaved', b'\1'); v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v)
     v.close(); say(len(records(copy)) == 4, f'{len(records(copy))} records'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 68, 'the last one counts')
     v.close()
     # a full flash ROM: it is erased, then the record is the first one again
     d = bytearray(open(copy, 'rb').read()); at = 64
     while int.from_bytes(d[at + 10:at + 12], 'big') != 8: at += 0x2010
     one = bytes(d[at + 16:at + 96]); full = (one * 102).ljust(0x2000, b'\xff'); head = bytes(d[at:at + 16]); d = d[:at] + b''.join(head[:10] + bytes([0, b]) + head[12:] + full for b in range(8, 16)); open(copy, 'wb').write(d)
-    v = start(w, copy); choose(v); to_menu(v); say(scores(v) == NAMES, 'full: the last record is read'); v.poke('table', b'\x5a'); v.poke('unsaved', b'\1'); v.key('f7'); v.run_until('save_game'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); print(f'      with erasing: {(v.clock() - t) / CPU_HZ:.2f} s'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v)[0] == 90, 'the new scores'); v.close(); r = records(copy)
+    v = start(w, copy); choose(v); to_menu(v); say(scores(v) == NAMES, 'full: the last record is read'); v.poke('table', b'\x5a'); v.poke('unsaved', b'\1'); v.key('f1'); v.run_until('save_game'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); print(f'      with erasing: {(v.clock() - t) / CPU_HZ:.2f} s'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v)[0] == 90, 'the new scores'); v.close(); r = records(copy)
     say(len(r) == 1 and r[0][:2] == (8, 0), f'erased, one record: {[x[:2] for x in r[:3]]}'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 90, 'and it is read'); v.close()
 
 def table():                                    # the show of the high scores
@@ -138,7 +138,7 @@ def table():                                    # the show of the high scores
 def drive():
     out = []
     for name, extra in (('no drive', ('-drive8type', '0')), ('a 1541', ('-drive8type', '1541', '-drive8truedrive', '-attach8ro', '-8', B + 'zsirsarkany.d64'))):
-        v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f7'); v.labels = MENU; v.run_until('begin_picture'); v.key('f7', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
+        v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
 
 if __name__ == '__main__':
     todo = {'play': play, 'keys': keys, 'all': every, 'save': save, 'drive': drive, 'table': table}

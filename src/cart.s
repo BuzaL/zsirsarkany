@@ -3,7 +3,7 @@
 ;   COLD  $fe00  the machine begins here after switching on or a reset: only the ROM and 4 KB of RAM are there. C= held down: no
 ;                cartridge, the C64 starts as usual
 ;   BOOT  copied to $0200, below the language menu and what comes later: loads the language menu, and
-;         when a language has been chosen, the game. The game itself comes back here when F7 is pressed.
+;         when a language has been chosen, the game. The game itself comes back here when F1 is pressed.
 ; ---------------------------------------------------------------------------
 .include "cart.inc"
 .include "cart-rom.inc"                 ; what lies where: tools/cart.js

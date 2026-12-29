@@ -124,7 +124,7 @@ HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4)
 // ---- texts ----------------------------------------------------------------------
 // All texts of a language in one block, one after the other; bit 7 marks the last letter of each. The game
 // knows only their numbers: when it starts it copies one block into place and looks up where every text
-// begins (take_texts in src/game/texts.s). The first language travels inside the game as the reserve, all
+// begins (take_texts in src/game/texts.s). The game itself has none of them, only the mark; all
 // of them are written to build/lang-xx.prg, which the loader puts at $0375:
 // first its accented letters, from $0400 on the texts.
 // Behind them, at the end of the file, a language with many letters brings those that have no place in front.

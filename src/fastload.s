@@ -37,15 +37,16 @@ CH_BAR  = 240                   ; 9 characters, made by fast_start
 MAX_BAD = 16                    ; that many damaged sectors, then the KERNAL may try
 
 ; the files, as listed in "names"
-F_LANG = 0
-F_SAVE = 1
-F_GAME = 2
-F_MENU = 3
-F_FLAGS = 4                     ; one for each continent
+F_SAVE = 0
+F_GAME = 1
+F_MENU = 2
+F_FLAGS = 3                     ; one for each continent
+F_LANGS = 9                     ; all languages: the menu reads its part of it (langload.s)
 F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2
 FILES = 14
 PICTURES = FILES - F_LOGO
-FLAGS_END = 10
+FLAGS_END = 9
+LANGS_SLOW = $9103              ; where the menu has its own way of loading the language with the KERNAL
 
 .segment "SPARE" : absolute
 have:   .res 32                 ; sectors of this track that are here, in PAGES
@@ -54,13 +55,13 @@ next_s: .res 32                 ; of the file, then the sector is the last index
 first_t: .res FILES             ; per file: where it begins
 first_s: .res FILES
 blocks: .res FILES              ; 0 = not there
-load_from: .res 1               ; which files to load ...
+load_from: .res 1               ; which files to load
 load_to: .res 1
-find_to: .res 1                 ; ... and which ones to look for as well
 now:    .res 1                  ; the one being loaded
 nmi_old: .res 2
 device: .res 1
 fast:   .res 1
+langs_todo: .res 1              ; <> 0: that has to be done, when the drive does not run our program
 .segment "ZP2" : zeropage       ; BASIC's scratch area, the KERNAL does not need it
 sum:    .res 1
 count:  .res 1
@@ -76,7 +77,7 @@ any:    .res 1                  ; $40: let the drive send what comes first
 begin:  .res 1                  ; index of the first byte: 4 in a file's first sector, else 2
 part:   .res 1
 bursts: .res 1
-phase:  .res 1                  ; 0 directory, 1 language file, 2 what the game has saved, 3 game
+phase:  .res 1                  ; 0 directory, 1 files
 errors: .res 1
 known:  .res 1                  ; 1: disk_id is valid
 disk_id: .res 1
@@ -102,7 +103,12 @@ stage2: ldx #$ff
         sta phase
         ldx #$ff
         stx arrived
-        lda #18                         ; the directory comes first
+        lda load_from
+        bne :+
+        sta track                       ; (none)
+        inc phase                       ; the second time we know where the files are
+        jmp count_blocks
+:       lda #18                         ; the directory comes first
         ldx #1
 
 ; --- a file that begins at track A, sector X ---
@@ -316,37 +322,52 @@ damaged:
         inc errors
         lda errors
         cmp #MAX_BAD
-        bcs give_up
+        bcs :+
         lda #$80
         sta bad
         jmp ask
+:       jmp give_up
 
 ; --- a file is complete ---
 file_end:
         lda phase
-        bne @next
+        bne next_file
         inc phase
         jsr find_files
+count_blocks:                           ; for the bar
+        ldx load_from
+:       lda blocks,x
+        clc
+        adc total
+        sta total
+        bcc :+
+        inc total+1
+:       cpx load_to
+        inx
+        bcc :--
         lda #CH_BAR
         jsr bar
         ldx load_from
-        bpl @take                       ; always
-@next:  inc now
+        bpl take_file                    ; always
+next_file:
+        inc now
         ldx now
         cpx load_to
-        beq @take
-        bcs @done
-@take:  stx now
+        beq take_file
+        bcs all_loaded
+take_file:
+        stx now
         lda blocks,x
-        beq @next                       ; nothing saved yet
+        beq next_file                       ; nothing saved yet
         sta left
         ldy first_t,x
         lda first_s,x
         tax
         tya
         jmp file
-@done:  lda load_from
-        bne @menu
+all_loaded:
+        lda load_from
+        bne leave
         ldx #PICTURES - 1               ; for the game: where its pictures begin, and which disk this is
 :       lda first_t + F_LOGO,x
         sta HANDOVER,x
@@ -367,7 +388,12 @@ file_end:
         sta HANDOVER + PICTURES * 2 + 3
         lda first_s + F_SAVE
         sta HANDOVER + PICTURES * 2 + 4
-@menu:  jmp ENTRY                       ; the unpacker darkens the picture
+leave:  ldx #47                         ; two texts of the language: the stack page is the only place that is left for them
+:       lda $c800,x                     ; (langload.s)
+        sta $01b0,x
+        dex
+        bpl :-
+        jmp ENTRY                       ; the unpacker darkens the picture
 
 ; ---------------------------------------------------------------------------
 give_up:                                ; the drive does not answer or cannot read
@@ -404,7 +430,10 @@ slow:   lda #0                          ; "..." instead of the bar
         sta BAR + 8
         sta BAR + 9
         sta BAR + 10
-        ldx load_from
+        lda langs_todo
+        beq :+
+        jmp LANGS_SLOW                  ; (and back to "slow")
+:       ldx load_from
 @file:  stx now
         clc
         lda name_at,x
@@ -436,7 +465,7 @@ slow:   lda #0                          ; "..." instead of the bar
         beq :+
         lda #'F'
 :       sta HANDOVER + PICTURES * 2 + 1
-:       jmp ENTRY
+:       jmp leave
 failed: lda #2                          ; red border: not found, or damaged. Fire, space or
         sta $d020                       ; return tries again
 @wait:  lda #$ff
@@ -679,7 +708,7 @@ copy_sector:
 find_files:
         lda #0
         sta first_t + F_SAVE
-        ldx find_to
+        ldx #FILES-1
 @file:  stx part
         lda #>PAGES
         sta ptr+1
@@ -734,27 +763,13 @@ find_files:
         ldy #30
         lda (ptr),y
         sta blocks,x
-        lda load_to                     ; only what will be loaded now counts for the bar
-        cmp part
-        bcc @one_less
-        lda (ptr),y
-        clc
-        adc total
-        sta total
-        iny
-        lda (ptr),y
-        adc total+1
-        sta total+1
 @one_less:
-        cpx load_from
-        beq :+
         dex
+        bmi :+
         jmp @file
 :       rts
 
-names:  .byte "LANG.HU", 0
-name_save:
-        .byte "MENTES", 0
+names:  .byte "MENTES", 0
 name_game:
         .byte "GAME", 0
 name_menu:
@@ -763,20 +778,21 @@ name_flags:
         .repeat FLAGS_END - F_FLAGS, i
         .byte "FLAG.", '1' + i, 0
         .endrepeat
+name_langs: .byte "LANGUAGES", 0
 name_logo: .byte "LOGO", 0
 name_hole: .byte "HOLE", 0
 name_show: .byte "TOP1", 0, "TOP2", 0
         .assert * - names < 256, error
-name_at: .byte 0, name_save - names, name_game - names, name_menu - names
+name_at: .byte 0, name_game - names, name_menu - names
         .repeat FLAGS_END - F_FLAGS, i
         .byte name_flags - names + 7 * i
         .endrepeat
-        .byte name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
-name_length: .byte 7, 6, 4, 4
+        .byte name_langs - names, name_logo - names, name_hole - names, name_show - names, name_show + 5 - names
+name_length: .byte 6, 4, 4
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT
-from_lo: .lobytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0375 - 3, $0334 - 3, $0801 - 3, $0801 - 3
+from_lo: .lobytes $0334 - 3, $0801 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0334 - 3, $0801 - 3, $0801 - 3
 
 ; ===========================================================================
 .segment "CODE"
@@ -795,11 +811,10 @@ fast_start:
         inx
         bne @move
         stx fast
+        stx langs_todo
         lda #F_MENU                     ; the first job: the menu, and where the flags are
         sta load_from
         sta load_to
-        lda #FILES-1
-        sta find_to
         ldx $ba                         ; the drive this program came from
         cpx #8
         bcs :+

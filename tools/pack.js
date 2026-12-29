@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // PRG cruncher: packs a C64 program into a self-extracting one.
 //
-//   node tools/pack.js in.prg out.prg ENTRYHEX [ADDRESS]
+//   node tools/pack.js in.prg out.prg ENTRYHEX [ADDRESS [TOP]]
 //
 // ADDRESS: where the decruncher runs, $0200 if not given (the KERNAL's variables are lost then).
+// TOP: the packed data waits below this address, $FFFA if not given.
 //
 // The input may cover any range inside $0801-$CFFF. The output loads at $0801,
 // starts with RUN, unpacks the image to its original addresses and jumps to
@@ -23,7 +24,7 @@ const STUB_AT = process.argv[5] || '0200';
 const RAM_START = 0x0801;       // lowest and highest address an image may use
 const RAM_END = 0xd000;
 const LOADER_ROOM = 0x200;      // more than the start-up code and decruncher need
-const PACKED_TOP = 0xfffa;      // packed data ends here while unpacking (TOP)
+const PACKED_TOP = parseInt(process.argv[6] || 'fffa', 16); // packed data ends here while unpacking (TOP)
 
 const LONG_BITS = 3;            // offset class number, matches of 3+ bytes
 const SHORT_BITS = 3;           // the same for matches of 2 bytes
@@ -401,6 +402,7 @@ function assemble(name, packed, start, entry, { long, short }) {
 ENTRY       = ${hex(entry)}
 IMAGE_START = ${hex(start)}
 PACKED_SIZE = ${packed.length}
+TOP         = ${hex(PACKED_TOP)}
 LONG_BITS   = ${long.bits}
 SHORT_BITS  = ${short.bits}
 .macro offset_tables

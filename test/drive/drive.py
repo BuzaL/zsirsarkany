@@ -71,6 +71,21 @@ def g64(disk, out):
     open(out, 'wb').write(b'GCR-1541\0' + bytes([84]) + (7928).to_bytes(2, 'little') + word(offsets) + word(speeds) + body); return out
 
 
+def language(l):
+    """[(address, bytes)]: what the loader leaves for the game of language l (src/langload.s), from the single file that the packer began with"""
+    d = open('%s/lang-%s.prg' % (BUILD, l), 'rb').read()[2:]; mark, d, p, parts = d[:4], d[4:], 0, []
+    for _ in range(3):                                  # tools/lz.js
+        o = bytearray()
+        while d[p]:
+            t = d[p]; p += 1
+            if t < 64: o += d[p:p + t]; p += t
+            else:
+                back = d[p]; p += 1
+                for _ in range(t - 0x7d): o.append(o[-back])
+        p += 1; parts.append(bytes(o))
+    front, texts, title = parts; return [(0x300, mark + front[136:]), (0x375, front[:136]), (0x400, texts), (0x1b0, title)]
+
+
 class Load:
     """One start of the loader. wait: frames in the menu before the choice; line: language 0-5, down from Hungarian"""
 
@@ -113,9 +128,8 @@ class Load:
         """[(file, first wrong address or None)]"""
         out = []
         f = files(self.disk)
-        for n in ('LANG.' + LANGS[self.line].upper(), 'GAME'):
-            data = f[n][1]; a = data[0] | data[1] << 8; got = self.v.mem(a, len(data) - 2, 'ram')
-            bad = next((a + i for i, (x, y) in enumerate(zip(got, data[2:])) if x != y), None); out.append((n, bad))
+        for n, a, data in [('GAME', 0x801, f['GAME'][1][2:])] + [(LANGS[self.line], a, d) for a, d in language(LANGS[self.line])]:
+            got = self.v.mem(a, len(data), 'ram'); bad = next((hex(a + i) for i, (x, y) in enumerate(zip(got, data)) if x != y), None); out.append((n, bad))
         return out
 
     def close(self): self.v.close()

@@ -49,6 +49,7 @@
 .import fx_data
 .import FX_MEDIUM, FX_BIG, FX_VACUUM
 .importzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISES, RISE_FROM, STAGE_SONGS, STAGE_BARS, FIELD, HOLE, HORIZON, SAD
+.importzp FOLD_1, FOLD_2, BACK_1, BACK_2, FOLD_UP
 .import PREMIX_LEN
 
 SID = $d400
@@ -455,12 +456,27 @@ out:    rts
         dey
         tya
         jsr run_at
+        ldx #0                  ; the last bars of the vortex are earlier ones once more
+        cpy #<FOLD_1
+        bcc stored
+        ldx #<FOLD_UP
+        tya
+        sbc #<BACK_1            ; (carry is set)
+        cpy #<FOLD_2
+        bcc :+
+        ldx #0
+        tya
+        sbc #<BACK_2
+:       tay
+stored: stx tmp                 ; how much higher
         .repeat 3, i            ; the pattern of every voice
         lda .ident(.sprintf("bar_lo%d", i+1)),y
         sta pat_lo+i
         lda .ident(.sprintf("bar_hi%d", i+1)),y
         lsr
         lsr
+        clc
+        adc tmp
         sta shift+i
         lda .ident(.sprintf("bar_hi%d", i+1)),y
         and #3

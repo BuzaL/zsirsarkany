@@ -8,6 +8,8 @@ VX_SIZE     = 1                 ; which of the four holes: the larger ones leave
 VX_W        = HOLE1_W
 VX_H        = HOLE1_H
 VX_MOVES    = 8
+VX_ALL_BARS = 40                ; the round, counted as in which_bar
+.assert BAR_VORTEX_END = VX_ALL_BARS * 3 / 2, error, "the tune of the vortex has another length"
 VX_BARS     = 13                ; bars for each of the three moves
 VX_PHASE    = 3                 ; how far a move gets with each step of the hole
 VX_REACH_X  = 10                ; the hole swallows a dragon whose middle is so near (2-pixel units)
@@ -149,7 +151,7 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         rts
 :
         lda bar                         ; how far is it? 40 bars -> 0-15
-        cmp #BAR_VORTEX_END
+        cmp #VX_ALL_BARS
         bcs @end
         sta tmp
         asl
@@ -740,7 +742,11 @@ out:    rts
         cmp #3
         bcs :+
         lda #3
-:       sta until_rock
+:       sta tmp                         ; half as many again: that much faster than the game is its tune
+        lsr
+        clc
+        adc tmp
+        sta until_rock
         lda hole_shown                  ; the hole first
         bmi out
         ldy #VX_ROCKS                   ; not more than the computer can move in time

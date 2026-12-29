@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
-LANGUAGE = $0375                ; where the loader leaves a language file: the mark, then packed (tools/lz.js) its letters and its texts
+LANGUAGE = $0375                ; where the tape's loader leaves a language: the mark, then packed (tools/lz.js) its letters and its texts
         .assert SAVED + SAVE_SIZE <= LANGUAGE, error, "the saved settings lie in front of it"
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
@@ -12,16 +12,15 @@ best_text: .res 24              ; what stands over the table (directly behind it
 .segment "TEXTS"                ; the same
 texts:   .res TEXT_BYTES
 
-; Without a language file (started alone, for example from tape) this one is used. It lies
-; where the sprites are that are drawn while the game runs, so it costs no memory later.
+; The language always comes from outside: with the disk's loader, the tape's picture, the cartridge. Here is only its mark, where
+; the sprites are that are drawn while the game runs. The tape's version unpacks it behind that, over code that is in its place
+; already (behind_code).
+
+UNPACKED = __BEHIND2_LOAD__
+.assert UNPACKED + TEXT_BYTES <= $8000, lderror, "no room to unpack a language"
 .segment "SPRITES"
 .assert * = $4000 + SPR_LIVE * 64, error, "the reserve must lie on the live sprites"
-.ifndef TAPE
-reserve: .incbin "reserve.bin"
-.else
-reserve: .incbin "reserve.bin", 0, 4    ; the language always comes with the picture
-        .res TEXT_BYTES
-.endif
+reserve: .incbin "reserve.bin", 0, 4
 .assert * <= $8000, error, "the reserve is too long"
 
 .segment "BOOT3"
@@ -31,6 +30,7 @@ reserve: .incbin "reserve.bin", 0, 4    ; the language always comes with the pic
         sta best_text
         rts
 .endproc
+.ifdef TAPE
 .proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve
         lda #<(LANGUAGE + 4)
         sta lz_src
@@ -39,8 +39,8 @@ reserve: .incbin "reserve.bin", 0, 4    ; the language always comes with the pic
         ldx #<(CHARSET + CH_SLOT*8)
         lda #>(CHARSET + CH_SLOT*8)
         jsr one
-        ldx #<(reserve + 4)
-        lda #>(reserve + 4)
+        ldx #<UNPACKED
+        lda #>UNPACKED
         jsr one
         ldx #<name_text
         lda #>name_text
@@ -50,9 +50,68 @@ one:    stx lz_dst
         bcc :-
         rts
 .endproc
+.endif
+; The disk's loader (src/langload.s) has unpacked everything already: the texts lie in their place, the rest wherever there was room.
+LEFT_MARK   = $0300                     ; the mark, behind it the last 16 bytes of the letters
+LEFT_FRONT  = LANGUAGE                  ; the first 136
+LEFT_TITLES = $01b0
+.ifndef TAPE
+.segment "BOOT3"
+.proc take_ready                        ; zero flag: there was no such language
+        ldx #3
+:       lda LEFT_MARK,x
+        cmp reserve,x
+        bne no
+        dex
+        bpl :-
+        ldx #135
+:       lda LEFT_FRONT,x
+        sta CHARSET + CH_SLOT*8,x
+        dex
+        cpx #$ff
+        bne :-
+        ldx #LETTER_SLOTS*8 - 136 - 1
+:       lda LEFT_MARK + 4,x
+        sta CHARSET + CH_SLOT*8 + 136,x
+        dex
+        bpl :-
+        ldx #47
+:       lda LEFT_TITLES,x
+        sta name_text,x
+        dex
+        bpl :-
+        rts
+no:     lda #0
+        rts
+.endproc
+.endif
 .segment "BOOT2"
 .proc take_texts                        ; start-up code
         jsr no_titles
+.ifndef TAPE
+        jsr take_ready
+        beq :+
+        lda #<texts                     ; only the table is missing
+        sta q
+        lda #>texts
+        sta q+1
+        jmp copy
+:       tax                             ; (0)
+        lda #$80                        ; started alone, for a test: every text is one blank
+@all:   sta texts,x
+        sta texts + $100,x
+        sta texts + $200,x
+        sta texts + TEXT_BYTES - $100,x
+        inx
+        bne @all
+        lda #7
+        sta LETTER_ROWS
+        ldx #<texts
+        stx q
+        lda #>texts
+        sta q+1
+        jmp copy
+.else
         ldx #3
 :       lda LANGUAGE,x
         cmp reserve,x
@@ -60,10 +119,11 @@ one:    stx lz_dst
         dex
         bpl :-
         jsr unpack_language
-own:    lda #<(reserve + 4)
+own:    lda #<UNPACKED
         sta q
-        lda #>(reserve + 4)
+        lda #>UNPACKED
         sta q+1
+.endif
 copy:   ldx #<texts                     ; (0, also the number of the first text)
         .assert <texts = 0, error, "the texts must begin with a page"
         stx p

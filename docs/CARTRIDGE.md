@@ -2,7 +2,7 @@
 
 `make cart`, kimenet: `build/zsirsarkany.crt`. VICE-ban: `x64sc -cartcrt build/zsirsarkany.crt`. Bekapcsolás után azonnal a nyelvválasztó jön, meghajtó nem kell. Ha indításkor a C= gomb le van nyomva, a cartridge kikapcsol, és a C64 a szokásos módon indul.
 
-**Gombok** a menüben, a nyitóképen és a toplistán (játék közben nem): F7 vissza a nyelvválasztóba, F3 / F5 a következő / előző nyelv ebből a sorból: magyar, urdu, angol, német, francia, spanyol, lengyel, kínai, orosz. A lista a `tools/langpack.js` `SHORT` sorában írható át. A toplistáról váltva a menü jön.
+**Gombok** a menüben, a nyitóképen és a toplistán (játék közben nem): F1 vissza a nyelvválasztóba, F3 / F5 a következő / előző nyelv ebből a sorból: magyar, urdu, angol, német, francia, spanyol, lengyel, kínai, orosz. A lista a `tools/langpack.js` `SHORT` sorában írható át. A toplistáról váltva a menü jön.
 
 ## Miért EasyFlash
 
@@ -27,7 +27,7 @@ A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A 8. és 9. bank másik felé
 
 ## A nyelvek együtt
 
-`tools/langpack.js` csomagol, `src/unlang.s` bont ki. Egyik sem függ a cartridge-től: a `build/languages.bin` lemezre is való (elöl a kezdőcímek, a méret a következőből adódik).
+`tools/langpack.js` csomagol, `src/unlang.s` bont ki. Egyik sem függ a cartridge-től: a lemez `LANGUAGES` fájlja ugyanez (elöl a kezdőcímek, a méret a következőből adódik).
 
 | Módszer, mind a 72 nyelv | Bájt | |
 |---|---|---|
@@ -44,12 +44,12 @@ Egy nyelvhez kell: a saját darabja (átlag 403, legfeljebb 569 bájt), a rokon�
 
 ## Mentés
 
-80 bájtos rekord: nyelv, menübeállítások, egyéni mód, toplista, ellenőrző bájt. Mindig a cartridge saját RAM-jában is ott van (`$DF20`), ezért F7, nyelvváltás és reset után is megmarad. Új pontszámnál vagy beállításnál a flash-be is kerül, az előző rekord mögé: 0,05 s. Kb. 800 mentés után megtelik; ekkor törli az egészet (kb. 1 s csend) és elölről kezdi. Ha nem írható, a RAM-példány marad.
+80 bájtos rekord: nyelv, menübeállítások, egyéni mód, toplista, ellenőrző bájt. Mindig a cartridge saját RAM-jában is ott van (`$DF20`), ezért F1, nyelvváltás és reset után is megmarad. Új pontszámnál vagy beállításnál a flash-be is kerül, az előző rekord mögé: 0,05 s. Kb. 800 mentés után megtelik; ekkor törli az egészet (kb. 1 s csend) és elölről kezdi. Ha nem írható, a RAM-példány marad.
 
 A flash-meghajtó (`src/eapi.s`) saját program az EasyFlash szokásos EAPI felületével, Am29F040 típusú chiphez.
 
 ## Időmérés (VICE) és próba
 
-Bekapcsolástól a nyelvválasztóig 1,1 s; választástól a nyitóképig 1,9 s; F7: 1,2 s; F3 / F5: 1,5 s (ebből 1,2 s a felirat).
+Bekapcsolástól a nyelvválasztóig 1,1 s; választástól a nyitóképig 1,9 s; F1: 1,2 s; F3 / F5: 1,5 s (ebből 1,2 s a felirat).
 
 `python3 test/cart.py [play] [keys] [all] [save] [drive]`: egy kör, gombok, reset, mind a 72 nyelv, mentés kikapcsolás után, tele flash, meghajtóval és nélküle.

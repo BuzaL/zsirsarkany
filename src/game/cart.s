@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
 ; Cartridge version (CART, together with TAPE: no disk, one language in memory, the black hole there from the start).
-;   cart_keys     F7: back to the language menu. F3, F5: the next or the last language of a short list. In the menu, over the
+;   cart_keys     F1: back to the language menu. F3, F5: the next or the last language of a short list. In the menu, over the
 ;                 opening picture and over the table; called once in every frame
 ;   cart_fetch    a piece of the ROM into memory
 ;   save_game     the table and the settings into the cartridge's flash ROM
@@ -21,7 +21,7 @@ SLICE_LINES  = 19                       ; and the raster lines that this takes, 
 MESSAGE_TIME = 60                       ; frames
 MESSAGE_ROW  = 12
 EAPI         = $4c00                    ; its 768 bytes: they lie there only while something is saved
-KEY_F7       = $08
+KEY_F1       = $10
 KEY_F3       = $20
 KEY_F5       = $40
 MENU_VALUES  = set_stage + 1 - set_players
@@ -34,6 +34,13 @@ CL_MODEL  = $5400                       ; the hole's characters: not in use outs
 CL_STREAM = $5c00
 .assert CL_MODEL_SIZE <= $400 && CL_STREAM_SIZE <= $400 && hole0_packed = CL_WINDOW, lderror, "unlang.s: these places have changed"
 cl_fetch  = cart_fetch
+CL_LETTERS = CHARSET + 65*8
+.macro cl_put_row                       ; into all four character sets
+        sta CHARSET + CH_SLOT*8,x
+        sta CHARSET + $800 + CH_SLOT*8,x
+        sta CHARSET + $1000 + CH_SLOT*8,x
+        sta CHARSET + $1800 + CH_SLOT*8,x
+.endmacro
 .include "../unlang.s"
 
 .segment "ZEROPAGE"
@@ -216,13 +223,13 @@ look:   lda #$ff
         jsr keys_down
         ldx #$ff
         stx $dc00
-        and #KEY_F7 | KEY_F3 | KEY_F5
+        and #KEY_F1 | KEY_F3 | KEY_F5
         tax
         eor fkeys
         stx fkeys
         and fkeys                       ; just gone down
         beq out
-        cmp #KEY_F7
+        cmp #KEY_F1
         beq home
         tay
         ldx #SHORT_COUNT-1              ; where are we in the list?

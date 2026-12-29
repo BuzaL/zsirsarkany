@@ -85,7 +85,7 @@ A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli
 
 ## Szövegek és írások
 
-Egy nyelv: a szövegek sorban, az utolsó betűjükben a 7-es bit 1, a végén a nyelv további betűinek képe, összesen 1020 bájt. A program csak a sorszámukat ismeri (`t_...`). A fájlban ez és az első 19 saját betű `tools/lz.js` szerint tömörítve van. Indításkor a `take_texts` (`texts.s`) kicsomagolja a tartalék magyar szöveg helyére (az élő sprite-ok alá, így később nem foglal helyet), onnan `$0400`-ra másolja, és felépíti a mutatótáblát. Loader nélkül a tartalék szól. A fájl elején 4 bájt jel azt ellenőrzi, hogy ugyanahhoz a játékhoz készült-e.
+Egy nyelv: a szövegek sorban, az utolsó betűjükben a 7-es bit 1, a végén a nyelv további betűinek képe, összesen 1020 bájt. A program csak a sorszámukat ismeri (`t_...`). A szalagon ez és az első 19 saját betű `tools/lz.js` szerint tömörítve van. Lemezről a nyelvválasztó már kibontva adja át (`src/langload.s`), a cartridge-ben a játék maga bontja ki. Indításkor a `take_texts` (`texts.s`) a szalagról jöttet kicsomagolja a tartalék magyar szöveg helyére (az élő sprite-ok alá, így később nem foglal helyet), onnan `$0400`-ra másolja, és felépíti a mutatótáblát. Loader nélkül a tartalék szól. A fájl elején 4 bájt jel azt ellenőrzi, hogy ugyanahhoz a játékhoz készült-e.
 
 Hol vannak a betűk, ha egy írásnak sok kell (`assign` a `tools/letters.js`-ben, `letter` és `more_letters` a játékban):
 
@@ -108,7 +108,7 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | Cím | Tartalom |
 |---|---|
 | `$0100` | ritkán használt változók `$017F`-ig, felette a verem |
-| `$0200` | változók (indításkor `$0334` a mentett beállítások, `$0375` a nyelvi fájl) |
+| `$0200` | változók (indításkor `$0334` a mentett beállítások, `$0300` és `$0375` a nyelv saját betűi) |
 | `$0400` | a választott nyelv szövegei |
 | `$0801` | főciklus; `$0858`-tól az indítókód helyén a lövések útja és a kavicsok (`OLDVARS`); `$09B0`-tól a pálya utáni képernyők (`CODE3`) |
 | `$1000` | zene, program, szintek, táblák `$3FFF`-ig |
@@ -145,7 +145,8 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 - **Olvasás:** a meghajtó olvasás közben szétszedi a GCR-bájtokat nyolc táblaindexre, küldés közben alakítja bitpárokká. Külön dekódolás nincs.
 - **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
 - **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
-- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0375-$07FF` területhez csak a nyelvi fájl nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelvi fájl, `MENTES` (elhagyható), játék.
+- **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0300-$0313` és `$0375-$07FF` területen a kibontott nyelv vár, ahhoz a játék töltése nem nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelv, `MENTES` (elhagyható), játék.
+- **Egy fájl a 72 nyelvnek** (`LANGUAGES`, `tools/langpack.js`, leírás: `CARTRIDGE.md`): a választás után a `src/langload.s` kiszámolja, melyik blokkok kellenek (kb. 9 a 140-ből), csak azokat olvassa, és a memóriában kibontja a nyelvet. A fájl az 1-7. sávon van, mögötte a játék (`tools/d64.js`), így egy blokk helye számolható. Ha valaki átmásolta a fájlokat egy másik lemezre, ezt a blokkok láncából észreveszi, és sorban olvas. Választástól a nyitóképig 16,3-16,7 s (72 külön fájllal 15,5-15,8 s volt). KERNAL-lal az egész fájl bejön: valódi, lassú meghajtón ez kb. 70 s-mal több.
 - **A menü alatt** a meghajtó programja tovább fut, és szektoronként küldi a zászlókat, amikor a képen nincs sprite: sprite és badline alatt a VIC megállítja a processzort, és elcsúszna a bitek időzítése. Ilyenkor a kért szektort akkor is elküldi, ha az egy másik fájllal együtt egyszer már átjött (`$20`-as bit).
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.
 
