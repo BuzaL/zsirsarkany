@@ -66,7 +66,7 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
         jsr music_part
         jsr stage_scale
         beq :+
-        lda fast_again,y                ; so that it does not end too soon, the field is played more than once
+        lda #1                          ; so that it does not end too soon, the field is played twice
         sta music_again
 :       cli
         rts
@@ -80,12 +80,31 @@ wave_starts:  .byte wave_a-waves, wave_b-waves, wave_c-waves, wave_d-waves, wave
 :       ldy #2
         jsr setting_step
         tay
-        lda fast_scale,y
+        lda music_bar                   ; from 190 beats a minute (normal) to 340, a little more with every bar: faster_bar
+        lsr
+        clc
+        adc music_bar
+        adc fast_scale,y
         sta music_scale
         rts
 .endproc
-fast_scale:   .byte 32, 64, 96, 128, 128        ; 25 %, easy 50, normal 75, hard 100 % faster, see music_part in music/player.s
-fast_again:   .byte 0, 1, 1, 2, 2
+fast_scale:   .byte 8, 20, 24, 56, 56           ; so it begins, in 128ths of its tempo as written; very easy, easy, normal, hard ...
+.segment "LATE2"
+.proc faster_bar                        ; the third stage: a new bar has begun
+        lda stage
+        cmp #2
+        bne out
+        tay
+        jsr setting_step                ; normal and harder: every other bar twice as much
+        lsr
+        and bar
+        cmp #1
+        lda music_scale
+        adc #1
+        sta music_scale
+out:    rts
+.endproc
+.segment "CODE2"
 
 .proc stage_bar                         ; a new bar; "part" is right already
         lda stage

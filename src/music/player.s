@@ -49,6 +49,8 @@
 .import fx_data
 .import FX_MEDIUM, FX_BIG, FX_VACUUM
 .importzp SONG_BARS, SECTION_KINDS, FIRST_SPECIAL, GOTO, LOWEST, RUNS, RISES, RISE_FROM, STAGE_SONGS, STAGE_BARS, FIELD, HOLE, HORIZON, SAD
+.importzp HALF_SONG, HALF_BACK
+.import HALF_SPEED
 .importzp FOLD_1, FOLD_2, BACK_1, BACK_2, FOLD_UP
 .import PREMIX_LEN
 
@@ -174,6 +176,7 @@ begin:  sta next_bar            ; (also from music_continue)
 .endproc
 
 .proc music_part
+        sta part_now
         pha
         tax
         lda part_bar,x
@@ -456,7 +459,24 @@ out:    rts
         dey
         tya
         jsr run_at
-        ldx #0                  ; the last bars of the vortex are earlier ones once more
+        lda #0                  ; the third stage?
+::part_now = * - 1              ; what music_part has started last
+        cmp #<HALF_SONG
+        bne others
+        cpy #<HORIZON
+        bcs others
+        lda #<HALF_SPEED        ; its speed: nothing but music_scale
+        sta music_speed
+        lda #>HALF_SPEED
+        sta music_speed+1
+        cpy #<HOLE
+        bcs others
+        tya                     ; its field: the half speed bars of the vortex
+        sbc #<FIELD - 1         ; (carry is clear)
+        bcc others
+        adc #<(FIELD + HALF_BACK - 1)
+        tay
+others: ldx #0                  ; the last bars of the vortex are earlier ones once more
         cpy #<FOLD_1
         bcc stored
         ldx #<FOLD_UP

@@ -696,6 +696,7 @@ off:    ldx #24
         lda #1
         sta until_rock
 :       jsr stage_bar
+        jsr faster_bar
         jsr draw_tempo
         jsr push_rocks
         ldx bar
