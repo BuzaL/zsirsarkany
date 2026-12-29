@@ -14,8 +14,7 @@ LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"
 COLOURS    = $d800
-map        = $c400              ; code of a letter -> its character; free here, like the next page
-first_texts = $c500             ; the texts of the first page
+map        = $c400              ; code of a letter -> its character; free here
 TEXTS      = $0400              ; the language's texts and letters, see src/langload.s and src/game/texts.s
 TEXT_BYTES = 1020
 LETTER_ROWS = TEXTS + TEXT_BYTES - 1
@@ -34,6 +33,7 @@ len:    .res 2
 offs:   .res 2
 class:  .res 1
 row:    .res 1
+t:      .res 2                  ; where the texts are written or read
 p = src
 q = dst
 char    = offs
@@ -111,35 +111,9 @@ n       = class
         sta next_char
         jsr make_texts
 
-        lda #<(first + STREAM_OWN)      ; the first page is still here
-        sta page_source
-        lda #>(first + STREAM_OWN)
-        sta page_source + 1
+        ldx #0
         jsr draw
-        lda #<records                   ; from now on the others, in the order in which they are packed
-        sta text_source
-        lda #>records
-        sta text_source + 1
-        lda #<INTRO_TOP
-        sta page_source
-        lda #>INTRO_TOP
-        sta page_source + 1
 
-        ldx #63 - 3                     ; the scores and settings of a new disk? (Without the check bytes: the language is in them)
-:       cpx #18 - 3
-        beq :+
-        lda SAVED + 3,x
-        cmp new_disk,x
-        bne @saved
-:       dex
-        bpl :--
-        bmi :+
-@saved: lda SAVED + 1
-        cmp #'S'
-        bne :+                          ; (there is no such file)
-        lda #0
-        sta fresh
-:
         lda $dd00                       ; $c000-$ffff
         and #$fc
         sta $dd00
@@ -211,34 +185,52 @@ make_texts:
         lda own_at + 1
         adc len + 1
         sta read + 2
-        ldx #3
-        stx pages_left
+        lda #<records
+        sta t
+        lda #>records
+        sta t + 1
+        ldy #2                          ; the names of the weapons first (their page has no room for more letters), page 4, the story
+@page:  sty now
+        lda t
+        sta text_lo,y
+        lda t + 1
+        sta text_hi,y
 @line:  jsr read
         cmp #254
-        beq @page
-        cmp #255
+        bne :+
+        jmp @end
+:        cmp #255
         beq @literal
         jsr find_text                   ; a name out of the game's texts
         jsr read
         sta place
         jsr read
         sta place + 1
-        jsr length_of                   ; to len; the column: 6, or as many less as it needs to end in front of the next one
-        jsr read
-        sta tmp
-        lda #20
+        jsr length_of                   ; to len
+        jsr read                        ; 1, 2: an arrow behind it; + 128: in front, and all of it begins at this place
+        sta arrow
+        bmi :+
+        lda #18                         ; in the middle, as in tools/intro.js
         sec
         sbc len
-        cmp tmp
-        bcc :+
-        lda tmp
-:       clc
+        lsr
+        clc
         adc place
         sta place
         bcc :+
         inc place + 1
+:       ldy len
+        lda arrow
+        beq :+
+        iny
+        iny
 :       jsr start_line
-        ldy #0
+        lda arrow
+        bpl :+
+        jsr put_arrow
+        lda #0
+        jsr put
+:       ldy #0
 @name:  lda (p),y
         and #$7f
         sty tmp
@@ -248,6 +240,12 @@ make_texts:
         iny
         cpy len
         bne @name
+        lda arrow
+        beq @line
+        bmi @line
+        lda #0
+        jsr put
+        jsr put_arrow
         jmp @line
 @literal:
         jsr read
@@ -256,6 +254,7 @@ make_texts:
         sta place + 1
         jsr read
         sta len
+        tay
         jsr start_line
 :       jsr read
         jsr translate
@@ -263,37 +262,65 @@ make_texts:
         dec len
         bne :-
         jmp @line
-@page:  lda #$ff
+@end:   lda t                           ; (the second page has no text: its list is the end of the last one)
+        sta text_lo + 1
+        lda t + 1
+        sta text_hi + 1
+        lda #$ff
         jsr put
-        ldx pages_left                  ; where the texts of the next one go
-        lda text_places_lo,x
-        beq :+
-        sta put + 1
-        lda text_places_hi,x
-        sta put + 2
-:       dec pages_left
-        bmi :+
-        jmp @line
-:       rts
-text_places_lo: .byte 0, <last_records, 0, <records     ; the first page's do not stay, the last one's lie behind the program
-text_places_hi: .byte 0, >last_records, 0, >records
-        .assert <last_records <> 0 && <records <> 0, lderror, "a zero means: behind the last one"
-        .assert records + TEXTS_BEFORE <= INTRO_CHARS, lderror, "the names of the weapons are too long for the introduction"
-        .assert last_records + TEXTS_LAST <= $fffa, lderror, "the texts of its last page are too long"
+        ldy now
+        beq @done
+        iny
+        cpy #4
+        bcc :+
+        ldy #0
+:       jmp @page
+@done:  lda t                           ; pictures of letters that the other pages have no room for: behind the texts, for the pages 1 and 4
+        sta letters_at
+        lda t + 1
+        sta letters_at + 1
+        ldx next_char
+        inx
+        stx letters_from
+        lda #PICTURES_TO + 1
+        sec
+        sbc letters_from
+        bcc @none
+        beq @none
+        sta letters_n
+        jsr letters_place
+@copy:  ldy #0
+:       lda (q),y
+        jsr put
+        iny
+        cpy #8
+        bne :-
+        jsr next_letter
+        dex
+        bne @copy
+@none:  rts
+put_arrow:
+        lda arrow
+        lsr                             ; 1: up
+        lda #ARROW_UP
+        bcs put
+        lda #ARROW_DOWN
+        bne put                         ; always
 
-start_line:                             ; place, colour, length
+start_line:                             ; place, colour, length Y
+        sty line_len
         lda place + 1
         jsr put
         lda place
         jsr put
         jsr read
         jsr put
-        lda len
-put:    sta first_texts                   ; keeps X and Y
-        inc put + 1
-        bne :+
-        inc put + 2
-:       rts
+        lda line_len
+put:    sty keep_put                    ; keeps X and Y
+        ldy #0
+        sta (t),y
+        ldy keep_put
+        jmp advance
 read:   lda $ffff                       ; the same
         inc read + 1
         bne :+
@@ -478,13 +505,15 @@ spare:  .byte SPARE_CODES
 block:  .res 2
 own_at: .res 2
 place:  .res 2
-pages_left: .res 1
+now:    .res 1
+arrow:  .res 1
+keep_put: .res 1
+line_len: .res 1
 next_char: .res 1
 keep_y: .res 1
 tmp:    .res 1
 latin:  intro_letters
 foot:   intro_foot
-new_disk: .incbin "mentes.prg", 5
 intro_languages
 intro_texts
 first:  .incbin "intro-first.bin"
@@ -500,70 +529,80 @@ rest:   .incbin "intro-rest.bin"
         jmp wait
         .byte "ZI"
 
-; --- fire, space or return: the next page; RUN/STOP or the last page: the reader is through ---
-poll:   ldy #0
-        lda #$ff                        ; what is low without any key is a joystick in port 1
+; --- fire, space, right: the next page, behind the last one: the game. Left: the one before. Return, RUN/STOP: the game ---
+poll:   lda #$ff                        ; no keyboard column
         sta $dc00
-        lda $dc01
+        lda $dc00
+        eor #$ff
+        sta stick + 1
+        lda $dc01                       ; what is low now is a joystick in port 1, not a key
         eor #$ff
         sta quiet + 1
-        and #$10
+stick:  ora #0
+        ldy #1                          ; 1 forward, 2 back, 3 the game
+        tax
+        and #$18
         bne pressed
-        lda #$fe                        ; return
+        txa
+        and #4
+        bne back
+        lda #$fe
         jsr keys
-        and #2
-        beq pressed
-        lda #$7f                        ; space, RUN/STOP; and the joystick in port 2
+        tax
+        and #2                          ; return
+        bne go
+        txa
+        and #4                          ; cursor right, with shift: left
+        beq :+
+        lda #$fd
         jsr keys
-        bmi :+
-        ldy #$80
-:       and #$10
-        beq pressed
-        lda $dc00
+        bmi back
+        lda #$bf
+        jsr keys
         and #$10
-        bne :+
-pressed: iny
-:       tya
-        beq nothing_
-        ldx held
-        bne out
+        beq pressed
+        bne back                        ; always
+:       lda #$7f
+        jsr keys
+        bmi go                          ; RUN/STOP
+        and #$10                        ; space
+        bne pressed
         sta held
-        asl
-        bcs finished
+out:    rts
+go:     iny
+back:   iny
+pressed: lda held                       ; once
+        bne out
+        sty held
         lda through
         bne out
         ldx page
-        cpx #3
-        beq finished
-        jmp draw
-nothing_:  sta held
-out:    rts
-finished: lda #1
-        sta through
-        ldx #2                          ; no more button
-        lda #0
-:       sta INTRO_SCREEN + 23 * 40 + 35,x
-        sta INTRO_SCREEN + 24 * 40 + 35,x
+        dey
+        beq :+
+        dey
+        bne finished
+        dex
+        bpl draw
+        rts
+:       inx
+        cpx #4
+        bne draw
+finished: inc through
+        lda #7
+enter:  ldx #4                          ; the colour of the return key
+:       sta COLOURS + 23 * 40 + 28,x
+        sta COLOURS + 24 * 40 + 28,x
         dex
         bpl :-
-        sta INTRO_SCREEN + 23 * 40 + 38
         rts
-
-keys:   sta $dc00
+keys:   sta $dc00                       ; which are down?
         lda $dc01
 quiet:  ora #0
+        eor #$ff
         rts
 
-; --- the next page ---
-draw:   inc page
-        lda page
-        cmp #3
-        bne :+
-        lda #<last_records
-        sta text_source
-        lda #>last_records
-        sta text_source + 1
-:
+; --- page X ---
+draw:   stx page
         ldx #0                          ; nothing to see while it changes
         txa
 :       .repeat 3, i
@@ -572,8 +611,14 @@ draw:   inc page
         sta COLOURS + INTRO_ROWS * 40 - 256,x
         inx
         bne :-
-        lda page_source
-        ldx page_source + 1
+        ldx #11                         ; two rows of the weapons' page lie further down
+:       sta INTRO_SCREEN + 23 * 40,x
+        sta INTRO_SCREEN + 24 * 40,x
+        dex
+        bpl :-
+        ldy page
+        lda page_lo,y
+        ldx page_hi,y
         jsr set_source
         lda #<(INTRO_CHARS + (COMMON + 1) * 8)
         ldx #>(INTRO_CHARS + (COMMON + 1) * 8)
@@ -584,17 +629,49 @@ draw:   inc page
         lda #<COLOURS
         ldx #>COLOURS
         jsr unpack
-        lda src
-        sta page_source
-        lda src + 1
-        sta page_source + 1
-        ldy #0                          ; its texts
-line:   lda text_source
-        sta src
-        lda text_source + 1
-        sta src + 1
-        lda (src),y                     ; place
+        lda #>INTRO_SCREEN              ; 255: the next one of the page's own characters
+        sta q + 1
+        ldy #0
+        sty q
+        ldx #COMMON + 1
+:       lda (q),y
+        cmp #$ff
+        bne :+
+        txa
+        sta (q),y
+        inx
+:       iny
+        bne :--
+        inc q + 1
+        lda q + 1
+        cmp #>INTRO_SCREEN + 4
+        bne :--
+        ldx letters_n                   ; letters that do not stay
+        beq texts
+        lda page
+        beq :+
+        cmp #3
+        bne texts
+:       lda letters_at
+        sta t
+        lda letters_at + 1
+        sta t + 1
+        jsr letters_place
+copy_l: ldy #0
+:       jsr get
+        sta (q),y
         iny
+        cpy #8
+        bne :-
+        jsr next_letter
+        dex
+        bne copy_l
+texts:  ldx page
+        lda text_lo,x
+        sta t
+        lda text_hi,x
+        sta t + 1
+line:   jsr get                         ; place, colour, length, characters
         cmp #$ff
         beq dots_
         tax
@@ -603,29 +680,30 @@ line:   lda text_source
         txa
         ora #>COLOURS
         sta paint + 2
-        lda (src),y
+        jsr get
         sta letter + 1
         sta paint + 1
-        iny
-        lda (src),y
+        jsr get
         sta ink + 1
-        iny
-        lda (src),y
+        jsr get
         sta len
-        iny
         ldx #0
-:       lda (src),y
+:       jsr get
 letter: sta $ffff,x
-ink:    lda #0
+        ldy #13
+        cmp #ARROW_UP
+        beq :+
+        ldy #10
+        cmp #ARROW_DOWN
+        beq :+
+ink:    ldy #0
+:       tya
 paint:  sta $ffff,x
-        iny
         inx
         cpx len
-        bne :-
-        jsr forward
-        jmp line
-dots_:  jsr forward
-        ldx #6
+        bne :--
+        beq line                        ; always
+dots_:  ldx #6
         ldy #3
 :       lda #12
         sta COLOURS + DOTS,x
@@ -641,14 +719,66 @@ dots_:  jsr forward
         dey
         bpl :--
         rts
-forward: tya
-        clc
-        adc text_source
-        sta text_source
-        bcc :+
-        inc text_source + 1
-:       ldy #0
+
+letters_place:                          ; q = the picture of the first of these letters, X = how many
+        lda #0
+        sta q + 1
+        lda letters_from
+        ldx #3
+:       asl
+        rol q + 1
+        dex
+        bne :-
+        sta q
+        lda q + 1
+        ora #>INTRO_CHARS
+        sta q + 1
+        ldx letters_n
         rts
+next_letter:
+        lda q
+        clc
+        adc #8
+        sta q
+        bcc :+
+        inc q + 1
+:       rts
+
+; --- the texts lie in what is left free: behind the pages, behind this program and in two places that BASIC would use ---
+get:    sty keep_get                    ; the next byte. Keeps X and Y
+        ldy #0
+        lda (t),y
+        ldy keep_get
+advance: pha                            ; t + 1. Keeps A, X, Y
+        stx keep_adv
+        inc t
+        bne :+
+        inc t + 1
+:       ldx #2
+:       lda t
+        cmp ends_lo,x
+        bne :+
+        lda t + 1
+        cmp ends_hi,x
+        bne :+
+        lda begins_lo,x
+        sta t
+        lda begins_hi,x
+        sta t + 1
+:       dex
+        bpl :--
+        ldx keep_adv
+        pla
+        rts
+ROOM_1 = INTRO_CHARS - records
+ROOM_3 = $0259 - $0200
+ROOM_4 = $0300 - $02a7
+ends_lo: .lobytes INTRO_CHARS, $fffa, $0259
+ends_hi: .hibytes INTRO_CHARS, $fffa, $0259
+begins_lo: .lobytes free, $0200, $02a7
+begins_hi: .hibytes free, $0200, $02a7
+        .assert ROOM_1 + $fffa - free + ROOM_3 + ROOM_4 >= TEXTS_ALL, lderror, "the texts of the introduction are too long"
+        .assert free < $fffa, lderror, "the introduction's program is too long"
 
 set_source:
         sta src
@@ -713,23 +843,22 @@ irq:    pha
 ; --- the game is there ---
 wait:   lda #$35
         sta $01
-        ldx page                        ; who has turned a page may finish; otherwise only as long as nothing has ever been saved
-        bne @ready
-        lda fresh
-        beq @go
-@ready: lda frame                       ; the button shines
+        ldx #5                          ; the dragon is ready ...
+        txa                             ; (5 is green)
+:       sta COLOURS + 23 * 40 + 34,x
+        sta COLOURS + 24 * 40 + 34,x
+        dex
+        bpl :-
+@ready: lda through                     ; ... and the key shines until the reader says go
+        bne @go
+        lda frame
         lsr
         lsr
         and #7
         tax
         lda shine,x
-        ldx #2
-:       sta COLOURS + 23 * 40 + 35,x
-        sta COLOURS + 24 * 40 + 35,x
-        dex
-        bpl :-
-        lda through
-        beq @ready
+        jsr enter
+        jmp @ready
 @go:    sei
         ldx #0
         stx $d01a
@@ -741,14 +870,20 @@ wait:   lda #$35
         lda #$34
         sta $01
         rts
-shine:  .byte 2, 2, 10, 10, 7, 10, 10, 2
+shine:  .byte 12, 15, 1, 1, 13, 1, 1, 15
 
-page:   .byte $ff
+page:   .byte 0
 held:   .byte 1                         ; the button that has chosen the language
-through: .byte 0
+through: .byte 0                        ; 1 = the game may begin
 frame:  .byte 0
-fresh:  .byte 1                         ; nothing has ever been saved
-page_source: .res 2
-text_source: .word first_texts
-last_records:
+page_lo: .lobytes PAGES_AT
+page_hi: .hibytes PAGES_AT
+text_lo: .res 4
+text_hi: .res 4
+letters_at: .res 2
+letters_from: .res 1                    ; the first one of them, as a character
+letters_n: .byte 0
+keep_get: .res 1
+keep_adv: .res 1
+free:
 records = INTRO_TOP + REST_SIZE

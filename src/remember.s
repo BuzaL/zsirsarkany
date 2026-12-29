@@ -7,14 +7,20 @@ COLLECT = $3000                         ; as READY, see src/ready.inc
 OUT     = $3600                         ; 325 + 5 bytes
 SERIAL  = $dd00
 .segment "ZP" : zeropage
-to      = src
-data    = dst
+to:     .res 2                          ; not among those that INTRO_POLL changes
+data:   .res 2
 .segment "CODE"
 remember:
         lda #<@over                     ; whatever goes wrong
         sta langs_fail + 1
         lda #>@over
         sta langs_fail + 2
+        lda #$20                        ; pages can be turned meanwhile
+        sta idle_
+        lda #<reader
+        sta idle_ + 1
+        lda #>reader
+        sta idle_ + 2
         tsx
         stx @stack + 1
         lda #0
@@ -65,6 +71,18 @@ remember:
 @over:
 @stack: ldx #0
         txs
+        rts
+reader: pha                             ; (keeps all)
+        txa
+        pha
+        tya
+        pha
+        jsr INTRO_POLL
+        pla
+        tay
+        pla
+        tax
+        pla
         rts
 save_sum:
         lda #$a5

@@ -5,7 +5,7 @@ const fs = require('fs'), png = require('./png.js'), letters = require('./letter
 // ---- things worth changing --------------------------------------------------
 // The colours of the dragons in the order of the menu, and how easy their weapons are at the normal setting: 1 = arrow up, -1 = arrow down
 const COLOURS = [5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15];
-const EASY =    [0, 0, -1, 0, 0, 0, 1, -1, 0, -1, 1, 1];
+const EASY =    [-1, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 1]; // (measured)
 const WEAPON = ['fire', 'cone', 'ice', 'gun', 'laser', 'plasma', 'rocket', 'wave', 'charge', 'mine', 'seek', 'shot']; // of each colour (colour_weapon)
 const NAME = [0, 1, 2, 3, 4, 7, 6, 5, 10, 11, 9, 8];                             // weapon0 ... in the texts, for each colour
 // -----------------------------------------------------------------------------
@@ -28,15 +28,21 @@ const dragonPixels = (() => { const r = Array.from({ length: 21 }, (_, y) => shi
     if (c === 'g' && y > 4 && y < 11 && (at(X, y + 1) === 'w' || at(X, y - 1) === 'w')) return false;
     const s = right ? 1 : -1; if (!on(X + s, y) && on(X, y - 1) !== on(X, y + 1) && c === 'g') return false; return true; }; })();
 const dragon = picture(6, 3, dragonPixels);
+// The same, 15 lines high instead of 19, so that it fits into two rows
+const low = picture(6, 2, (x, y) => dragonPixels(x, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17][y] ?? 20));
 const mirrored = (p) => ({ w: p.w, h: p.h, cells: p.cells.map((r) => [...r].reverse().map((c) => ({ c: c.c, g: c.g.split(',').map((v) => { let o = 0; for (let i = 0; i < 8; i++) o |= ((v >> i) & 1) << (7 - i); return o; }).join() }))) });
 const cut = (p, x, y, w, h) => ({ w, h, cells: p.cells.slice(y, y + h).map((r) => r.slice(x, x + w)) });
 const disc = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) < r, any = (...f) => (x, y) => f.some((g) => g(x, y));
 
 // ---- small pictures ----------------------------------------------------------
 const key = (w) => picture(w, 3, (x, y) => { const R = w * 8 - 1; if (y < 3 || y > 21 || x < 1 || x > R - 1) return false; const top = y === 3, low = y >= 19, side = x === 1 || x === R - 1; if ((x < 3 || x > R - 3) && (y < 5 || y > 19)) return (x === 2 || x === R - 2) && (y === 4 || y === 20); return top || low || side; });
-const joystick = picture(5, 5, (x, y) => { const ball = disc(20, 8, 7.4)(x, y) && !disc(17.5, 5.5, 1.7)(x, y), stick = x > 17 && x < 23 && y > 15 && y < 27, collar = y >= 24 && y < 27 && x > 12 && x < 28, base = y >= 27 && y < 38 && x > 2 + (37 - y) * 0.35 && x < 37 - (37 - y) * 0.35 && !(y === 30), knob = x >= 5 && x < 12 && y >= 22 && y < 26; return ball || stick || collar || base || knob; },
-  (cx, cy) => (cy < 2 ? RED : cy === 2 && cx === 0 ? RED : cy === 2 && cx === 1 ? RED : cy === 2 ? LIGHT : GREY));
-const button = picture(3, 3, (x, y) => { const d = Math.hypot(x - 11.5, (y - 9) * 1.5), low = y >= 9 && y < 14 && Math.abs(x - 11.5) < 9.5, ring = Math.hypot(x - 11.5, (y - 15) * 1.7) < 11.6 && y > 13; return (d < 9.3 && !(d > 5.5 && d < 7 && y < 8 && x < 11)) || (low && y !== 13 && Math.hypot(x - 11.5, (y - 13) * 1.5) < 9.6) || (ring && y > 15); }, (cx, cy) => (cy < 2 ? RED : GREY));
+// A joystick with two buttons on its base; "on": one of them is pressed (an arrow points at it)
+const stick = (x, y) => disc(20, 6, 6.2)(x, y) && !disc(17.5, 4, 1.5)(x, y), pole = (x, y) => x > 17 && x < 23 && y > 12 && y < 23, base = (x, y) => (y >= 21 && y < 23 && x > 11 && x < 29) || (y >= 24 && y < 32 && x > 1 + (31 - y) * 0.4 && x < 38 - (31 - y) * 0.4);
+const joystick = picture(5, 4, (x, y) => stick(x, y) || pole(x, y) || base(x, y), (cx, cy) => (cy < 2 ? RED : GREY));
+const button = picture(3, 3, (x, y) => (x > 9 && x < 14 && y < 3) || (y >= 3 && y < 8 && Math.abs(x - 11.5) < 7.6 - y) || (y >= 10 && y < 16 && Math.hypot(x - 11.5, (y - 16) * 1.5) < 9.4) || (y >= 17 && y < 23 && x > 0 && x < 23 && !(y === 17 && (x < 2 || x > 21))), (cx, cy) => [YELLOW, RED, GREY][cy]);
+const cross = picture(3, 3, (x, y) => { const X = Math.abs(x - 11.5), Y = Math.abs(y - 11.5), a = Math.max(X, Y), b = Math.min(X, Y); return a > 3.6 && a < 11.6 && (a > 7 ? b < 11.8 - a : b < 1.6); }, () => WHITE);
+const enter = picture(5, 2, (x, y) => { const box = (y === 0 || y === 13) ? x > 1 && x < 38 : y < 13 ? x === 1 || x === 38 : y < 16 && x > 1 && x < 38 && y !== 15; const arrow = (y >= 6 && y < 8 && x > 12 && x < 28) || (x >= 26 && x < 28 && y > 2 && y < 8) || (x > 9 && x < 15 && Math.abs(y - 6.5) < x - 9); return box || arrow; }, () => GREY);
+const left = picture(1, 1, (x, y) => Math.abs(y - 3.5) < x && x < 5 && x > 0, () => WHITE), right = picture(1, 1, (x, y) => Math.abs(y - 3.5) < 7 - x && x > 2 && x < 7, () => WHITE);
 const sprite = (n, w = 3, h = 2) => picture(w, h, (x, y) => fine(small[n], x + (24 - w * 8) / 2, y));
 const drop = picture(2, 2, (x, y) => { const cy = 10, r = 5.4, d = Math.hypot(x - 7.5, y - cy), t = y < cy && Math.abs(x - 7.5 + (y < 4 ? 0.8 : 0)) < 0.4 + (y / cy) ** 1.5 * 5; return (d < r || t) && !(Math.abs(x - 5.5) < 1.2 && y > 8 && y < 12); });
 const bomb = picture(2, 2, (x, y) => { const d = Math.hypot(x - 6.5, y - 9.5); return (d < 5.8 && !(Math.hypot(x - 4.5, y - 7.5) < 1.4)) || (x > 8 && x < 12 && y > 1 && y < 5 && x + y > 11 && x + y < 15) || (x === 13 && y === 1) || (x === 12 && y === 0) || (x === 14 && y === 3); }, (cx, cy) => (cx && !cy ? YELLOW : LIGHT));
@@ -44,9 +50,7 @@ const rock = (() => { const t = png.sheet(SHEETS + 'rock-medium1.png', 24, 21, 1
 const cup = picture(2, 2, (x, y) => (y < 8 && x > 3 && x < 12 && Math.abs(x - 7.5) < 4.5 - Math.max(0, y - 5) && !(x === 5 && y < 5)) || (y < 5 && (x === 1 || x === 14) && y > 0) || ((y === 0 || y === 5) && ((x > 1 && x < 4) || (x > 11 && x < 14))) || (y >= 8 && y < 11 && (x === 7 || x === 8)) || (y >= 11 && y < 13 && x > 4 && x < 11) || (y === 13 && x > 2 && x < 13), () => YELLOW);
 const door = picture(2, 2, (x, y) => (x > 5 && x < 15 && (y === 0 || y === 14)) || ((x === 14 || x === 5) && y < 15 && !(x === 5 && y > 3 && y < 11)) || (y > 5 && y < 9 && x > 3 && x < 10) || (x < 5 && Math.abs(y - 7) <= x), () => LIGHT);
 const turn = picture(3, 2, (x, y) => (y >= 3 && y < 6 && x > 6 && x < 22) || (x < 8 && x > 1 && Math.abs(y - 4) < x - 1) || (y >= 10 && y < 13 && x > 1 && x < 17) || (x > 15 && x < 22 && Math.abs(y - 11) < 22 - x), (cx, cy) => (cy ? YELLOW : WHITE));
-const easy = picture(1, 2, (x, y) => (y < 6 && Math.abs(x - 3.5) <= y * 0.75 + 0.5 && y > 0) || (y >= 6 && y < 12 && x > 1 && x < 6), () => LIME);
-const hard = picture(1, 2, (x, y) => { y = 12 - y; return (y < 6 && y > 0 && Math.abs(x - 3.5) <= y * 0.75 + 0.5) || (y >= 6 && y < 12 && x > 1 && x < 6); }, () => PINK);
-const pointer = [picture(1, 1, (x, y) => x > 1 && Math.abs(y - 3.5) < (8 - x) * 0.6 && x < 7, () => WHITE)];
+const easy = picture(1, 1, (x, y) => y > 0 && (y < 5 ? Math.abs(x - 3.5) <= y - 0.5 : x > 2 && x < 5), () => LIME), hard = picture(1, 1, (x, y) => y > 0 && (y > 3 ? Math.abs(x - 3.5) <= 7.5 - y : x > 2 && x < 5), () => PINK);
 const spot = (r, c) => picture(1, 1, (x, y) => Math.hypot(x - 3.5, y - 3.5) < r, () => c), empty = picture(1, 1, (x, y) => { const d = Math.hypot(x - 3.5, y - 3.5); return d < 3.4 && d > 2; }, () => GREY);
 const star = [0, 1, 2].map((k) => picture(1, 1, (x, y) => [x === 2 && y === 5, x === 6 && y === 1, (x === 4 && y > 1 && y < 5) || (y === 3 && x > 2 && x < 6)][k]));
 
@@ -72,47 +76,56 @@ const read = (l) => { const f = `src/texts/${l}.txt`; return Object.fromEntries(
 const RTL = { he: 1, ar: 1, fa: 1, ur: 1 }, WIDE = /[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/;
 const size = (l, k, t) => letters.compose(l, k, t).length;
 // Lines of at most n letters. Chinese and Japanese have no blanks: there a line may end anywhere but in front of a full stop.
-const wrap = (l, k, t, n) => { const words = WIDE.test(t) && !/ko/.test(l) ? t.match(/[A-Z0-9]+|.[、。，．！？!?.,:」』）]*/gsu) : t.split(' ').flatMap((w, i) => (i ? [' ', w] : [w])), out = ['']; for (const w of words) { if (size(l, k, out.at(-1) + w) > n) { if (w !== ' ') out.push(w); else out.push(''); } else out[out.length - 1] += w; } return out.map((x) => x.trim()).filter((x) => x); };
+const wrap = (l, k, t, n, first = n) => { const words = WIDE.test(t) && !/ko/.test(l) ? t.match(/[A-Z0-9]+|.[、。，．！？!?.,:」』）]*/gsu) : t.split(' ').flatMap((w, i) => (i ? [' ', w] : [w])), out = ['']; for (const w of words) { if (size(l, k, out.at(-1) + w) > (out.length > 1 ? n : first)) { if (w !== ' ') out.push(w); else out.push(''); } else out[out.length - 1] += w; } return out.map((x) => x.trim()).filter((x) => x); };
 
 // ---- the pages -------------------------------------------------------------------
 class Page {
   constructor(l, texts, own) { this.l = l; this.own = own; this.t = texts; this.texts = []; this.cells = Array.from({ length: H }, () => Array.from({ length: W }, () => null)); }
   put(p, x, y, colour) { p.cells.forEach((r, cy) => r.forEach((c, cx) => { const X = x + cx, Y = y + cy; if (X >= 0 && X < W && Y >= 0 && Y < H && c.g !== '0,0,0,0,0,0,0,0') this.cells[Y][X] = { g: c.g, c: (typeof colour === 'function' ? colour(cx, cy) : colour) ?? c.c ?? LIGHT }; })); return this; }
-  text(k, x, y, colour, { align = 'left', wide = 0, line = null } = {}) { const g = letters.compose(line === null ? this.l : this.own, k, line ?? this.t[k]), X = align === 'middle' ? x + ((wide - g.length) >> 1) : align === 'right' ? x + wide - g.length : x; this.texts.push({ x: X, y, colour, g, name: line === null ? k : null, column: x - x % 20, from: x % 20 }); g.forEach((p, i) => { if (X + i >= 0 && X + i < W) this.cells[y][X + i] = p === '0,0,0,0,0,0,0,0' ? null : { g: p, c: colour, letter: true }; }); return this; }
+  text(k, x, y, colour, { align = 'left', wide = 0, line = null, arrow = 0 } = {}) { const g = letters.compose(line === null ? this.l : this.own, k, line ?? this.t[k]), X = align === 'middle' ? x + ((wide - g.length) >> 1) : align === 'right' ? x + wide - g.length : x; this.texts.push({ x: X, y, colour, g, name: line === null ? k : null, column: arrow > 2 ? x : x - x % 20, arrow }); g.forEach((p, i) => { if (X + i >= 0 && X + i < W) this.cells[y][X + i] = p === '0,0,0,0,0,0,0,0' ? null : { g: p, c: colour, letter: true }; }); return this; }
+  arrow(up, x, y) { this.put(up > 0 ? easy : hard, x, y); this.cells[y][x].letter = true; }                          // (the C64 puts it there with the name)
   latin(s, x, y, colour) { [...s].forEach((c, i) => { if (c !== ' ') this.cells[y][x + i] = { g: letters.glyph(c, 'en').join(), c: colour }; }); return this; }
   key(s, x, y, colour = LIGHT) { const w = s.length + 2; this.put(key(w), x, y, colour); return this.latin(s, x + 1, y + 1, WHITE); }
   stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k > 5 ? 2 : k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
-  foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(cut(button, 0, 0, 3, 2), 35, 23).put(pointer[0], 38, 23); }
+  foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(left, 13, 24).put(right, 25, 24).put(enter, 28, 23).put(low, 34, 23, DARK); } // back, forward; return: the game
 }
 // A sheet of paper with a folded corner: only its edge is drawn, the letters on it are light on black like all others.
 const sheet = (w, h) => picture(w, h, (x, y) => { const R = w * 8 - 3, B = h * 8 - 4, fold = x - (R - 13) - (y - 3); if (x < 2 || x > R || y < 3 || y > B || fold > 0) return false;
   return x === 2 || y === 3 || y === B || (x === R && y >= 16) || fold === 0 || (y === 16 && x >= R - 13) || (x === R - 13 && y < 16); }, () => LIGHT);
 // The letter (its signature on the far side, then the postscript), and below the paper what the dragons say to it.
-const story = (l, t, o) => { const p = new Page(l, t, o), [letter, answer] = t.intro.split(' // '), [body, name, ps] = letter.split(' / ').map((x) => wrap(o, 'intro', x, 34)), far = !RTL[o];
+const story = (l, t, o) => { const p = new Page(l, t, o), [letter, answer] = t.intro.split(' // '), [body, name, ps] = letter.split(' / ')
+    .map((x, i) => wrap(o, 'intro', x, 34, i ? 34 : 32)), far = !RTL[o];
   if (!answer || !ps) throw new Error(`intro-${o}.txt: the story is "LETTER / SIGNATURE / POSTSCRIPT // ANSWER"`);
-  const n = body.length + name.length + ps.length, step = n > 6 ? 1 : 2, air = step > 1 ? 0 : Math.min(2, 11 - n), h = (n - 1) * step + 1 + air + 2, top = 21 - h; if (n > 11) throw new Error(`intro-${o}.txt: the letter has ${n} lines, 11 are the most`);
+  const n = body.length + name.length + ps.length, step = n > 6 ? 1 : 2, air = step > 1 ? 0 : Math.min(2, 11 - n), h = 13, top = 8; // (all languages share the sheet)
+  if (n > 11) throw new Error(`intro-${o}.txt: the letter has ${n} lines, 11 are the most`);
   if (size(o, 'intro', answer) > 36) throw new Error(`intro-${o}.txt: the answer has more than 36 letters`);
   p.put(planet(), 0, 0); p.put(hole(8), 31, 0); p.put(dragon, 4, 5, GREEN); p.put(dragon, 12, 2, RED);
   [[20, 3], [24, 1], [23, 5], [28, 4]].forEach(([x, y]) => p.put(drop, x, y, YELLOW));
   for (let y = top; y < 22; y++) p.cells[y].fill(null); p.put(sheet(38, h), 1, top);
-  let y = top + 1; const put = (list, right) => list.forEach((s) => { p.text('intro', 3, y, WHITE, { line: s, align: right ? 'right' : 'left', wide: 34 }); y += step; });
+  let y = top + 1 + (step > 1 ? 0 : (11 - n - air) >> 1); const fold = y; const put = (list, right) => list.forEach((s) => { p.text('intro', 3, y, WHITE, { line: s, align: right ? 'right' : 'left', wide: y < fold + 1 ? 32 : 34 }); y += step; }); // the first line leaves room for the folded corner
   put(body, !far); if (air) y++; put(name, far); if (air > 1) y++; put(ps, !far);                                // (up to six lines with an empty one between them)
   return p.text('intro', 2, 21, YELLOW, { line: answer, align: 'middle', wide: 36 }).stars(24, 7, 0, 0, W, top).foot(0); };
-const controls = (l, t, o) => { const p = new Page(l, t, o), A = 7, B = 24, C = 32;
-  p.put(dragon, 11, 0, GREEN); p.put(dragon, B, 0, GREEN); p.put(dragon, C + 1, 0, RED);
-  p.put(joystick, 0, 4); p.latin('JOY 2', A, 6, WHITE); p.key(';', 16, 3).key('Z', 13, 6).key('/', 16, 6).key('X', 19, 6); p.latin('JOY 2', B, 6, WHITE).latin('JOY 1', C + 1, 6, WHITE);
-  p.put(button, 1, 9); p.key('SPACE', 14, 9); p.put(button, B + 1, 9).put(button, C + 2, 9);
-  p.put(bomb, 1, 12); p.key('B', 16, 12).key('Q', B + 1, 12).key('K', C + 2, 12);
-  p.put(turn, 1, 15); p.key('SHIFT', 14, 15).key('SHIFT', B - 1, 15); p.put(key(3), C + 2, 15, LIGHT); p.cells[16][C + 3] = { g: [0x3c, 0x66, 0x6e, 0x6e, 0x60, 0x62, 0x3c, 0].join(), c: WHITE };
-  p.put(cup, 1, 18); p.key('F7', 4, 18); p.put(door, 14, 18); p.key('RUN/STOP', 17, 18);
-  return p.stars(12, 99).foot(1); };
-const weapons = (l, t, o) => { const p = new Page(l, t, o); COLOURS.forEach((c, i) => { const x = i % 2 * 20, y = (i >> 1) * 3; p.put(dragon, x, y, c); p.put(fx[WEAPON[i]], x + 6, y); const n = size(l, 'weapon' + NAME[i], t['weapon' + NAME[i]]); p.text('weapon' + NAME[i], x + Math.min(6, 20 - n), y + 2, c === BLUE ? SKY : c === RED ? PINK : c); if (EASY[i]) p.put(EASY[i] > 0 ? easy : hard, x + 18, y); });
-  const e = size(l, 'mode0', t.mode0); p.put(easy, 4, 19).text('mode0', 6, 19, LIME).put(hard, 24, 19).text('mode2', 26, 19, PINK); return p.foot(2); };
+// One line for each thing to do; what to press for the first dragon (a joystick or keys) and for the second one.
+const controls = (l, t, o) => { const p = new Page(l, t, o), or = (y) => p.latin('/', 11, y, GREY);
+  p.put(dragon, 9, 0, GREEN).put(dragon, 30, 0, RED);
+  p.put(cross, 1, 4).put(joystick, 5, 3).latin('JOY 2', 5, 7, WHITE); or(5); p.key(';', 16, 3).key('Z', 13, 6).key('/', 16, 6).key('X', 19, 6).put(joystick, 31, 3).latin('JOY 1', 31, 7, WHITE);
+  p.put(cut(fx.fire, 0, 0, 5, 2), 0, 9).put(button, 6, 9); or(10); p.key('SPACE', 14, 9).put(button, 32, 9);
+  p.put(bomb, 1, 12).key('B', 13, 12).latin('/', 17, 13, GREY).key('Q', 19, 12).key('K', 32, 12);
+  p.put(turn, 1, 15).key('SHIFT', 14, 15).put(key(3), 32, 15, LIGHT); p.cells[16][33] = { g: [0x3c, 0x66, 0x6e, 0x6e, 0x60, 0x62, 0x3c, 0].join(), c: WHITE };
+  p.put(cup, 1, 18).key('F7', 15, 18).put(door, 25, 18).key('RUN/STOP', 29, 18);
+  return p.foot(1); };
+// The name stands above the dragon and its shot, in the middle; the arrow right beside it. On the C64 the names are those of the language,
+// so src/intro.s finds their places: the same rule.
+const middle = (n) => (18 - n) >> 1;
+const weapons = (l, t, o) => { const p = new Page(l, t, o), named = (k, x, y, colour, arrow) => { const n = size(l, k, t[k]); p.text(k, x + middle(n), y, colour, { arrow }); if (arrow) p.arrow(arrow, x + middle(n) + n + 1, y); };
+  const legend = (k, y, colour, arrow) => { if (size(l, k, t[k]) > 10) throw new Error(`${l}.txt: ${k} has more than 10 letters`); p.text(k, 2, y, colour, { arrow: arrow + 8 }).arrow(arrow, 0, y); };
+  COLOURS.forEach((c, i) => { const x = i % 2 * 20, y = Math.min((i >> 1) * 4, 19), w = fx[WEAPON[i]]; named('weapon' + NAME[i], x, y, c === BLUE ? SKY : c === RED ? PINK : c, EASY[i]); p.put(low, x + 1, y + 1, c).put({ ...w, cells: w.cells }, x + 7, y + 1); });
+  legend('mode0', 23, LIME, 1); legend('mode2', 24, PINK, -1); return p.foot(2); };
 const things = (l, t, o) => { const p = new Page(l, t, o), at = (k, y, colour) => { const [head, ...more] = t[k].split(/\s*[:：]\s*/), side = { align: RTL[o] ? 'right' : 'left', wide: 22 }, put = (line, y, c) => { if (size(o, k, line) > 22) throw new Error(`intro-${o}.txt, ${k}: more than 22 letters: ${line}`); p.text(k, 17, y, c, { line, ...side }); }; put(head, y, colour); wrap(o, k, more.join(': '), 22).forEach((x, i) => put(x, y + 2 + i, WHITE)); };
   p.put(dragon, 1, 1, GREEN).put(drop, 9, 1, YELLOW).put(drop, 12, 2, YELLOW); at('intro_grease', 1, YELLOW);
   p.put(dragon, 4, 6, GREEN).put(rock, 13, 5); ring(p, 2, 5); at('intro_shield', 6, SKY);
   p.put(bomb, 4, 11).put(rock, 9, 10).put(rock, 0, 12); at('intro_bomb', 11, LIGHT);
-  p.put(hole(8), 6, 14).put(dragon, 0, 16, GREEN); at('intro_hole', 16, ORANGE); return p.stars(9, 1234, 0, 0, 16, 20).foot(3); };
+  p.put(hole(8), 6, 14).put(dragon, 0, 16, GREEN); at('intro_hole', 16, ORANGE); return p.foot(3); };
 // the shield: an egg of light around the dragon
 const shell = picture(11, 5, (x, y) => { const d = Math.hypot((x - 43.5) / 42, (y - 19.5) / 18.5); return d < 1 && d > 0.9 && (x + y) % 2 === 0 || (d < 1 && d > 0.95); }, () => SKY);
 const ring = (p, x, y) => { shell.cells.forEach((r, cy) => r.forEach((c, cx) => { if (c.g !== '0,0,0,0,0,0,0,0' && !p.cells[y + cy][x + cx]) p.cells[y + cy][x + cx] = { g: c.g, c: SKY }; })); };
@@ -132,22 +145,25 @@ if (require.main === module && process.argv[2] === '--show') {                  
   const { crunchTogether, classBytes } = require('./pack.js'), gfx = fs.readFileSync(OUT + 'gfx.inc', 'utf8'), num = (n) => +new RegExp(`^${n} = (\\d+)`, 'm').exec(gfx)[1], list = pages('en');
   // what more than one page shows stays in the character set
   const seen = new Map(); list.forEach((p, n) => p.cells.forEach((r) => r.forEach((c) => { if (c && !c.letter && c.g !== BLANK) seen.set(c.g, (seen.get(c.g) || new Set()).add(n)); })));
-  const common = [...seen].filter(([, s]) => s.size > 1).map(([g]) => g), code = new Map(common.map((g, i) => [g, i + 1])), streams = [common.flatMap(bits)]; let most = 0;
+  const common = [...seen].filter(([, s]) => s.size > 1).map(([g]) => g).concat([easy, hard].map((a) => a.cells[0][0].g)), code = new Map(common.map((g, i) => [g, i + 1])), streams = [common.flatMap(bits)]; let most = 0;
   for (const p of list) { const own = new Map(), screen = [], colours = []; let last = 0;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) { const c = p.cells[y][x]; if (!c || c.letter || c.g === BLANK) { screen.push(0); colours.push(last); continue; } if (!code.has(c.g) && !own.has(c.g)) own.set(c.g, common.length + 1 + own.size); screen.push(code.get(c.g) || own.get(c.g)); colours.push(last = c.c); }
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) { const c = p.cells[y][x]; if (!c || c.letter || c.g === BLANK) { screen.push(0); colours.push(last); continue; } const now = code.has(c.g) || own.has(c.g); if (!now) own.set(c.g, common.length + 1 + own.size); screen.push(now ? code.get(c.g) || own.get(c.g) : 255); /* 255: the next one of the page's own */ colours.push(last = c.c); }
     most = Math.max(most, common.length + own.size); streams.push([...own.keys()].flatMap(bits), screen, colours); }
-  const packed = crunchTogether(streams), first = packed.packed.slice(0, 4), rest = packed.packed.slice(4), sizes = (a) => a.map((b, i) => a.slice(0, i).reduce((n, x) => n + x.length, 0));
+  const owns = streams.slice(1).filter((_, i) => i % 3 === 0).map((x) => x.length / 8), packed = crunchTogether(streams), first = packed.packed.slice(0, 1), rest = packed.packed.slice(1), sizes = (a) => a.map((b, i) => a.slice(0, i).reduce((n, x) => n + x.length, 0));
   fs.writeFileSync(OUT + 'intro-first.bin', Buffer.concat(first)); fs.writeFileSync(OUT + 'intro-rest.bin', Buffer.concat(rest));
   // The texts of a language as codes of the game: its Latin letters, the language's own ones from CH_SLOT on and those behind its texts from EXTRA
   // letters downwards (see tools/gfx.js); from 128 on letters that only the introduction needs, they come with it.
   const texts = Object.fromEntries(LANGS.map((l) => [l, Object.entries(read(l))])), FIRST = num('CH_B') - 1, base = letters.order.filter((c) => letters.BASE.includes(c)), latin = new Map(base.map((c, i) => [letters.glyph(c).join(), FIRST + i]));
   const names = Object.keys(read(LANGS[0])).filter((k) => !['name', 'best'].includes(k)); let inc = '', biggest = 0;
   const block = (l) => { const plan = letters.assign({ [BLANK]: 0, ...Object.fromEntries(latin) }, texts[l].map(([k, t]) => [k, letters.compose(l, k, t)])), codes = new Map([[BLANK, 0], ...latin]), own = []; plan.slots.forEach((g, i) => codes.set(g, num('CH_SLOT') + i)); plan.extra.forEach((g, i) => codes.set(g, letters.EXTRA - i));
-    const out = pages(l).map((p) => [...p.texts.flatMap((t) => { const at = t.y * W + t.x, line = t.name ? [names.indexOf(t.name), t.y * W + t.column & 255, t.y * W + t.column >> 8, t.from, t.colour] : [255, at & 255, at >> 8, t.g.length, t.colour, ...t.g.map((g) => { if (!codes.has(g)) { codes.set(g, 128 + own.length); own.push(g); } return codes.get(g); })]; return line; }), 254]);
+    const out = [2, 3, 0].map((i) => pages(l)[i]).map((p) => [...p.texts.flatMap((t) => { const at = t.y * W + t.x, line = t.name ? [names.indexOf(t.name), t.y * W + t.column & 255, t.y * W + t.column >> 8, t.arrow > 2 ? 128 | (t.arrow > 8 ? 1 : 2) : t.arrow & 3 && (t.arrow > 0 ? 1 : 2), t.colour] : [255, at & 255, at >> 8, t.g.length, t.colour, ...t.g.map((g) => { if (!codes.has(g)) { codes.set(g, 128 + own.length); own.push(g); } return codes.get(g); })]; return line; }), 254]);
     if (own.length > 64) throw new Error(`intro-${l}.txt: ${own.length} letters that the game does not have, 64 are the most`); return { own, text: out.flat() }; };
   const have = LANGS.filter((l) => INTRO[l]); have.forEach((l) => { const b = block(l); biggest = Math.max(biggest, b.text.length); inc += `block_${l}: .byte ${b.own.length}\n${b.own.length ? `        .byte ${b.own.flatMap(bits)}\n` : ''}        .byte ${b.text}\n`; });
   // how much room the texts of the pages behind the first one need on the C64: place, colour, length, letters
-  const need = LANGS.map((l) => pages(l).map((p) => 1 + p.texts.reduce((n, t) => n + 4 + t.g.length, 0))), before = Math.max(...need.map((n) => n[1] + n[2])), last = Math.max(...need.map((n) => n[3]));
+  const lasting = BAR[0] - 1 - most, spare = [0, 3].map((n) => most - common.length - owns[n]);
+  const need = LANGS.map((l) => { const ps = pages(l), letters_in = (list) => new Set(list.flatMap((p) => p.texts.flatMap((t) => t.g.filter((g) => g !== BLANK)))).size, different = letters_in(ps), extra = Math.max(0, different - lasting);
+    if (letters_in([ps[2]]) > lasting || extra > Math.min(...spare)) throw new Error(`intro-${l}.txt: ${different} different letters are too many`);
+    return ps.reduce((n, p) => n + 1 + p.texts.reduce((n, t) => n + 4 + t.g.length + (t.arrow ? 2 : 0), 0), 0) + 8 * extra; }), most_text = Math.max(...need);
   const at = (k, arr) => sizes(arr)[k], foot = list[0], cell = (x, y) => { const c = foot.cells[y][x]; return [code.get(c.g) || 0, c.c]; };
   fs.writeFileSync(OUT + 'intro.inc', `; generated by tools/intro.js
 INTRO_ROWS = ${ROWS}
@@ -156,14 +172,13 @@ LETTERS_TO = ${BAR[0] - 1}                    ; letters get the characters from 
 PICTURES_TO = ${most}                   ; ... and pictures up to this one
 FIRST_LETTER = ${FIRST}
 BASE_COUNT = ${base.length}
-TEXTS_BEFORE = ${before}
-TEXTS_LAST = ${last}
+TEXTS_ALL = ${most_text}                     ; bytes for all texts, in the language that needs most
+ARROW_UP = ${code.get(easy.cells[0][0].g)}
+ARROW_DOWN = ${code.get(hard.cells[0][0].g)}
+ENTER_COLOUR = ${GREY}
 .define SPARE_CODES ${[...letters.SPARE].map((c) => latin.get(letters.glyph(c).join())).join(', ')}
 REST_SIZE = ${Buffer.concat(rest).length}
-STREAM_OWN = ${at(1, first)}
-STREAM_SCREEN = ${at(2, first)}
-STREAM_COLOURS = ${at(3, first)}
-.define REST_STREAMS ${rest.map((_, i) => at(i, rest)).join(', ')}
+.define PAGES_AT ${[0, 3, 6, 9].map((i) => 'INTRO_TOP + ' + at(i, rest)).join(', ')}
 DOT_ON = ${cell(16, 24)[0]}
 DOT_OFF = ${cell(18, 24)[0]}
 .macro intro_classes

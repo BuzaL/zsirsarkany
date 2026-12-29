@@ -5,6 +5,7 @@ MUSIC = build/player.o build/instruments.o build/data.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc
 SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 $(shell mkdir -p build)
+.DELETE_ON_ERROR:
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany-2.d64 build/zsirsarkany-40.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
@@ -28,7 +29,7 @@ build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
 # packed: loads faster, unpacks itself in under 4 seconds (entry $080d)
 build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src/introdef.inc
-	node tools/pack.js $< $@ 080d e600 2 build/logo.prg intro
+	node tools/pack.js $< $@ 080d e500 2 build/logo.prg intro
 
 # --- the introduction, which is on the screen while the game is loading ---
 INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
