@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // PRG cruncher: packs a C64 program into a self-extracting one.
 //
-//   node tools/pack.js in.prg out.prg ENTRYHEX [ADDRESS [TOP]]
+//   node tools/pack.js in.prg out.prg ENTRYHEX [TOP [WEIGHT [TAIL.prg]]]
 //
-// ADDRESS: where the decruncher runs, $0200 if not given (the KERNAL's variables are lost then).
-// TOP: the packed data waits below this address, $FFFA if not given.
+// TOP: packed data and decruncher work below this address, $FFFA if not given.
+// WEIGHT: 0 = smallest file, more = fewer tokens, so it is unpacked faster (1 if not given).
+// TAIL.prg: a file whose bytes are a part of the image. It becomes the end of the output as it is and begins there with a
+//   new block of the disk, so that the directory can show it as a file of its own (tools/d64.js).
 //
 // The input may cover any range inside $0801-$CFFF. The output loads at $0801,
 // starts with RUN, unpacks the image to its original addresses and jumps to
@@ -15,16 +17,17 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { createHash } = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
 const STUB_SOURCE = path.join(ROOT, 'src', 'unpack.s');
 
-const STUB_AT = process.argv[5] || '0200';
 const RAM_START = 0x0801;       // lowest and highest address an image may use
 const RAM_END = 0xd000;
-const LOADER_ROOM = 0x200;      // more than the start-up code and decruncher need
-const PACKED_TOP = parseInt(process.argv[6] || 'fffa', 16); // packed data ends here while unpacking (TOP)
+const LOADER_ROOM = 0x200;      // more than the decruncher needs
+const BLOCK = 254;              // bytes of a file in one block of the disk
+const PACKED_TOP = parseInt(process.argv[5] || 'fffa', 16); // everything lies below that while unpacking (TOP)
 
 const LONG_BITS = 3;            // offset class number, matches of 3+ bytes
 const SHORT_BITS = 3;           // the same for matches of 2 bytes
@@ -34,6 +37,9 @@ const EVERY_LENGTH = 24;        // parser: match lengths tried one by one
 const PASSES = 8;               // parser: limit for refining the offset classes
 const FIRST_LONG = [3, 5, 6, 7, 8, 10, 12, 15];         // class widths of the
 const FIRST_SHORT = [3, 4, 5, 6, 7, 8, 9, 10];          // first pass
+
+const LONGEST = 256;            // match the decruncher of whole programs can copy
+const WEIGHT = +(process.argv[6] || 1); // of a token, in bits. A bit takes 20 us to load, a token 250 us to unpack
 
 const REPAIR_PENALTY = 1;       // match finder: cost of a differing byte
 const NO_CLASS = 255;           // cost of an offset that has no class
@@ -146,7 +152,8 @@ function findMatches(data) {
 // Shortest path through the image. Each position keeps the SLOTS cheapest
 // ways to get there per state (after a match / after a literal run), all with
 // different last offsets, because a dearer path may own a better one.
-function parse(data, matches, long, short) {
+// "longest": of a match, "weight": what a token costs besides its bits
+function parse(data, matches, long, short, longest, weight) {
   const n = data.length;
   const K = SLOTS;
   const make = () => ({
@@ -202,7 +209,7 @@ function parse(data, matches, long, short) {
       const m = afterMatch.cost[s];
       if (m !== 0x7fffffff) {
         if (m < cheapest) { cheapest = m; cheapestFrom = s; }
-        put(afterLiteral, i + 1, m + 1 + 1 + 8, afterMatch.offset[s], s, 1, 0);
+        put(afterLiteral, i + 1, m + 1 + 1 + 8 + weight, afterMatch.offset[s], s, 1, 0);
       }
       const c = afterLiteral.cost[s];
       if (c === 0x7fffffff) continue;
@@ -213,17 +220,18 @@ function parse(data, matches, long, short) {
       if (o) {
         const max = matchLength(i, o);
         for (let l = 1; l <= max; l = nextLength(l, max, 0)) {
-          put(afterMatch, i + l, c + 1 + GAMMA_BITS[l], o, ~s, l, 1);
+          put(afterMatch, i + l, c + 1 + GAMMA_BITS[l] + weight, o, ~s, l, 1);
         }
       }
     }
     if (!i) continue;
     const tryNew = (o, min, max) => {
+      if (max > longest) max = longest;
       if (min <= 2 && short.cost[o] !== NO_CLASS) {
-        put(afterMatch, i + 2, cheapest + 2 + short.cost[o], o, cheapestFrom, 2, 0);
+        put(afterMatch, i + 2, cheapest + 2 + weight + short.cost[o], o, cheapestFrom, 2, 0);
       }
       if (long.cost[o] === NO_CLASS) return;
-      const base = cheapest + 1 + long.cost[o];
+      const base = cheapest + 1 + weight + long.cost[o];
       for (let l = Math.max(min, 3); l <= max; l = nextLength(l, max, 1)) {
         put(afterMatch, i + l, base + GAMMA_BITS[l - 1], o, cheapestFrom, l, 0);
       }
@@ -262,15 +270,34 @@ function parse(data, matches, long, short) {
   return { bits, tokens: tokens.reverse() };
 }
 
+// The search takes seconds, so the results are kept in build/cache, by the contents of everything they depend on.
+const CACHE = path.join(BUILD, 'cache'), CACHE_FROM = 4096, CACHE_FILES = 60;
+function crunch(data, options = {}) {
+  if (data.length < CACHE_FROM) return search(data, options);
+  const key = createHash('sha256').update(fs.readFileSync(__filename)).update(JSON.stringify(options)).update('|').update(data).digest('hex').slice(0, 32);
+  const file = path.join(CACHE, key + '.json');
+  try {
+    const { bits, long, short, tokens } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { bits, long: makeClasses(LONG_BITS, long), short: makeClasses(SHORT_BITS, short), tokens: tokens.map(([type, pos, size, offset]) => ({ type, pos, size, offset })) };
+  } catch (e) { /* not there */ }
+  const r = search(data, options);
+  fs.mkdirSync(CACHE, { recursive: true });
+  fs.writeFileSync(file + process.pid, JSON.stringify({ bits: r.bits, long: r.long.widths, short: r.short.widths, tokens: r.tokens.map((t) => [t.type, t.pos, t.size, t.offset]) }));
+  fs.renameSync(file + process.pid, file);
+  const age = (f) => { try { return fs.statSync(path.join(CACHE, f)).mtimeMs; } catch (e) { return 0; } };
+  fs.readdirSync(CACHE).map((f) => [age(f), f]).sort((a, b) => b[0] - a[0]).slice(CACHE_FILES).forEach(([, f]) => fs.rmSync(path.join(CACHE, f), { force: true }));
+  return r;
+}
+
 // Parse and fit the offset classes to the result in turn, until it is stable.
-function crunch(data) {
+function search(data, { longest = 65535, weight = 0 } = {}) {
   const n = data.length;
   const matches = findMatches(data);
   let long = makeClasses(LONG_BITS, FIRST_LONG);
   let short = makeClasses(SHORT_BITS, FIRST_SHORT);
   let best = null;
   for (let pass = 0; pass < PASSES; pass++) {
-    const { bits, tokens } = parse(data, matches, long, short);
+    const { bits, tokens } = parse(data, matches, long, short, longest, weight);
     if (best && bits >= best.bits) break;
     best = { bits, tokens, long, short };
     const longSeen = new Float64Array(n + 1), shortSeen = new Float64Array(n + 1);
@@ -334,19 +361,19 @@ function encode(data, { tokens, long, short }) {
 // packed data and image overlapping. Throws if the result differs or if a
 // write would hit packed data not yet read. Returns the smallest distance
 // between the two pointers.
-function verify(data, start, packed, { long, short }) {
+function verify(data, start, packed, { long, short }, TOP) {
   const ram = new Uint8Array(65536);
-  ram.set(packed, PACKED_TOP - packed.length);
-  let src = PACKED_TOP - packed.length, dst = start, buffer = 0, left = 0, offset = 0;
+  ram.set(packed, TOP - packed.length);
+  let src = TOP - packed.length, dst = start, buffer = 0, left = 0, offset = 0;
   let margin = src - dst;
   const byte = () => ram[src++];
   const bit = () => {
     if (!left) { buffer = byte(); left = 8; }
     return (buffer >> --left) & 1;
   };
-  const gamma = () => {
+  const gamma = (most) => {
     let v = 1;
-    while (bit()) if ((v = v * 2 + bit()) > 65535) return 0;
+    while (bit()) if ((v = v * 2 + bit()) > most) return 0;
     return v;
   };
   const write = (value) => {
@@ -360,11 +387,11 @@ function verify(data, start, packed, { long, short }) {
   for (let literals = true; ; literals = true) {
     let isMatch = bit();
     if (!isMatch) {
-      for (let n = gamma(); n; n--) write(byte());
+      for (let n = gamma(65535); n; n--) write(byte());
       isMatch = bit();
-      if (!isMatch) { copy(gamma()); continue; }
+      if (!isMatch) { copy(gamma(65535)); continue; }
     }
-    const n = gamma();
+    const n = gamma(255);
     if (!n) break;
     const set = n === 1 ? short : long;
     let k = 0, v = 0;
@@ -375,7 +402,8 @@ function verify(data, start, packed, { long, short }) {
     offset = v + set.bases[k];
     copy(n + 1);
   }
-  if (src !== PACKED_TOP) throw new Error('internal error: packed data not used up');
+  for (let k = 0; k < 8; k++) { bit(); bit(); }   // the rest of the end mark is not read
+  if (src !== TOP) throw new Error('internal error: packed data not used up');
   if (dst !== start + data.length || Buffer.compare(Buffer.from(ram.subarray(start, dst)), data)) {
     throw new Error('internal error: unpacked image differs');
   }
@@ -392,20 +420,36 @@ const run = (tool, args) => {
   }
 };
 
-function assemble(name, packed, start, entry, { long, short }) {
+function assemble(name, packed, start, entry, { long, short }, tail) {
   fs.mkdirSync(BUILD, { recursive: true });
   const file = (extension) => path.join(BUILD, `pack-${name}.${extension}`);
-  const widths = [...long.widths, ...short.widths].map((w) => (w >= 8 ? 0x80 | (w - 8) : w));
-  const bases = [...long.bases, ...short.bases].map((b) => b & 0xffff);  // unused classes may exceed 64 KB
+  // as many bits as follow a marker bit; what has to be added to them (all inverted), if the carry is set, is the negative offset
+  const both = [long, short];
+  const markers = both.flatMap((c) => c.widths.map((w) => 0x80 >> (w >= 8 ? w - 8 : w)));
+  const minus = both.flatMap((c) => c.widths.map((w, k) => -(c.bases[k] + (w < 8 ? 256 : 0)) & 0xffff));
+  const widths = both.flatMap((c) => c.widths.map((w) => (w >= 8 ? 0x80 | (w - 8) : w)));
+  const bases = both.flatMap((c) => c.bases.map((b) => b & 0xffff));    // unused classes may exceed 64 KB
+  const raw = (c) => c.widths.filter((w) => w < 8).length;      // widths never decrease
+  const tailSize = tail ? tail.file.length : 0;
   fs.writeFileSync(file('bin'), packed);
-  fs.writeFileSync(file('s'), `; Generated by tools/pack.js
+  if (tail) fs.writeFileSync(file('tail'), tail.file);
+  // size: of the decruncher, which has to end where the tail begins; only the linker knows it
+  const make = (size, padding) => {
+    fs.writeFileSync(file('s'), `; Generated by tools/pack.js
 ENTRY       = ${hex(entry)}
 IMAGE_START = ${hex(start)}
 PACKED_SIZE = ${packed.length}
 TOP         = ${hex(PACKED_TOP)}
-LONG_BITS   = ${long.bits}
-SHORT_BITS  = ${short.bits}
+RAW_LONG    = ${raw(long)}
+RAW_SHORT   = ${raw(short)}
+TAIL_SIZE   = ${tail ? tailSize - 2 : 0}
+TAIL_AT     = ${hex(tail ? tail.at : 0)}
 .macro offset_tables
+offset_bits:  .byte ${markers.join(', ')}
+minus_lo:     .lobytes ${minus.join(', ')}
+minus_hi:     .hibytes ${minus.join(', ')}
+.endmacro
+.macro class_tables
 offset_width: .byte ${widths.join(', ')}
 offset_lo:    .lobytes ${bases.join(', ')}
 offset_hi:    .hibytes ${bases.join(', ')}
@@ -413,59 +457,74 @@ offset_hi:    .hibytes ${bases.join(', ')}
 .include "${path.basename(STUB_SOURCE)}"
 .segment "PACKED"
         .incbin "${path.basename(file('bin'))}"
+.segment "TAIL"
+        .res ${padding}
+${tail ? `        .incbin "${path.basename(file('tail'))}"` : ''}
 `);
-  fs.writeFileSync(file('cfg'), `# Generated by tools/pack.js
+    fs.writeFileSync(file('cfg'), `# Generated by tools/pack.js
 MEMORY {
   ZP:   start = $0057, size = $000C;
-  SUBS: start = $0100, size = $00B0;
-  STUB: start = $${STUB_AT}, size = $00CC;
+  CODE: start = ${hex(PACKED_TOP - tailSize - padding - size)}, size = ${hex(size)};
   LOAD: start = $07FF, size = ${hex(RAM_END - 0x07ff)}, file = %O;
 }
 SEGMENTS {
   ZP:     load = ZP, type = zp;
   HEADER: load = LOAD, type = ro;
-  STUB:   load = LOAD, run = STUB, type = rw, define = yes;
-  SUBS:   load = LOAD, run = SUBS, type = ro, define = yes;
+  SUBS:   load = LOAD, type = ro, define = yes;
   PACKED: load = LOAD, type = ro, define = yes;
+  CODE:   load = LOAD, run = CODE, type = rw, define = yes;
+  TAIL:   load = LOAD, type = ro, define = yes;
 }
 `);
-  run('ca65', ['-g', '-I', path.dirname(STUB_SOURCE), '--bin-include-dir', BUILD, '-o', file('o'), file('s')]);
-  run('ld65', ['-C', file('cfg'), '-o', file('prg'), '-m', file('map'), '-Ln', file('lbl'), file('o')]);
-  return fs.readFileSync(file('prg'));
+    run('ca65', ['-g', '-I', path.dirname(STUB_SOURCE), '--bin-include-dir', BUILD, '-o', file('o'), file('s')]);
+    run('ld65', ['-C', file('cfg'), '-o', file('prg'), '-m', file('map'), '-Ln', file('lbl'), file('o')]);
+    return parseInt(/^al ([0-9A-F]+) \.__CODE_SIZE__$/m.exec(fs.readFileSync(file('lbl'), 'utf8'))[1], 16);
+  };
+  const size = make(LOADER_ROOM, 0), alone = fs.statSync(file('prg')).size - tailSize;
+  const padding = tail ? (BLOCK - alone % BLOCK) % BLOCK : 0;
+  if (make(size, padding) !== size) throw new Error('internal error: the size of the decruncher changes');
+  return { prg: fs.readFileSync(file('prg')), top: PACKED_TOP - tailSize - padding - size };
 }
 
 // --------------------------------------------------------------------- main
 
-function pack(input, entry, name) {
+function pack(input, entry, name, tailFile) {
   if (input.length < 3) throw new Error('input is not a PRG file');
   const start = input.readUInt16LE(0);
-  const data = input.subarray(2);
+  const data = Buffer.from(input.subarray(2));
+  let tail = null;
+  if (tailFile) {                               // the image is packed with zeros in its place
+    const bytes = tailFile.subarray(2), at = data.indexOf(bytes);
+    if (at < 0) throw new Error('the tail is not a part of the image');
+    tail = { file: tailFile, at: start + at };
+    data.fill(0, at, at + bytes.length);
+  }
   const end = start + data.length;
   if (start < RAM_START || end > RAM_END) {
     throw new Error(`image ${hex(start)}-${hex(end - 1)} is not inside ${hex(RAM_START)}-${hex(RAM_END - 1)}`);
   }
   if (!(entry >= start && entry < end)) throw new Error('ENTRY is outside the image');
   if (entry >= 0xa000 && entry < 0xc000) throw new Error('ENTRY is hidden by the BASIC ROM ($A000-$BFFF)');
-  const plan = crunch(data);
+  const plan = crunch(data, { longest: LONGEST, weight: WEIGHT });
   const packed = encode(data, plan);
-  const margin = verify(data, start, packed, plan);
-  if (packed.length > RAM_END - RAM_START - LOADER_ROOM) {
-    throw new Error(`the packed file would load past ${hex(RAM_END - 1)}: packed data is ${packed.length} bytes`);
-  }
-  const prg = assemble(name, packed, start, entry, plan);
+  const { prg, top } = assemble(name, packed, start, entry, plan, tail);
+  const margin = verify(data, start, packed, plan, top);
+  if (tail && end > top) throw new Error('the image would overwrite the tail');
+  // how far down the whole file may end while it is being unpacked, for tools/film.js
+  fs.writeFileSync(path.join(BUILD, `pack-${name}.margin`), `${PACKED_TOP - margin}\n`);
   return { prg, start, end, packed, margin };
 }
 
 if (require.main === module) {
-  const [inFile, outFile, entryText] = process.argv.slice(2);
+  const [inFile, outFile, entryText, , , tailFile] = process.argv.slice(2);
   if (!outFile || !/^(\$|0x)?[0-9a-f]{1,4}$/i.test(entryText || '')) {
-    console.error('usage: node tools/pack.js in.prg out.prg ENTRYHEX');
+    console.error('usage: node tools/pack.js in.prg out.prg ENTRYHEX [TOP [WEIGHT]]');
     process.exit(2);
   }
   try {
     const input = fs.readFileSync(inFile);
     const entry = parseInt(entryText.replace(/^(\$|0x)/i, ''), 16);
-    const r = pack(input, entry, path.parse(outFile).name);
+    const r = pack(input, entry, path.parse(outFile).name, tailFile && fs.readFileSync(tailFile));
     fs.writeFileSync(outFile, r.prg);
     console.log(`${outFile}: ${hex(r.start)}-${hex(r.end - 1)}, ${input.length} -> ${r.prg.length} bytes ` +
       `(${(100 * r.prg.length / input.length).toFixed(1)} %), ` +

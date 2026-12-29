@@ -134,11 +134,12 @@ def picture():
     top = v.BORDER_Y - 1 + 22 * 8; say(n < 600 and changed and all(top <= y < top + 8 for y in changed), '%d frames: changed only picture lines %s (row 22 is %d-%d)' % (n, sorted(changed), top, top + 7)); l.close()
 
 def again():
-    """after a fast load the DOS is back: the same files once more, by KERNAL LOAD"""
-    l = Load(wait=READY); v = l.v; l.choose(); a = l.finish(12); drive = drive_mem(v, 0x1c00)[0]
+    """after a fast load our program waits in the drive; when it gets its DOS back: the same files once more, by KERNAL LOAD"""
+    l = Load(wait=READY); v = l.v; vectors = v.mem(0x314, 32); l.choose(); a = l.finish(12)
     v.poke(ENTRY, b'\x4c\x0d\x08'); v.run_frames(150); v.poke(0x801, bytes(0x7800))
+    v.poke(0x314, vectors)              # the loader has left the places of the pictures there; the game calls RESTOR, too
     regs = {n: i for i, n in v._regnames.items()}
-    v._cmd(0x32, struct.pack('<BH', 0, 1) + struct.pack('<BBH', 3, regs['PC'], l.lbl['slow'])); l.t0 = v.clock(); b = l.finish(240)
+    v._cmd(0x32, struct.pack('<BH', 0, 1) + struct.pack('<BBH', 3, regs['PC'], l.lbl['give_up'])); l.t0 = v.clock(); b = l.finish(240)
     say(b is not None and all(x[1] is None for x in l.compare()), 'second load after %.2f s: KERNAL %s s' % (a, b and round(b, 1)))
     v.run_frames(20); h = drive_mem(v, 0x1c00)[0]; say(h & 12 == 0, 'motor and LED off at the end: %02x' % h); l.close()
 

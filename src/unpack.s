@@ -1,48 +1,42 @@
 ; ---------------------------------------------------------------------------
-; Self-extracting program: decruncher for the format written by tools/pack.js
+; Self-extracting program: decruncher for whole programs packed by tools/pack.js. Made for speed: about 55 cycles for
+; every byte it writes, half of what decrunch.inc needs (that one is short, and works inside a running program).
 ;
-; Not a stand-alone source file. tools/pack.js writes a small wrapper that
-; defines the symbols below, includes this file and appends the packed data
-; to the segment PACKED:
+; Not a stand-alone source file. tools/pack.js writes a small wrapper that defines the symbols below, includes this file
+; and puts the packed data into the segment PACKED:
 ;
 ;   ENTRY                     address to jump to when everything is unpacked
 ;   IMAGE_START               first address of the unpacked image
 ;   PACKED_SIZE               length of the packed data in bytes
-;   TOP                       where it ends while it is being unpacked (exclusive)
-;   LONG_BITS, SHORT_BITS     width of the offset class number, by match type
-;   offset_tables (macro)     tables offset_width, offset_lo, offset_hi, first
-;                             the classes for matches of 3 or more bytes, then
-;                             those for 2 bytes. In offset_width, bit 7 stands
-;                             for the raw byte, the rest counts single bits.
+;   TOP                       where packed data, decruncher and tail end while they work (exclusive)
+;   TAIL_SIZE, TAIL_AT        a part of the image that does not get smaller may lie as it is at the end of the file, where
+;                             it can be a file of its own as well (tools/d64.js): its length or 0, its address in the image
+;   RAW_LONG, RAW_SHORT       the first offset class with a raw byte: matches of 3 or more bytes, of 2 bytes
+;   offset_tables (macro)     offset_bits, minus_lo, minus_hi: 8 classes for 3 or more bytes, then 8 for 2 bytes
+;   class_tables (macro)      the same as offset_width, offset_lo, offset_hi for src/decrunch.inc; not used here
 ;
 ; What happens after RUN:
-;   1. The decruncher is copied to $0200 and the bottom of
-;      the stack page ($0100), the packed data to the top of RAM so that it
-;      ends just below the vectors at $FFFA (the language menu: below the picture
-;      at $C000, because the fast loader stays above it).
-;   2. The image is unpacked from IMAGE_START upwards. The write pointer never
-;      overtakes the read pointer; pack.js checks this for every file.
-;   3. Memory is banked back to normal ($01 = $37), interrupts stay disabled,
-;      and ENTRY is called with JMP.
+;   1. The packed data and behind it the decruncher go to the top of RAM, so that they end just below the vectors at
+;      $FFFA (the language menu: below the picture at $C000, because the fast loader stays above it).
+;   2. The image is unpacked from IMAGE_START upwards. The write pointer never overtakes the read pointer; pack.js
+;      checks this for every file.
+;   3. Memory is banked back to normal ($01 = $37), interrupts stay disabled, and ENTRY is called with JMP.
 ;
-; Banking: everything runs with $01 = $34, i.e. 64 KB of plain RAM, because the
-; packed data also lies under the I/O area. The I/O chips are used only at the
-; start, to darken the screen.
+; Banking: everything runs with $01 = $34, i.e. 64 KB of plain RAM, because the packed data also lies under the I/O
+; area. The I/O chips are used only at the start, to darken the screen.
 ;
-; Memory touched besides the image: $57-$62 (BASIC's scratch area), $0100-$01AF,
-; $0200-$02FF, and the RAM from $D000 up. The screen, $0300-$07FF and the stack
-; contents left by SYS are not touched: a language and the saved settings lie there.
+; Memory touched besides the image: $57-$61 (BASIC's scratch area) and the RAM above the image. Everything from $0100 to
+; $07FF is left alone: a language and the saved settings lie there.
 ;
-; Packed stream (bits come from bytes fetched on demand, most significant first;
-; raw bytes are interleaved with them):
+; Packed stream (bits come from bytes fetched on demand, most significant first; raw bytes are interleaved with them):
 ;   after a match (and at the start)    after a literal run
 ;     0 gamma(n) n raw bytes  literals    0 gamma(n)   n bytes at last offset
-;     1 gamma(n-1) offset     match       1 gamma(n-1) offset  match
-;   gamma(v): for each bit of v below the leading 1: "1" + bit, then "0".
-;             A value that overflows 16 bits marks the end of the data.
-;   offset:   class number, then as many bits as the class says; if these are
-;             8 or more, the low eight come as a raw byte. Add the class base.
-;             2-byte matches have their own set of classes.
+;     1 gamma(n-1) offset     match       1 gamma(n-1) offset  match (2-256 bytes)
+;   gamma(v): for each bit of v below the leading 1: "1" + bit, then "0". A value that overflows 16 bits is the end of
+;             the data (here already one with more than 8 bits in a match).
+;   offset:   class number (3 bits), then as many bits as the class says; if these are 8 or more, the low eight come as
+;             a raw byte. Add the class base. 2-byte matches have their own set of classes.
+; src/decrunch.inc reads the same stream (the offset classes as it wants them are in the segment SUBS).
 ; ---------------------------------------------------------------------------
 
 BANK      = $01
@@ -52,20 +46,17 @@ VEC_NMI   = $fffa
 ALL_RAM   = $34
 NORMAL    = $37
 
-; from ld65
-.import __STUB_LOAD__, __STUB_RUN__, __STUB_SIZE__
-.import __SUBS_LOAD__, __SUBS_RUN__, __SUBS_SIZE__, __PACKED_LOAD__
+.import __CODE_SIZE__, __PACKED_LOAD__, __TAIL_SIZE__  ; from ld65
 
 .segment "ZP" : zeropage
-zp_start:
-src:     .res 2                 ; read pointer, packed data
-dst:     .res 2                 ; write pointer, image
 bitbuf:  .res 1                 ; pending bits, then a 1 as end marker
-zp_init_end:
-from:    .res 2                 ; copy source
-len:     .res 2                 ; result of gamma, length of the copy
-offs:    .res 2                 ; distance of the last match
-class:   .res 1                 ; offset class = index into the tables
+dst:     .res 2                 ; page that is written to; the low byte is 0, because Y holds it
+from:    .res 2                 ; copy source without Y
+back:    .res 1                 ; high byte of the negative offset ("from" has the low one)
+count:   .res 1                 ; 0: 256
+pages:   .res 1                 ; so many times 256 bytes follow
+save_x:  .res 1
+base:    .res 2                 ; from the table
 
 ; ---------------------------------------------------------------------------
 ; Start-up code. Runs once, where it was loaded.
@@ -76,6 +67,7 @@ class:   .res 1                 ; offset class = index into the tables
         .byte $9e, "2061", 0            ; SYS 2061
 @next:  .word 0
 
+MOVED = PACKED_SIZE + __CODE_SIZE__ + __TAIL_SIZE__
         .assert start = 2061, lderror, "SYS address is wrong"
 start:  sei
         cld
@@ -83,88 +75,249 @@ start:  sei
         bpl @line
         lda #$0b                        ; ... dark, until the program switches it on: no
         sta CONTROL                     ; garbage to see, and the CPU gets every cycle
-        lda #0
-        sta BORDER
-        ldx #<__STUB_SIZE__             ; both parts of the decruncher to
-@stub:  lda __STUB_LOAD__ - 1,x         ; their running places
-        sta __STUB_RUN__ - 1,x
-        dex
-        bne @stub
-        ldx #<__SUBS_SIZE__
-@subs:  lda __SUBS_LOAD__ - 1,x
-        sta __SUBS_RUN__ - 1,x
-        dex
-        bne @subs
-
+        ldy #0
+        sty BORDER
+        sty dst
+        sty pages
+        lda #>IMAGE_START
+        sta dst + 1
+        lda #$80                        ; no bits yet
+        sta bitbuf
         lda #<nmi                       ; the KERNAL is banked out from here:
         sta VEC_NMI                     ; ignore the RESTORE key
         lda #>nmi
         sta VEC_NMI + 1
 
-        ; Move the packed data up, whole pages, last page first. Descending
-        ; order makes the overlap harmless. The first page may carry along up
-        ; to 255 bytes of this program, which land in RAM not yet in use.
+        ; Move everything up, four pages at a time, the last ones first, so the overlap is harmless. The first round may
+        ; carry along up to 1023 bytes of what lies before, which land in RAM not yet in use.
         lda #ALL_RAM
         sta BANK
-        ldx #>(PACKED_SIZE + 255)
-        ldy #0
+        ldx #>(MOVED + 1023) / 4
 @move:  dey
-@get:   lda __PACKED_LOAD__ + PACKED_SIZE - 256,y
-@put:   sta TOP - 256,y
+        .repeat 4, i
+        lda __PACKED_LOAD__ + MOVED - 256 * (i + 1),y
+        sta TOP - 256 * (i + 1),y
+        .endrepeat
         tya
         bne @move
+        ldy #7 * 3                      ; the high bytes of the eight addresses
+@down:  lda @move + 3,y
+        sec
+        sbc #4
+        sta @move + 3,y
+        dey
+        dey
+        dey
+        bpl @down
+        iny
+        iny
+        iny
+        dex
+        bne @move
+        ldx #<(TOP - MOVED)
+        ldy #<IMAGE_START
+        jmp after_match
+        .assert TOP - __PACKED_LOAD__ - MOVED >= 1024, lderror, "packed data too long"
+        .segment "SUBS"
+        class_tables
+        .segment "HEADER"
+        .assert TOP - MOVED - 1023 > *, lderror, "packed data too long"
+
+; ---------------------------------------------------------------------------
+; Decruncher. X = low byte of the read pointer, Y = low byte of the write pointer.
+; ---------------------------------------------------------------------------
+READ = TOP - MOVED - <(TOP - MOVED)     ; its page is counted up in three places
+.macro get_bit                          ; next bit to carry
+        asl bitbuf
+        bne *+5
+        jsr refill
+.endmacro
+.macro gamma overflow                   ; number to A; if it has more than 8 bits, "overflow" is called
+.local more, done
+        lda #1
+more:   get_bit
+        bcc done
+        get_bit
+        rol a
+        bcc more
+        jsr overflow
+done:
+.endmacro
+.macro class marker                     ; three bits, with a marker in front: number of the class to X, its table to "base"
+        lda #marker
+        .repeat 3
+        get_bit
+        rol a
+        .endrepeat
+        stx save_x
+        tax
+        lda minus_lo,x
+        sta base
+        lda minus_hi,x
+        sta base + 1
+.endmacro
+.macro class_bits                       ; as many bits as the class says, to A. Carry = 1
+.local more, done
+        lda offset_bits,x
+        ldx save_x
+        asl a                           ; they come behind a marker
+        bcs done
+more:   get_bit
+        rol a
+        bcc more
+done:
+.endmacro
+
+.segment "CODE"
+; --- rarely needed, but it has to be near ---
+read_page:
+        jsr next_page
+        bne write                       ; (always)
+write_page:
+        inc dst + 1
+        bne next                        ; (always)
+copy_page:
+        inc dst + 1
+        inc from + 1
+        bne copied                      ; (always)
+more_copies:
+        dec pages
+        jmp byte
+more_literals:
+        dec pages
+        jmp literal
+
+; --- literals ---
+literals:
+        gamma many
+        sta count
+literal: lda READ,x
+        sta (dst),y
+        inx
+        beq read_page
+write:  iny
+        beq write_page
+next:   dec count
+        bne literal
+        lda pages
+        bne more_literals
+
+; --- after them: last offset again or a new match ---
+        get_bit
+        bcs match
+        gamma many
+        sta count
+        lda back
+copy:   clc                             ; A = high byte of the negative offset
+        adc dst + 1
+        sta from + 1
+        stx save_x
+        ldx count
+byte:   lda (from),y
+        sta (dst),y
+        iny
+        beq copy_page
+copied: dex
+        bne byte
+        lda pages
+        bne more_copies
+        ldx save_x
+
+; --- after a match: literals or another match ---
+after_match:
+        get_bit
+        bcc literals
+
+; --- new match: length, offset class, offset ---
+match:  gamma finish                    ; length - 1; overflow: end of data
+        sta count
+        lsr a
+        bne :+
+        jmp short
+:       class 0
+        cpx #RAW_LONG
+        bcs raw
+plain:  class_bits
+        eor #$ff
+        adc base
+        sta from
+        lda base + 1
+        adc #0
+offset: sta back
+        inc count
+        jmp copy
+short:  class 1                         ; two bytes
+        cpx #8 + RAW_SHORT
+        bcc plain
+raw:    class_bits
+        eor #$ff
+        sta high_bits + 1
+raw_byte: lda READ,x
+        inx
+        bne :+
+        jsr next_page
+:       eor #$ff
+        adc base                        ; (C = 1)
+        sta from
+high_bits: lda #0
+        adc base + 1
+        jmp offset
+
+many:   inc pages                       ; a number with more than 8 bits
+:       get_bit
+        bcc :+
+        get_bit
+        rol a
+        rol pages
+        bcc :-                          ; (always)
+:       cmp #0                          ; count = 0 is a page, too
+        bne :+
+        dec pages
+:       rts
+
+; --- fetch 8 bits, return the first in carry; keeps A and X ---
+refill: sta save_x
+bits:   lda READ,x                      ; carry is set here: the end marker goes in again at the right
+        inx
+        bne :+
+        jsr next_page
+:       rol a
+        sta bitbuf
+        lda save_x
+        rts
+next_page:                              ; keeps A and carry; Z = 0
+        inc literal + 2
+        inc raw_byte + 2
+        inc bits + 2
+        rts
+
+; --- end of data ---
+finish: pla                             ; (called by "gamma")
+        pla
+.if TAIL_SIZE
+        .assert <TAIL_SIZE, error, "the tail must not be whole pages"
+        ldy #<TAIL_SIZE
+        ldx #>TAIL_SIZE
+@tail:  dey
+@get:   lda TOP - <TAIL_SIZE,y
+@put:   sta TAIL_AT + (TAIL_SIZE & $ff00),y
+        tya
+        bne @tail
         dec @get + 2
         dec @put + 2
         dex
-        bne @move
-
-        ldx #zp_init_end - zp_start
-@zp:    lda zp_values - 1,x
-        sta zp_start - 1,x
+        bpl @tail
+.endif
+        ldx #exit_end - exit - 1        ; this lies where the ROMs come back
+:       lda exit,x
+        sta bitbuf,x
         dex
-        bne @zp
-        jmp unpack
-
-zp_values:
-        .word TOP - PACKED_SIZE         ; src
-        .word IMAGE_START               ; dst
-        .byte $80                       ; bitbuf: empty
-
-        .assert TOP - PACKED_SIZE - 255 > *, lderror, "packed data too long"
-
-; ---------------------------------------------------------------------------
-; Decruncher. Y is 0 except inside "copy".
-; ---------------------------------------------------------------------------
-
-.include "decrunch.inc"
-.segment "STUB"
-        .assert __STUB_SIZE__ < 256 && __SUBS_SIZE__ < 256, lderror, "too long for the copy loops"
-copy_literals = copy
-unpack:
-        ldy #0
-
-        decrunch_main
-
-; --- end of data ---
-finish: lda #NORMAL
-        sta BANK
+        bpl :-
+        lda #NORMAL
+        jmp bitbuf
+exit:   sta BANK                        ; (runs in the zero page)
         jmp ENTRY
-
+exit_end:
 nmi:    rti
-
-; ---------------------------------------------------------------------------
-; Subroutines and tables, in the unused lower part of the stack page.
-; ---------------------------------------------------------------------------
-.segment "SUBS"
-
-        decrunch_subs
-
-; --- next raw byte to A; keeps X and carry ---
-getbyte:
-        lda (src),y
-        inc src
-        bne :+
-        inc src + 1
-:       rts
 
         offset_tables                   ; made by pack.js for this file

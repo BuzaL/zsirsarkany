@@ -16,14 +16,14 @@
 
 | Tartalom | Bájt |
 |---|---|
-| játék, csomagolatlanul (0,5 s alatt átmásolódik) | 45 789 |
+| játék, csomagolatlanul (0,5 s alatt átmásolódik) | 45 905 |
 | 72 nyelv | 35 349 |
-| nyelvválasztó, zászlók | 23 999 |
-| nyitókép csomagolatlanul, fekete lyuk | 14 668 |
-| indító és flash-meghajtó (0. bank vége, `$B800`-tól), nyelvkicsomagoló, tartalomjegyzék (0. bank eleje) | 4 191 |
-| összesen, a 131 072-ből | 123 996 |
+| nyelvválasztó, zászlók | 23 833 |
+| nyitókép csomagolatlanul, fekete lyuk | 14 846 |
+| indító és flash-meghajtó (0. bank vége, `$B800`-tól), nyelvkicsomagoló, tartalomjegyzék (0. bank eleje) | 4 212 |
+| összesen, a 131 072-ből | 124 145 |
 
-A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A 8. és 9. bank másik felében (`$A000`-`$BFFF`) van a toplista-műsor két darabja (9 191 bájt). A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
+A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A 8. és 9. bank másik felében (`$A000`-`$BFFF`) van a toplista-műsor két darabja (9 196 bájt). A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
 
 ## A nyelvek együtt
 

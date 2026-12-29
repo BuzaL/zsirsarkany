@@ -34,7 +34,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
-**Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 8 másodperc alatt a nyelv és a játék (sima LOAD-dal ez több perc: ott a `LANGUAGES` fájl egészben jön be). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
+**Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 9 másodperc alatt a nyelv és a játék (sima LOAD-dal ez több perc: ott a `LANGUAGES` fájl egészben jön be). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
 **Gombok egy játékosnál:** joystick a 2-es portban, vagy billentyűk: Z balra, X jobbra, ; (vagy :) fel, / le, szóköz a tűz (a W A S D is jó). Megfordulás: bármelyik Shift. Bomba: B vagy Q, joystick mellett a szóköz is.
 

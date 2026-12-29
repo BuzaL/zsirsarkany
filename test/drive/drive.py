@@ -111,7 +111,16 @@ class Load:
             v.run_frames(self.turn // 312 + 1); v._run_to('RL == $%x' % (self.turn % 312), 0, 0xffff)
         for _ in range(self.line):
             v.joy('down', 2); v.run_frames(3); v.joy(0, 2); v.run_frames(3)
-        v.joy('fire', 2); v.run_until(self.lbl['stage2']); self.t0 = v.clock(); v.joy(0, 2)
+        v.joy('fire', 2); at = self.lbl['stage2']; cp = v._checkpoint(at, at)
+        try:
+            for k in range(9000):       # (or the red border: the language could not be loaded)
+                for lo, hi in ((100, 200), (288, 311)):
+                    v._advance_to(lo, hi)
+                    if v.pc == at: self.t0 = v.clock(); v.joy(0, 2); return
+                if k > 200 and v.byte(0xd020) & 15 == 2: break
+                if k == 60: v.joy(0, 2)
+            self.t0 = v.clock()
+        finally: v._cmd(0x13, cp.to_bytes(4, 'little'))
 
     def finish(self, seconds=30, addr=ENTRY):
         """seconds from the choice to the start of the game, None if it is not reached in time"""

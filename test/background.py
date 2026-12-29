@@ -32,8 +32,11 @@ v.run_frames(20); say(not motor(), 'the motor is off')
 def bar(b): return lambda: v.byte('music_bar') >= b or v.byte('state') != 1
 n = until(bar(robot.HOLE + 12), 3000, play); shot('hole'); say(v.byte('hole_shown') < 4, 'the hole is on the screen: size %d in bar %d' % (v.byte('hole_shown'), v.byte('music_bar')))
 v.poke('safe', b'\0\0'); v.joy(0, 1); v.joy(0, 2)
-def die():
-    if v.byte('state') == 1: v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0')
+def die():                                      # every rock flies at the height of the dragon, so the round cannot be won meanwhile
+    if v.byte('state') != 1: return
+    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); r = v.sym('r_kind'); y = v.mem('ship_y', 1)
+    for i, k in enumerate(v.mem(r, 30)):
+        if k: v.poke(r + 180 + i, y)
 until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3, 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') >= 2 and motor(), 'the show of the table is being loaded')
 count = [0]
 def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)

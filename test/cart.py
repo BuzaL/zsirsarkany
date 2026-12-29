@@ -123,9 +123,9 @@ def save():
     v.close(); say(len(records(copy)) == 4, f'{len(records(copy))} records'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 68, 'the last one counts')
     v.close()
     # a full flash ROM: it is erased, then the record is the first one again
-    d = bytearray(open(copy, 'rb').read()); at = 64
-    while int.from_bytes(d[at + 10:at + 12], 'big') != 8: at += 0x2010
-    one = bytes(d[at + 16:at + 96]); full = (one * 102).ljust(0x2000, b'\xff'); head = bytes(d[at:at + 16]); d = d[:at] + b''.join(head[:10] + bytes([0, b]) + head[12:] + full for b in range(8, 16)); open(copy, 'wb').write(d)
+    d = open(copy, 'rb').read(); chips = {(d[at + 11], d[at + 12]): d[at:at + 0x2010] for at in range(64, len(d), 0x2010)}; first = chips[8, 0x80]; one = first[16:96]; full = (one * 102).ljust(0x2000, b'\xff')
+    for b in range(8, 16): chips[b, 0x80] = first[:10] + bytes([0, b]) + first[12:16] + full
+    open(copy, 'wb').write(d[:64] + b''.join(chips[k] for k in sorted(chips)))
     v = start(w, copy); choose(v); to_menu(v); say(scores(v) == NAMES, 'full: the last record is read'); v.poke('table', b'\x5a'); v.poke('unsaved', b'\1'); v.key('f1'); v.run_until('save_game'); t = v.clock(); v.labels = MENU; v.run_until('begin_picture'); print(f'      with erasing: {(v.clock() - t) / CPU_HZ:.2f} s'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v)[0] == 90, 'the new scores'); v.close(); r = records(copy)
     say(len(r) == 1 and r[0][:2] == (8, 0), f'erased, one record: {[x[:2] for x in r[:3]]}'); v = start(w, copy); choose(v); to_menu(v); say(scores(v)[0] == 90, 'and it is read'); v.close()
 

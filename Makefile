@@ -26,9 +26,9 @@ build/game.o: build/gfx.inc $(GAME) build/title.bin build/show.inc
 	ca65 -g -I src -I src/game -I build --bin-include-dir build -o $@ src/game/game.s
 build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
-# packed: loads twice as fast, unpacks itself in a few seconds (entry $080d)
-build/game.prg: build/game-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
-	node tools/pack.js $< $@ 080d
+# packed: loads faster, unpacks itself in under 4 seconds (entry $080d)
+build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s
+	node tools/pack.js $< $@ 080d fffa 2 build/logo.prg
 
 # --- the loader: choose a language ---
 build/loader.prg: tools/core.js src/loader.s src/fastload.s src/drive1541.s cfg/loader.cfg tools/loaderfont.js gfx/font.txt
@@ -42,8 +42,8 @@ build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js to
 build/globe-raw.prg: src/globe.s src/langload.s src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/languages.bin
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
-build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
-	node tools/pack.js $< $@ 080d 0334 c000
+build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s
+	node tools/pack.js $< $@ 080d c000
 
 # --- the tape version: up to four languages, chosen while it loads, one program ---
 # The picture and the languages come first, so the game itself has neither (TAPE). Others: make tape LANGUAGES="es pt"
@@ -62,7 +62,7 @@ build/game-tape-raw.prg: build/gfx.inc $(GAME) build/title.bin build/pictures.o 
 	node tools/tapecfg.js cfg/game.cfg build/game-tape.cfg
 	ca65 -g -D TAPE -I src -I src/game -I build --bin-include-dir build -o build/game-tape.o src/game/game.s
 	ld65 -C build/game-tape.cfg -o $@ -m build/game-tape.map -Ln build/game-tape.lbl build/game-tape.o build/pictures.o $(MUSIC)
-build/game-tape.prg: build/game-tape-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+build/game-tape.prg: build/game-tape-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/zsirsarkany.tap: build/tape.prg build/tape2.prg build/game-tape.prg tools/tap.js
 	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg $@
@@ -111,10 +111,14 @@ build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
 build/zsirsarkany.d64: build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg build/languages.bin tools/d64.js
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
-# (what is loaded after the choice lies on one side, in the order in which it is needed)
+# (what is loaded after the choice lies on one side, in the order in which it is needed; "logo" is the end of "game"; some flags
+# go where the directory leaves room)
 	node tools/d64.js $@ languages build/languages.prg 1
 	node tools/d64.js $@ game build/game.prg 8 10
-	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/logo.prg "logo" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
+	node tools/d64.js $@ logo build/logo.prg =game
+	node tools/d64.js $@ flag.1 build/flag-1.prg 18
+	node tools/d64.js $@ flag.3 build/flag-3.prg 18
+	c1541 -attach $@ -write build/menu.prg "menu" $(foreach n,2 4 5 6,-write build/flag-$(n).prg "flag.$(n)") -write build/mentes.prg "mentes" -write build/hole.prg "hole" -write build/top1.prg "top1" -write build/top2.prg "top2"
 # --- three high score tables as programs of their own (endings/best) ---
 BEST = $(wildcard endings/best/*.s) endings/best/best.cfg build/best/tables.inc src/game/stars.s src/game/settings.inc src/config.inc build/chars.bin build/song.inc
 BEST_B1  = -D FIRE=0 -D BOUNCE=1 -D SCATTER=1 -D VICTORY=0
@@ -135,7 +139,7 @@ build/best/mix.o: $(BEST)
 	ca65 -g $(BEST_MIX) -I src -I build --bin-include-dir build -o $@ endings/best/best.s
 build/best/%-raw.prg: build/best/%.o $(MUSIC) endings/best/best.cfg
 	ld65 -C endings/best/best.cfg -o $@ -m build/best/$*.map -Ln build/best/$*.lbl $< $(MUSIC)
-build/best-%.prg: build/best/%-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+build/best-%.prg: build/best/%-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 	cp build/best/$*.lbl build/best-$*.lbl
 build/best-%.d64: build/best-%.prg
@@ -155,7 +159,7 @@ build/a3/%.o: endings/a3/src/%.s endings/a3/src/a3.inc build/a3/data.inc build/s
 	ca65 -g -I endings/a3/src -I src -I build --bin-include-dir build -o $@ $<
 build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) build/a3/player.o build/instruments.o build/data.o endings/a3/cfg/a3.cfg
 	ld65 -C endings/a3/cfg/a3.cfg -o $@ -m build/end-a3.map -Ln build/end-a3-raw.lbl $(filter %.o,$^)
-build/end-a3.prg: build/end-a3-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+build/end-a3.prg: build/end-a3-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/end-a3.d64: build/end-a3.prg
 	c1541 -format "zsirsarkany a3,a3" d64 $@ -write $< "end-a3"
@@ -178,7 +182,7 @@ build/end-a2-%.o: src/music/%.s src/config.inc
 	ca65 -g -I src/music -I src -D WIN_TUNE=3 -o $@ $<
 build/end-a2-raw.prg: build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o endings/a2/a2.cfg
 	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl build/end-a2.o build/end-a2-player.o build/end-a2-instruments.o build/end-a2-data.o
-build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s src/decrunch.inc
+build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/end-%.d64: build/end-%.prg
 	c1541 -format "ending $*,26" d64 $@ -write $< "ending-$*"
