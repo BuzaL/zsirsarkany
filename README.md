@@ -1,4 +1,16 @@
-# Zsírsárkány: C64-játék és zene
+# Zsírsárkány (Grease Dragon)
+
+C64 source of an AI-generated C64 game, co-created with me.
+
+A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, four stages, a black hole, its own music and 72 language files. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
+
+- **Play:** `release/zsirsarkany.d64` (disk) or `release/zsirsarkany.tap` (tape, in Hungarian), in VICE or on a real machine.
+- **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`, then `make background` for the disk that is released.
+- **History:** the tags v1 to v32 are the versions, each with its own disk in `release/`.
+
+The rest of this page is in Hungarian.
+
+## Zsírsárkány: C64-játék és zene
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
 
@@ -131,3 +143,12 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/vicetools/film.py build/game-raw.prg ki.json ki.mp4 74 f150  # film hanggal
 
 A C64 ROM-ok helyét a `C64_ROMS` környezeti változó adja meg.
+
+## Licenc
+
+MIT, lásd [`LICENSE`](LICENSE). Két kivétel:
+
+- Az idegen betűkből készült fájlok a `gfx/` mappában (kínai, koreai, japán, thai, grúz, örmény, etióp, dévanágari, bengáli): SIL OFL 1.1, [`gfx/OFL.txt`](gfx/OFL.txt), a hagyományos kínaié a BoutiqueBitmap7x7 saját feltételei. Részletek: [`CREDITS.md`](CREDITS.md).
+- A `wasm2js` segédkódja, amit a böngészős változat fordítása tesz a kimenetbe: Apache 2.0, [`webc64/licenses/Apache-2.0.txt`](webc64/licenses/Apache-2.0.txt).
+
+Írta: BLZ és Claude.
