@@ -14,7 +14,7 @@ DAMAGE_PEBBLE   = 1             ; the same in every mode
 HP_NEXT_ROUND   = 20            ; bonus for the next round
 SAFE_FRAMES     = 50            ; blinking after a hit
 SHIELD_TIME     = 200           ; in steps of 2 frames: 8 seconds
-GREASE_SHINE    = 1             ; the drops of grease: 0 = as they are, 1 = pulse (white for a moment)
+GREASE_SHINE    = 2             ; the drops of grease: 0 = as they are, 1 = pulse (white for a moment, very emphatic), 2 = a glint runs over them
 MAGNET_X        = 38            ; things to pick up fly to a dragon that is this near (2-pixel units)
 MAGNET_Y        = 46            ; and lines
 MAGNET_SPEED    = $0190         ; as fast as this (like SHIP_SPEED_X)

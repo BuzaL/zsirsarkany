@@ -380,11 +380,75 @@ no:     rts
         rts
 .endproc
 
+.if GREASE_SHINE = 2
+; --- a glint runs over the drops: all of them show the same sprite, so its picture changes. What makes a dot white makes it yellow again ---
+.ifdef CART
+.segment "BEHIND2"                      ; (jsr behind first)
+.else
+.segment "CODE2"
+.endif
+GLINT_STEPS = 5
+GREASE_DOTS = CHARSET + SPR_GREASE * 64
+.proc glint                             ; every frame of a round
+        lda frame                       ; five steps of four frames, then a pause: 1.3 seconds in all
+        and #63
+        lsr
+        lsr
+        cmp #GLINT_STEPS
+        bcc :+
+        lda #GLINT_STEPS                ; (none)
+:       cmp glint_now
+        beq out
+        pha
+        ldx glint_now
+        jsr turn_dots
+        pla
+        sta glint_now
+        tax
+turn_dots:
+        cpx #GLINT_STEPS
+        bcs out
+        ldy glint_at,x
+next:   lda glint_dots,y
+        beq out
+        pha
+        and #3
+        tax
+        lda dot_bit,x
+        sta tmp
+        pla
+        lsr
+        lsr
+        tax
+        lda GREASE_DOTS,x
+        eor tmp
+        sta GREASE_DOTS,x
+        iny
+        bne next                        ; always
+out:    rts
+glint_now: .byte GLINT_STEPS
+dot_bit:  .byte $40, $10, $04, $01
+.endproc
+.if !(.defined(CART) || .defined(TAPE))
+.segment "LATE"
+.endif
+.include "glint.inc"
+.segment "CODE"
+.endif
+
 ; --- things to pick up fly to a dragon that is near ---------------------------------
 ; One at a time: "magnet" is its slot. It moves up and down like the rocks flying at an angle,
 ; so it may be in two bands at once; both copies are kept alike here.
 .proc attract                           ; every frame
-.if ::GREASE_SHINE = 1
+.if ::GREASE_SHINE = 2
+.ifdef CART
+        jsr behind
+        jsr glint
+        jsr front_again
+.else
+        jsr glint
+.endif
+.elseif ::GREASE_SHINE = 1
         jsr every_fourth                ; the drops pulse: white for four frames, twice in 32
 pulse:  lda r_kind,x
         cmp #K_GREASE
