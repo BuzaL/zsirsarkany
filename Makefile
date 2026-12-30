@@ -129,8 +129,17 @@ build/zsirsarkany.sid: $(MUSIC) build/tour.o src/music/sidheader.s cfg/sid.cfg
 sid: build/zsirsarkany.sid
 	python3 tools/sidrelease.py $(MP3)
 .PHONY: sid
-build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
-	ld65 -C cfg/c64.cfg -o $@ -m build/prg.map -Ln build/prg.lbl build/main.o $(MUSIC)
+# the music program: src/main.s; one PRG that unpacks itself. On its own disk: make build/zene.d64
+build/musicprog.inc: tools/musicprog.js tools/letters.js tools/lz.js $(SONG) build/gfx.inc build/globe.inc src/texts/hu.txt src/texts/en.txt $(addprefix src/game/,weapons.s title.s level.s vars.s faster.s)
+	node tools/musicprog.js
+build/main.o: src/main.s src/game/sounds.s src/game/stars.s src/game/settings.inc src/config.inc build/song.inc build/musicprog.inc
+	ca65 -g -I src -I build --bin-include-dir build -o $@ $<
+build/zene-raw.prg: $(MUSIC) build/tour.o build/main.o cfg/c64.cfg
+	ld65 -C cfg/c64.cfg -o $@ -m build/zene.map -Ln build/zene.lbl build/main.o $(MUSIC) build/tour.o
+build/zene.prg: build/zene-raw.prg tools/pack.js src/unpack.s
+	node tools/pack.js $< $@ 080d
+build/zene.d64: build/zene.prg
+	c1541 -format "zsirsarkany music,26" d64 $@ -write $< "music"
 
 build/mentes.prg: tools/mentes.js build/gfx.inc
 	node tools/mentes.js $@
