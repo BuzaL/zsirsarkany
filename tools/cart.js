@@ -31,6 +31,7 @@ const place = (data, name, align, whole) => { let best = null; for (const [a, b]
 const parts = []; for (const l of lists) { for (const x of l) { if (x.to + Math.ceil(x.data.length / 256) * 256 > 0xd000) throw new Error('cart.js: too long'); const a = place(x.data, x.name, 256); parts.push(a / BANK | 0, 0x80 + (a % BANK >> 8), x.to & 255, x.to >> 8, Math.ceil(x.data.length / 256)); } parts.push(255); }
 const order = pieces.map((x, i) => [x, i]).sort((a, b) => b[0].data.length - a[0].data.length), dir = (i, a, n) => take(i * 4, [a % BANK & 255, 0x80 + (a % BANK >> 8), a / BANK | 0, Math.ceil(n / SLICE)], 'directory');
 for (const [x, i] of order) { const small = x.data.length < 2000; dir(i, place(x.data, x.name, small ? 1 : SLICE, small || x.whole), x.data.length); } dir(pieces.length, TOP, 0x300);
+{ const m = /^ITEM_SHAPES *= CL_ITEMS \+ (\d+)/m.exec(fs.readFileSync('src/game/cart.s', 'utf8')); if (!m || +m[1] !== pieces.length + 6 - count) throw new Error('cart.js: ITEM_SHAPES in src/game/cart.s is ' + (pieces.length + 6 - count)); }
 [0, 1, 2].forEach((k) => { const d = file(`shape-${k}.bin`); dir(pieces.length + 6 + k, place(d, 'dragons', 1, true), d.length); }); // behind the lines of the films and the texts, see below
 // the films (docs/BEFEJEZES.md): as on the disk, one behind the other in banks of their own; the last byte of their lines in the directory: blocks of 254 bytes.
 // A film that is not there: the first one in its place; 4 comes behind the third, or not at all
