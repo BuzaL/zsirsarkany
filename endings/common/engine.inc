@@ -386,10 +386,12 @@ do_frame:                       ; below the picture: show what has been prepared
         sta $d027 + i
         .endrepeat
         jsr show_pointers
+        .ifndef NO_SPLIT
         lda v_split
         sta split_line
         lda v_d018b
         sta split_chars
+        .endif
         inc pictures
         jsr scene_frame         ; (short)
         SOFT
@@ -407,6 +409,9 @@ do_music:
         jsr music_play
         jmp iq_out
 
+.ifdef NO_SPLIT
+do_split = iq_hard
+.else
 do_split:                       ; the line before: change the characters in the last cycles of the line
 split_line = * + 1
         lda #0
@@ -421,6 +426,7 @@ split_chars = * + 1
         SLIDE SPLIT_AT
 split_now: sty D018
         jmp iq_hard
+.endif
 
 do_open:                        ; between line 248 and 250: the chip misses the end of the picture
         lda D011

@@ -16,6 +16,9 @@ SCREEN_A = $6800
 SCREEN_B = $6c00
 SCREEN_P = $6000                ; with the planet
 CHARS    = $6000
+.ifdef WORDS
+LETTERS  = $7000                ; the credits' letters have characters of their own (the planet's picture comes there later)
+.endif
 BLANK    = 128
 PARTS    = $8000                ; the logo's characters, the planet's colours: 2 x 680 bytes. (The tunnel's characters are not needed any more)
 .ifndef ARRIVE
@@ -51,6 +54,25 @@ scroll:       .res 1            ; dots, 0-7
 half:         .res 1
 paint:        .res 1            ; <> 0: the main program shall paint the rows again
 logo_ink:     .res 1
+.ifdef WORDS
+risen:        .res 1            ; dots that the credits have moved, 8 bits
+v_lag:        .res 1            ; how many dots the fading may be late: 4 while a new row is being made, else 2
+v_next:       .res 1            ; the fading row that was made last
+gap_row:      .res 1            ; a row between the name of the game and the credits: there the characters change
+char_page:    .res 1            ; where the letters get theirs
+hidden:       .res 1            ; page of the screen that is not on
+top_slot:     .res 1            ; the next one, 0-3
+low_slot:     .res 1            ; 4-7
+spare_char:   .res 1            ; the next character for a copy
+v_s:          .res 1
+v_n:          .res 1
+v_y:          .res 1
+v_own:        .res 1            ; <> 0: no copies
+v_src:        .res 2
+v_dst:        .res 2
+v_m:          .res 8
+row_as:       .res 1            ; (in the interrupts)
+.endif
 shade1:       .res 1            ; the two common colours of the logo
 shade2:       .res 1
 star_s:       .res 1            ; how far the stars have moved, 0-51
@@ -213,6 +235,14 @@ large:  pha
         pla
         and #$80
         jsr big_text
+.ifdef WORDS
+        ldx rows
+        lda credit_rows-1,x
+        cmp #$40 + MARKS1
+        bne none
+        lda #$41                ; accents: they belong to the row below
+        rts
+.endif
 none:   lda #1
         rts
 .ifdef FAREWELL
@@ -322,7 +352,11 @@ out:    rts
         asl row_from
         rol
         .endrepeat
+        .ifdef WORDS
+        adc char_page
+        .else
         adc #>CHARS
+        .endif
         sta row_from+1
         rts
 .endproc
@@ -338,6 +372,9 @@ each:   ldy glyph_n
         tax
         lda small_of,x
         bne have
+        .ifdef WORDS
+        jsr veil_in
+        .endif
         txa
         jsr picture_of
         jsr free_char
@@ -375,6 +412,9 @@ each:   ldy glyph_n
         tax
         lda big_of,x
         bne have
+        .ifdef WORDS
+        jsr veil_in
+        .endif
         lda next_char           ; four characters: left above, right above, left below, right below
         sta big_of,x
         clc
@@ -515,6 +555,11 @@ next_colours: rts
         ldy #>SCREEN_B
 :       stx row_to+1
         sty row_from+1
+        .ifdef WORDS
+        lda #6
+        sta v_lag
+        stx hidden
+        .endif
         lda #0
         sta row_to
         lda #40
@@ -527,6 +572,14 @@ next_colours: rts
         bne :-
         inc row_from+1
         inc row_to+1
+        .ifdef WORDS
+        txa
+        pha
+        jsr veil                ; (this and the new letters take long: the fading goes on)
+        pla
+        tax
+        ldy #0
+        .endif
         dex
         bne row
         beq :+
@@ -541,10 +594,29 @@ part:   lda (row_from),y
         and #$fc
         ora #>(24 * 40)
         sta row_to+1
+        .ifdef WORDS
+        jsr new_fades
+        .endif
         lda #<(24 * 40)
         sta row_to
         jsr next_row
         sta row_class+25
+        .ifdef WORDS
+        jsr low_fade
+        lda top_slot            ; what is new has to be ready with the screen
+        sec
+        sbc #1
+        and #3
+        tay
+        jsr veil_found
+        lda low_slot
+        sec
+        sbc #1
+        and #3
+        ora #4
+        tay
+        jsr veil_found
+        .endif
         lda #1
         sta ready
         rts
@@ -579,15 +651,40 @@ each:   lda row_class,x
         cmp #13
         bne letters
         lda logo_ink
+        .ifdef WORDS
+        bne inked
+        .else
         cpx #2
         bcs :+
         lda #14                 ; the logo leaves: blue on blue
         bne :+
-letters: tay
+        .endif
+letters:
+        .ifdef WORDS            ; besides the dots the colours fade: white, turquoise, light blue ...
+        stx row_as
+        cmp #$40                ; (accents: like the row below)
+        bcc :+
+        inc row_as
+:       and #$0f
+        ldy row_as
+        beq last_blue
+        cpy #23
+        bcs green
+        cpy #1
+        bne :+
+        cmp #3
+        beq last_blue
+green:  lda #3
+        bne :+
+last_blue: lda #14
+        .else
+        tay
         lda row_fade,x
         bne :+
         tya
-:       cmp row_ink,x
+        .endif
+:
+inked:  cmp row_ink,x
         beq same
         sta row_ink,x
         ldy #39
@@ -604,6 +701,402 @@ same:   lda #40
 .endif
 
 .segment "CODE3"
+.ifdef WORDS
+; --- the credits come out of the sky and go back into it ---------------------------------------------------------
+; Between two heights (FULL_1 .. GONE_1 at the top, FULL_2 .. GONE_2 below) every line of a letter has fewer dots than the line before. So a row in there
+; needs characters of its own: a "slot" is such a row, a list of characters and of what they are copies of. "veil" makes them again with every dot that the
+; credits rise. The rows of the logo need no copies, no other row has the same characters.
+GONE_1 = 55                     ; raster lines
+FULL_1 = 71
+FULL_2 = 223
+GONE_2 = 239
+SLOT = 32                       ; characters in a row, at most
+slot_src  = $c400               ; 8 slots: 0-3 at the top, 4-7 below
+slot_dst  = $c500
+copy_of   = $c600               ; while a slot is made: 0 or the character's copy
+source_of = $c700               ; of a copy
+level_of  = $c800               ; for every raster line how many dots there are, 0-16, * 4
+slot_n    = $c900
+slot_p    = $c908               ; its first line + "risen"
+slot_page = $c910               ; the page of its characters
+slot_done = $c918               ; <> 0: nothing or everything of it is seen, and that has been done
+slot_at   = $c930               ; "risen" when it was made
+char_lo   = $ca00               ; character * 8
+char_hi   = $cb00
+pairs     = $c920               ; 16: for the logo, a bit becomes two
+.proc start_fades
+        ldx #0
+line:   lda #0
+        cpx #GONE_1
+        bcc put
+        cpx #GONE_2
+        bcs put
+        lda #16 * 4
+        cpx #FULL_1
+        bcc up
+        cpx #FULL_2
+        bcc put
+        txa                     ; below: from 16 to 1
+        eor #$ff
+        adc #GONE_2             ; (carry is set)
+        bcc :+
+:       asl
+        asl
+        bne put
+up:     txa                     ; 1 to 16 (carry is clear)
+        sbc #GONE_1 - 2
+        asl
+        asl
+put:    sta level_of,x
+        lda #0
+        sta slot_n,x            ; (and what lies behind)
+        sta copy_of,x
+        txa
+        asl
+        asl
+        asl
+        sta char_lo,x
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta char_hi,x
+        lda #0
+        .repeat 8, i
+        sta LETTERS + i * 256,x
+        .endrepeat
+        inx
+        bne line
+        ldx #15
+:       txa
+        ldy #4
+        sty v_n
+two:    asl                     ; bits 3-0, the upper one first
+        pha
+        and #$10
+        cmp #$10
+        rol v_y
+        cmp #$10
+        rol v_y
+        pla
+        dec v_n
+        bne two
+        lda v_y
+        sta pairs,x
+        dex
+        bpl :-
+        rts
+.endproc
+
+next_risen: lda risen           ; "risen" when the hidden screen will be on
+        ora #7
+        clc
+        adc #1
+        rts
+first_fades:                    ; row X of the first screen
+        lda #0
+        cpx #2
+        beq top_row
+        cpx #22
+        bcc no_fade
+        bcs low_row
+
+; the other screen, everything has moved up: the row that will reach the upper zone next, and the one that has left the lower one
+.proc new_fades
+        lda row_to+1
+        pha
+        lda #80
+        sta row_to
+        lda hidden
+        sta row_to+1
+        jsr next_risen
+        ldx #3                  ; (its class is still one row lower)
+        jsr top_row
+        lda #<(21 * 40)
+        sta row_to
+        lda hidden
+        clc
+        adc #>(21 * 40)
+        sta row_to+1
+        ldy #39
+:       lda (row_to),y
+        cmp #129
+        bcc :+
+        tax
+        lda source_of,x
+        sta (row_to),y
+:       dey
+        bpl :--
+        pla
+        sta row_to+1
+        rts
+.endproc
+low_fade: jsr next_risen
+        ldx #25
+        ; falls through: row 24, its class is at 25
+low_row: ldy low_slot           ; A = risen then, X = where its class is
+        pha
+        inc low_slot
+        lda low_slot
+        and #3
+        ora #4
+        sta low_slot
+        pla
+        clc
+        adc low_line - 22,x
+        jmp make_slot
+low_line: .byte 55 + 22 * 8, 55 + 23 * 8, 55 + 24 * 8 & 255, 55 + 24 * 8 & 255
+times_32: asl
+        asl
+        asl
+        asl
+        asl
+no_fade: rts
+top_row: ldy top_slot
+        pha
+        inc top_slot
+        lda top_slot
+        and #3
+        sta top_slot
+        pla
+        clc
+        adc #55 + 2 * 8
+        ; falls through
+.proc make_slot                 ; Y = slot, A = its place, X = where its class is, row_to = the row (it stays)
+        sty v_s
+        pha
+        lda #>LETTERS
+        sta v_n
+        lda row_class,x
+        and #$40                ; accents fade with the row below them
+        beq :+
+        lda #8
+:       sta v_y
+        lda #0
+        sta slot_n,y
+        sta slot_done,y
+        sta v_own
+        lda row_class,x
+        cmp #13
+        bne :+
+        sta v_own
+        sta slot_done,y         ; (all of it is there)
+        lda #>CHARS
+        sta v_n
+:       lda v_n
+        sta slot_page,y
+        pla
+        clc
+        adc v_y
+        sta slot_p,y
+        tya
+        jsr times_32
+        sta v_n                 ; place in the lists
+        ldy #39
+each:   lda (row_to),y
+        beq next
+        cmp #BLANK
+        beq next
+        tax
+        lda copy_of,x
+        bne have
+        sty v_y
+        ldy v_n
+        inc v_n
+        txa
+        sta slot_src,y
+        lda v_own
+        bne own
+        lda spare_char
+        inc spare_char
+        bne :+
+        pha
+        lda #129
+        sta spare_char
+        pla
+:       sta slot_dst,y
+        sta copy_of,x
+        tay
+        txa
+        sta source_of,y
+        tya
+        ldy v_y
+have:   sta (row_to),y
+next:   dey
+        bpl each
+        lda v_s
+        jsr times_32
+        tay
+count:  cpy v_n
+        beq :+
+        ldx slot_src,y
+        lda #0
+        sta copy_of,x
+        iny
+        bne count
+:       lda v_s                 ; how many (the lists may end with the page)
+        asl
+        asl
+        asl
+        asl
+        asl
+        eor #$ff
+        sec
+        adc v_n
+        ldy v_s
+        sta slot_n,y
+        lda risen
+        eor #$80                ; (at once)
+        sta slot_at,y
+        rts
+own:    txa
+        sta slot_dst,y
+        sta copy_of,x
+        ldy v_y
+        bpl next                ; always
+.endproc
+
+veil_in:                        ; keeps X, and what the letters need
+        txa
+        pha
+        jsr veil
+        pla
+        tax
+        rts
+.proc veil                      ; one slot, the next one that needs it; Z = nothing to do
+        ldx #7
+look:   ldy v_next
+        dey
+        bpl :+
+        ldy #7
+:       sty v_next
+        lda slot_n,y
+        beq :+
+        lda risen               ; every two dots or four, or if it has never been done
+        sec
+        sbc slot_at,y
+        cmp v_lag
+        bcs found
+:       dex
+        bpl look
+        inx                     ; (0)
+        rts
+found:  lda slot_n,y
+        beq out
+        lda risen
+        sta slot_at,y
+        sty v_s
+        tax
+        tya
+        pha
+        stx v_y
+        lda slot_p,y
+        sec
+        sbc v_y
+        tay                     ; its first line
+        pla
+        tax
+        lda level_of,y
+        cmp level_of+7,y
+        bne some
+        cmp #16 * 4             ; (the same in all lines: nothing or everything)
+        beq :+
+        cmp #0
+        bne some
+:       lda slot_done,x
+        bne out
+        inc slot_done,x
+        bne make                ; always
+some:   lda #0
+        sta slot_done,x
+make:   jsr make_masks
+        jsr make_copies
+        lda #1
+out:    rts
+make_masks:
+        ldx #0
+:       txa
+        and #3
+        ora level_of,y
+        sta v_src
+        sty v_dst
+        ldy v_src
+        lda dots,y
+        ldy v_s
+        pha
+        lda slot_page,y
+        cmp #>CHARS
+        bne hires
+        pla
+        and #15
+        tay
+        lda pairs,y
+        .byte $2c               ; (skips two bytes)
+hires:  pla
+        nop
+        sta v_m,x
+        ldy v_dst
+        iny
+        inx
+        cpx #8
+        bne :-
+        rts
+make_copies:
+        lda v_s
+        jsr times_32
+        tax
+        ldy v_s
+        clc
+        adc slot_n,y
+        sta v_n
+        lda slot_page,y
+        sta v_y
+copy:   ldy slot_src,x
+        lda char_lo,y
+        sta v_src
+        lda char_hi,y
+        ora v_y
+        sta v_src+1
+        ldy slot_dst,x
+        lda char_lo,y
+        sta v_dst
+        lda char_hi,y
+        ora v_y
+        sta v_dst+1
+        ldy #7
+        .repeat 8, k
+        lda (v_src),y
+        and v_m + 7 - k
+        sta (v_dst),y
+        dey
+        .endrepeat
+        inx
+        cpx v_n
+        bne copy
+        rts
+.endproc
+veil_found = veil::found
+dots:                           ; 0-16 of 16 dots, four lines each; more dots never lose one
+        .byte $00, $00, $00, $00
+        .byte $88, $00, $00, $00
+        .byte $88, $00, $22, $00
+        .byte $aa, $00, $22, $00
+        .byte $aa, $00, $aa, $00
+        .byte $aa, $44, $aa, $00
+        .byte $aa, $44, $aa, $11
+        .byte $aa, $55, $aa, $11
+        .byte $aa, $55, $aa, $55
+        .byte $ee, $55, $aa, $55
+        .byte $ee, $55, $bb, $55
+        .byte $ff, $55, $bb, $55
+        .byte $ff, $55, $ff, $55
+        .byte $ff, $dd, $ff, $55
+        .byte $ff, $dd, $ff, $77
+        .byte $ff, $ff, $ff, $77
+        .byte $ff, $ff, $ff, $ff
+.endif
 .proc sky
         sei
         lda #1
@@ -691,8 +1184,10 @@ same:   lda #40
 :       sta small_of-1,x
         dex
         bne :-
+        .ifndef WORDS
         lda #LOGO_CHARS + 2
         sta next_char
+        .endif
         .endif
         lda #<($4000 + NEW_SPRITES * 64)
         ldx #>($4000 + NEW_SPRITES * 64)
@@ -709,6 +1204,9 @@ same:   lda #40
         sta $7fff
         .ifndef ARRIVE
         ; --- the first screen
+        .ifdef WORDS
+        jsr start_fades
+        .endif
         lda #0
         sta rows
         .ifdef FAREWELL
@@ -722,6 +1220,19 @@ same:   lda #40
         lda #>SCREEN_A
         sta row_to+1
         ldx #0
+        .ifdef WORDS
+        lda #>LETTERS
+        sta char_page
+        lda #1
+        sta next_char
+        lda #12
+        sta gap_row
+        lda #4
+        sta low_slot
+        lda #129
+        sta spare_char
+        ldx #0
+        .endif
 first:  stx s_t
         cpx #2
         bcs :+
@@ -731,6 +1242,9 @@ first:  stx s_t
 :       jsr next_row
 :       ldx s_t
         sta row_class,x
+        .ifdef WORDS
+        jsr first_fades
+        .endif
         lda #40
         jsr down
         ldx s_t
@@ -854,7 +1368,13 @@ wait:   lda paint
         lda #0
         sta paint
         jsr paint_rows
-:       lda cue
+:
+        .ifdef WORDS
+        lda #2
+        sta v_lag
+        jsr veil
+        .endif
+        lda cue
         cmp #2
         bcs after
         lda ready
@@ -911,6 +1431,12 @@ after:  jmp planet_part
         sta v_d011
         .endif
         .ifndef ARRIVE
+        .ifdef WORDS
+        lda #>CHARS
+        sta char_page
+        lda #$18                ; the planet has many colours
+        sta v_d016
+        .endif
         ldx #95                 ; the last lines get the characters 129 to 199, the credits' ones are free again
         lda #0
 :       sta big_of,x
@@ -1096,12 +1622,15 @@ drag_p: sta $6bf8,x
         lda s_en
         ora #$e0                ; (sprite 4 stays off: it would take the cycles that do_zone needs)
         sta $d015
-        lda #BASE               ; the logo disappears into the blue at the upper edge
-        ldx scrolling
-        bne :+
+        .ifdef WORDS
+        lda v_d018
+        ora #4
+        sta v_d018b
         lda shade1
-:       sta $d022
+        sta $d022
+        lda shade2
         sta $d023
+        .endif
         inc pictures
         lda planet_s+1
         sta fld_s
@@ -1130,11 +1659,14 @@ drag_p: sta $6bf8,x
         eor #1
         sta set
 :       SOFT
+        .ifdef WORDS
         lda repaint             ; a new screen: its colours before the beam comes
         beq :+
         jsr next_colours
         dec repaint
-:       jsr read_button
+:
+        .endif
+        jsr read_button
         inc frame
         bne :+
         inc frame+1
@@ -1150,7 +1682,9 @@ drag_p: sta $6bf8,x
         sta $d418
 :       lda busy                ; the lists for the next picture take long; the last one may still be at it
         ora n_ready
-        ora half                ; while the text moves they are made when it has moved, that is every second picture
+        .ifdef WORDS
+        ora half
+        .endif                  ; while the text moves they are made when it has moved, that is every second picture
         bne :+
         lda fld_on              ; with the planet every second picture, too, and less often when it has risen
         beq make
@@ -1173,12 +1707,21 @@ do_top: lda top_ink
         sta $d020
         sta $d021
         jmp iq_hard
+.ifdef ARRIVE
+do_shade = iq_hard              ; (never called)
+.else
 do_shade:
+        .ifdef WORDS
+        lda v_d018b             ; above are the characters of the logo, below those of the letters
+        sta D018
+        jmp iq_hard
+        .endif
         lda shade1
         sta $d022
         lda shade2
         sta $d023
         jmp iq_hard
+.endif
 do_fld: jmp iq_hard             ; (arming the next one does it, see iq_arm)
 .ifdef ARRIVE
 do_hole: txa                    ; X = row, + 4 with the second list
@@ -1726,6 +2269,8 @@ rows_of: .byte 0, 21, 42
         rts
 .endproc
 e_t_first:   .byte 0, 26, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+.elseif .defined(WORDS)
+e_t_first:   .byte 0, 30, 108, 143, 13, 95, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (95: between the logo and the letters, gap_row = 12)
 .else
 e_t_first:   .byte 0, 30, 108, 143, 13, 51, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
@@ -1800,7 +2345,9 @@ twinkling:
         inc star_ink
         bne :+
         inc star_ink
-:       ; --- the credits
+:
+        .ifndef ARRIVE
+        ; --- the credits
         lda scrolling
         beq still
         lda half
@@ -1811,7 +2358,7 @@ twinkling:
         clc
         adc #1
         cmp #8
-        bcc line
+        bcc one_up
         lda ready
         bne :+
         inc late                ; not ready: wait a picture
@@ -1821,16 +2368,40 @@ twinkling:
 :       lda show
         eor #SHOW_A ^ SHOW_B
         sta show
+        .ifdef WORDS
+        dec gap_row
+        bmi letters_only
         sta v_d018
+        lda gap_row             ; line 55 + 8 * row, in pairs since SKY_LINE
+        asl
+        asl
+        adc #(55 + 312 - SKY_LINE) / 2
+        bne :+
+letters_only: ora #4            ; nothing is left of the logo: the colours 8-15 are for the letters now
+        sta v_d018
+        lda #8
+        sta v_d016
+        lda #0
+        sta gap_row
+        lda #$ff
+:       sta e_t_first+E_SHADE
+        .else
+        sta v_d018
+        .endif
         lda #1
         sta repaint
         lda #0
         sta ready
+one_up:
+        .ifdef WORDS
+        inc risen
+        .endif
 line:   sta scroll
         lda #$1f
         sec
         sbc scroll
         sta v_d011
+        .endif
 still:  ; --- the planet
         lda rise
         beq :+
@@ -1880,7 +2451,9 @@ still:  ; --- the planet
         beq :+
         jsr do_flight
         jsr show_dragons
-:       lda glints
+:
+        .ifndef ARRIVE
+        lda glints
         beq :+
         jsr glint
 :       lda words
@@ -1889,9 +2462,12 @@ still:  ; --- the planet
         lsr
         bcc :+
         jmp shine
-:       rts
+:
+        .endif
+        rts
 .endproc
 
+.ifndef ARRIVE
 .proc shine                     ; the last line lights up from the left, then a gleam runs over it again and again
         inc words
         lda words
@@ -1973,6 +2549,7 @@ glint_pic: .byte GLINT, GLINT + 1, GLINT, 0, 0, 0, 0, 0, 0, 0
 ; places on the ring and on the ball (halves of a dot; lines)
 glint_x: .incbin "gen/glints.bin", 0, 16
 glint_y: .incbin "gen/glints.bin", 16, 16
+.endif
 
 ev_reveal:
         ldx #ZONES * 2 - 1
@@ -2133,6 +2710,10 @@ ev_home:                        ; A = colour of the line "home"
         bpl :-
         .endif
         rts
+.ifdef ARRIVE
+ev_words:
+ev_glint: rts
+.else
 ev_words: lda #64               ; (0 = not yet)
         sta words
         rts
@@ -2155,6 +2736,7 @@ ev_glint: sta glints            ; 0: the dragons have landed, 1: sparks
         dex
         bpl :-
         rts
+.endif
 
 .segment "CODE"
 .ifdef ARRIVE
@@ -2188,7 +2770,9 @@ movable:     .byte 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 14, 15, 15, 1, 1, 14, 12, 14, 15, 1, 3, 1, 15, 14
          .byte 14, 1, 15, 1, 12, 14, 1, 1, 15, 14, 14, 1, 3, 14, 15, 1
          .res 11, 1              ; (all white)
+.ifndef FAREWELL
 row_fade: .byte BASE, BASE, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
+.endif
 .segment "STORE3"
         .byte $ff               ; (see the end of a1.s)
 .ifdef WORDS
@@ -2203,7 +2787,9 @@ pack_2: .incbin "gen/sky-2.pak"
 .else
 pack_2: .incbin "gen/look-2.pak"
 .endif
+.ifndef ARRIVE
 gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
+.endif
 
 ; --- unpacking what tools/pack.js has packed (endings/common/strong.js) -------------------------------------
 LONG_BITS  = 3

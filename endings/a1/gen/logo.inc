@@ -1,2 +1,2 @@
 ; made by sky.py
-LOGO_CHARS = 168
+LOGO_CHARS = 175

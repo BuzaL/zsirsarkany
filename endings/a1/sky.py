@@ -4,7 +4,7 @@ import sys, os, subprocess; sys.path.insert(0, os.path.join(os.path.dirname(os.p
 from planet import *
 import sprites
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen'); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b))
-LOGO_MAX = 168
+LOGO_MAX = 152
 BLANK = 128                             # the empty character: its place is free in the planet's picture, too
 F = font(); pack8 = lambda g: bytes(np.packbits(np.asarray(g).astype(np.uint8), axis=1)[:, 0])
 # ---- the name of the game, from the opening picture, without the stars and the hole ----
@@ -18,12 +18,12 @@ def logo():
     return kind
 LOOK = []
 class Chars:
-    def __init__(self): self.free = [n for n in range(256) if n not in (BLANK, 127)]; self.of = {bytes(8): BLANK}
+    def __init__(self): self.free = [n for n in range(1, 256) if n not in (BLANK, 127)]; self.of = {bytes(8): BLANK}
     def put(self, g):
         if g not in self.of: self.of[g] = self.free.pop(0)
         return self.of[g]
 def credits():                          # the logo's characters and rows; the letters come from the text block when the program runs
-    ch = Chars(); k = logo(); cells = (k.reshape(7, 8, 40, 4).transpose(0, 2, 1, 3) * [64, 16, 4, 1]).sum(3).astype(np.uint8).reshape(280, 8); rows = []
+    ch = Chars(); data = []; k = logo(); cells = (k.reshape(7, 8, 40, 4).transpose(0, 2, 1, 3) * [64, 16, 4, 1]).sum(3).astype(np.uint8).reshape(280, 8); rows = []
     # the letters of the texts need characters, too: join those that differ least, until there are LOGO_MAX
     two = lambda c: np.unpackbits(c, axis=1).reshape(-1, 8, 4, 2) @ [2, 1]; u, name, count = np.unique(cells, axis=0, return_inverse=True, return_counts=True); name = name.reshape(-1); Z = PAL[[6, 13, 11, 5]].astype(float) / 255
     alive = [i for i in range(len(u)) if u[i].any()]; pic = Z[two(u)]; soft = lambda q: q + np.pad(q, ((0, 0), (0, 0), (1, 1), (0, 0)))[:, :, 2:] * .5 + np.pad(q, ((0, 0), (1, 1), (0, 0), (0, 0)))[:, 2:] * .5; view = soft(pic); lost = 0
@@ -32,12 +32,12 @@ def credits():                          # the logo's characters and rows; the le
         if count[a] < count[b]: a, b = b, a
         lost += int((two(u[[a]]) != two(u[[b]])).sum() * count[b]); name[name == b] = a; count[a] += count[b]; alive.remove(b)
     cells = u[name]; print('logo: other double dots', lost)
-    for y in range(7):
-        r = [ch.put(bytes(cells[y * 40 + x])) for x in range(40)]; x = 0
+    for y in range(7):                  # every row has characters of its own: they fade away one row after the other
+        ch.of = {bytes(8): BLANK}; r = [ch.put(bytes(cells[y * 40 + x])) for x in range(40)]; x = 0; data += list(ch.of)[1:]; assert len(ch.of) <= 33
         while r[-1] == BLANK: r.pop()
         while r[0] == BLANK: r.pop(0); x += 1
         rows += [len(r), x] + r
-    n = len(ch.of) - 1; print('logo', n, 'characters', len(rows)); LOOK.append(cells); out('logo-rows.bin', bytes(rows)); out('logo-chars.bin', b''.join(g for g, c in ch.of.items() if c != BLANK)); return n
+    n = len(data); print('logo', n, 'characters', len(rows)); LOOK.append(cells); out('logo-rows.bin', bytes(rows)); out('logo-chars.bin', bytes(8) + b''.join(data)); return n
 # ---- the planet: rows 5 to 21 of a multicolour picture ----
 ROWS = 17; OPEN, ROLL = .30, .32         # how far the ring is open, how the planet leans
 def mix(stops):
@@ -95,7 +95,7 @@ def pictures():
 def strong(name, data):                 # for the unpacker in sky.s
     raw = f'{GEN}/{name}.raw'; open(raw, 'wb').write(data); subprocess.run(['node', ROOT + '/endings/common/strong.js', raw, f'{GEN}/{name}.pak'], check=True); os.remove(raw); print(name, len(data), '->', os.path.getsize(f'{GEN}/{name}.pak'))
 if __name__ == '__main__':
-    n = credits(); d, c, bitmap, screen, colour = planet_files(); open(GEN + '/logo.inc', 'w').write(f'; made by sky.py\nLOGO_CHARS = {n}\n'); logo_chars = open(GEN + '/logo-chars.bin', 'rb').read()
+    n = credits(); d, c, bitmap, screen, colour = planet_files(); open(GEN + '/logo.inc', 'w').write(f'; made by sky.py\nLOGO_CHARS = {n + 1}\n'); logo_chars = open(GEN + '/logo-chars.bin', 'rb').read()
     strong('sky-1', logo_chars); strong('sky-colours', screen + colour); strong('sky-3', bitmap)           # (sky-2: skystory.py)
     if len(sys.argv) > 1:
         k = np.vstack([logo(), (np.unpackbits(LOOK[0], axis=1).reshape(7, 40, 8, 4, 2) @ [2, 1]).transpose(0, 2, 1, 3).reshape(56, 160)]); l = PAL[np.array([6, 13, 0, 5])[np.repeat(k, 2, 1)]]; Image.fromarray(np.vstack([l, show(d, c)])).resize((1280, (112 + ROWS * 8) * 4), 0).save(sys.argv[1])

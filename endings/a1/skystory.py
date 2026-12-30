@@ -72,6 +72,8 @@ for e in (2.1, 1.7, 2.28):                                                      
         a = k * np.pi / 90; u, v = 49 * e * np.cos(a), 49 * e * sky.OPEN * np.sin(a); x, y = 24 + 160 + u * c - v * q, 112 + 68 - (u * q + v * c)
         if (130 <= y <= 145 or 186 <= y <= 193) and not (np.hypot(u, v) < 50 and v > 0): spots.append((int(x - 11) // 2, int(y - 11)))
 spots = [spots[i] for i in np.random.default_rng(4).permutation(len(spots))[:16]]
+if not LOOK:                            # the tunnel's sprites, but only those that are needed here
+    old = open(GEN + '/tunnel-sprites.bin', 'rb').read(); need = {v - sky.OLD for p in pose.values() for v in p} | {v - sky.OLD for v in star}; out('sky-old.bin', b''.join(old[i * 64:i * 64 + 64] if i in need else b'\xff' + bytes(62) + b'\xff' for i in range(26)))    # ($ff: tools/film.js leaves out long rows of zeros, also those that a sprite ends with)
 LOOK or out('glints.bin', bytes(s[0] for s in spots) + bytes(s[1] for s in spots))
 # ---- colours of the zones: 16 lines each
 def zone(a, b): return [b if c == '#' else a for c in '...#..#.#.##.###']
@@ -85,6 +87,6 @@ for b in range(12):
     xs = (np.arange(3) * 106 + r.integers(0, 86, 3) + 28) // 2
     if b == 7 and not LOOK: xs = [14, 28, 156]                                    # this one stops right above the last line: a star over a letter would look like an accent
     for x in xs: band += bytes([int(min(160, x)), star[int(r.integers(0, 2))]])
-out('star-bands.bin', bytes(band))
+LOOK or out('star-bands.bin', bytes(band))
 t = lambda k: ', '.join(str(pose[p][k]) for p in POSES)
 LOOK or open(GEN + '/sky.inc', 'w').write(f'; made by skystory.py\nS_POSE_LEFT: .byte {t(0)}\nS_POSE_RIGHT: .byte {t(1)}\nS_POSES = {len(POSES)}\nOLD_SPRITES = {sky.OLD}\nNEW_SPRITES = {sky.NEW}\nNEW_COUNT = {len(new)}\nGLINT = {glints[0]}\nPLANET_ROWS = {sky.ROWS}\n')

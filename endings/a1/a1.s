@@ -11,6 +11,9 @@
 SPLIT_AT = 53                   ; when the time slides go on (the timer then says 39 less, see SLIDE)
 ZONE_AT  = 12                   ; the timer when the last visible dots of a line are being shown
 HAS_FLD = 1
+.ifdef FAREWELL
+NO_SPLIT = 1
+.endif
 HAS_LEAVE = 1
 OWN_UNPACK = 1
 .ifdef ARRIVE
@@ -1034,7 +1037,7 @@ tunnel_way: .incbin "gen/tunnel-way.bin"
 .endif
 .ifdef FAREWELL
 .segment "SPRITES"
-        .incbin "gen/tunnel-sprites.bin", 0, 26 * 64    ; (in their place already)
+        .incbin "gen/sky-old.bin"       ; (in their place already)
         .ifdef ARRIVE
         .assert (* - $4000) / 64 = HOLE, lderror, "the hole's sprites"
         .incbin "gen/hole.bin"
