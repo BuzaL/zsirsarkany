@@ -35,8 +35,8 @@ GAS_END    = GAS_W + 4          ; the last place of the cloud's front
 ; his faces, in the order in which his mouth opens
 CALM  = 0
 FULL  = 1                       ; he holds it back
-AJAR  = 2
-BELCH = 3
+BELCH = 2
+AJAR  = 3
 BLINK = 4
 
 .segment "ZEROPAGE": zeropage
@@ -180,13 +180,13 @@ main:   lda frames                      ; ------------------ one round for every
 mouth:  ldx roar                        ; it flutters
         beq :++
         dec roar
-        lda #AJAR
+        lda #BELCH
         cpx #1
         beq :+
         txa
         and #8
         cmp #8
-        lda #AJAR
+        lda #BELCH
         adc #0                          ; (BELCH or AJAR)
 :       sta face_want
 :
@@ -198,8 +198,10 @@ work:   jsr time_left                   ; and then, as long as there is time: th
         lda face_now
         cmp face_want
         beq :++
-:       cpx #GAS_END                    ; if both have something to do, they take turns
+:       cpx #GAS_END                    ; if both have something to do, they take turns, but only while it flutters
         bcs face
+        lda roar
+        beq face
         lda time
         and #1
         bne gas
@@ -212,7 +214,7 @@ gas:    jsr gas_step
 :       jsr turn_belly
         bne work
         jmp main
-        .assert BELCH = 3 && AJAR = 2, error, "the mouth"
+        .assert AJAR = BELCH + 1, error, "the mouth"
 .endproc
 
 ; carry clear: there is still time in this frame for a small piece of work
@@ -760,8 +762,8 @@ next:   jsr belly_places
 .endproc
 
 ; ---- his face ------------------------------------------------------------------------
-; The lists say which bytes differ between two faces and what to flip in them, so doing it twice takes it back: calm-full, full-ajar,
-; ajar-belch, calm-blink.
+; The lists say which bytes differ between two faces and what to flip in them, so doing it twice takes it back: calm-full, full-belch,
+; belch-ajar, calm-blink.
 .proc change_face                       ; one group of a list, or the choice of the next one
         lda face_on
         bne group

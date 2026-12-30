@@ -40,6 +40,7 @@ TREMBLE  = $80
         do S_ROAR, frames, 0
 .endmacro
 .macro gone                     ; the cloud
+        do S_FACE, FULL, 0
         do S_GAS, $50, 9
         do S_GAS, $b0, 9
         do S_GAS, $00, 0
@@ -83,7 +84,7 @@ tale:   do S_SFX, SFX_RUMBLE, 0
         do S_GAS, $d0, 9
         do S_STAR, 5, 0
         do S_GAS, $70, 9
-        do S_GAS, $10, 20
+        do S_GAS, $10, 10
         gone
         do S_BEAT, BAR, 0
         .repeat LONGEST_END
@@ -227,7 +228,9 @@ gas_word: lda #5                        ; BÖFFF! stands in the cloud from the b
         jsr letter_of
         beq :+
         asl
-        adc #27
+        adc #GAS_COL + 8                ; in the middle of it, six letters from its third column on
+        sec
+        sbc text_len + T_BURP
         ldy #GAS_ROW + 2
         jsr big_letter
 :       pla

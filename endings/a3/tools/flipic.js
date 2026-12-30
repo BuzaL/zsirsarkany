@@ -33,7 +33,7 @@ turn(searches, inks, turningCells, { W, price: PRICE, passes: 8 });
 { const S = searches[0], dot = (i) => (i / 320 | 0) * 8 * W + (i % 320 >> 3) * 8 + (i & 7) * W, bytes = () => bitmap(ink), change = (i, v) => { const o = dot(i), l = []; let sum = 0; for (let x = 0; x < 8; x++) { const to = v >> (7 - x) & 1; if (ink[o + x] !== to) { const a = S.colour(o + x); ink[o + x] = to; const b = S.colour(o + x); if (a !== b) l.push(diff(o + x, a, b)); } } if (l.length) { sum = S.delta(l); S.delta(l, true); } return sum; };
   squeeze(bytes, change, { price: 0.003, passes: 14, locked: (i) => turning[i >> 3] || (i % 320 >> 3) < FIRST, crunch }); } inks.forEach((k, n) => show(sol, k, `${out}/belly-${n}.ppm`)); show(sol, ink, out + '/calm.ppm');
 
-// ---- his other faces: the mouth opens in steps, calm -> full (he holds it back) -> ajar -> burp; blink is calm with the eyes shut. Each face is made
+// ---- his other faces: one step after the other, calm -> full (he holds it back) -> burp -> ajar (half open); blink is calm with the eyes shut. Each face is made
 // from the one before it: whatever may stay as it is stays, for only the differences are stored (assets.js) and only they take time in the film.
 const KEEP = 0.03;        // price of a byte that is different
 function face(file, name, base) {
@@ -49,7 +49,7 @@ function face(file, name, base) {
       for (const v of tries) { const l = to(v), d = (l.length ? S.delta(l) : 0) + price * ((v.every((q, x) => q === old[x]) ? 0 : 1) - (same ? 0 : 1)); if (d < best[0]) best = [d, v, l]; }
       if (best[1]) { if (best[2].length) S.delta(best[2], true); best[1].forEach((v, x) => { k[o + x] = v; }); } }
   show(s, k, `${out}/${name}.ppm`); return { s, k, X, rows: [Math.min(...changed.map((f) => f / CW >> 2)), Math.max(...changed.map((f) => f / CW >> 2))], n: changed.length }; }
-const calm = { s: sol, k: ink, X: T }, full = face(fullFile, 'full', calm), ajar = face(ajarFile, 'ajar', full), faces = [calm, full, ajar, face(burpFile, 'burp', ajar), face(blinkFile, 'blink', calm)];
+const calm = { s: sol, k: ink, X: T }, full = face(fullFile, 'full', calm), burp = face(burpFile, 'burp', full), faces = [calm, full, burp, face(ajarFile, 'ajar', burp), face(blinkFile, 'blink', calm)];
 
 // ---- files. calm.bin: bitmap (6720), colours (4 x 840: ink * 16 + paper), sprites (20 x 64, rows of five), sprite colours (84 x 5)
 const colours = (s) => { const col = Buffer.alloc(3360); for (let f = 0; f < CW * CH; f++) if (f % CW >= FIRST) col[(f / CW & 3) * 840 + (f / CW >> 2) * CW + f % CW] = s.A[f] << 4 | s.B[f]; return col; };
