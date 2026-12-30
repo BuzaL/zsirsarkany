@@ -37,7 +37,7 @@ aw_dots_b     = MOVED + * - CHARS
               .incbin "dots-b.bin"
 aw_colour     = MOVED + * - CHARS
               .incbin "colour.bin"
-.segment "INIT"
+.segment "FLOOR"
 aw_screen:    .incbin "screen.bin"
 .segment "CODE2"
 aw_first:     .byte FIRST_CELLS

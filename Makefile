@@ -324,7 +324,7 @@ A2_PLACE = sand
 AWARDS = 3
 build/awards-$(AWARDS):
 	mkdir -p build; rm -f build/awards-?; touch $@
-FILM_A2 = endings/a2/a2.s endings/a2/place.s endings/a2/awards.s build/awards-$(AWARDS) $(wildcard endings/a2/gen/*.* endings/a2/gen/*/*) $(END_COMMON) src/film/film.inc
+FILM_A2 = endings/a2/a2.s endings/a2/place.s endings/a2/awards.s endings/a2/stray.s endings/arrive/gen/handover.bin build/awards-$(AWARDS) $(wildcard endings/a2/gen/*.* endings/a2/gen/*/*) $(END_COMMON) src/film/film.inc
 A2_WITH = -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 --bin-include-dir build
 A2_GEN = -D AWARDS=$(AWARDS) $(foreach d,$(A2_PLACE) awards$(AWARDS),-I endings/a2/gen/$(d) --bin-include-dir endings/a2/gen/$(d))
 build/film-a2.o: $(FILM_A2)

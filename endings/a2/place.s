@@ -25,7 +25,9 @@ piece_fire = MOVED
 first_colour: .incbin "first-colour.bin"
 piece_eyes:   .incbin "eyes.bin"
         .byte $ff
+behind_sprites:
 .segment "FLOOR"
+behind_init:
 glow_up:      .incbin "glow-up.bin"     ; places, then rings (+ 16 where the sand is red)
         .byte $ff
 .segment "PLACE"

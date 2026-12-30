@@ -308,7 +308,11 @@ leave:  sei
         sta $dd0e
         lda #$ff
         sta $d019
+        .ifdef ARRIVE
+        jmp hand_over           ; (as long as the other one: the code behind this is timed to the cycle)
+        .else
         jmp FILM_OVER
+        .endif
 not_yet: rts
 
 .segment "CODE"
@@ -1065,6 +1069,45 @@ tunnel_way: .incbin "gen/tunnel-way.bin"
         .byte $ff
 .segment "DATA"
         .byte $ff
+.ifdef ARRIVE
+.segment "CODE4"
+.proc hand_over                 ; the hole and the small dragons, for the next film: behind the chips
+        lda #$34
+        sta $01
+        ldx #0
+        stx z_t
+        lda #>HANDOVER
+        sta z_t+1
+each:   lda #0                  ; its picture
+        sta l_t
+        lda list,x
+        lsr
+        ror l_t
+        lsr
+        ror l_t
+        ora #$40
+        sta l_t+1
+        ldy #63
+:       lda (l_t),y
+        sta (z_t),y
+        dey
+        bpl :-
+        lda z_t
+        clc
+        adc #64
+        sta z_t
+        bcc :+
+        inc z_t+1
+:       inx
+        cpx #list_end - list
+        bne each
+        lda #$35
+        sta $01
+        jmp FILM_OVER
+list:   handover_list
+list_end:
+.endproc
+.endif
 
 ; --- the texts, one language: tools/film.js puts them here. How many pictures of letters, the pictures, then the lines
 .ifndef ARRIVE

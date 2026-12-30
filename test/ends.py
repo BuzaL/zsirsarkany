@@ -55,6 +55,7 @@ class Film:
         view = lambda p, shape: np.ctypeslib.as_array(ctypes.cast(p, ctypes.POINTER(ctypes.c_uint8)), shape)
         self.ram, self.pix, self.bare, self.src, self.vic, self.col, self.watch, self.idle = view(L.memory(), (65536,)), view(L.index_picture(), (H, W)), view(L.bare_(), (H, W)), view(L.bare_from_(), (H, W)), view(L.vic_registers(), (64,)), view(L.colours_(), (1024,)), view(L.watch_(), (65536,)), view(L.idle_at_(), (65536,))
         self.ram[0x200:0x203] = [0x4c, 0, 2]; self.ram[0x1e0:0x1ee] = [3, 2, 7, 8, 0x50, 0x34, 0x12, 0x34, 1, 7, 0x21, 0, LANGS.index(lang), s if skip is None else skip]
+        if name == 'camp': t = open(ROOT + '/endings/arrive/gen/handover.bin', 'rb').read(); self.ram[0xd000:0xd000 + len(t)] = list(t)      # (what the arrival leaves there for it)
         if folder: t = text_block(folder, lang); self.ram[where:where + len(t)] = list(t)
         self.labels = Labels(RAW + lbl); self.n = 0; L.joy_raw(1, 0xe0); L.joy_raw(2, 0); start = 0x80d
         if music:                   # behind another film the loader's music goes on (film_skip = 2), so many steps after its beginning

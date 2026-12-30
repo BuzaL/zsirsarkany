@@ -113,7 +113,7 @@ else:
     m.run(30); m.press(8); m.run(5); say(m.mem(0x1ed, 1) == b'\0' and film(), 'fire at once does nothing'); m.run(60); m.shot('film'); m.press(6)
 t = m.time()
 over = lambda: 0x160 <= v.pc < 0x300 or back()                    # (the cartridge's reader is so quick that one look in each frame may miss it)
-part = 1
+part = 1; HAND = open(ROOT + '/endings/arrive/gen/handover.bin', 'rb').read(); handed = lambda: say(m.mem(0xd000, len(HAND)) == HAND, '      what the arrival has left for it is there: %d bytes' % len(HAND))
 while WHAT != 'browser':
     n = m.until(over, 6000); say(n < 6000, 'the film is over %.1f s later' % (m.time() - t)); t = m.time(); more = 0 if back() else m.mem(0x1ed, 1)[0]
     if more < 50: break                    # (0, 1; or the digit of the film that follows)
@@ -122,9 +122,9 @@ while WHAT != 'browser':
         if not seen and m.mem(0x1ed, 1) == b'\2': seen = 1; m.v.poke(K['entry'], b'\0\0')
         m.run(1); q = m.peek('music_tick'); still = still + 1 if q == tick else 0; tick = q; most = max(most, still)
         if m.time() - t > 60: break
-    m.run(2); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
+    m.run(2); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); more == 52 and handed(); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
 if WHAT == 'browser' and FULL:
-    for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1)[0] in (2, 3), 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); part += 1
+    for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1)[0] in (2, 3), 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); more == b'4' and handed(); part += 1
 if not CART:
     if WHAT == 'browser': m.until(lambda: m.mem(0x1ed, 1) == (b'\0' if FULL else b'\1') and m.mem(0xe000, 1) == b'\x4c', 4000)
     skip = m.mem(0x1ed, 1)[0]; say(skip == (not FULL), 'film_skip = %d' % skip); now = m.mem(0x1b0, 0x3d), m.mem(0x300, 0x500); d = [hex(a + i) for a, x, y in ((0x1b0, now[0], bundle[0]), (0x300, now[1], bundle[1][0x100:])) for i in range(len(x)) if x[i] != y[i]]; say(not d, 'the game\'s bundle: %d bytes are different %s' % (len(d), d[:9]))

@@ -15,7 +15,7 @@ HAS_LEAVE = 1
 NO_SPLIT = 1
 NO_ZONES = 1
 OWN_UNPACK = 1                  ; (nothing is packed here: tools/film.js and the loader do that)
-.define MORE_IRQS do_lines, do_lower, do_letters, do_lower2
+.define MORE_IRQS do_lines, do_lower, do_letters, do_lower2, do_stray
 .include "engine.inc"
 .import music_tick
 .include "song.inc"
@@ -182,6 +182,7 @@ scene_logic:                    ; first the script for the picture that comes, f
         jsr do_flight
         jsr show_dragons
         jsr move_drops
+        jsr stray
         jmp :++
 :       jsr flash
         jsr move_awards         ; (first what changes in rows 0-5)
@@ -791,7 +792,7 @@ times_8: sta text_at            ; A = letter -> text_at = its picture; carry cle
 
 ; --- events ------------------------------------------------------------------------------------
 event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_colour0-1, ev_colour1-1, ev_flare-1, ev_drop-1, ev_stars-1, ev_still-1
-        .word ev_throw-1, ev_medal-1, ev_over-1, ev_fade-1
+        .word ev_throw-1, ev_medal-1, ev_over-1, ev_fade-1, ev_stray-1, ev_ink-1, ev_settle-1
 back_:  lda ev_ptr              ; this event again
         sec
         sbc #3
@@ -914,6 +915,7 @@ not_yet: rts
 ; --- the main program ----------------------------------------------------------------------------
 .proc home
         jsr place_first         ; (moves something away from the place of the characters)
+        jsr stray_first
         jsr texts
         jsr award_letters
         ldx #0
@@ -1048,6 +1050,7 @@ not_yet: rts
         lda #3
         sta iq_end
         jsr script              ; the first one
+        jsr stray_small         ; (over what was needed once)
         lda #<irq
         sta $fffe
         lda #>irq
@@ -1103,6 +1106,7 @@ event_list: .incbin "gen/events.bin"
 flight: .incbin "gen/flight.bin"
 .include "place.s"
 .include "awards.s"
+.include "stray.s"
 
 .segment "TEXT"
 film_text:
@@ -1120,6 +1124,15 @@ alone:  sei
         sta FILM_OVER,x
         inx
         cpx #stub_end - stub
+        bne :-
+        ldx #0
+        lda #$34
+        sta $01
+:       .repeat 7, i
+        lda handed_over + i * 256,x
+        sta HANDOVER + i * 256,x
+        .endrepeat
+        inx
         bne :-
         ldx #4
 :       lda facts,x

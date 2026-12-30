@@ -47,12 +47,12 @@ A lemezen a nevek: `FILM-1` (A3), `FILM-2` (A1), `FILM-3` (érkezés és búcsú
 |---|---|
 | FILM-1 | 101 |
 | FILM-2 | 55 |
-| FILM-3 | 52 |
-| FILM-4 | 83 (`AWARDS=1`: 84) |
+| FILM-3 | 51 |
+| FILM-4 | 85 |
 
-A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`.
+A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`. (A tárgyak a tábortűz új elejével most nem férnek be: kb. 260 bájt hiányzik a `FLOOR` szakaszban.)
 
-Az 1. oldalon így **1 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **0 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Mikor jön, és mi van utána
 
@@ -65,6 +65,10 @@ Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a j�
 Ha az értéke 2, a töltő zenéje (`MUSIC_MENU`) szól, és a film továbbviheti: `$d418` = `$1f`, és hívja tovább a `music_play`-t. Így a tábortűz és a búcsú alatt ugyanaz a dallam megy tovább; csend csak az előző film vége és a csík között van (1,1, illetve 0,6 s, amíg a töltő visszajön). 3: nincs zene (böngésző), a film maga indítja el. A tábortűz a dallam következő félütemére kezdődik, hogy a cseppek ütemre essenek.
 
 Önálló programként: `node tools/film.js --alone KI-raw.prg BE-raw.prg BE.lbl text=CÍM,MAPPA`, utána `tools/pack.js`. Ehhez a filmben kell egy `leave_film: jmp FILM_OVER` és egy `alone:` címke (minta: `endings/a3/src/main.s`).
+
+### Az érkezéstől a tábortűzig: `$D000`
+
+Az érkezés végén a kóbor fekete lyuk elnyeli a két sárkányt, és elviszi őket; a tábortűz elején, a sivatag fölött köpi ki őket, az egyiket fent, a másikat lent, aztán távol, az égen marad (addig a képbe festett lyuk nem látszik). A lyuk és a bukfencező kis sárkányok 28 sprite-ja csak a `FILM-3`-ban van meg: a végén a hardver mögötti RAM-ba teszi őket (`$D000`-`$D6FF`, `hand_over`, `a1.s`), a `FILM-4` onnan veszi elő (`endings/a2/stray.s`). Ide a betöltő sem lemezről, sem cartridge-ből, sem a böngészőben nem nyúl; a `test/film.py ... lap3 full` ellenőrzi. Önálló programként (`make end-a2`) a film magával viszi (`endings/arrive/gen/handover.bin`). Sorrend, ha valami változik: `hole.py`, `arrive.py`, `story2.py` (`make end-pictures`).
 
 ## Amit a film tudhat
 
