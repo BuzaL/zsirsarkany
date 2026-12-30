@@ -27,3 +27,5 @@ API(watched_frame) void watched_frame(void) {
 API(up_to) void up_to(int line) { while (next_line() == line) look(); while (next_line() != line) look(); }
 /* starts a program that is in the memory already, as the film loader does: interrupts off, $01 = $35, the picture off */
 API(go) void go(int a) { port_dir = 0x2f; port_val = 0x35; port_update(); ram[1] = 0x35; vreg[0x11] = 0x0b; vic_write(0x1a, 0); v.irq = 0; vic_irq(); cia[0].mask = 0; cia_lines(); irq_d1 = irq_d2 = 0; SP = 0x57; fI = 1; pc = a; frame_no = 0; }
+/* the second CIA's timer A against the raster beam: what it would say at the beginning of a line */
+API(timer_phase) int timer_phase(void) { return (timer_a(&cia[1]) + vic_cyc) % 63; }

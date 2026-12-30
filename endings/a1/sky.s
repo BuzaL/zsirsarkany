@@ -35,9 +35,9 @@ LAST_S   = 112
 ; the picture with which the sky begins; test/ends.py says whether another one is as good
 .ifndef SKY_AT
 .ifdef ARRIVE
-SKY_AT   = 26
+SKY_AT   = 23
 .elseif .defined(FAREWELL)
-SKY_AT   = 75
+SKY_AT   = 76
 .else
 SKY_AT   = 705
 .endif

@@ -367,8 +367,7 @@ second: txs                     ; cycle 9 or 10 (after 2 cycles of the no-operat
 :       dey
         bne :-
         nop
-        nop
-        nop
+        bit $ea                 ; (3 cycles. With one more both would read the next line, and the film ran one cycle later every second time)
         lda #101
         cmp LINE                ; reads in the last cycle of the line, or one later
         beq :+

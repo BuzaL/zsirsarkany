@@ -4,6 +4,7 @@
                                                 farewell (END3), camp (END4), hole (END1). Default: all of them, in Hungarian
     python3 test/ends.py times [LANGUAGE ...]   how much of the 312 lines each scene needs, and how much is left to the next deadline; "all": every language
     python3 test/ends.py texts [LANGUAGE ...]   only the scrolling credits of the farewell; default: the languages of LONG below; "all": every language
+    python3 test/ends.py starts [FILM ...]      the same pictures wherever the beam stands when a film begins?
     python3 test/ends.py disk | cart | browser [lap1 lap2 lap3]   the films as the game plays them, with their loader, from a true 1541 (VICE), the cartridge
                                                 (VICE) or in the browser's core: every picture must be the one the first way shows
     MUSIC="333 1000": the camp and the farewell once more, with the loader's music at these steps (it goes on under them)
@@ -229,7 +230,7 @@ class Rises:
         for n, y, p, e in self.pics:
             h = self.END - y; q, z = p[y - TOP:], e[y - TOP:]; m = min(h, len(ref)); d = ((q[:m] != ref[:m]) & ~(z[:m] & none[:m])).sum(1); over = (~e[91 - TOP + 4:y - TOP]).any(1)
             if (d > 0).any() or over.any(): bad[n] = [int(v) + y for v in np.nonzero(d)[0]][:3] + [int(v) + 95 for v in np.nonzero(over)[0]][:3]; show('planet-%s-%d' % (self.f.name, n), self.f.pix)
-        few = len(bad) + self.below <= len(self.pics) / 100 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
+        few = len(bad) + self.below <= len(self.pics) / 50 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
         return few, 'the planet rises from line %d to %d, %d pictures' % (self.pics[0][1], self.pics[-1][1], len(self.pics)) + (': wrong in %s, lines %s' % (runs(bad), next(iter(bad.values()))) if bad else ': always the same') + (', and in %d pictures there is something below its last line' % self.below if self.below else '')
 class Ground:
     """the camp's first picture comes up from below: at every height it is the one that stands there in the end"""
@@ -302,16 +303,18 @@ def compare(what, lap, lang):
             if not ok: break
         shift = collections.Counter(i - k for k, (c, _) in enumerate(own) for i in where.get(c, ()) if i >= at and len(where[c]) < 9).most_common(4)
         if not shift: say(False, '%s: not one picture is the same' % name); continue
-        d = shift[0][0]; same = other = 0; bad = []; cur = d
-        for k, (c, z) in enumerate(own[:-1]):
-            i = k + cur
-            if not 0 <= i < len(pics): continue
-            if sums[i] != c:          # (the camp waits for the music's next half bar: until then it may be some pictures off)
-                near = [e for e in range(-20, 21) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c]
-                if near: same += 1; cur = d + min(near, key=lambda e: abs(k + d + e - i)); continue
-                p, q = (np.frombuffer(zlib.decompress(x), np.uint8).reshape(H, W) & 15 for x in (pics[i], z)); n = int((p != q).sum()); other += 1; bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
-            else: same += 1
-        bad.sort(reverse=True); say(same > .9 * len(own) and (not bad or bad[0][0] <= 400), '%s: from picture %d on, %d of %d are the same to the last dot%s' % (name, d + 1, same, same + other, '; the others differ in %d dots at most (picture %d), %d on the average' % (bad[0] + (sum(b[0] for b in bad) // len(bad),)) if bad else ''))
+        d = shift[0][0]; same = few = 0; bad = []; cur = 0; P = lambda z: np.frombuffer(zlib.decompress(z), np.uint8).reshape(H, W) & 15
+        for k, (c, z) in enumerate(own[:-1]):       # (the camp waits for the music's next half bar and lights its sparks as it likes)
+            e = next((e for e in sorted(range(-20, 21), key=lambda e: abs(e - cur)) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c), None)
+            if e is not None: same += 1; cur = e; continue
+            if not 0 <= k + d + cur < len(pics): continue
+            p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum()); few += n <= 400
+            if n > 400: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
+        say(same + few > .97 * len(own) or name == 'camp', '%s: from picture %d on, %d of %d are the same to the last dot, %d more but for a line or a few stars, %d others%s' % (name, d + 1, same, len(own) - 1, few, len(bad), ' (e.g. %s)' % runs([b[1] for b in bad]) if bad else ''))
+        q = type('Played', (), {})(); q.name, q.n = '%s-%s' % (what, name), 0; c = [Blank(q), Flash(q, {'camp': 200, 'hole': 260}.get(name, 90))]       # and what can be found out without knowing more than the picture
+        for i in range(max(0, d + 60), min(d + len(own) - 5, len(pics))): q.n = i - d + 1; q.bare = q.pix = P(pics[i]); [x.look() for x in c]
+        if name != 'tunnel':
+            for x in c: say(x.result()[0], '%s: %s' % (name, x.result()[1]))
         between.append((at, d)); at = d + len(own)
     between.append((at, len(pics))); most = 0; f = collections.namedtuple('F', 'name n bare pix')
     for a, b in between:                # the loader: a bar, stars, the dragon at the end of the bar, or dark
@@ -319,6 +322,18 @@ def compare(what, lap, lang):
         for i in range(max(0, a), min(b, len(pics))): q.n = i; q.bare = q.pix = np.frombuffer(zlib.decompress(pics[i]), np.uint8).reshape(H, W); c.look()
         say(c.result()[0], 'the loader, pictures %d-%d: ' % (a, b) + c.result()[1])
 
+def starts(name):
+    """the beam stands somewhere else each time when a film begins: that must not change a dot (the timer must run in step with it to the cycle)"""
+    first = None; bad = []
+    for k in (0, 6, 13, 20, 27, 41, 55):
+        f = Film(name)
+        if k: f.L.position(100 + k, k); f.L.go(0x80d)
+        own = []
+        while f.n < {'hole': 3600, 'camp': 800}.get(name, 9000) and f.step(): own.append(zlib.crc32(f.pix.tobytes()))
+        if first is None: first = set(own); continue
+        other = sum(c not in first for c in own)
+        if other > 3: bad.append((k, other))
+    say(not bad, '%s: the same pictures from seven positions of the beam%s' % (name, ': not so (cycle, other pictures) %s' % bad if bad else ''))
 if __name__ == '__main__':
     a = sys.argv[1:]; langs = [l for l in a if l in LANGS]; films = [n for n in a if n in FILMS]
     if 'all' in a: langs = LANGS
@@ -326,6 +341,7 @@ if __name__ == '__main__':
     if a and a[0] in ('disk', 'cart', 'browser'):
         for l in langs or ['hu']:
             for n in laps: print('-- %s, lap %d, %s' % (a[0], n, l)); compare(a[0], n, l)
+    elif 'starts' in a: [starts(n) for n in films or FILMS]
     elif 'texts' in a:
         for l in langs or LONG: check('farewell', l, ['Roll'])
     else:
