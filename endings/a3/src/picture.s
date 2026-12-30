@@ -51,7 +51,7 @@ row:      .res 1
 .segment "BSS"
 shake:    .res 1                ; how long it still shakes
 shaken:    .res 1                ; 0-7 dots to the right
-time:     .res 2                ; frames since it began
+time:     .res 2                ; frames, for everything that takes turns
 spread:   .res 21               ; how far every row is uncovered: characters to each side of the middle + 1
 round:    .res 1                ; the radius, in characters
 at_row:   .res 1

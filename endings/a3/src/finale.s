@@ -169,7 +169,9 @@ again:  sec                             ; not yet: the same step once more
 do_over: inc over
         lda #1
         sta wait
-:       rts
+        rts
+:       sta time                        ; (what takes turns begins anew, so it is the same every time)
+        rts
 
 ; ---- the cloud -----------------------------------------------------------------------
 do_gas: ldx gas_front                   ; the colour before must be through
