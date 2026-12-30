@@ -27,9 +27,11 @@ class Game(Core):
 CLEAR = [(24 - i, 0) for i in range(25)] + [(24, 0x1f)]                                    # how music_init begins
 def tunes(log):                                                                             # the writes of each tune that has begun
     at = [i for i in range(len(log)) if log[i] == CLEAR[0] and log[i:i + 26] == CLEAR]; return [log[a:b] for a, b in zip(at, at[1:] + [len(log)])]
-def same(name, game, sid, least):                                                          # (without the fast loader the game turns the volume down while it loads)
+def same(name, game, sid, least, again=False):                                                          # (without the fast loader the game turns the volume down while it loads)
     game, sid = [[w for w in x if w[0] != 24] for x in (game, sid)]
-    n = min(len(game), len(sid)); d = next((i for i in range(n) if game[i] != sid[i]), n); say(d == n and n >= least, f'{name}: {d} of {n} writes the same as in the game' + ('' if d == n else f': {game[d:d+4]} {sid[d:d+4]}'))
+    n = min(len(game), len(sid)); d = next((i for i in range(n) if game[i] != sid[i]), n)
+    if again and d < n: print(f'      {name}: {d} of {n} writes the same; once more with another beginning'); return False
+    say(d == n and n >= least, f'{name}: {d} of {n} writes the same as in the game' + ('' if d == n else f': {game[d:d+4]} {sid[d:d+4]}')); return True
 def sid(song, seconds, path=ROOT + '/build/zsirsarkany.sid'):
     s = Sid(path); s.init(song - 1); out = list(s.writes)
     for _ in range(int(seconds * s.HZ)): out += s.play()[1]
@@ -45,8 +47,12 @@ if __name__ == '__main__':
     begin = lambda x: x[len(x) - x[::-1].index((24, 15)):]; hush = [(4, 0), (11, 0), (18, 0)]; a, own = begin(g.first), begin(own)
     k = next((i for i in range(len(a)) if a[i:i + 3] == hush), len(a)); same('language menu', a[:k], own, 2000)   # (until it is silent for the first time)
     if '--quick' in sys.argv: sys.exit(bool(bad))
-    for stage, level, song in ((0, 1, 1), (1, 1, 2), (2, 1, 3), (2, 0, 11), (2, 2, 12), (3, 1, 4), (4, 1, 5)):
-        g.until(lambda: g.b('state') == 0 and g.b('idle')); g.run(100); g.ram[AT['set_stage']] = stage; g.ram[AT['set_level']] = level; menu = tunes(g.log)[-1]
+    # Where LOAD takes no time the hole's file comes within one picture, and the music makes up for it at once. If a bar of the third stage begins just then, it
+    # gets faster two calls later than in the .sid: then the same round once more
+    todo = [(0, 1, 1), (1, 1, 2), (2, 1, 3), (2, 0, 11), (2, 2, 12), (3, 1, 4), (4, 1, 5)]; tried = 0
+    while todo:
+        stage, level, song = todo[0]
+        g.until(lambda: g.b('state') == 0 and g.b('idle')); g.run(100 + 17 * tried); g.ram[AT['set_stage']] = stage; g.ram[AT['set_level']] = level; menu = tunes(g.log)[-1]
         if song == 1: same('menu', menu, sid(9, 30), 8000)
         g.log = []; g.tap(16); g.until(lambda: g.b('state') == 1 and g.b('music_bar') < 9); end = 60 if stage == 4 else 54
         def alive():
@@ -55,11 +61,11 @@ if __name__ == '__main__':
         if song in (3, 5, 11, 12):                                                          # to the end: through the field twice, or the whole vortex
             again = lambda: (alive(), g.b('music_bar') >= (53 if stage == 2 else 58))[1]; g.until(again, 6000)
         else: g.until(alive, 6000)
-        got = max(tunes(g.log), key=len); same(f'stage {stage + 1}, mode {level}, up to bar {g.b("music_bar") + 1}', got, sid(song, 80), 40000)
+        got = max(tunes(g.log), key=len); good = same(f'stage {stage + 1}, mode {level}, up to bar {g.b("music_bar") + 1}', got, sid(song, 80), 40000, stage == 2 and tried < 2)
         def die(): g.ram[AT['safe']] = 0; g.ram[AT['hp']] = 1; return g.b('flying') == 0
         g.log = []; g.until(die); g.until(lambda: g.b('state') == 3 and g.b('scene') >= 1); g.run(200)
         if song == 1: g.run(500); same('everybody falls, silence, the sad tune', tunes(g.log)[-1], fall(12), 8000)
         n = 200
         while g.b('state') and n: g.tap(16, 4); g.run(30); n -= 1
-        g.log = g.log[-60000:]
+        g.log = g.log[-60000:]; tried = 0 if good else tried + 1; good and todo.pop(0)
     sys.exit(bool(bad))
