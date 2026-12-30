@@ -1,5 +1,5 @@
 ; ---------------------------------------------------------------------------
-; Shows the proposals of concepts/kepek-atnezese in motion. Every scene is a list of events that make.py writes (demo.inc, events.bin): who is there,
+; Shows the proposals of concepts/kepek-atnezese in motion (the second demo; the first one is in git, commit 6939376). Every scene is a list of events that make.py writes (demo.inc, events.bin): who is there,
 ; when it shoots, turns, bursts. Speeds, wing beats, turning, wobble, shots, pebbles and the times of the pictures are those of the game (src/game).
 ; Fire, space, right: the next scene; left: the one before. A scene that is over goes on by itself.
 ; ---------------------------------------------------------------------------
@@ -49,7 +49,11 @@ cnt:    .res 1
 flap:   .res 1
 flap_step: .res 1
 ink:    .res 1
-split:  .res 1                  ; film: the line where the third row of the hole's sprites begins
+split:  .res 1                  ; film: the line where the next row of the hole's sprites begins
+kind:   .res 1                  ; what kind of scene: 1-n film (which hole), $80 doubled dragons, $40 narrow bands (the show)
+slow:   .res 1                  ; so many frames for one of a turn
+slow_n: .res 1
+turn_now: .res 1                ; <> 0: a frame that counts for turning
 
 .segment "BSS"
 sx:     .res 60                 ; what the bands show, two halves
@@ -84,6 +88,7 @@ d_face: .res DRAGONS
 d_turn: .res DRAGONS
 d_open: .res DRAGONS            ; frames that the mouth stays open
 d_shield: .res DRAGONS
+d_sad:  .res DRAGONS
 d_cx:   .res DRAGONS
 d_ax:   .res DRAGONS            ; how often the sine is halved, $80: x goes on by itself (d_px: speed)
 d_pxl:  .res DRAGONS
@@ -212,6 +217,12 @@ main:   lda tick
         inc frame
         jsr keys
         jsr events
+        ldx #0
+        dec slow_n
+        bne :+
+        ldx slow
+        stx slow_n
+:       stx turn_now
         jsr flapping
         lda film
         beq :+
@@ -242,6 +253,7 @@ main:   lda tick
         sta d_turn,x
         sta d_open,x
         sta d_shield,x
+        sta d_sad,x
         dex
         bpl :-
         ldx #BEAMS-1
@@ -289,11 +301,32 @@ main:   lda tick
         lda scene_hi,x
         sta evp+1
         lda scene_film,x
-        cmp film
-        beq :+
+        sta kind
+        cmp #$40
+        bcc @which
+        lda #0
+@which: cmp film
+        beq @there
         sta film
         jsr pictures
-:       lda film
+@there: lda #1
+        sta slow
+        sta slow_n
+        lda #0
+        bit kind
+        bpl @size
+        lda #$ff                        ; everything twice as big
+@size:  sta $d017
+        sta $d01d
+        ldx #ENTRIES - 1                ; where the bands begin
+@bands: lda line_first,x
+        bit kind
+        bvc @band
+        lda line_show,x
+@band:  sta line,x
+        dex
+        bpl @bands
+        lda film
         beq :+
         lda #6
 :       sta $d020
@@ -360,8 +393,13 @@ main:   lda tick
         sta q
         lda #>SPRITES
         sta q+1
-one:    ldx cnt
-        lda film_list,x
+        ldx film
+        lda film_lo-1,x
+        sta r
+        lda film_hi-1,x
+        sta r+1
+one:    ldy cnt
+        lda (r),y
         cmp #$ff
         beq bits
         ldy #0
@@ -552,8 +590,49 @@ done:   jsr arg                         ; frames to the next one
         cmp #0
         beq events::now
         rts
-kinds:  .word ev_end-1, ev_actor-1, ev_seq-1, ev_kill-1, ev_fire-1, ev_colour-1, ev_turn-1, ev_text-1, ev_dragon-1, ev_shield-1, ev_mover-1, ev_speed-1, ev_big-1, ev_hole-1, ev_char-1, ev_film-1, ev_wait-1, ev_clear-1, ev_ink-1
+kinds:  .word ev_end-1, ev_actor-1, ev_seq-1, ev_kill-1, ev_fire-1, ev_colour-1, ev_turn-1, ev_text-1, ev_dragon-1, ev_shield-1, ev_mover-1, ev_speed-1, ev_big-1, ev_hole-1, ev_char-1, ev_film-1, ev_wait-1, ev_clear-1, ev_ink-1, ev_sad-1, ev_slow-1, ev_cells-1
 ev_wait: jmp done
+ev_sad: jsr arg                         ; dragon, 0 or 1
+        sta me
+        jsr arg
+        ldx me
+        sta d_sad,x
+        jmp done
+ev_slow: jsr arg
+        sta slow
+        sta slow_n
+        jmp done
+ev_cells:                               ; from (lo, hi), how many: new dots for the characters of the levels' hole
+        jsr arg
+        sta p
+        jsr arg
+        sta p+1
+        lda #<(CHARSET + CH_HOLE * 8)
+        sta r
+        lda #>(CHARSET + CH_HOLE * 8)
+        sta r+1
+        jsr arg
+        tax
+@cell:  ldy #7
+:       lda (p),y
+        sta (r),y
+        dey
+        bpl :-
+        lda p
+        clc
+        adc #8
+        sta p
+        bcc :+
+        inc p+1
+:       lda r
+        clc
+        adc #8
+        sta r
+        bcc :+
+        inc r+1
+:       dex
+        bne @cell
+        jmp done
 ev_ink: jsr arg
         sta hole_ink_now
         jmp done
@@ -692,7 +771,11 @@ ev_fire: jsr arg
         lda d_y,y                       ; the mouth is 11 lines below the sprite's top
         sec
         sbc #39
-        sta m_y,x
+        bit kind
+        bpl :+
+        clc
+        adc #12
+:       sta m_y,x
         lda d_face,y
         beq :+
         lda d_x,y
@@ -707,7 +790,10 @@ ev_fire: jsr arg
 :       lda d_x,y
         clc
         adc #24 - 12
-        lsr
+        bit kind
+        bpl :+
+        adc #24
+:       lsr
         lsr
         sta m_head,x
         lda #1
@@ -944,11 +1030,18 @@ own:    lda d_col,x
         beq :+
         dec d_open,x
 :       lda d_turn,x
-        beq straight
+        bne :+
+        jmp straight
+:
+        lda turn_now
+        beq :+
         dec d_turn,x
-        sec                             ; 15 ... 1 -> 0, 1, 2
+:       sec                             ; 15 ... 1 -> 0, 1, 2
         lda #TURN_FRAMES
         sbc d_turn,x
+        bne :+
+        lda #1
+:
         ldy #0
 :       sec
         sbc #5
@@ -971,7 +1064,25 @@ own:    lda d_col,x
         adc #1
         sta tmp+2
         jmp show
+sad:    lda frame                       ; as in the game: three steps, there and back
+        lsr
+        lsr
+        lsr
+        lsr
+        and #3
+        cmp #3
+        bne :+
+        lda #1
+:       asl
+        adc #6
+        adc d_turns,x
+        sta tmp+1
+        adc #1
+        sta tmp+2
+        jmp show
 straight:
+        lda d_sad,x
+        bne sad
         txa
         clc
         adc flap_step
@@ -1097,7 +1208,17 @@ fire_place: lda d_face,x
         clc
         adc #12 + FLAME_BACK
         rts
-banded: sec                             ; in band A - 2
+banded: cmp #20                         ; 20 + n: doubled, in bands n and n + 1
+        bcc single
+        sbc #20
+        pha
+        jsr double
+        pla
+        clc
+        adc #1
+        jsr double
+        jmp skip
+single: sec                             ; in band A - 2
         sbc #2
         sta tmp+3
         clc
@@ -1140,6 +1261,7 @@ banded: sec                             ; in band A - 2
         lda #6
         sta tmp+2
         lda d_turn,x
+        ora d_sad,x
         bne :+
         jsr keep_y
 :       ldx q
@@ -1158,6 +1280,82 @@ banded: sec                             ; in band A - 2
         lda #$ff - 8
         sta smc,x
         jmp skip
+double: sta tmp+3                       ; into band A
+        clc
+        adc backb
+        sta q
+        lda tmp+3
+        asl
+        asl
+        adc tmp+3
+        adc back
+        tay
+        lda d_col,x
+        sta sc+1,y
+        sta sc+2,y
+        lda tmp+1
+        sta sp_+1,y
+        lda tmp+2
+        sta sp_+2,y
+        lda d_y,x
+        sta sy+1,y
+        sta sy+2,y
+        sta sy,y
+        lda #0
+        sta cnt                         ; ninth bits
+        lda d_x,x
+        asl
+        sta sx+1,y
+        bcc :+
+        lda #2 << 3
+        sta cnt
+:       lda d_x,x
+        clc
+        adc #24
+        asl
+        sta sx+2,y
+        bcc :+
+        lda cnt
+        ora #4 << 3
+        sta cnt
+:       lda #6 << 3
+        sta q+1
+        lda d_turn,x
+        ora d_sad,x
+        bne :+++
+        jsr fire_picture                ; the flame, twice as far away
+        sta sp_,y
+        lda ink
+        sta sc,y
+        lda d_face,x
+        bne :+
+        lda d_x,x
+        sec
+        sbc #2 * FLAME_BACK
+        jmp :++
+:       lda d_x,x
+        clc
+        adc #24 + 2 * FLAME_BACK
+:       asl
+        sta sx,y
+        lda #0
+        rol
+        asl
+        asl
+        asl
+        ora cnt
+        sta cnt
+        lda #7 << 3
+        sta q+1
+:       ldx q
+        lda cnt
+        sta smsb,x
+        lda q+1
+        sta sen,x
+        lda #$ff - 8
+        sta smc,x
+        ldx me
+        rts
 keep_y: lda tmp+3
         pha
         jsr fire_picture
@@ -1605,6 +1803,8 @@ irq:    pha
         sta $d012
 .endmacro
 line:   .byte 36, 50, 83, 116, 149, 182, 194, 215, 250
+line_first: .byte 36, 50, 83, 116, 149, 182, 194, 215, 250
+line_show: .byte 36, 50, 72, 104, 136, 168, 194, 200, 250
 do_lo:  .lobytes do_music-1, band0-1, band1-1, band2-1, band3-1, band4-1, do_music-1, band5-1, do_frame-1
 do_hi:  .hibytes do_music-1, band0-1, band1-1, band2-1, band3-1, band4-1, do_music-1, band5-1, do_frame-1
 .repeat BANDS, b
@@ -1707,7 +1907,11 @@ fmusic: next_film
         cli
         jsr music_play
         jmp out
-fsplit: lda split                       ; (its line depends on where the hole is; it was set by the frame's interrupt)
+fsplit: lda film
+        cmp #2
+        bcc :+
+        jmp fsplit_new
+:       lda split                       ; (its line depends on where the hole is; it was set by the frame's interrupt)
         .repeat 3, s
         sta $d005 + 2 * s
         .endrepeat
@@ -1722,8 +1926,33 @@ fsplit: lda split                       ; (its line depends on where the hole is
         .endrepeat
         next_film
         jmp out
+; the new ones: two rows of the same sprites; while the chip shows the last line of the first row the pictures are changed, then the colours
+fsplit_new:
+        ldx tmpi2
+        ldy tmpi2+1
+        lda split                       ; (not hy: that is already the next one)
+        sta $d005
+        sta $d007
+        sta $d009
+:       cmp $d012
+        beq :+
+        bcs :-
+:       nop
+        nop
+        stx FILMSCREEN + $3fa
+        sty FILMSCREEN + $3fb
+        iny
+        sty FILMSCREEN + $3fc
+hole_low1: lda #0
+        sta $d02a
+hole_low0: lda #0
+        sta $d029
+hole_low2: lda #0
+        sta $d02b
+        next_film
+        jmp out
 tmpi:   .byte 0
-tmpi2:  .byte 0
+tmpi2:  .byte 0, 0
 fletters: lda #$1b                       ; the last rows are letters
         ldx #8
         ldy #$20
@@ -1748,7 +1977,11 @@ fframe: lda #$3b
         beq :+
 :       lda #0
         sta $d010
-        ldx hpic                        ; first picture of the hole; it turns
+        lda film
+        cmp #2
+        bcc :+
+        jmp hole_new
+:       ldx hpic                        ; first picture of the hole; it turns
         lda frame
         and #8
         beq :+
@@ -1796,7 +2029,7 @@ fframe: lda #$3b
         .repeat 6, s
         sta $d029 + s
         .endrepeat
-        lda fd_p                        ; the dragon
+hole_there: lda fd_p                    ; the dragon
         sta FILMSCREEN + $3f8
         clc
         adc #1
@@ -1826,7 +2059,8 @@ fframe: lda #$3b
         lda #0
         ldx hon
         beq :+
-        lda #$fc
+        ldx film
+        lda hole_on,x
 :       ldx fd_p
         beq :+
         ora #1
@@ -1838,7 +2072,129 @@ fframe: lda #$3b
         inc tick
         jmp out
 hole_ink_now: .byte 8
+hole_on:   .byte 0, $fc, $1c, $9c, $8c   ; which sprites; from kind 2 on: coarse, fine, small
+hole_many: .byte 0, $ff, $ff, $03, $03   ; which in many colours
+hole_two:  .byte 0, 0, 0, $80, $80       ; which twice as big: the black behind the light
+hole_new:                               ; A = film
+        tax
+        lda hole_many,x
+        sta $d01c
+        lda hole_two,x
+        sta $d017
+        sta $d01d
+        lda frame                       ; its phase: eight frames each
+        lsr
+        lsr
+        lsr
+        and #3
+        cpx #2
+        bne :+
+        cmp #3                          ; the coarse one has three
+        bne :+
+        lda #1
+:       tay
+        lda #FILM_HOLE
+        cpy #0
+        beq :++
+:       clc
+        adc hole_step-2,x
+        dey
+        bne :-
+:       sta FILMSCREEN + $3fa
+        clc
+        adc #1
+        sta FILMSCREEN + $3fb
+        adc #1
+        sta FILMSCREEN + $3fc
+        cpx #4
+        beq :+
+        adc #1
+:       sta tmpi2
+        clc
+        adc #1
+        sta tmpi2+1
+        lda hole_black-2,x
+        sta FILMSCREEN + $3ff
+        lda #0
+        sta $d02e
+        txa                             ; colours: 6 for each kind
+        asl
+        clc
+        adc hole_x3-2,x
+        tay
+        lda hole_colours,y
+        sta $d029
+        lda hole_colours+1,y
+        sta $d02a
+        lda hole_colours+2,y
+        sta $d02b
+        lda hole_colours+3,y
+        sta hole_low0+1
+        lda hole_colours+4,y
+        sta hole_low1+1
+        lda hole_colours+5,y
+        sta hole_low2+1
+        lda hx
+        asl
+        sta $d004
+        lda #0
+        rol
+        asl
+        asl
+        sta tmpi
+        lda hx
+        clc
+        adc #12
+        asl
+        sta $d006
+        lda #0
+        rol
+        asl
+        asl
+        asl
+        ora tmpi
+        sta tmpi
+        lda hx
+        clc
+        adc #24
+        asl
+        sta $d008
+        lda #0
+        rol
+        asl
+        asl
+        asl
+        asl
+        ora tmpi
+        sta tmpi
+        lda hx
+        clc
+        adc hole_bx-2,x
+        asl
+        sta $d00e
+        bcc :+
+        lda #$80
+        ora tmpi
+        sta tmpi
+:       lda tmpi
+        sta $d010
+        lda hy
+        sta $d005
+        sta $d007
+        sta $d009
+        sta $d00f
+        clc
+        adc #21
+        sta split
+        sec
+        sbc #4
+        sta fline + 1
+        jmp hole_there
+hole_step: .byte 6, 6, 4
+hole_x3:   .byte 256 - 4, 0, 4             ; 6 * (kind - 2) - 2 * kind
 
+.segment "CODE"
+HOLECELLS: .incbin "holecells.bin"
 .segment "EVENTS"
 .include "tables.inc"
 .segment "CHARS"

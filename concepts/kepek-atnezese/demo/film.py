@@ -3,7 +3,7 @@
 import os, sys, subprocess, wave; import numpy as np
 W = os.environ.get('WORK', '/tmp/kepek-demo'); WEB, OUT = os.path.abspath(sys.argv[1]), sys.argv[2]; sys.path.insert(0, WEB + '/test'); import native; native.ROOT = WEB
 HEX = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171, 0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2]; RGB = np.array([[p >> 16, p >> 8 & 255, p & 255] for p in HEX], np.uint8)
-L = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(W + '/game.lbl')}; g = native.Core(W + '/kepek-demo.d64'); RATE = 48000; g.L.audio_rate(RATE)
+L = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(W + '/game.lbl')}; g = native.Core(W + '/kepek-demo-2.d64'); RATE = 48000; g.L.audio_rate(RATE)
 while g.ram[0xffff] != L['irq'] >> 8 or g.ram[0xfffe] != L['irq'] & 255: g.run_frames(1)
 g.run_frames(2); g.audio(); sound = []; tmp = W + '/silent.mp4'; k = 3; h, w = 256, 336
 v = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', '50', '-i', '-', '-vf', f'scale={w * k}:{h * k}:flags=neighbor', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', tmp], stdin=subprocess.PIPE)
