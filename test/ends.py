@@ -12,6 +12,7 @@ What must be true, whatever the film shows:
     roll    the credits are one long roll: every picture shows the same dots of it, the edges fade (fewer dots, never others), and they are
             the dots of the texts and the font                                          colours a line of the roll changes its colour as a whole
     planet  it rises as it is: the same dots in every picture; the ground of the camp, too     sprites the dragons are whole, nothing is left behind
+    stars   none goes out for a single picture
     flash   nothing covers a dozen cells for a few pictures and is gone again           round   the tunnel turned by half a circle is the same tunnel
     late    no interrupt that sets the sky's colours comes after its line, no picture is left out"""
 import ctypes, collections, json, os, re, shutil, subprocess, sys, tempfile, zlib
@@ -127,6 +128,21 @@ class Sprites:
         if k > 12 or star > self.most: self.bad[f.n] = k, star; show('sprites-%s-%d' % (f.name, f.n), f.pix)
     def result(self): return not self.bad, 'the dragons are whole; other dots of sprites: at most %d' % self.stray + (': wrong in %s, e.g. (dots, others) %s' % (runs(self.bad), next(iter(self.bad.values()))) if self.bad else '')
 
+class Stars:
+    """the stars: whoever is there before and after a picture (at the same place or a line further up) is there in it, too"""
+    def __init__(self, f): self.f, self.q, self.boxes, self.bad, self.n = f, collections.deque(maxlen=3), [], {}, 0
+    def before(self): r = self.f.vic; self.boxes = [(int(r[2 * i]) + 256 * (int(r[0x10]) >> i & 1) + 8, int(r[2 * i + 1]) + 1 - TOP) for i in range(self.f.name != 'camp' and 5 or 4) if r[0x15] >> i & 1]
+    def look(self):
+        f = self.f; m = f.pix != f.bare; hide = (f.src != PAPER) & (f.src != BORDER)
+        for x, y in self.boxes: m[max(0, y - 2):max(0, y + 23), max(0, x - 4):max(0, x + 28)] = False; hide[max(0, y - 2):max(0, y + 23), max(0, x - 4):max(0, x + 28)] = True
+        if f.name == 'camp' and f.zp('cue'): m[:] = False
+        self.q.append((f.n, m, hide, (f.bare & 15).copy()))
+        if len(self.q) < 3: return
+        (_, a, ha, _), (n, b, h, col), (_, c, hc, _) = self.q; near = lambda z: z | np.pad(z, ((0, 1), (0, 0)))[1:] | np.pad(z, ((1, 0), (0, 0)))[:-1]
+        self.n += bool(a.any()); gone = a & near(c) & ~near(b) & ~h & ~ha & ~hc & ~np.isin(col, (1, 3, 12, 14, 15)); gone[:4] = gone[-4:] = False       # (nobody sees them where the sky has one of their own colours; the picture's first and last lines)
+        if np.count_nonzero(gone) > 6: self.bad[n] = sorted({int(v) + TOP for v in np.nonzero(gone)[0]}); show('stars-%s-%d' % (f.name, n), f.pix)
+    def result(self): return not self.bad, 'stars: in %d pictures, none goes out for a moment' % self.n + (': not so in %d pictures (%s), e.g. lines %s' % (len(self.bad), runs(self.bad), next(iter(self.bad.values()))[:5]) if self.bad else '')
+
 def picture_of(lines_of, glyphs, big):       # a line of the texts as dots, as the film should show it; big: twice as large with rounded corners
     rows = np.zeros((16 if big else 8, 320), bool); w = 16 if big else 8; x = (40 - len(lines_of) * (2 if big else 1)) // 2 * 8
     for g in lines_of:
@@ -233,8 +249,8 @@ class Late:
     def result(self):
         v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
-CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Late(f)],
-          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
+CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Late(f)],
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
 def check(name, lang='hu', only=None):
     f = Film(name, lang); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s' % (name, lang)); hashes = []
     while f.n < 9000:

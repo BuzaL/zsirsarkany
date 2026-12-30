@@ -3,7 +3,7 @@
 #define CORE_TEST 1
 #include "../webc64/core/core.c"
 typedef struct { u32 what, line, cycle, x, y, frame; } event_t;
-static u8 watch[65536], idle_at[65536]; static event_t events[1 << 18]; static int n_events, frame_no; static u32 idle; static u8 d11_was;
+static u8 watch[65536], idle_at[65536]; static event_t events[1 << 18]; static int n_events, frame_no; static u32 idle; static u8 were[64];
 API(bare_) u8 *bare_(void) { return bare; }
 API(bare_from_) u8 *bare_from_(void) { return bare_from; }
 API(watch_) u8 *watch_(void) { return watch; }
@@ -15,8 +15,9 @@ API(events_take) int events_take(void) { int n = n_events; n_events = 0; return 
 API(idle_take) int idle_take(void) { int n = idle; idle = 0; return n; }
 static inline void look(void) {
   if (watch[pc] && n_events < 1 << 18) events[n_events++] = (event_t){pc, next_line(), vic_cyc % 63, X, Y, frame_no};
-  if (vreg[0x11] != d11_was && watch[0xd011] && n_events < 1 << 18) events[n_events++] = (event_t){0xd011, next_line(), vic_cyc % 63, vreg[0x11], pc, frame_no};
-  d11_was = vreg[0x11];
+  for (int r = 0; r < 47; r++) if (vreg[r] != were[r]) {                /* registers of the VIC that are watched: whenever they change */
+    if (watch[0xd000 + r] && n_events < 1 << 18) events[n_events++] = (event_t){0xd000 + r, next_line(), vic_cyc % 63, vreg[r], pc, frame_no};
+    were[r] = vreg[r]; }
   if (idle_at[pc]) { u64 c = clk; cpu_step(); idle += clk - c; } else cpu_step(); }
 API(watched_frame) void watched_frame(void) {
   while (next_line() >= 288) look();

@@ -1959,7 +1959,7 @@ each:   txa
 away:   jmp next
 :       lda b_t+1
         bne :+
-        cpy #234                ; not where the border has to be kept open: jump over it
+        cpy #230                ; not where the border has to be kept open: jump over it
         bcc :+
         cpy #253
         bcs :+

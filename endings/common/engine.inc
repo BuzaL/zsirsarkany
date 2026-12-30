@@ -516,17 +516,13 @@ too_late: jmp iq_hard
 ; characters is cut anywhere: from line 248 on the chip shows characters from the 2 KB at the beginning of its bank, and
 ; there must be nothing but zeros.
 dark:   and #$57                ; letters, not a picture
-        tay
+        sta D011                ; (at once: with the beginning of line 251 the border would be shut, and the stars in it gone until line 51)
         ldx glow
         lda glow_from,x
         tax
-:       lda LINE                ; always at the end of the same line
-        cmp #250
+:       lda LINE                ; the first colour comes with line 252
+        cmp #251
         bcc :-
-        lda #ZONE_AT
-:       cmp $dd04
-        bcc :-
-        sty D011
 next_:  ldy glow_lines,x        ; the colours change to the horizon's light, line by line
         beq :++++
         lda #GLOW_AT + 8
