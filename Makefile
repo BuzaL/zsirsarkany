@@ -3,6 +3,8 @@
 # make run        start the game in VICE (needs the C64 ROMs)
 MUSIC = build/player.o build/instruments.o build/data.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc
+# the films that go onto the disk and the cartridge (here, because the rules below look at it at once: otherwise the cartridge would keep old films)
+FILMS ?= 1 2 3 4
 SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
 $(shell mkdir -p build)
 .DELETE_ON_ERROR:
@@ -137,7 +139,6 @@ build/top2.prg: build/game-raw.prg
 # --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
 # go onto the disk; END1 = A3, END2 = A1, END3 = the arrival, which asks for END4 = A2, which asks for the farewell; that lies in END3, too.
 # Their texts come with the language (tools/langfile.js) ---
-FILMS ?= 1 2 3 4
 build/film-game.inc: build/game.prg tools/film.js
 	node tools/film.js --game game
 build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js

@@ -13,11 +13,19 @@ API(colours_) u8 *colours_(void) { return colram; }
 API(events_) event_t *events_(void) { return events; }
 API(events_take) int events_take(void) { int n = n_events; n_events = 0; return n; }
 API(idle_take) int idle_take(void) { int n = idle; idle = 0; return n; }
+static int depth, entered; static u64 since; static u32 busy, longest;
+static u8 bus_read_quiet(u16 a) { return ram[a]; }
+API(busy_take) int busy_take(void) { int n = busy; busy = 0; return n; }                /* cycles that interrupts have worked */
+API(longest_take) int longest_take(void) { int n = longest; longest = 0; return n; }    /* the longest time without the main program */
+API(depth_reset) void depth_reset(void) { depth = entered = 0; busy = longest = 0; }
 static inline void look(void) {
   if (watch[pc] && n_events < 1 << 18) events[n_events++] = (event_t){pc, next_line(), vic_cyc % 63, X, Y, frame_no};
   for (int r = 0; r < 47; r++) if (vreg[r] != were[r]) {                /* registers of the VIC that are watched: whenever they change */
     if (watch[0xd000 + r] && n_events < 1 << 18) events[n_events++] = (event_t){0xd000 + r, next_line(), vic_cyc % 63, vreg[r], pc, frame_no};
     were[r] = vreg[r]; }
+  u16 vector = ram[0xfffe] | ram[0xffff] << 8; int rti = bus_read_quiet(pc) == 0x40;      /* how deep in interrupts? */
+  if (pc == vector && !entered) { if (!depth++) since = clk; entered = 1; } else if (pc != vector) entered = 0;
+  if (depth) { u64 c = clk; cpu_step(); busy += clk - c; if (rti && !--depth && clk - since > longest) longest = clk - since; return; }
   if (idle_at[pc]) { u64 c = clk; cpu_step(); idle += clk - c; } else cpu_step(); }
 API(watched_frame) void watched_frame(void) {
   while (next_line() >= 288) look();

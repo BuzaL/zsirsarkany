@@ -181,7 +181,7 @@ def picture_of(lines_of, glyphs, big):       # a line of the texts as dots, as t
     return rows
 class Roll:
     """the credits: a roll of paper that moves up. F1-F2: the lines where everything is seen"""
-    F1, F2, FIRST = 71, 223, 78
+    F1, F2, FIRST = 71, 223, 84
     def __init__(self, f): self.f, self.pos, self.ys, self.was, self.pics, self.colour, self.steps = f, 0, None, None, [], collections.defaultdict(list), []; self.flown = f.labels.zp('cue')
     def before(self): self.ys = int(self.f.vic[0x11]) & 7
     def look(self):
@@ -322,6 +322,30 @@ def compare(what, lap, lang):
         for i in range(max(0, a), min(b, len(pics))): q.n = i; q.bare = q.pix = np.frombuffer(zlib.decompress(pics[i]), np.uint8).reshape(H, W); c.look()
         say(c.result()[0], 'the loader, pictures %d-%d: ' % (a, b) + c.result()[1])
 
+def scene_of(f):
+    n = f.name; z = lambda k: f.zp(k) if any(a < 256 for a in f.labels.get(k, [])) else 0
+    if n == 'hole': return 'END1 the hole is eaten' if f.n < 2690 else 'END1 the big picture'
+    if n == 'camp': return 'END4 the ground comes' if not z('still') else 'END4 star and drops' if not z('cue') else 'END4 family and fire'
+    if n == 'tunnel': return 'END2 tunnel' if z('scene') == 0 else 'END2 the other side'
+    if n == 'arrival': return 'END3 arrival: light' if not z('fld_on') and not z('landed') else 'END3 arrival: planet rises' if not z('landed') else 'END3 arrival: hole'
+    return 'END3 farewell: light sinks' if z('cue') < 2 and not z('scrolling') else 'END3 farewell: credits' if z('cue') < 2 else 'END3 farewell: planet rises' if z('planet_s') is not None and f.ram[f.labels.zp('planet_s') + 1] > 112 else 'END3 farewell: home'
+def times(lang, films, music=0):
+    """lines of the 312 that the interrupts need (they play the music, move everything and set the colours), and how long after the picture's end its own work (places, stars, scrolling) is done: at 312 one would be lost"""
+    out = collections.OrderedDict(); spare = []
+    for name in films:
+        f = Film(name, lang, music=music if name in ('camp', 'farewell') else 0); r = shown = None; have = None
+        for _ in range(60 if name != 'hole' else 20): f.step()
+        f.L.depth_reset(); point = None
+        if 'busy' in f.labels and 'n_ready' in f.labels:    # the skies make their list whenever there is time, also over the picture's end. What must be ready with the picture is everything in front of that
+            code = f.ram.tobytes(); point = next((a for a in range(f.labels.at('do_sky_frame'), 0xc000) if code[a] == 0xa5 and code[a + 1] == f.labels.zp('busy') and code[a + 2:a + 4] == bytes([5, f.labels.zp('n_ready')])), None); f.watch[point] = 1; f.events()
+        while f.n < 9000 and f.step():
+            b, l = f.L.busy_take() / 63, f.L.longest_take() / 63; l = max([(e.line - 272) % 312 + e.cycle / 63 for e in f.events()], default=0) if point and f.zp('scene') == 2 else l; out.setdefault(scene_of(f), []).append((b, l, f.n))
+            if name == 'farewell' and f.zp('cue') < 2:      # the credits: how long is the next screen ready before it is needed?
+                k = f.zp('ready')
+                if k and not r: have = f.n
+                if shown and f.zp('show') != shown and have and f.zp('scrolling'): spare.append(f.n - have)
+                r, shown = k, f.zp('show')
+    return out, min(spare, default=None)
 def starts(name):
     """the beam stands somewhere else each time when a film begins: that must not change a dot (the timer must run in step with it to the cycle)"""
     first = None; bad = []
@@ -341,6 +365,15 @@ if __name__ == '__main__':
     if a and a[0] in ('disk', 'cart', 'browser'):
         for l in langs or ['hu']:
             for n in laps: print('-- %s, lap %d, %s' % (a[0], n, l)); compare(a[0], n, l)
+    elif 'times' in a:
+        if len(langs) < 2:
+            t, spare = times((langs or ['hu'])[0], films or FILMS, 100)
+            for k, v in t.items(): b = [x[0] for x in v]; w = max(v, key=lambda x: x[1]); print('%-32s %5d pictures   interrupts: %3.0f lines on the average, %3.0f at most   the picture\'s own work takes %3.0f at most (picture %d), %3.0f to spare' % (k, len(v), sum(b) / len(b), max(b), w[1], w[2], 312 - w[1]))
+            if spare is not None: print('the next row of the credits is ready %d of 16 pictures before it is needed, at least' % spare)
+        else:
+            r = []
+            for l in langs: t, spare = times(l, films or ['farewell'], 100); w = max(x[1] for v in t.values() for x in v); r.append((312 - w, spare, l))
+            say(min(x[0] for x in r) > 20 and min(x[1] for x in r if x[1] is not None) >= 3, '%d languages: %.0f lines to spare at least (%s); the next row of the credits is ready %d of 16 pictures early at least (%s)' % ((len(r),) + min(r)[::2] + min((x[1], x[2]) for x in r)))
     elif 'starts' in a: [starts(n) for n in films or FILMS]
     elif 'texts' in a:
         for l in langs or LONG: check('farewell', l, ['Roll'])

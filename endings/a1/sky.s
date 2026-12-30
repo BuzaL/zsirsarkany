@@ -701,6 +701,8 @@ inked:  cmp row_ink,x
         ldy #39
 :       sta (row_to),y
         dey
+        sta (row_to),y
+        dey
         bpl :-
 same:   lda #40
         jsr down
@@ -1279,6 +1281,13 @@ first:  stx s_t
         dex
         bpl :--
         sta logo_ink
+        lda #3                  ; (and the last two rows, of which nothing can be seen yet, have their colour at once: painting must not take longer than it does)
+        sta row_ink+23
+        sta row_ink+24
+        ldx #79
+:       sta $d800 + 23 * 40,x
+        dex
+        bpl :-
         .endif
         .endif
         ; --- the zones wait above the picture
