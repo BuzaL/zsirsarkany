@@ -7,6 +7,7 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [ROOT + '/webc64/test', HERE]
 from native import Core
 AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
+SHIELD = min(int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.split()[2] == '.shield')           # (another label has that name, too)
 file = lambda n: open(f'{ROOT}/build/{n}', 'rb').read(); raw = file('game-raw.prg'); hole = file('hole.prg')[2:]
 def stars(raw, at):                                         # the places of the stars lie in their code (stars.s): the operands that it writes itself. (By chance they may be as in the file)
     c = raw[2 + at - 0x801:][:1400]; r = {c[i + 1] + 256 * c[i + 2] for i in range(1398) if c[i] in (0x8c, 0x8d)}; return {a for a in r if at <= a < at + 1400}
@@ -30,7 +31,7 @@ class Game(Core):
             r + i for n in ('BEHIND', 'BEHIND2', 'BEHIND3') for l, r, s in [[AT[f'__{n}_{k}__'] for k in ('LOAD', 'RUN', 'SIZE')]] for i in range(s) if self.ram[r + i] != raw[2 + l + i - 0x801]}
     def sets(self): return [bytes(self.ram[0x4000 + k * 0x800:0x4400 + k * 0x800]) for k in range(4)]
     def fly(self): self.poke('safe', 0x40, 0x40); self.poke('hp', 9, 9)
-    def lose(self): self.poke('safe', 0, 0); self.poke('hp', 1, 1)
+    def lose(self): self.poke('safe', 0, 0); self.poke('hp', 1, 1); self.ram[SHIELD:SHIELD + 2] = 0     # (it may have picked up a shield)
 def watch(g, frames, each=lambda: None):                    # the show for so long: frames, late pictures, sprites that found no room, was the dragon there?
     late, n = (g.b('lost'), g.b('dropped')), 0; dragon = False; pic = None; still = longest = 0
     while n < frames and g.show(): g.run_frames(1); each(); n += 1; now = g.pix.copy(); still = still + 1 if pic is not None and (now == pic).all() else 0; pic = now; longest = max(longest, still); dragon |= g.show() and g.b('dr_state') != 0; late = late if n != 1 else (g.b('lost'), g.b('dropped'))
