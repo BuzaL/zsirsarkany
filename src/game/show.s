@@ -4375,6 +4375,27 @@ all:    stx ln
         ldy #>IDLE_TIME
 time:   stx time_left
         sty time_left+1
+                                        ; (here and not in SHOWA: that is a block less on the disk)
+        sei
+        lda #<show_irq
+        sta $fffe
+        lda #>show_irq
+        sta $ffff
+        lda #$0b                        ; (dark; DISK_LINE may have left the ninth bit of the next line there)
+        sta $d011
+        ldx #EVENTS_ - 1                ; the first event is "the next picture"
+        stx s_at
+        lda #251
+        sta s_line
+        sta $d012
+        lda #$ff
+        sta m_line
+        lda set_bits+1
+        sta $d018
+        ldx #1
+        stx ready                       ; an empty picture to begin with
+        stx $d019
+        cli
         jmp show_begins
 letter_: jsr set_letter                 ; A = character
         inc lt
@@ -4504,26 +4525,6 @@ fire_pictures: .incbin "show-fire.bin"
 ; ---------------------------------------------------------------------------
 .segment "SHOWA"
 .proc show_begins
-        sei
-        lda #<show_irq
-        sta $fffe
-        lda #>show_irq
-        sta $ffff
-        lda #$0b                        ; (dark; DISK_LINE may have left the ninth bit of the next line there)
-        sta $d011
-        ldx #EVENTS_ - 1                ; the first event is "the next picture"
-        stx s_at
-        lda #251
-        sta s_line
-        sta $d012
-        lda #$ff
-        sta m_line
-        lda set_bits+1
-        sta $d018
-        ldx #1
-        stx ready                       ; an empty picture to begin with
-        stx $d019
-        cli
 loop:   lda ready
         beq now
         jsr hs_idle

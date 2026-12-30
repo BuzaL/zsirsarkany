@@ -29,10 +29,10 @@ Ha senki nem nyúl a menühöz, a műsor és a kép felváltva jön; nyolc lap u
 
 A gyorstöltő táblájában csak `LOGO`, `HOLE`, `TOP1`, `TOP2` és `VORT` van. A `ZONE` helye (sáv, szektor) a `HOLE` első két bájtjában áll, a `FILM` helye a `VORT` első két bájtjában; a `tools/zoneat.js` írja bele a kész lemezképbe. Aki a fájlokat egyenként másolja át egy másik lemezre, annál ez nem stimmel: a játék ezt észreveszi, és akkor nincs parázs, illetve film, de más baj nem történik.
 
-Ha az 5. pálya indításakor nincs lemez, a játék kb. 3,5 s után visszatér a menübe. Meghajtónál, ami nem futtatja a programunkat, nincs parázs.
+Ha az 5. pálya indításakor nincs lemez, a játék kb. 3,5 s után visszatér a menübe. Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változat), ott a `ZONE` az utolsó előtti lyuk kibontása közben jön; ilyenkor két képkockára eltűnnek a sprite-ok. Lassú meghajtónál, ami nem futtatja a programunkat (SD2IEC, 1581), nincs parázs.
 
 ## Próba
 
 `python3 test/background.py [2] [kernal] [f7] [vortex]`: VICE-ban, emulált 1541-gyel végigjátszik egy kört (töltés, lyuk, végképernyő, mentés, toplista-műsor, nyitókép, új játék).  A mentés után a lemezképet is összehasonlítja: csak a `MENTES` blokkja változhat.
 
-`python3 test/zone.py [disk|cart|bad|browser]`: a vörös zóna; `python3 test/film.py disk lap3 full`: a játék vége a teljes zárófilmmel.
+`python3 test/zone.py [disk|cart|browser|bad]`: a vörös zóna; `python3 test/film.py disk lap3 full`: a játék vége a teljes zárófilmmel.

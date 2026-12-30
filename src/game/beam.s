@@ -172,11 +172,11 @@ step:   lda bm_head,x
         lda bm_tip,x
         beq next_step
         jsr bend
-        bcs lost
+        bcs no_beam
         lda bm_yh,x
-        beq lost                        ; 0 means: no beam
+        beq no_beam                     ; 0 means: no beam
         cmp #196
-        bcs lost
+        bcs no_beam
         pha
         lda bm_head,x
         adc path_at
@@ -188,7 +188,7 @@ step:   lda bm_head,x
         bne next_step
 :       pla
         jmp next_step
-lost:   lda #0
+no_beam: lda #0
         sta bm_tip,x
 next_step:
         dec count
