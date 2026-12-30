@@ -11,7 +11,7 @@ for _ in range(3): B8 = np.block([[4 * B8, 4 * B8 + 2], [4 * B8 + 3, 4 * B8 + 1]
 B8 = (B8 + .5) / 64; LIN = (PAL / 255.) ** 2.2; Y = np.array([.2126, .7152, .0722]); EYE = np.array([Y, [.35, -.35, 0], [.12, .12, -.24]])
 def render(folder):                                                # the renderer with sizes in fractions, for the light that just fits; -> folder
     r = open(HERE + '/../../../tools/render/render.c').read()
-    for a, b in (('int N = atoi(a[2]), F', 'double Z = atof(a[2]); int N = (int)ceil(Z), F'), ('shadow = N * 4 / 2.55', 'shadow = Z * 4 / 2.55'), ('rout = N * 4 / M', 'rout = Z * 4 / M'), ('(N * 4 / M)) * 9', '(Z * 4 / M)) * 9'), ('line = N < 8 ?', 'line = N < 6 ?')): assert a in r, a; r = r.replace(a, b)
+    for a, b in (('int N = atoi(a[2]), F', 'double Z = atof(a[2]); int N = (int)ceil(Z), F'), ('shadow = N * 4 / 2.55', 'shadow = Z * 4 / 2.55'), ('rout = N * 4 / M', 'rout = Z * 4 / M'), ('(N * 4 / M)) * 9', '(Z * 4 / M)) * 9'), ('line = N < 8 ?', 'line = N < 6 ?')): r = r.replace(a, b)          # (tools/render/render.c can do that by itself meanwhile)
     open(folder + '/render.c', 'w').write(r); subprocess.run(['cc', '-O3', '-ffast-math', '-o', folder + '/render', folder + '/render.c', '-lm'], check=True)
     for n in ('8.45', '6'): subprocess.run([folder + '/render', 'hole', n, '4', f'{folder}/h{9 if n[0] == "8" else 6}.f'], check=True)
     return folder
