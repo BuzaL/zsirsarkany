@@ -156,12 +156,13 @@ table_fetch:
 .endproc
 .segment "EXTRA"
 
+place_colour: .byte 7, 15, 8, 13, 5     ; gold, silver, bronze, light green, dark green, as in the show (show.s)
 .proc table_draw                        ; every frame
         lda #<best_text
         sta q
         lda #>best_text
         sta q+1
-        lda #1
+        lda #7
         ldx #TABLE_ROW - 4
         ldy #8
         jsr print_at
@@ -177,7 +178,7 @@ row_:   stx count
         tax
         jsr row_pointers
         ldx count
-        lda step_colour,x
+        lda place_colour,x
         sta tmp+1
         ldy #10
         txa

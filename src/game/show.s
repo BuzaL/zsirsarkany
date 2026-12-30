@@ -296,11 +296,9 @@ times_13:     .byte 5 * PER_LINE
               .endrepeat
 cols:         .byte 4, 7, 9, 11, 13, 15, 17, 23, 25, 27, 29, 31, 33
 bits:         .byte 1, 2, 4, 8, 16, 32, 64, 128
-; colours: upper and lower half; heading, first line, others, the own one: of the name, then of place and score
-name_top:     .byte 7, 7, 1, 13
-name_low:     .byte 8, 8, 15, 5
-rest_top:     .byte 7, 7, 15, 13
-rest_low:     .byte 8, 8, 12, 5
+; colours, upper and lower half: heading, then the five places: gold, silver, bronze, light green, dark green
+place_top:    .byte 7, 7, 1, 10, 13, 5
+place_low:    .byte 8, 8, 15, 8, 5, 5
 ; Fixed events of a picture: raster line, what. $80 = music, $c0 = the next picture, else twice the line of the table:
 ; its own fine scroll from here on; + 1 = back to normal behind it.
 ; (the text of line i begins at raster line 91 + 32 * i, the heading at 59)
@@ -783,26 +781,10 @@ weave:  ldx #4
         sta (pc),y
         rts
 .endproc
-.proc own_colours                       ; ct, cb of letter lt in line X
-        cpx #2
-        bcc :+                          ; X = 0, 1: heading, first line
-        cpx own
-        beq own_
-        ldx #2
-        bne :+
-own_:   ldx #3
-:       lda lt
-        beq rest
-        cmp #NAME + 1
-        bcs rest
-        lda name_top,x
+.proc own_colours                       ; ct, cb of the letters in line X (0 = heading)
+        lda place_top,x
         sta ct
-        lda name_low,x
-        sta cb
-        rts
-rest:   lda rest_top,x
-        sta ct
-        lda rest_low,x
+        lda place_low,x
         sta cb
         rts
 .endproc
