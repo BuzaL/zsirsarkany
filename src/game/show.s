@@ -11,7 +11,7 @@
 ;
 ; show_table: A = 0: nobody has asked for it. The table is there at once; it ends after 15 seconds, or when somebody
 ;                   touches something
-;             A = 1: with the dragon, until a button, space, return or F7
+;             A = 1: with the dragon, until a button, space, return, F7 or RUN/STOP
 ;             A = 2: the same after a game; it ends by itself, too
 ; It comes back when it is over. last_entry: the line whose name flies, as an offset in "table"; $ff = none.
 ;
@@ -4536,21 +4536,16 @@ now:
         jsr read_input
 .endif
         lda f7_hit
-        ldx mode
+        ora stop_key
+        bne over
+        lda mode
         bne button                      ; it stays until somebody says so
-        tax
-        beq :+
-        lda #1                          ; F7 while the table is there by itself: now it stays, too
-        sta mode
-        lda #0
-        sta time_left
-        sta time_left+1
-:       jsr anybody
+        jsr anybody
         bne over
         beq time
-button: ora pressed
+button: lda pressed
         ora pressed+1
-        and #16 | F7_BIT
+        and #16
         bne over
 time:   lda time_left+1
         ora time_left

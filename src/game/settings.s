@@ -298,6 +298,8 @@ put:    sta (p),y
 .proc settings_close
         lda #0
         sta state
+        sta idle                        ; and nobody has done anything yet in this menu
+        sta idle+1
         lda #ARRIVE_FROM                ; and they come back
         sta arrive
         jsr page_hidden

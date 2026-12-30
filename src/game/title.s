@@ -400,7 +400,8 @@ REPEAT_GAP = 9
 .segment "ZEROPAGE"
 stick:        .res 1            ; direction being held
 stick_time:   .res 1
-stick_line:   .res 1            ; it has gone up or down
+stick_line:   .res 1            ; it has gone up or down; STICK_WAITS: it is still held from before the menu came
+STICK_WAITS = 2
 moved:        .res 1            ; the direction menu_input is working on
 .segment "CODE"
 .proc menu_stick                        ; A = the direction that counts now, or 0
@@ -410,6 +411,9 @@ moved:        .res 1            ; the direction menu_input is working on
         bne :+
         sta stick_line
 :       tax
+        ldy stick_line
+        cpy #STICK_WAITS
+        beq none
         and #3
         beq :+
         sta stick_line
@@ -568,6 +572,7 @@ open_table:
         jsr table_open
         jmp frame_done
 .proc title_frame
+        jsr f7_note
         lda fade
         beq steady
         jsr fade_step
@@ -639,13 +644,15 @@ float:  jsr beams_update
         lda fade                        ; the menu must have been seen
         ora page_slide
         bne out
-        lda space_hit
+        lda f7_wish
+        beq :+
+        lda #0
+        sta f7_wish
+        jmp f7_table
+:       lda space_hit
         beq :+
         jsr settings_open
         jmp frame_done
-:       lda f7_hit
-        beq :+
-        jmp f7_table
 :       lda pressed
         ora pressed+1
         and #16
@@ -654,6 +661,13 @@ float:  jsr beams_update
 out:    jmp frame_done
 .endproc
 
+.segment "EXTRA"
+.proc f7_note                           ; F7 is not lost while something fades, or over the opening picture: the menu comes, then the table
+        lda f7_hit
+        beq :+
+        sta f7_wish
+:       rts
+.endproc
 .segment "CODE2"
 f7_table:                               ; somebody wants to see the table
 .ifndef TAPE

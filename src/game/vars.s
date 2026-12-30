@@ -381,6 +381,7 @@ planet_wait:  .res 1            ; until the next one comes, in steps of 8 frames
 planet_ink:   .res 1            ; where its colours begin in planet_palette
 rock_tint:    .res 1            ; where the rocks' colours begin in rock_colours
 front_xl:     .res 1
+f7_wish:      .res 1            ; <> 0: F7 has gone down in the menu or over the opening picture; the table comes as soon as the menu stands
 .segment "BSS"
 .segment "PAGE2"
 hud_shown:    .res 48           ; characters in the score lines, two of 24

@@ -541,6 +541,8 @@ wait:   lda frame
         bne chosen
         dex
         bpl :-
+        lda space_hit                   ; (in the menu's state it is no button)
+        bne this
 sticks: lda pressed
         ora pressed+1
         lsr
@@ -549,7 +551,7 @@ sticks: lda pressed
         bcs down
         and #4
         beq wait
-        ldx new_line
+this:   ldx new_line
 chosen: jmp cart_switch
 up:     dec new_line
         bpl paint

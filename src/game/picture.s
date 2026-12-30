@@ -39,6 +39,8 @@ dark: .byte 0, 12, 9, 14, 6, 11, 0, 8, 9, 0, 2, 0, 11, 5, 6, 12
 .ifndef TAPE
 ; --- unpacking ----------------------------------------------------------------------
 .proc unpack                            ; src, dst and the offset tables are set
+QUIET = $d03f                   ; there is no such register
+.assert >QUIET = $d0, error, "only the low byte changes (first_screen)"
 .segment "ZEROPAGE"
 src:          .res 2            ; the decruncher's variables
 dst:          .res 2
@@ -56,7 +58,8 @@ finish: rts
         decrunch_subs
 copy_literals = copy
 getbyte: lda (src),y                    ; the packed data lies behind the KERNAL, where RAM is always visible
-        sta $d020                       ; the screen is black, so the border shows that the machine is working
+stripes: sta QUIET                      ; at the start $d020: the screen is black, so the border shows that the machine is working. When the
+                                        ; picture comes back later that would look like a reset
         inc src
         bne :+
         inc src + 1
@@ -118,6 +121,8 @@ tables1: picture_tables1
         lda #>STILL
         sta unpack::dst+1
         jsr unpack
+        lda #<unpack::QUIET             ; that was the start
+        sta unpack::stripes + 1
 .endif
         lda #0                          ; (the interrupt sees to the border)
         jsr fill_screen
@@ -202,6 +207,7 @@ caption_colours: .byte 15, 12, 11
 .endproc
 
 .proc picture_frame
+        jsr f7_note
         jsr caption
         lda fade
         beq show
@@ -210,6 +216,8 @@ caption_colours: .byte 15, 12, 11
         bne :+
         lda pressed                     ; impatient: away as soon as it is all there
         ora pressed+1
+        ora stop_key
+        ora f7_hit
         beq out
         lda #$7f
         sta idle+1
@@ -296,6 +304,9 @@ kept:
         lda #0
         sta closed
         sta fade_picture
+        sta stick                       ; what has led here is not for the lines of the menu, too
+        lda #STICK_WAITS
+        sta stick_line
         lda #$1b
         sta screen_mode
         sta $d011
@@ -316,6 +327,9 @@ kept:
 .proc anybody                           ; zero flag clear: somebody touches something
         lda input
         ora input+1
+        ora stop_key
+        ora f7_hit
+        ora space_hit
         beq :+
         ldx #0
         stx idle

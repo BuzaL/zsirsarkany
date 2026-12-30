@@ -158,7 +158,9 @@ entry_: lda list,y
         bne entry_
         inc round
         jmp no_menu
-picture: jmp picture_open
+picture: lda #<$d020
+        sta unpack::stripes + 1
+        jmp picture_open
 list:   kept_list
 .endproc
 .endif

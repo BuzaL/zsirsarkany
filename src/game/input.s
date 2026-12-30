@@ -87,7 +87,8 @@ look:   txa                             ; whatever is in port 1 looks like keys,
         sta f7_down
         beq :+
         sta f7_hit
-:       tya                             ; return is a button, too ...
+:       jsr cursor_keys
+        tya                             ; return is a button, too ...
         and #2
         beq :+
         lda input
@@ -209,6 +210,33 @@ space_down:   .res 1
 f7_hit:       .res 1            ; F7 has gone down (not while a round is played)
 f7_down:      .res 1
 F7_BIT = 8
+.segment "EXTRA"
+.proc cursor_keys                       ; in the menus the two cursor keys, too: with shift the other way. Y = the keys down in column 0. Keeps X, Y
+        tya
+        and #$84
+        beq out
+        lda #$bf
+        jsr keys_down
+        and #$10                        ; right shift
+        sta tmp
+        lda #$fd
+        jsr keys_down
+        and #$80                        ; left shift
+        ora tmp
+        cmp #1                          ; carry: one of them
+        tya
+        bmi down
+        lda #8
+        bcc put
+        lda #4
+        bcs put                         ; always
+down:   lda #2
+        bcc put
+        lda #1
+put:    ora input
+        sta input
+out:    rts
+.endproc
 .segment "CODE2"
 .segment "LATE"
 .proc space_key                         ; X = state

@@ -129,6 +129,12 @@ table_fetch:
 .proc table_open                        ; X = the line that gets a name, or $80; Y = table_mode
         stx table_place
         sty table_mode
+        tya                             ; who has just seen it gets the picture next when nobody touches the menu
+        beq :+
+        lda #1
+        ora shows
+        sta shows
+:
         lda #S_TABLE
         sta state
         lda #TYPE_SPACE                 ; (it may still be down)
@@ -281,10 +287,11 @@ times_9: .byte 0, 9, 18, 27, 36
         bcc out
 :       jsr menu_open
 out:    jmp frame_done
-waits:  lda pressed                     ; it stays until a button is pressed, or F7
+waits:  lda pressed                     ; it stays until a button is pressed, F7 or RUN/STOP
         ora pressed+1
         and #16
         ora f7_hit
+        ora stop_key
         bne leave
 .if .not (.defined(CART) || .defined(TAPE))
         lda table_mode                  ; after a game: only as long as there is something to wait for
@@ -310,7 +317,7 @@ edit:   lda pressed                     ; a joystick can only say yes
         beq out
         cmp #TYPE_DELETE + 1
         beq erase
-        bcs done                        ; return
+        bcs done                        ; return, RUN/STOP
         cmp #TYPE_SPACE + 1
         bne :+
         lda #<(1 - CH_A)
@@ -346,7 +353,11 @@ done:   lda #0
 .ifdef WITH_PICTURE
         lda #$80
         sta table_place
-        jsr save_game
+        lda typed                       ; with RUN/STOP straight to the menu, as from everywhere
+        cmp #TYPE_STOP + 1
+        bne :+
+        jmp to_menu
+:       jsr save_game
 .ifndef TAPE
         jsr table_wanted
 .endif
@@ -369,7 +380,7 @@ row:    lsr tmp+1
         bcc no
         jsr behind
         txa
-        ldy #TYPE_RETURN
+        ldy #TYPE_STOP
 :       cmp type_keys,y
         beq found
         dey
@@ -395,7 +406,8 @@ same:   rts
 type_keys: .byte $0a, $1c, $14, $12, $0e, $15, $1a, $1d, $21, $22, $25, $2a, $24, $27, $26, $29 ; A-P
         .byte $3e, $11, $0d, $16, $1e, $1f, $09, $17, $19, $0c                  ; Q-Z
         .byte $23, $38, $3b, $08, $0b, $10, $13, $18, $1b, $20                  ; 0-9
-        .byte $3c, $00, $01                                                    ; space, delete, return
+        .byte $3c, $00, $01, $3f                                               ; space, delete, return, RUN/STOP
 TYPE_SPACE  = 36
 TYPE_DELETE = 37
 TYPE_RETURN = 38
+TYPE_STOP   = 39
