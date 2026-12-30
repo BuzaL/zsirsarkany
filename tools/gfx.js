@@ -70,7 +70,7 @@ def('CH_STAR', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y =
 def('CH_STREAK', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 4 && (x === p || x === p + 1 || (p === 7 && x === 6))));
 def('CH_STAR_END', chars.length);
 { // pebbles: 6 x 6 pixels, 8 places one pixel apart; every place has its own turn
-  const peb = (x, y, a) => { const dx = x - 2.5, dy = y - 2.5, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx) - a; if (d > 2.75 + 0.55 * Math.sin(an * 3 + 0.5)) return false; const px = dx * Math.cos(a) + dy * Math.sin(a), py = -dx * Math.sin(a) + dy * Math.cos(a); return !(Math.abs(px - 0.9) < 0.75 && Math.abs(py + 0.4) < 0.75) && !(dx + dy > 2.2 && (x + y) % 2); };
+  const peb = (x, y, a) => { const dx = x - 2.5, dy = y - 2.5, an = Math.atan2(dy, dx) - a; return Math.hypot(dx, dy) <= 2.95 + 0.4 * Math.sin(an * 3 + 0.5); }; // a round stone, never the same
   def('CH_PEBBLE', chars.length); const cells = [[], []];
   for (let ph = 0; ph < 8; ph++) for (let cx = 0; cx < 2; cx++) { const c = rows((x, y) => { const X = cx * 8 + x - ph, Y = y - 1; return X >= 0 && X < 6 && Y >= 0 && Y < 6 && peb(X, Y, -ph * Math.PI / 12); }); cells[cx].push(c.some((v) => v) ? put(c) : 0); }
   def('CH_PEBBLE_END', chars.length); low.push(`.export pebble_left, pebble_right\npebble_left:\n${bytes(cells[0].reverse())}pebble_right:\n${bytes(cells[1].reverse())}`); globals.push('pebble_left, pebble_right'); }
