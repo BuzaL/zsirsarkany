@@ -8,10 +8,11 @@ r() { out=$1; shift; [ -f "$W/$out.pam" ] && [ "$(cat "$W/$out.txt" 2>/dev/null)
 for p in $P; do case $p in
 picture)
   D="s=25.6 x=118 y=81 fat=1.12 dout=9 hal=3 warm=.3 amb=.6 tex=2.1 bs=8.1 bb=1.55 br=-.37 bwin=.73"; F="1280 672 0 0 320 168 aa=1"
-  r calm $F $D lid=.06 tooth=.9; r burp $F $D lid=-.2 open=.66 midy=-.44 ma=1.0 pitch=.14 hdx=.05 hdy=.08 puff=.3
+  r calm $F $D lid=.06 tooth=.9; U="lid=-.2 ma=1.0 pitch=.14 hdx=.05 hdy=.08 puff=.3"; r burp $F $D $U open=.66 midy=-.44
+  r ajar $F $D $U open=.30 midy=-.36; r full $F $D lid=.06 open=.03 puff=1.5 midy=-.30 ma=.6 # (half open; he holds it back)
   r blink $F $D lid=-.42 tooth=.9
   for i in 0 1 2 3 4 5; do r belly-$i $F $D lid=.06 tooth=.9 phase=$(echo "$i/6" | bc -l); done
-  node "$here/../tools/flipic.js" "$W" "$W/calm.pam" "$W/burp.pam" "$W/blink.pam" "$W"/belly-[0-5].pam; for f in calm.bin belly.bin turning.json heads.json; do cp "$W/$f" "$here/../gfx/"; done;;
+  node "$here/../tools/flipic.js" "$W" "$W/calm.pam" "$W/full.pam" "$W/ajar.pam" "$W/burp.pam" "$W/blink.pam" "$W"/belly-[0-5].pam; for f in calm.bin belly.bin turning.json heads.json; do cp "$W/$f" "$here/../gfx/"; done;;
 hole)
   for i in 0 1 2 3 4 5 6 7; do r hole-$i 640 448 0 0 160 112 part=0 hole=1 hx=78 hy=55 hs=10 dout=9 tex=1.7 aa=2 phase=$(echo "$i/8" | bc -l); done
   node "$here/../tools/hole.js" "$W" 160 112 "$W"/hole-?.pam; cp "$W/hole.bin" "$here/../gfx/";;

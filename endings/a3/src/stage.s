@@ -12,7 +12,7 @@
 .importzp fire, frames, due, meanwhile
 .import look_at_fire, clear
 .import unpack, no_work, music_step, sid_out, sfx, tune, rnd, leave, nmi
-.import text_lo, text_hi, slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi
+.import text_lo, text_hi, slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi, hole_map
 .import squares_lo, squares_hi, row40_lo, row40_hi
 .export stage, scene_late
 CRUMBS   = 12
@@ -85,7 +85,8 @@ bite_on:  .res 1                ; rows left
 bite_c:   .res 1
 bite_r:   .res 1
 bite_at:  .res 2
-slurp:    .res 1                ; next one in slurp_order, 0 = not yet
+slurp:    .res 1                ; the column that is swallowed next + 1, 0 = none
+slurp_r:  .res 1                ; and the row
 ; --- small things
 cr_t:     .res CRUMBS           ; age, 0 = none
 cr_xl:    .res CRUMBS
@@ -166,6 +167,8 @@ spring_f: .byte 2, 3, 2, 2, 3           ; and how soon at rest: speed / 2^k
         jsr unpack
         lda #P_TABLES_A
         jsr unpack
+        jsr mirror
+        jsr hole_tables
         jsr line_table
         ldx #STARS-1                    ; stars
 :       jsr rnd
@@ -187,6 +190,136 @@ spring_f: .byte 2, 3, 2, 2, 3           ; and how soon at rest: speed / 2^k
         sta sky_on
         sta hover
         rts
+.endproc
+
+.proc mirror                            ; the slim one to the left: every sprite the other way round
+        lda #<SLIM_AT
+        sta s
+        lda #>SLIM_AT
+        sta s+1
+        lda #<(SLIM_AT + SLIM_LEFT*64)
+        sta d
+        lda #>(SLIM_AT + SLIM_LEFT*64)
+        sta d+1
+        lda #SLIM_MIRROR
+        sta t+3
+sprite: ldy #62
+line:   ldx #2                          ; three bytes: the last one becomes the first
+byte:   lda (s),y
+        sta t
+        txa
+        pha
+        ldx #4                          ; four dots
+:       lda t
+        lsr t
+        lsr t
+        and #3
+        asl t+1
+        asl t+1
+        ora t+1
+        sta t+1
+        dex
+        bne :-
+        pla
+        tax
+        sty t+2
+        tya
+        clc
+        adc other,x
+        tay
+        lda t+1
+        sta (d),y
+        ldy t+2
+        dey
+        dex
+        bpl byte
+        tya
+        bpl line
+        ldx #2                          ; 64 bytes further, both
+:       clc
+        lda s,x
+        adc #64
+        sta s,x
+        bcc :+
+        inc s+1,x
+:       dex
+        dex
+        bpl :--
+        dec t+3
+        bne sprite
+        rts
+other:  .byte 2, 0, <-2
+        .assert d = s + 2, error, "s and d must be neighbours"
+.endproc
+
+; What the program must know of every character of the hole, from a map with one bit for each of 20 x 14: its place in the bitmap and in the
+; matrix, and which one stands where (hole_index, 255: none)
+.proc hole_tables
+        ldx #5
+:       lda first,x
+        sta s,x
+        dex
+        bpl :-
+        ldx #0                          ; number of the character
+        stx t+2                         ; and how far in the map
+        lda #$80
+        sta t
+        lda #HOLE_ROWS
+        sta t+1
+row:    ldy #0
+column: asl t                           ; the next bit
+        bne :+
+        stx t+3
+        ldx t+2
+        inc t+2
+        lda hole_map,x
+        ldx t+3
+        sec
+        rol
+        sta t
+:       lda #$ff
+        bcc none
+        lda d
+        sta hole_dest_lo,x
+        lda d+1
+        sta hole_dest_hi,x
+        tya
+        clc
+        adc m
+        sta hole_attr_lo,x
+        lda m+1
+        adc #0
+        sta hole_attr_hi,x
+        txa
+        inx
+none:   sta (s),y
+        clc
+        lda d
+        adc #8
+        sta d
+        bcc :+
+        inc d+1
+:       iny
+        cpy #20
+        bne column
+        stx t+3
+        ldx #4                          ; the next row
+:       clc
+        lda s,x
+        adc row_s,x
+        sta s,x
+        bcc :+
+        inc s+1,x
+:       dex
+        dex
+        bpl :--
+        ldx t+3
+        dec t+1
+        bne row
+        rts
+first:  .addr hole_index, BITMAP + HOLE_ROW*320 + HOLE_COL*8, MATRIX + HOLE_ROW*40 + HOLE_COL
+row_s:  .byte 20, 0, 160, 0, 40
+        .assert d = s + 2 && m = s + 4, error, "s, d and m must be neighbours"
 .endproc
 
 .proc line_table
@@ -1164,16 +1297,23 @@ further: clc
 out:    rts
 .endproc
 
-.proc slurping                          ; the rest goes down like a noodle, the far end last
+.proc slurping                          ; the rest goes down like a noodle, column by column, the far end first
         lda slurp
         beq out
-        cmp #HOLE_CELLS+1
-        bcs out
-        lda #2
+        lda #5                          ; places for each frame
         sta t+3
-next:   ldx slurp
-        inc slurp
-        lda slurp_order-1,x
+next:   ldy slurp_r
+        clc
+        lda hole_row20_lo,y
+        adc #<(hole_index - 1)
+        sta s
+        lda hole_row20_hi,y
+        adc #>(hole_index - 1)
+        sta s+1
+        ldy slurp
+        lda (s),y
+        cmp #$ff
+        beq eaten
         tax
         lda alive,x
         beq eaten
@@ -1194,10 +1334,13 @@ next:   ldx slurp
         and #3
         sta d+1
         jsr crumb_from_cell
-eaten:  lda slurp
-        cmp #HOLE_CELLS+1
-        bcs out
-        dec t+3
+eaten:  dec slurp_r
+        bpl :+
+        lda #HOLE_ROWS-1
+        sta slurp_r
+        dec slurp
+        beq out
+:       dec t+3
         bne next
 out:    rts
 .endproc

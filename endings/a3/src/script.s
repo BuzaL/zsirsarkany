@@ -319,7 +319,7 @@ script: ; ---------------------------------------------------------------- he fl
         wait 26
         sound SFX_SLURP
         set quake, 72
-        set slurp, 1
+        set slurp, 20
         wait 74
         to HX, 0
         set head, HEAD_FULL

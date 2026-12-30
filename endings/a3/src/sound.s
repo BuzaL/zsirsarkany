@@ -288,8 +288,8 @@ kept:   .res 3
         .byte wave, ad, sr, pw, pitch, <(change), >(change), steps, rasp
 .endmacro
 .segment "RODATA"
-fx_lo:  .lobytes what, aha, chomp, chew, gulp, swell, pop, rumble, burp, slurp, whoosh, twinkle, tick, bonk, hiccup, tock
-fx_hi:  .hibytes what, aha, chomp, chew, gulp, swell, pop, rumble, burp, slurp, whoosh, twinkle, tick, bonk, hiccup, tock
+fx_lo:  .lobytes what, aha, chomp, chew, gulp, swell, pop, rumble, burp, slurp, whoosh, twinkle, tick, bonk, hiccup, tock, belch
+fx_hi:  .hibytes what, aha, chomp, chew, gulp, swell, pop, rumble, burp, slurp, whoosh, twinkle, tick, bonk, hiccup, tock, belch
 what:   line $41, $11, $a6, 6, $0c, $00c0, 12, 0
         line $41, 0, $a6, 6, 0, $0220, 9, 0
         line $40, 0, $08, 6, 0, 0, 8, 0
@@ -328,6 +328,13 @@ burp:   line $21, $11, $f8, 8, $07, $ffc0, 6, 1        ; it starts high...
         line $21, 0, $f8, 8, $04, $0008, 26, 7
         line $81, 0, $f8, 8, $08, $ffe0, 10, 7         ; ...and ends wet
         line $20, 0, $09, 8, $03, 0, 20, 1
+        .byte 0
+belch:  line $21, $11, $f8, 8, $09, $ffb8, 9, 3        ; the big one: twice as long
+        line $21, 0, $f8, 8, $05, $fffc, 60, 7
+        line $21, 0, $f8, 8, $04, $0006, 64, 15
+        line $21, 0, $f8, 8, $05, $fff8, 40, 7
+        line $81, 0, $f8, 8, $0a, $ffe0, 16, 15
+        line $20, 0, $0a, 8, $03, 0, 30, 1
         .byte 0
 slurp:  line $81, $22, $a6, 8, $10, $0060, 50, $11
         line $11, 0, $f6, 8, $20, $0280, 26, 4

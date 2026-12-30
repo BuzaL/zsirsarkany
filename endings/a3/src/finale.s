@@ -1,66 +1,107 @@
 ; ---------------------------------------------------------------------------
-; The story of the big picture: he looks about, his stomach rumbles, he burps three times (the stars that fly out stay in the
-; sky), and then it asks "VÉGE?". (part of picture.s)
+; The story of the big picture: his stomach rumbles, he holds it back with full cheeks, and then it comes: three belches, each bigger
+; than the one before, with a cloud that has the word in it, and stars that stay in the sky. Then it asks "VÉGE?". (part of picture.s)
+; The tune is two bars and then twelve more; everything loud falls on a bar, and the film ends when they are over (88 frames a bar).
 ; ---------------------------------------------------------------------------
 S_FACE   = 0                    ; what a step of the story does: a number and an argument, then how long to wait
 S_SFX    = 2
-S_SHAKE  = 4
+S_SHAKE  = 4                    ; for so many frames; + $80: he only trembles
 S_STAR   = 6
-S_WORD   = 8                    ; text at its place, once more: away
+S_GAS    = 8                    ; a new colour goes through the cloud
 S_LETTER = 10
-S_LOOP   = 12
-S_OVER   = 14
+S_BEAT   = 12                   ; wait for the next bar (31), half (15), quarter of it (7)
+S_ROAR   = 14                   ; so long his mouth goes on opening and closing
+S_OVER   = 16
 LONGEST_END = 6                 ; letters of the last question: columns 28-39
+BAR      = 31
+HALF     = 15
+QUARTER  = 7
+TREMBLE  = $80
 .macro do what, arg, frames
         .byte what, arg, frames
 .endmacro
+.macro rest frames
+        .byte S_SHAKE, 0, frames
+.endmacro
 .segment "RODATA"
 .macro blink
-        do S_FACE, 1, 7
-        do S_FACE, 0, 9
+        do S_FACE, BLINK, 7
+        do S_FACE, CALM, 7
 .endmacro
-.macro a_burp first
-        do S_FACE, 1, 16                ; eyes shut: something is coming
-        do S_SHAKE, 6, 0
-        do S_FACE, 2, 5
-        do S_SFX, SFX_BURP, 0
-        do S_SHAKE, 64, 7
-        .repeat 6, k
-        do S_WORD, k, 1
-        .endrepeat
-        do S_STAR, first, 14
-        do S_STAR, first+1, 50
-        .repeat 6, k
-        do S_WORD, k, 1
-        .endrepeat
-        do S_FACE, 0, 40
-        blink
+.macro hold frames              ; full cheeks, trembling
+        do S_FACE, FULL, 0
+        do S_SHAKE, TREMBLE + frames, 0
 .endmacro
-tale:   do S_SHAKE, 0, 60
+.macro a_belch how, frames
+        do S_FACE, BELCH, 0
+        do S_SHAKE, frames + 17, 7
+        do S_SFX, how, 0
+        do S_GAS, $d0, 10
+        do S_ROAR, frames, 0
+.endmacro
+.macro gone                     ; the cloud
+        do S_GAS, $50, 9
+        do S_GAS, $b0, 9
+        do S_GAS, $00, 0
+        do S_FACE, CALM, 10
+.endmacro
+tale:   do S_SFX, SFX_RUMBLE, 0
+        hold 50
+        do S_BEAT, BAR, 0
+        a_belch SFX_BURP, 40            ; the first one
+        do S_STAR, 0, 9
+        do S_GAS, $70, 20
+        gone
         blink
-        blink
-        do S_SHAKE, 0, 50
-        do S_SFX, SFX_RUMBLE, 0
-        do S_SHAKE, 30, 50
-        blink
-        do S_SHAKE, 0, 20
-        a_burp 0
-        do S_SHAKE, 0, 60
-        a_burp 2
-        do S_SHAKE, 0, 40
+        do S_BEAT, HALF, 0
         do S_SFX, SFX_HICCUP, 0
-        do S_SHAKE, 3, 50
-        a_burp 4
-        do S_SHAKE, 0, 50
+        hold 50
+        do S_BEAT, BAR, 0
+        a_belch SFX_BURP, 56            ; the second one
+        do S_STAR, 1, 9
+        do S_GAS, $70, 9
+        do S_STAR, 2, 5
+        do S_GAS, $d0, 20
+        gone
+        do S_FACE, BLINK, 20            ; is that all?
+        do S_FACE, CALM, 0
+        do S_BEAT, HALF, 0
+        do S_SFX, SFX_RUMBLE, 0
+        hold 70
+        do S_BEAT, BAR, 9
+        do S_FACE, CALM, 9              ; not yet... not yet...
+        do S_FACE, FULL, 9
+        do S_FACE, CALM, 7
+        hold 50
+        do S_BEAT, BAR, 0
+        a_belch SFX_BELCH, 104          ; and the big one
+        do S_STAR, 3, 9
+        do S_GAS, $70, 9
+        do S_STAR, 4, 0
+        do S_GAS, $10, 9
+        do S_GAS, $d0, 9
+        do S_STAR, 5, 0
+        do S_GAS, $70, 9
+        do S_GAS, $10, 20
+        gone
+        do S_BEAT, BAR, 0
         .repeat LONGEST_END
-        do S_LETTER, 0, 9
+        do S_LETTER, 0, 10
         .endrepeat
-tail:   do S_SHAKE, 0, 110
-        blink
-        do S_SHAKE, 0, 90
+        do S_BEAT, BAR, 20
         blink
         blink
-        do S_LOOP, 0, 0
+        do S_BEAT, BAR, 4
+        do S_SFX, SFX_HICCUP, 0         ; one more? No, that one he swallows
+        hold 70
+        do S_BEAT, BAR, 0
+        do S_SFX, SFX_GULP, 0
+        do S_FACE, CALM, 44
+        blink
+        do S_BEAT, BAR, 30
+        blink
+        do S_BEAT, BAR, 0
+        do S_OVER, 0, 0
 
 .segment "PICTURECODE"
 .proc tell
@@ -71,8 +112,6 @@ tail:   do S_SHAKE, 0, 110
         beq go
         dec wait
         rts
-        lda #0
-        sta busy
 go:     ldy #2
         lda (step),y
         sta wait
@@ -81,18 +120,14 @@ go:     ldy #2
         pha
         dey
         lda (step),y
-        cmp #S_WORD
-        bne :+
-        sta busy                        ; (the next one follows in the next frame)
-:       tay
+        tay
         clc
         lda step
         adc #3
         sta step
         bcc :+
         inc step+1
-:
-        lda jumps+1,y
+:       lda jumps+1,y
         sta q+1
         lda jumps,y
         sta q
@@ -103,32 +138,100 @@ go:     ldy #2
         rts
 :       jmp (q)
 .endproc
-jumps:  .addr do_face, sfx, do_shake, do_star, do_word, do_letter, do_loop, do_over
+jumps:  .addr do_face, sfx, do_shake, do_star, do_gas, do_letter, do_beat, do_roar, do_over
 do_face:  sta face_want
         rts
-do_shake: cmp shake
+do_shake: ldx #7
+        asl
         bcc :+
+        ldx #1
+:       lsr
+        beq :+                          ; (0: just waiting)
         sta shake
+        stx shake_by
 :       rts
-do_loop: lda #<tail
+do_roar: sta roar
+        rts
+do_beat: sta q
+        lda music_tick                  ; (8 frames early: so long his mouth takes to open)
+        clc
+        adc #3
+        and q
+        beq :+
+again:  sec                             ; not yet: the same step once more
+        lda step
+        sbc #3
         sta step
-        lda #>tail
-        sta step+1
-        inc rounds
-        lda rounds
-        cmp #4
-        bcc :+
+        bcs do_over + 3
+        dec step+1
+        bcc do_over + 3
 do_over: inc over
+        lda #1
+        sta wait
 :       rts
 
+; ---- the cloud -----------------------------------------------------------------------
+do_gas: ldx gas_front                   ; the colour before must be through
+        cpx #GAS_END
+        bcc again
+        sta gas_ink
+        lda #0
+        sta gas_front
+        rts
+.proc gas_step                          ; its front goes on by a character: one for each row, furthest where his mouth is
+        lda #GAS_H - 1
+        sta row
+next:   ldy row
+        lda gas_front
+        sec
+        sbc gas_bend,y
+        bcc skip                        ; not there yet
+        cmp #GAS_W
+        bcs skip                        ; through
+        adc #GAS_COL
+        adc row40_lo + GAS_ROW,y
+        tax                             ; X = place in the page
+        lda row40_hi + GAS_ROW,y
+        adc #0
+        sta q
+        tya
+        asl
+        asl
+        tay
+        .repeat 4, s
+        lda fli_matrix + 4*GAS_ROW + s,y
+        adc q
+        sta put + 3*s + 2
+        .endrepeat
+        lda gas_ink
+put:    .repeat 4
+        sta $ff00,x
+        .endrepeat
+skip:   dec row
+        bpl next
+        inc gas_front
+        rts
+.endproc
+.segment "RODATA"
+gas_bend: .byte 4, 2, 1, 0, 1, 3
+        .assert * - gas_bend = GAS_H, error, "a number for every row"
+
 ; ---- words ---------------------------------------------------------------------------
-do_word: ldy #T_BURP                    ; a letter of BÖFFF!
+.segment "PICTURECODE"
+gas_word: lda #5                        ; BÖFFF! stands in the cloud from the beginning, cut out of it
+:       pha
+        ldy #T_BURP
         jsr letter_of
-        beq no_letter
+        beq :+
         asl
         adc #27
-        ldy #1
-        jmp big_letter
+        ldy #GAS_ROW + 2
+        jsr big_letter
+:       pla
+        sec
+        sbc #1
+        bpl :--
+        rts
 letter_of:                              ; X = letter A of text Y, zero flag: it has not that many; keeps A
         cmp text_len,y
         bcs :+
@@ -142,6 +245,7 @@ letter_of:                              ; X = letter A of text Y, zero flag: it 
         tax
         pla
         ldy #1                          ; (zero flag clear)
+        clc
         rts
 :       ldy #0
 no_letter: rts
@@ -200,12 +304,14 @@ half:   ldx row
         bcc :+
         inc q+1
 :       lda row                         ; colours: from white through yellow to orange
+        cmp #GAS_ROW + GAS_H            ; (the cloud has its own)
+        bcc no_letter
         asl
         asl
         tax
         .repeat 4, s
         lda row
-        lsr                             ; odd rows are the upper ones (both words begin there)
+        lsr                             ; odd rows are the upper ones
         lda #0
         bcs :+
         lda #4
@@ -268,12 +374,12 @@ MOUTH_Y  = 34
         .byte <(((gy-MOUTH_Y)*256 - 5*FLIGHT*FLIGHT)/FLIGHT), >(((gy-MOUTH_Y)*256 - 5*FLIGHT*FLIGHT)/FLIGHT)
         .byte colour*16, 0, 0, 0
 .endmacro
-goals:  star 288, 52, 7
+goals:  star 288, 66, 7                 ; (below the cloud, above the last question)
         star 232, 72, 1
-        star 262, 84, 13
-        star 222, 104, 10
+        star 262, 88, 13
+        star 224, 102, 10
         star 290, 104, 14
-        star 258, 116, 3
+        star 258, 112, 3
 .segment "PICTURECODE"
 do_star: ldx #0                         ; A = which one
         ldy bob_time
@@ -328,10 +434,12 @@ do_star: ldx #0                         ; A = which one
         ldx bob
         lda bob_time,x
         bne out
-        lda #SFX_TWINKLE                ; it has found its place
-        inc bob
+        inc bob                         ; it has found its place
         ldx bob
         stx landed
+        lda roar
+        bne out
+        lda #SFX_TWINKLE
         jmp sfx
 move:   ldx bob
         lda bob_no,x
@@ -528,8 +636,65 @@ rows:   ldx row
         bne rows
         rts
 .endproc
+; two turns of the star at the eight places inside a character: 48 bytes each, three columns of 16
+.segment "PICTURECODE"
+.proc make_stars
+        lda #0
+        sta w                           ; which one
+next:   ldx w
+        lda star_lo,x
+        sta p
+        lda star_hi,x
+        sta p+1
+        ldy #0
+line:   tya                             ; byte 2 * Y, and 32 further for the second turn
+        asl
+        sta n
+        lda w
+        and #8
+        asl
+        asl
+        ora n
+        tax
+        lda star_shapes,x
+        sta q
+        lda star_shapes+1,x
+        sta q+1
+        lda w
+        and #7
+        tax
+        lda #0
+        beq :++
+:       lsr q
+        ror q+1
+        ror
+:       dex
+        bpl :--
+        sty n
+        pha
+        lda q
+        sta (p),y
+        tya
+        ora #16
+        tay
+        lda q+1
+        sta (p),y
+        tya
+        adc #16
+        tay
+        pla
+        sta (p),y
+        ldy n
+        iny
+        cpy #16
+        bne line
+        inc w
+        lda w
+        cmp #16
+        bne next
+        rts
+.endproc
 .segment "RODATA"
-STARS_AT = $fb00
 star_lo: .repeat 16, i
         .byte <(STARS_AT + i*48)
         .endrepeat

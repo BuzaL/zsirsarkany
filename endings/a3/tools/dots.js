@@ -43,12 +43,12 @@ function mixtures(T, M, fields) {
   return C; }
 const blocks = (f) => { const l = [], at = (f / CW | 0) * FH / 2 * (W / 2) + f % CW * 4; for (let y = 0; y < FH / 2; y++) for (let x = 0; x < 4; x++) l.push(at + y * W / 2 + x); return l; };
 const seg = (f) => { const c = f % CW; return c < FIRST || c >= FIRST + SEGS * 6 ? -1 : ((c - FIRST) / 6 | 0); };
-// colours of the fields; S[line pair * SEGS + sprite]. lockS: sprite colours that must stay (or null)
-function choose(C, fields, sol, noSprite, lockS) {
+// colours of the fields; S[line pair * SEGS + sprite]. lockS: sprite colours that must stay (or null); extra(f, a, b): what a pair of colours costs besides its look
+function choose(C, fields, sol, noSprite, lockS, extra) {
   const N = pairs.length, by = new Map(); for (const f of fields) { const s = seg(f), k = s < 0 ? 'x' + f : (f / CW | 0) * SEGS + s; if (!by.has(k)) by.set(k, []); by.get(k).push(f); }
   for (const [key, list] of by) { let best = null; const free = typeof key === 'string', choices = free ? [0] : lockS && lockS(key) ? [sol.S[key]] : Array.from({ length: 16 }, (_, i) => i);
     for (const s of choices) { let sum = 0; const got = []; for (const f of list) { const bl = blocks(f); let m = Infinity, mA = 0, mB = 0; const plain = free || noSprite[f];
-        for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) { if (plain && b > a) break; if (BLACK && b) break; let c = 0; for (let q = 0; q < bl.length; q++) { const at = bl[q] * N, u = C[at + pairNo[a][b]], v = plain ? u : C[at + pairNo[a][s]]; c += u < v ? u : v; } if (c < m) { m = c; mA = a; mB = b; } }
+        for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) { if (plain && b > a) break; if (BLACK && b) break; let c = 0; for (let q = 0; q < bl.length; q++) { const at = bl[q] * N, u = C[at + pairNo[a][b]], v = plain ? u : C[at + pairNo[a][s]]; c += u < v ? u : v; } if (extra) c += extra(f, a, b); if (c < m) { m = c; mA = a; mB = b; } }
         sum += m; got.push([f, mA, mB]); } if (!best || sum < best.sum - 1e-9) best = { sum, s, got }; }
     if (!free) sol.S[key] = best.s; for (const [f, a, b] of best.got) { sol.A[f] = a; sol.B[f] = b; } } }
 
@@ -86,4 +86,4 @@ function guess(T, M, C, sol, ink, fields, noSprite, sprites) { const N = pairs.l
 
 function show(sol, ink, file, zoom = 2) { const S = { sol, ink, colour: Search.prototype.colour }, out = Buffer.alloc(W * H * zoom * zoom * 3); for (let y = 0; y < H * zoom; y++) for (let x = 0; x < W * zoom; x++) { const c = HEX[S.colour((y / zoom | 0) * W + (x / zoom | 0))]; for (let k = 0; k < 3; k++) out[(y * W * zoom + x) * 3 + k] = parseInt(c.substr(k * 2, 2), 16); } fs.writeFileSync(file, Buffer.concat([Buffer.from(`P6 ${W * zoom} ${H * zoom} 255\n`), out])); }
 const bitmap = (ink) => { const b = Buffer.alloc(W * H / 8); for (let i = 0; i < W * H; i++) if (ink[i]) { const x = i % W, y = i / W | 0; b[(y >> 3) * W + (x & ~7) + (y & 7)] |= 128 >> (x & 7); } return b; };
-module.exports = { shape, target, metric, mixtures, pairs, choose, guess, solveDots, show, bitmap, blocks, blackPaper: (v) => { BLACK = v; } };
+module.exports = { Search, diff, quad, shape, target, metric, mixtures, pairs, choose, guess, solveDots, show, bitmap, blocks, blackPaper: (v) => { BLACK = v; } };
