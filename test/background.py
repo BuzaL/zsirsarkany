@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The big pictures that are loaded while the game runs, in VICE with a true 1541.
     python3 test/background.py [2 = two players] [kernal = a drive that cannot run our code] [f7 = the show wanted again and again]
-        [vortex = the last stage chosen in the menu: a bar until the hole is there, RUN/STOP, no disk]"""
+        [vortex = the last stage chosen in the menu: a bar until the hole is there, RUN/STOP, no disk and the disk again]"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build')
 sys.path[:0] = [os.path.join(HERE, 'drive'), HERE]
@@ -43,7 +43,7 @@ if 'vortex' in sys.argv:                        # the dragon with its bar until 
     say(v.byte('stage') == 4 and v.byte('hole_shown') < 4, 'the hole is on the screen %.1f s later' % (n / 50.12)); leave(); t = v.clock(); choose(); n = until(lambda: not waits(), 1500); say(n < 1500 and v.byte('stage') == 4, 'once more (the table of the high scores was wanted meanwhile): it begins after %.1f s' % ((v.clock() - t) / CPU_HZ))
     leave(); v.poke('disk_have', b'\0'); choose(); v.run_frames(60); say(waits(), 'the bar again'); stop('load_frame'); n = until(menu, 600); say(menu(), 'RUN/STOP: the menu'); shot('stopped')
     a = load_labels(BUILD + '/loader.lbl')['sync'] + 5; assert drive_mem(v, a, 3) == b'\x2c\x00\x1c'; [drive_poke(v, a + i, x) for i, x in enumerate(b'\xa9\x80\xea')]
-    v.run_frames(20); v.poke('disk_have', b'\0'); t = v.clock(); choose(); v.run_frames(40); n = until(lambda: v.byte('state') == 0, 1500); say(n < 1500 and not v.byte('disk_alive') and v.byte('state') == 0, 'no disk: the menu after %.1f s' % ((v.clock() - t) / CPU_HZ)); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
+    v.run_frames(20); v.poke('disk_have', b'\0'); choose(); v.run_frames(1500); shot('missing'); say(waits() and v.byte('disk_missing'), 'no disk: it waits, and shows that (test/nodisk.py)'); [drive_poke(v, a + i, x) for i, x in enumerate(b'\x2c\x00\x1c')]; t = v.clock(); n = until(lambda: not waits(), 1500); say(n < 1500 and v.byte('state') == 1, 'the disk again: the round begins after %.1f s' % ((v.clock() - t) / CPU_HZ)); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 if 'f7' in sys.argv:                            # the show is not thrown away while it is on its way
     show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; dots = lambda: v.mem(0x6000 + 20 * 40 + 18, 3) == bytes([102]) * 3   # (CH_DOT)
    

@@ -3,7 +3,7 @@
 it would have been without one.
     python3 test/film.py disk [full] [mt]  true 1541, fast loader: skipped with fire, or "full": to its end; a language, like "de" or "fi": in that one (not on side 1: as if it had been saved there)
         twice                              and once more behind the second lap (also with cart)
-    python3 test/film.py gone              the disk is taken out before the film is loaded: the next round comes without it
+    python3 test/film.py gone              the disk is taken out before the film is loaded: the next round comes without it, and waits for the disk
     python3 test/film.py cart [full]       the cartridge
     python3 test/film.py browser           the browser version's emulator core, where LOAD takes no time
 Another word: "lap2", "lap3": the film behind that lap (default: the first). After the third the game is won: a name in the high scores, then
@@ -62,7 +62,7 @@ if WHAT in ('disk', 'gone'):
         chain = drive.files(drive.DISK)['LANGUAGE-LAST'][0]; d = bytearray(open(drive.DISK, 'rb').read()); new = open(B + 'language-%s.prg' % LANG, 'rb').read()
         for i, (t, s) in enumerate(chain): part = new[i * 254:i * 254 + 254]; o = drive.AT(t, s) + 2; d[o:o + len(part)] = part
         drive.DISK = drive.WORK + '/film.d64'; open(drive.DISK, 'wb').write(d); drive.LANGS = QUICK + [LANG]
-    m = VICE(); l = Load(disk=drive.DISK, wait=170, line=drive.LANGS.index(LANG)); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)
+    m = VICE(); l = Load(disk=drive.DISK, wait=170, line=drive.LANGS.index(LANG), extra=('-controlport1device', '0')); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)
 elif CART:
     sys.argv = ['cart.py', 'nothing']; src = open(HERE + '/cart.py').read(); src = src[:src.index('def play():')]; exec(src.replace('__file__', repr(HERE + '/cart.py')))
     import robot
@@ -97,7 +97,7 @@ m.press(); t = m.time()
 
 # ---- the film ----
 if WHAT == 'gone':
-    m.run(100); m.shot('loading'); n = m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 3000); say(n < 3000, 'no film: the next round after %.1f s' % (m.time() - t)); m.run(30); m.shot('again')
+    m.run(100); m.shot('loading'); n = m.until(lambda: m.b('state') == 7 and m.b('disk_missing'), 3000); say(n < 3000, 'no film: the next round after %.1f s; it waits for the disk, because of the hole (test/nodisk.py)' % (m.time() - t)); m.run(30); m.shot('again')
     say(m.b('round') == 6 and m.peek('score', 3)[1:] == score[1:] and m.program() <= own, 'round 2, stage 2, the score; %d places of the program are different %s' % (len(m.program() - own), [hex(x) for x in m.program() - own][:4])); m.v.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 film = lambda: m.mem(0x80d, 3) != RAW[2 + 12:2 + 15]
 if WHAT == 'browser': n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500)

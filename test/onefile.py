@@ -14,7 +14,7 @@ for l in sys.argv[1:] or LANGS:
     while not (ram[MENU['frame']] > 60 and ram[MENU['shown_view']] == ram[MENU['goal_view']]) and n < 2000: g.run_frames(5); n += 5
     ram[MENU['item']] = (list(ram[MENU['item_language']:MENU['item_language'] + 83]).index(LANGS.index(l)) - int(ram[MENU['first']])) & 255
     g.L.joy_raw(2, 16); g.run_frames(10); g.L.joy_raw(2, 0); n = 0
-    while ram[GAME['state']] != 4 and n < 3000: g.run_frames(5); n += 5
+    while (ram[GAME['state']] != 4 or int(ram[0xfffe]) + 256 * int(ram[0xffff]) != GAME['irq']) and n < 3000: g.run_frames(5); n += 5
     front, texts, title = (b''.join(d for a, d in drive.language(l) if a in w) for w in ((0x375,), (0x400,), (0x1b0,))); rest = drive.language(l)[0][1][4:]; g.run_frames(60)
     got = lambda a, k: bytes(ram[a:a + k]); at = 0x7a00 + SLOT * 8         # (over the picture the characters wait at $7a00)
     d = [w for w, a, b in (('letters', at, front + rest), ('texts', GAME['texts'], texts), ('titles', GAME['name_text'], title)) if got(a, len(b)) != b]

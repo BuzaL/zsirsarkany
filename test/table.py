@@ -31,7 +31,10 @@ class Game(Core):
             r + i for n in ('BEHIND', 'BEHIND2', 'BEHIND3') for l, r, s in [[AT[f'__{n}_{k}__'] for k in ('LOAD', 'RUN', 'SIZE')]] for i in range(s) if self.ram[r + i] != raw[2 + l + i - 0x801]}
     def sets(self): return [bytes(self.ram[0x4000 + k * 0x800:0x4400 + k * 0x800]) for k in range(4)]
     def fly(self): self.poke('safe', 0x40, 0x40); self.poke('hp', 9, 9)
-    def lose(self): self.poke('safe', 0, 0); self.poke('hp', 1, 1); self.ram[SHIELD:SHIELD + 2] = 0     # (it may have picked up a shield)
+    def lose(self):                                         # every rock is where the dragon is, or it may survive after all; it may have picked up a shield, too
+        self.poke('safe', 0, 0); self.poke('hp', 1, 1); self.ram[SHIELD:SHIELD + 2] = 0
+        for i in range(30):
+            if 0 < self.b('r_kind', i) < 4: self.ram[AT['r_cy'] + i] = self.b('ship_y'); self.ram[AT['r_xh'] + i] = min(self.b('ship_xh') + 8, 170)
 def watch(g, frames, each=lambda: None):                    # the show for so long: frames, late pictures, sprites that found no room, was the dragon there?
     late, n = (g.b('lost'), g.b('dropped')), 0; dragon = False; pic = None; still = longest = 0
     while n < frames and g.show(): g.run_frames(1); each(); n += 1; now = g.pix.copy(); still = still + 1 if pic is not None and (now == pic).all() else 0; pic = now; longest = max(longest, still); dragon |= g.show() and g.b('dr_state') != 0; late = late if n != 1 else (g.b('lost'), g.b('dropped'))
