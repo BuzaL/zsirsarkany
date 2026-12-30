@@ -23,6 +23,37 @@ VX_PAUSE    = 8                 ; between two rocks, and as many 32nd notes more
 VX_LINE     = 185               ; drawing the hole does not begin behind this line
 VX_FLASH    = 9                 ; frames of the flash in which a rock appears at the upper or lower edge
 
+.macro vx_segment name
+.ifdef TAPE
+.segment name
+.else
+.segment "VORTEXB"
+.endif
+.endmacro
+.macro vx_segment_a name                ; in front of the hole's picture
+.ifdef TAPE
+.segment name
+.else
+.segment "VORTEXA"
+.endif
+.endmacro
+.macro vx_segment_r name                ; what stays in memory: then VORT is a block shorter on the disk, and GAME is not longer
+.ifdef TAPE
+.segment name
+.else
+.segment "LATE"
+.endif
+.endmacro
+.ifndef TAPE
+.segment "HOLEHEAD"                     ; HOLE begins with the place on the disk where ZONE begins (zone.s), VORTEX with that of FILM: the
+next_file:    .res 2, 0                 ; loader does not know them. tools/zoneat.js writes track and sector into the image
+.segment "VORTEXA"
+              .res 2, 0
+.assert __PACKED_RUN__ = next_file, lderror, "track and sector must come first"
+.assert hole1_packed = __VORTEXA_RUN__ + VORTEXA_SIZE && hole2_packed = __VORTEXB_RUN__, lderror, "VORTEXA and VORTEXB (cfg/game.cfg) must lie around the picture of the second hole"
+.import __VORTEXA_RUN__, __VORTEXB_RUN__
+VORTEXA_SIZE = $017d
+.endif
 .segment "TITLES"                       ; (there is some room; not cleared at the start)
 vx_col:       .res 1            ; the hole's first column and row
 vx_row:       .res 1
@@ -57,14 +88,14 @@ vx_rows:      .repeat 32, i
               .byte 8 - (8 * (i - 16) * (32 - i) + 32) / 64
               .endif
               .endrepeat
-.segment "LEVEL"
+        vx_segment "LEVEL"
 vx_beats:     .byte 8, 8, 8, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 5, 5      ; frames for a step, by vx_level
 vx_step_x:    .byte $ff, $cc, $ab, $92, $80     ; 4 units for a step of 4, 5, 6, 7, 8 frames
 vx_step_yl:   .byte <512, <410, <341, <293, <256
 vx_step_yh:   .byte >512, >410, >341, >293, >256
 vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  ; on a dragon, by distance / 16
 
-.segment "EXTRA"
+        vx_segment_a "EXTRA"
 .proc vortex_start                      ; the round begins: instead of a planet
         lda #0
         sta vx_phase
@@ -95,8 +126,11 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
         rts                             ; (the hole itself comes when the name of the round has gone: new_bar)
 .endproc
 
-; It needs the hole from the first bar on. If the disk is not ready with it, the round waits: the dragon flies in front of a bar, as between
-; a film and the game (src/film/kernel.s), and the music goes on. RUN/STOP: back to the menu. If the disk fails it begins without the hole.
+; On the disk nearly all of this is a file of its own, VORTEX: its program and the one size of the hole that it needs, in the place where HOLE is
+; in the other rounds (tools/vortex.js puts it together). It is wished for when the round before is won, or when a game
+; begins here (not in the menu: there the show of the high scores and the opening picture take turns). If the disk is not ready with it, the round waits: the dragon flies in front of a bar, as between a film and the game
+; (src/film/kernel.s), and the music goes on. RUN/STOP, or if the disk fails: back to the menu.
+.segment "EXTRA"
 .ifndef TAPE
 WAIT_ROW  = 13
 WAIT_Y    = 143                 ; the dragon at its height
@@ -106,9 +140,7 @@ WAIT_LEFT = SHIP_MIN_X / 4 - 2  ; the bar begins in column 2, where the dragon's
         cmp #VORTEX
         bne out
         lda disk_have
-        cmp #FILE_HOLE
-        beq out
-        lda disk_alive
+        cmp #FILE_VORTEX
         beq out
         pla
         pla
@@ -125,21 +157,21 @@ out:    rts
         lda stop_key
         bne menu
         lda disk_alive
+        beq menu
+        lda disk_have
+        cmp disk_want
         beq go
-        ldx disk_have
-        dex
-        .assert FILE_HOLE = 1, error, "FILE_HOLE"
-        beq go
-        lda frame                       ; a block takes half a second, and the dragon two pixels every four frames
-        and #3
+        lda frame                       ; a block takes half a second, and the dragon two pixels every other frame
+        and #1
         bne still
-        ldx disk_file
-        dex
+        lda disk_file
+        cmp disk_want
         bne still
-        lda disk_to+1                   ; from $DF on 19 pages to come: four steps each (carry: bit 6 is set)
+        lda disk_to+1                   ; from $DF on 8 pages to come: eight steps each (carry: bit 5 is not set)
         asl
         asl
-        adc #<(SHIP_MIN_X - 2 - 4 * >(__PACKED_RUN__ - 2))
+        asl
+        adc #<(SHIP_MIN_X - 1 - 8 * >(__PACKED_RUN__ - 2))
         cmp ship_xh
         bcc still
         inc ship_xh
@@ -163,7 +195,7 @@ menu:   jmp to_menu
 bar_ink:      .byte 9, 2, 8, 10, 7, 7
 .endif
 
-.segment "CODE2"
+        vx_segment_a "CODE2"
 .proc vx_still                          ; the camera stands still
         lda #0
         sta vx_drift_x
@@ -173,7 +205,7 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
         rts
 .endproc
 
-.segment "EXTRA"
+        vx_segment_a "EXTRA"
 .proc vx_place                          ; where the hole is, for everything that asks
         lda vx_col
         clc
@@ -207,7 +239,7 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
         rts
 .endproc
 
-.segment "EXTRA"
+        vx_segment_a "EXTRA"
 .proc vortex_moves                      ; every frame: the way of the hole
         lda hole_shown
         bmi :+
@@ -247,7 +279,7 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
         bcc :+
         iny
 :       ldx vx_moves,y
-        look_behind
+        jsr behind
         lda vx_kx,x                     ; where should it be now?
         ldy vx_px,x
         jsr along_sine
@@ -272,7 +304,7 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
         sbc vx_row
         sta vx_dy
         sty vx_row
-        look_front
+        jsr front_again
         jsr vx_still                    ; everything else drifts with it
         lda vx_beat
         sec
@@ -343,7 +375,7 @@ one_step:                               ; Y towards A by one; A = the new one. Z
         rts
 .endproc
 
-.segment "CODE2"
+        vx_segment "CODE2"
 .proc vortex_draw                       ; when there is time: a quarter of the hole at its new place
         lda vx_draw
         beq :+
@@ -489,7 +521,7 @@ empty_row:
 ; They live in the places of the bands like all others and pass from band to band like those that fly at an angle (rocks.s,
 ; "cross"), only faster: here they are moved up and down, rocks_update moves them sideways. In this round
 ;   r_amp = speed downwards (1/64 pixel, signed), r_wob = its fraction, r_wobv = 0, r_dir = never 0
-.segment "LATE"
+        vx_segment "LATE"
 .proc vortex_rocks                      ; every frame, in front of rocks_update
         ldx #ROCKS-1
 next:   lda r_kind,x
@@ -669,7 +701,7 @@ over:   lda tmp+2                       ; X = where it lives now
         jmp skip
 .endproc
 
-.segment "LATE2"
+        vx_segment "LATE2"
 .proc vx_swap                           ; rock X has bounced: is there another place where the next band is free, too?
         lda tmp+2
         sta r_dir,x
@@ -731,7 +763,7 @@ turn:   lda #0                          ; it turns round
         rts
 .endproc
 
-.segment "HOLECODE"                        ; comes and goes with the pictures of the hole: only for rounds in which it is there
+        vx_segment "HOLECODE"                        ; comes and goes with the pictures of the hole: only for rounds in which it is there
 .proc vortex_falls                      ; rock X is pulled; keeps X
         jsr vx_damp
         lda hole_x
@@ -746,8 +778,7 @@ turn:   lda #0                          ; it turns round
         jsr faster
         jmp level
 right:  sta tmp
-        lda r_vl,x
-        sec
+        lda r_vl,x                      ; (carry is set)
         sbc #VX_GRAVITY
         sta r_vl,x
         bcs level
@@ -759,9 +790,8 @@ level:  lda hole_high                   ; (a dragon's height: ten lines above th
         eor #$ff
         adc #1
         sta tmp+1
-        lda r_amp,x
-        sec
-        sbc #VX_FALL
+        lda r_amp,x                     ; (carry is clear)
+        sbc #VX_FALL - 1
         cmp #<-VX_FASTEST
         bcs set
         cmp #$80
@@ -790,7 +820,7 @@ near:   lda tmp                         ; swallowed?
 out:    rts
 .endproc
 
-.segment "LATE"
+        vx_segment "LATE"
 .proc vortex_spawn                      ; once per 32nd note: a new rock from any side
         dec until_rock
         beq :+
@@ -930,7 +960,7 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         rts
 .endproc
 
-.segment "LATE"
+        vx_segment_r "LATE"
 .proc vortex_pull                       ; dragon X; keeps X
         lda hole_shown
         bpl :+
@@ -1002,7 +1032,7 @@ level:  dey
 out:    rts
 .endproc
 
-.segment "CODE2"
+        vx_segment "CODE2"
 .proc vortex_far                        ; A = how far dragon X is from the hole: the larger one of both distances, 2-pixel units
         jsr hole_up
         lsr
@@ -1013,6 +1043,7 @@ out:    rts
         lda tmp
 :       rts
 .endproc
+        vx_segment_r "CODE2"
 .proc vortex_eats                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_shown
         bmi no
@@ -1039,7 +1070,7 @@ no:     sec
         sty attract::reach_y
         rts
 .endproc
-.segment "HOLECODE"
+        vx_segment "HOLECODE"
 .proc vx_damp                           ; rock X loses a 16th of its speed: without that most of them fly past the hole or
         lda r_vl,x                      ; round it, and seem to be fixed to it, since the camera moves both. Keeps X
         sta tmp

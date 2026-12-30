@@ -41,7 +41,7 @@ step_colour:  .byte 5, 13, 7, 8, 10
 .endproc
 
 .proc mode_settings                     ; the chosen steps to m_..., see level.s
-        look_behind                     ; both tables lie there
+        jsr behind                      ; both tables lie there
         ldx #0
         stx tempo_push
         stx tmp
@@ -77,7 +77,7 @@ next:   ldy row_setting,x
         sta tmp
         dey
         bpl :-
-        look_front
+        jsr front_again
         lda tmp
         lsr
         lsr
@@ -475,9 +475,6 @@ no_fire:
         adc #PAGE_ITEM + PAGE_ITEMS     ; (carry is clear)
         tax
         jsr change_item
-.ifndef TAPE
-        jsr wish::now                   ; another stage may need something else from the disk
-.endif
         jsr settings_draw
         jmp others
 own:    lda edit,x

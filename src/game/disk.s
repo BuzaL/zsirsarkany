@@ -27,8 +27,10 @@
 FILE_LOGO = 0
 FILE_HOLE = 1
 FILE_TABLE = 2                  ; and + 1: its second part
-FILE_FILM = 4                   ; the film loader, see film.s
+FILE_VORTEX = 4                 ; the last stage, see vortex.s
 FILE_COUNT = 5
+FILE_ZONE = 5                   ; the red zone (zone.s): the loader does not know it, HOLE says where it begins (next_file),
+FILE_FILM = 6                   ; and the film loader (film.s): VORTEX does
 NOTHING   = $ff
 HANDOVER  = $0324               ; what the loader knows: tracks and sectors where the files begin, the disk, "BG"
 AGAIN     = 150                 ; frames from a failure to the next try
@@ -106,11 +108,16 @@ disk_byte:  .res 1
         bne :+
         inx
 :       stx disk_file
+        ldy disk_known + FILE_COUNT,x
         lda disk_known,x
+        cpx #FILE_ZONE
+        bcc :+
+        ldy next_file+1
+        lda next_file
+:       cmp #0
         beq out
         sta disk_track
-        lda disk_known + FILE_COUNT,x
-        sta disk_sector
+        sty disk_sector
         lda #NOTHING
         sta disk_have
         lda #<PLACE
@@ -163,8 +170,9 @@ ask:    lda disk_track
 waiting: bit BUS
         bvs :+                          ; CLK is free: the block lies in the drive's memory
         dec disk_wait
-        beq nobody
-        rts
+        bne later
+        jmp disk_leave                  ; no disk, or not ours
+later:  rts
 :       lda #33
         sta disk_part
         lda #0
@@ -188,7 +196,13 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda disk_next
         sta disk_track
         beq done                        ; that was the last one
-        jsr right_file
+        lda disk_to+1                   ; ZONE and FILM do not go on in the last page of the hole's place: this is another file
+        cmp #>(__PACKED_RUN__ + $1200)  ; (somebody has copied the files to another disk, and next_file is wrong there)
+        bcc :+
+        lda disk_file
+        cmp #FILE_ZONE
+        bcs failed
+:       jsr right_file
         beq still
         lda #0                          ; no: the other one from the next frame on
         sta disk_state
@@ -217,9 +231,13 @@ damaged: lda #$80
         dec disk_tries
         beq failed
         rts
-nobody: jmp disk_leave                  ; no disk, or not ours
 failed: lda #AGAIN
         sta disk_pause
+        lda disk_file                   ; for these there is no second time: next_file is gone
+        cmp #FILE_ZONE
+        bcc finish
+        lda #NOTHING
+        sta disk_want
 finish: lda #REST
         jsr disk_send
         lda #BANK
@@ -275,8 +293,8 @@ freed:  lda #BANK
 written: bit BUS                        ; CLK is free: done
         bvs :+
         dec disk_wait
-        beq nobody
-        rts
+        bne freed                       ; (BUS is as it was)
+        jmp disk_leave
 :       lda #0
         sta disk_save
         lda #1                          ; go on with the pictures?
@@ -516,9 +534,8 @@ out:    rts
 .endproc
 
 K_LOAD = $ffd5
-.segment "RODATA"
-file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "FILM", FILE_SUFFIX
-.assert >file_names = >(file_names + 29), error, "names across a page"
+.segment "RODATA"                       ; (not behind the KERNAL, which reads them)
+file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "VORT", FILE_SUFFIX, "ZONE", FILE_SUFFIX, "FILM", FILE_SUFFIX
 .segment "CODE2"
 .proc disk_fetch                        ; A = FILE_...
         ldx disk_alive
@@ -550,6 +567,9 @@ file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX,
         tax
         lda #6
         ldy #>file_names
+        bcc :+
+        iny
+:
         jsr K_SETNAM
         lda #NOTHING
         sta disk_have

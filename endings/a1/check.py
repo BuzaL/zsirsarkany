@@ -4,7 +4,7 @@ end, fire: the game's bundle $0158-$07FF must be the same when the film ends by 
 junk: what tools/film.js leaves out (long rows of zeros) and what nobody loads is filled with junk; the pictures must be the same as without."""
 import sys, os, random; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, ROOT + '/test/vicetools')
 from play import Vice
-WHICH = {'bye': (2100, (90, 700, 1500)), 'arrive': (950, (90, 500, 900)), 'a1': (1245, (200, 660, 900))}; NAME = next((a for a in sys.argv[1:] if a in WHICH), 'a1'); FILM = f'{ROOT}/build/end-{NAME}-raw'; LAST, FIRE = WHICH[NAME]
+WHICH = {'bye': (2000, (90, 700, 1500)), 'arrive': (904, (90, 500, 860)), 'a1': (1245, (200, 660, 900))}; NAME = next((a for a in sys.argv[1:] if a in WHICH), 'a1'); FILM = f'{ROOT}/build/end-{NAME}-raw'; LAST, FIRE = WHICH[NAME]
 BUNDLE, SIZE, STACK, SKIP = 0x158, 0x6a8, 0x58, 0x1ed; rnd = random.Random(1); noise = lambda n: bytes(rnd.randrange(256) for _ in range(n))
 def start():                                    # up to the film's own first instruction, behind the stub that stands for the loader
     first = [int(l.split()[1], 16) for l in open(FILM + '.lbl') if l.split()[2] == '.start' and 0x4000 <= int(l.split()[1], 16) < 0x6800][0]

@@ -185,6 +185,7 @@ row_pointers:                           ; p = first character of row X, and the 
         inx
         bne :-
         pla
+fill_colours:                           ; (X = 0)
 :       sta COLOURS,x
         sta COLOURS+$100,x
         sta COLOURS+$200,x

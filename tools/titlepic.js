@@ -14,7 +14,8 @@ const fs = require('fs');
 const read = (name, size) => { const b = fs.readFileSync(`gfx/title/${name}.bin`); if (b.length !== size) throw new Error(`${name}.bin: ${b.length} bytes instead of ${size}`); return b; };
 const bitmap = read('bitmap', 8000), screen = read('screen', 1000), colour = read('colour', 1000);
 const W = 40, H = 25;
-const BRIGHTNESS = [0, 16, 5, 11, 6, 8, 3, 13, 7, 2, 9, 4, 7.5, 12, 6.5, 10];   // rank of the 16 colours
+const BRIGHTNESS = [0, 16, 5, 11, 8, 6, 3, 13, 7, 2, 9, 4, 7.5, 12, 6.5, 10];   // rank of the 16 colours (purple and green the other way
+                                                                              // round: 12 bytes less, and so a block less for GAME)
 
 // New places for the colours in use; places nobody needs keep what the cell before had.
 function arrange(used, before) {

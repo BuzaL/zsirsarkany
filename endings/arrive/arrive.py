@@ -7,13 +7,13 @@ sky.GEN = GEN = HERE + '/gen'; out = lambda n, b: open(f'{GEN}/{n}', 'wb').write
 new, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
 SUN, RISE, HOLE = 28, 100, 418           # the sky gets light, the planet comes, the hole comes (with its own tune)
 SWALLOW = [HOLE + 243, HOLE + 301]      # on bars of that tune
-LEAVES, DARK = HOLE + 340, HOLE + 432; END = DARK + 100; E = 4; n = END // E
+LEAVES, DARK = HOLE + 326, HOLE + 400; END = DARK + 88; E = 4; n = END // E
 # ---- the planet: 255 to 91 lines, slower and slower ----
 tail = [(v, 14) for v in (12, 10, 8, 6, 5, 4, 3)]; way = (255 - 91) * 16; fast = (way - sum(v * k for v, k in tail) + 20) // 14; rises, t = [(RISE, 'rise', 14)], RISE + fast
 for v, k in tail: rises.append((t, 'rise', v)); t += k
 print('the planet has come', t)
 # ---- the hole: it comes from the right, looks around, waits, leaves ----
-H = spline([(0, 344, 66), (45, 306, 92), (90, 268, 58), (125, 246, 72), (160, 256, 62), (200, 250, 66), (LEAVES - HOLE, 250, 66), (LEAVES - HOLE + 30, 240, 72), (LEAVES - HOLE + 85, 346, 62)], LEAVES - HOLE + 86)
+H = spline([(0, 344, 66), (45, 306, 92), (90, 268, 58), (125, 246, 72), (160, 256, 62), (200, 250, 66), (LEAVES - HOLE, 250, 66), (LEAVES - HOLE + 30, 240, 72), (LEAVES - HOLE + 72, 346, 62)], LEAVES - HOLE + 73)
 for s in SWALLOW:                       # a gulp
     k = np.arange(len(H)) - (s - HOLE); H[:, 1] += np.where((k >= 0) & (k < 28), 7 * np.sin(k / 28 * 2 * np.pi) * np.exp(-k / 20), 0)
 H[:, 1] += 2.5 * np.sin(np.arange(len(H)) / 11); assert len(H) // 2 < 256
@@ -21,8 +21,8 @@ hx, hy = np.clip(np.round(H[::2, 0] / 2), 0, 172), np.round(H[::2, 1]); bad = (h
 assert hy.min() > 54; out('hole-x.bin', [int(v) for v in hx] + [0]); out('hole-y.bin', [int(v) for v in hy] + [0]); print('hole x', hx.min() * 2, hx.max() * 2, 'y', hy.min(), hy.max(), len(hx))
 cx, cy = lambda f: H[int(np.clip(f - HOLE, 0, len(H) - 1)), 0] + 36, lambda f: H[int(np.clip(f - HOLE, 0, len(H) - 1)), 1] + 31.5
 # ---- the dragons: places of their middles ----
-A = [(0, -60, 130), (62, -60, 130), (130, 100, 96), (190, 190, 78), (245, 262, 92), (290, 236, 150), (335, 150, 176), (375, 74, 130), (410, 80, 90), (450, 96, 92), (490, 84, 98), (530, 70, 96), (565, 48, 92), (595, 50, 94), (HOLE + 200, 104, 104)]
-B = [(0, -60, 160), (90, -60, 160), (160, 70, 128), (220, 166, 108), (285, 262, 128), (330, 252, 72), (375, 176, 70), (415, 130, 124), (450, 142, 130), (490, 128, 128), (530, 112, 124), (565, 66, 128), (600, 52, 130), (640, 60, 130), (HOLE + 258, 110, 132)]
+A = [(0, -60, 130), (30, -60, 130), (104, 96, 96), (176, 196, 78), (240, 264, 92), (290, 236, 150), (335, 150, 176), (375, 74, 130), (410, 80, 90), (450, 96, 92), (490, 84, 98), (530, 70, 96), (565, 48, 92), (595, 50, 94), (HOLE + 200, 104, 104)]
+B = [(0, -60, 160), (56, -60, 160), (134, 64, 128), (210, 164, 108), (285, 262, 128), (330, 252, 72), (375, 176, 70), (415, 130, 124), (450, 142, 130), (490, 128, 128), (530, 112, 124), (565, 66, 128), (600, 52, 130), (640, 60, 130), (HOLE + 258, 110, 132)]
 LOOK = [[(462, 'T3'), (468, 'T2'), (474, 'T1'), (480, 'R'), (506, 'O'), (540, 'T1'), (546, 'T2'), (552, 'T3'), (558, 'L')], [(456, 'T3'), (462, 'T2'), (468, 'T1'), (474, 'R'), (498, 'O'), (534, 'T1'), (540, 'T2'), (546, 'T3'), (552, 'L')]]
 TUMBLE = ['T3', 'T2', 'T1', 'Ra0', 'Ra1', 'Rb0', 'Rb1', 'Rc0', 'Rc1', 'Rd0', 'Rd0', 'Re0']
 places, names = [], []
@@ -49,6 +49,6 @@ for d, keys in enumerate((A, B)):
 data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); sky.strong('arrive-2', data); room = 0x5400 - 0x4000 - (sky.NEW + len(new)) * 64; print('flight', len(data), 'of', room); assert len(data) <= room
 ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(HOLE, 'part', 1), (HOLE, 'logo', 0), (498, 'sound', 7)]
 for i, s in enumerate(SWALLOW): ev += [(s, 'boom', 4 + 4 * i), (s, 'sea', 1), (s + 5, 'sea', 7), (s + 16, 'sea', 8), (s + 8, 'sound', 10)]
-ev += [(DARK, 'dusk', 0), (DARK + 25, 'fade', 0), (END, 'over', 0)]
+ev += [(DARK, 'dusk', 0), (DARK + 24, 'fade', 0), (END, 'over', 0)]
 out('arrive-events.bin', events([(a, EV[b], v) for a, b, v in ev])); print('end', END)
 open(GEN + '/arrive.inc', 'w').write(f'; made by arrive.py\nHOLE = {sky.OLD + 26}                      ; its first sprite\nSTEP = {E}\n')

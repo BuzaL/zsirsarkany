@@ -320,11 +320,7 @@ far:    plp
         bcs :+
         rts
 :       jsr planet_middle
-        lda frame
-        and #3
-        clc
-        adc #ROCKS-4
-        tax
+        jsr every_fourth
 next:   ldy r_kind,x
         beq skip
         cpy #K_BIG

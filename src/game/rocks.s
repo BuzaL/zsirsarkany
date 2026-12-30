@@ -26,6 +26,16 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
         iny
 :       rts
 .endproc
+.segment "EXTRA"
+.proc every_fourth                      ; X = the last rock whose turn it is in this frame: X, X - 4, ...
+        lda frame
+        and #3
+        clc
+        adc #ROCKS-4
+        tax
+        rts
+.endproc
+.segment "CODE"
 .proc rocks_clear
         ldx #ROCKS-1
         lda #K_FREE
@@ -51,7 +61,7 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 ; one half is being written, 1 and 3 with the other. (By place in the band: a big rock's
 ; copies must stay in step.)
 .macro rock place, half, animate
-        .local empty, gone, turn, played, done, angle, spin
+        .local empty, gone, turn, played, done, angle, spin, step
         lda r_kind + place,x
         beq empty
         sec
@@ -119,12 +129,21 @@ turn:   lda r_frame + place,x
         sta r_ptr + place,x
         sta b_ptr + half + place,x
         jmp done
-angle:  txa                             ; on its way through the bands
+angle:  lda r_wob + place,x             ; on its way through the bands: does it take a step? (as in "cross")
+        clc
+        adc r_wobv + place,x
+        bcs step
+        sta r_wob + place,x
+        lda r_cy + place,x
+        sta b_y + half + place,x
+        bcc spin                        ; always
+step:   sta r_wob + place,x
+        txa
         pha
         clc
         adc #place
         tax
-        jsr cross
+        jsr cross_step
         pla
         tax
         lda r_kind + place,x
@@ -301,6 +320,7 @@ step:   lda r_y,x
 done:   tya
         rts
 .endproc
+cross_step = cross::step_now
 
 .proc join_band                         ; make the copy that "cross" has asked for
         ldx pending
@@ -331,11 +351,28 @@ no:     rts
         rts
 .endproc
 
-.proc copy_rock                         ; X to Y: all the fields of a rock from r_xl to r_dir
-        .repeat 18, i
-        lda r_xl + i*ROCKS,x
-        sta r_xl + i*ROCKS,y
+.proc copy_rock                         ; X to Y: all the fields of a rock from r_xl to r_dir. Keeps X and Y
+        txa
+        pha
+        tya
+        pha
+:       .repeat 3, i                    ; six times three of them (not often, so it may take 5 raster lines)
+        lda r_xl + i*6*ROCKS,x
+        sta r_xl + i*6*ROCKS,y
         .endrepeat
+        tya
+        clc
+        adc #ROCKS
+        tay
+        txa
+        adc #ROCKS                      ; (carry is clear)
+        tax
+        cpx #6*ROCKS
+        bcc :-
+        pla
+        tay
+        pla
+        tax
         rts
 .endproc
 
@@ -555,11 +592,7 @@ skip:   iny
 
 ; Near the hole everything falls to the right, faster and faster.
 .proc rocks_gravity
-        lda frame                       ; a quarter of them in every frame
-        and #3
-        clc
-        adc #ROCKS-4
-        tax
+        jsr every_fourth                       ; a quarter of them in every frame
 next:   lda r_kind,x
         beq skip
         cmp #K_GREASE

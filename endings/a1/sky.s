@@ -125,6 +125,7 @@ IQ_FLD   = IQ_MORE + 4
 IQ_HOLE  = IQ_MORE + 5
 
 .ifdef ARRIVE
+LAST_AT = 0
 LOGO_CHARS = 0
 BASE = 6
 .elseif .defined(FAREWELL)
@@ -164,6 +165,8 @@ FLOWN = 7
 LAST = 8
 MARKS1 = 9                      ; accents that stand in the row above the big letters of AUTHORS and LAST
 MARKS2 = 10
+HOME = 11                       ; when they have landed
+LAST_AT = 0                     ; first row of the last line (its accents)
 BASE = 6                        ; colour of the sky
 credit_rows: .byte 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0
         .byte $20 + WRITTEN, $40 + MARKS1, $40 + AUTHORS, $80 + AUTHORS, 0, 0, 0, 0, 0
@@ -174,6 +177,7 @@ credit_rows: .byte 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0
 QUESTION = 0                    ; as in texts/hu.txt
 LAST = 1
 MARKS2 = 2
+LAST_AT = 40
 FLOWN = $ff
 BASE = 4
 credit_rows: .byte $ff          ; no credits here
@@ -907,9 +911,10 @@ after:  jmp planet_part
         sta v_d011
         .endif
         .ifndef ARRIVE
-        ldx #95                 ; the last line gets the characters 129 to 199, the credits' ones are free again
+        ldx #95                 ; the last lines get the characters 129 to 199, the credits' ones are free again
         lda #0
 :       sta big_of,x
+        sta small_of,x
         dex
         bpl :-
         lda #129
@@ -963,18 +968,26 @@ after:  jmp planet_part
         jsr last_half
 .endif
         .ifndef ARRIVE
-        lda #<(SCREEN_P + 40)
+        lda #<(SCREEN_P + LAST_AT)
         ldy #0
         ldx #MARKS2
         jsr last_half
-        lda #<(SCREEN_P + 80)
+        lda #<(SCREEN_P + LAST_AT + 40)
         ldy #0
         ldx #LAST
         jsr last_half
-        lda #<(SCREEN_P + 120)
+        lda #<(SCREEN_P + LAST_AT + 80)
         ldy #$80
         ldx #LAST
         jsr last_half
+        .ifdef WORDS
+        lda #<(SCREEN_P + 160)
+        sta row_to
+        lda #>(SCREEN_P + 160)
+        sta row_to+1
+        lda #HOME
+        jsr small_text
+        .endif
         .endif
         lda #$f0
         sta $d01b
@@ -1892,9 +1905,9 @@ next:   sec                     ; column = words - 1 ... words - 8
         tax
         pha
         lda gleam,y
-        sta $d800 + 42,x
-        sta $d800 + 82,x
-        sta $d800 + 122,x
+        sta $d800 + LAST_AT + 2,x
+        sta $d800 + LAST_AT + 42,x
+        sta $d800 + LAST_AT + 82,x
         pla
 other:  dey
         bpl next
@@ -2111,6 +2124,14 @@ ev_rise: sta rise
         rts
 ev_fade: lda #60
         sta fade
+        rts
+ev_home:                        ; A = colour of the line "home"
+        .ifdef WORDS
+        ldx #39
+:       sta $d800 + 160,x
+        dex
+        bpl :-
+        .endif
         rts
 ev_words: lda #64               ; (0 = not yet)
         sta words

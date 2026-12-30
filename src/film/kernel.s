@@ -25,7 +25,7 @@
 .include "unlang.inc"
 .include "../cart.inc"
 ITEM_FILM = CL_ITEMS + 6                ; this file, see src/game/cart.s
-ITEM_END = CL_ITEMS + 8                 ; the films in the directory of the ROM, see tools/cart.js
+ITEM_END = CL_ITEMS + 9                 ; the films in the directory of the ROM, see tools/cart.js
 .else
 .include "film-game.inc"
 .endif
@@ -443,6 +443,7 @@ out:    clc
         lda #>FILM_MUSIC + 1            ; (its first page holds two bytes that the player changes)
         sta ptr + 1
         txa
+        sta G_which_part + 1            ; (and here is one more)
         tay
 add:    clc
         adc (ptr),y
@@ -1202,19 +1203,25 @@ slow_here = slow_in::here
         inc dst + 1
         dex
         bne :-
-pieces: jsr getbyte
+pieces: jsr classes                     ; the same for all of them
+piece:  jsr getbyte
         sta dst
         jsr getbyte
         sta dst + 1
         ora dst
         beq done
-        jsr classes
         jsr unpack
-        jmp pieces
+        jmp piece
 done:   lda #<FILM_ENTRY
         sta entry                       ; (test/film.py waits for that)
         lda #>FILM_ENTRY
         sta entry + 1
+        lda film_skip                   ; 2 = our music may go on in this film; 3 if there is none
+        beq :+
+        lda tune_on
+        bne :+
+        inc film_skip
+:
         jsr leave
         jmp FILM_ENTRY
 .endproc

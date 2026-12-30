@@ -4,4 +4,4 @@
 const fs = require('fs'); let s = fs.readFileSync(process.argv[2], 'utf8');
 const swap = (a, b) => { if (s.split(a).length !== 2) throw new Error('cannot find: ' + a); s = s.replace(a, b); };
 swap('file = "build/hole.bin";', 'file = "build/cart-hole.bin";\n  UNLANG:   start = $C800, size = $07C0, file = "build/cart-unlang.bin"; # the copy of the still picture');
-swap('  HOLES:    load = HOLEFILE, type = ro;', '  HOLES:    load = HOLEFILE, type = ro;\n  UNLANG:   load = UNLANG, type = rw, define = yes;'); s = s.replace(/build\/show/g, 'build/cart-show'); fs.writeFileSync(process.argv[3], s);
+swap(/  VORTEXA:  start.*\n/.exec(s)[0], ''); swap(/  VORTEXB:  start.*\n/.exec(s)[0], ''); swap(/  VORTEXA:  load.*\n/.exec(s)[0], ''); swap(/  VORTEXB:  load.*\n/.exec(s)[0], ''); swap(/  HOLEHEAD:.*\n/.exec(s)[0], ''); swap('file = "build/zone.bin";', 'file = "build/cart-zone.bin";'); swap('  HOLES:    load = HOLEFILE, type = ro;', '  HOLES:    load = HOLEFILE, type = ro;\n  UNLANG:   load = UNLANG, type = rw, define = yes;'); s = s.replace(/build\/show/g, 'build/cart-show'); fs.writeFileSync(process.argv[3], s);

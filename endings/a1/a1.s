@@ -504,7 +504,7 @@ put:    sta s_en
 .segment "CODE2"
 ; --- events -------------------------------------------------------------------------
 event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_speed-1, ev_paper-1, ev_colour0-1, ev_colour1-1, ev_spark-1, ev_light-1
-        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1, ev_over-1, ev_fade-1
+        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1, ev_over-1, ev_fade-1, ev_home-1
 ev_nothing:                     ; 1: the end of the list, do not go on
         cmp #1
         bne stay
@@ -516,6 +516,17 @@ ev_nothing:                     ; 1: the end of the list, do not go on
         dec ev_ptr+1
 stay:   rts
 ev_part: tax                    ; 0: the vortex (its melody at half speed, it gets faster on the way), 1: the tune for a victory
+        .ifdef FAREWELL
+        .ifndef ARRIVE
+        lda film_skip           ; behind another film the loader's music goes on, it is the same tune
+        cmp #2
+        bne :+
+        lda #$1f
+        sta $d418
+        rts
+:
+        .endif
+        .endif
         lda tunes,x
         sei
         jsr music_part
@@ -1059,6 +1070,7 @@ film_text:
 .segment "ALONE"
 alone:  sei
         ldx #0
+        stx film_skip
 :       lda stub,x
         sta FILM_OVER,x
         inx

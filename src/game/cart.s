@@ -8,7 +8,7 @@
 ; ---------------------------------------------------------------------------
 .include "unlang.inc"
 .include "../cart.inc"
-.import __HOLES_RUN__, __UNLANG_RUN__
+.import __UNLANG_RUN__
 ITEM_UNLANG  = CL_ITEMS                 ; the pieces behind those of the languages, see tools/cart.js
 ITEM_HOLE    = CL_ITEMS + 1
 ITEM_BITMAP  = CL_ITEMS + 2             ; the opening picture as it is on the screen
@@ -16,7 +16,8 @@ ITEM_COLOURS = CL_ITEMS + 3
 ITEM_SHOW1   = CL_ITEMS + 4             ; the show of the high scores (show.s), two parts
 ITEM_SHOW2   = CL_ITEMS + 5
 ITEM_FILM    = CL_ITEMS + 6             ; the film loader; the films follow the driver (src/film/kernel.s)
-ITEM_EAPI    = CL_ITEMS + 7
+ITEM_ZONE    = CL_ITEMS + 7             ; the red zone (zone.s)
+ITEM_EAPI    = CL_ITEMS + 8
 SLICE        = 64                       ; bytes that are copied without a pause
 SLICE_LINES  = 19                       ; and the raster lines that this takes, badlines included
 MESSAGE_TIME = 60                       ; frames
@@ -185,11 +186,26 @@ no:     lda RECORD + REC_LANGUAGE
         jsr cart_fetch
         pla
         jsr unlang::language_unpack
-        lda #ITEM_HOLE                  ; that was its place, too
+.endproc                                ; falls through: that was its place, too
+.proc cart_hole                         ; the black hole
+        lda #0
+        sta zone_here
+        lda #ITEM_HOLE
         ldx #<CL_WINDOW
         ldy #>CL_WINDOW
         jmp cart_fetch
 .endproc
+.proc cart_zone                         ; and in the place of its smaller sizes the red zone
+        lda #1
+        sta zone_here
+        lda #ITEM_ZONE
+        ldx #<CL_WINDOW
+        ldy #>CL_WINDOW
+        jmp cart_fetch
+.endproc
+.segment "PAGE1"                        ; (not cleared, but cart_hole comes first)
+zone_here:    .res 1
+.segment "CODE"
 .proc cart_picture                      ; the opening picture: bitmap and both kinds of colours
         lda #ITEM_BITMAP
         ldx #<CHARSET
@@ -207,6 +223,7 @@ no:     lda RECORD + REC_LANGUAGE
         rts
 .endproc
 
+.segment "CODE2"
 ; ---- the function keys ---------------------------------------------------------------------------------------------------------------
 .proc cart_keys
         lda state
@@ -282,6 +299,7 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         jmp BOOT_AGAIN
 .endproc
 
+.segment "CODE"
 .proc short_place                       ; X = the language's line in the short list; $ff: it is not there, so the first or the last one is next
         ldx #SHORT_COUNT-1
         lda RECORD + REC_LANGUAGE
@@ -291,6 +309,7 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         bpl :-
 :       rts
 .endproc
+.segment "CODE2"
 
 .proc cart_dark                         ; the screen dark and empty, with Latin letters; the state is that of the menu then
         lda state

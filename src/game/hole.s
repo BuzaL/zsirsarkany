@@ -61,8 +61,10 @@ load:   ldx hole_next
 begin:
 .ifndef TAPE
         lda disk_have                   ; not here yet: hole_update looks again in every frame
-        cmp #FILE_HOLE
+        cmp disk_want
         beq start
+        ldy hole_shown                  ; or it was: the red zone (zone.s) may be there or on its way, where the smaller sizes were
+        bpl start
         lda #$80
         sta load_step
         rts
@@ -77,6 +79,15 @@ start:
         sta lz_src
         lda h_packed_hi,x
         sta lz_src+1
+.ifndef TAPE
+        cpx #2                          ; the last but one: in rounds with a red front what lies behind it is loaded meanwhile (zone.s). It
+        bne to_set                      ; begins to write over this picture after 2.5 seconds, when it has long been unpacked
+        lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
+        cmp #3
+        bcs to_set
+        lda #FILE_ZONE
+        sta disk_want
+.endif
 to_set: lda load_step
         asl
         asl
@@ -143,7 +154,7 @@ hole_load = hole_bar::load
         adc #12                         ; first row
         tax
         ldy hole_to
-        jsr draw_map
+        jsr hole_map
         ldx hole_shown                  ; wipe the columns it has left; more than one if a step was left out
         lda hole_to
         clc
@@ -177,13 +188,36 @@ wipe:   jsr row_pointers
 :       rts
 .endproc
 
+.proc zone_there                        ; Z: the program of the red zone is in its place
+.ifdef CART
+        lda zone_here
+        cmp #1
+.elseif .defined(TAPE)
+        lda #0
+.else
+        lda disk_have
+        cmp #FILE_ZONE
+        bne :+
+        lda zone_magic                  ; (somebody has copied the files to another disk: it was another file)
+        cmp #ZONE_MAGIC
+:
+.endif
+        rts
+.endproc
+.proc hole_map
+        jsr zone_there
+        bne :+
+        jmp zone_map_
+:       jmp draw_map
+.endproc
+
 .proc hole_update                       ; every frame
         lda load_step
         beq turn
 .ifndef TAPE
         bpl :+
         lda disk_have
-        cmp #FILE_HOLE
+        cmp disk_want
         bne done
         jmp hole_bar::start
 :
@@ -218,8 +252,19 @@ finished:
         sta load_step
         lda hole_next                   ; another size became due in the meantime?
         cmp hole_shown
+.ifdef CART
+        bne again
+        cmp #2                          ; the last but one is there: only the largest is needed yet, and in rounds with a red
+        bne done                        ; front now comes what lies behind it
+        lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
+        cmp #3
+        bcs done
+        jmp cart_zone
+again:
+.else
         beq done
-        jmp hole_bar::begin
+.endif
+jmp hole_bar::begin
 turn:   lda hole_shown
         bmi done
         lda bar                         ; faster and faster

@@ -10,7 +10,7 @@ all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
 # those that lie on side 1 of the disk, ready at once (src/langload.s); all others are on side 2. Each one takes 6 to 9 blocks there
-ON_SIDE_1 = hu en
+ON_SIDE_1 = hu en de fr
 # the short list of the cartridge (F3, F5, F6); tools/langpack.js knows their flags
 QUICK = hu ur en de fr es pl zh ru
 # the languages of the tape, one to four, as they are numbered there; every one makes it about three seconds longer. Just for once: make tape TAPE_LANGS="es pt"
@@ -35,7 +35,7 @@ build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
 # packed: loads faster, unpacks itself in under 4 seconds (entry $080d)
 build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src/introdef.inc
-	node tools/pack.js $< $@ 080d e500 2 build/logo.prg intro
+	node tools/pack.js $< $@ 080d e500 1 build/logo.prg intro
 
 # --- the introduction, which is on the screen while the game is loading ---
 INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
@@ -126,6 +126,10 @@ build/logo.prg: build/title.bin
 	printf '\000\340' | cat - build/title.bin > $@
 build/hole.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/hole.bin > $@
+build/zone.prg: build/game-raw.prg
+	printf '\000\340' | cat - build/zone.bin > $@
+build/vort.prg: build/game-raw.prg tools/vortex.js
+	node tools/vortex.js $@
 build/top1.prg: build/game-raw.prg
 	printf '\000\340' | cat - build/show1.bin > $@
 build/top2.prg: build/game-raw.prg
@@ -169,12 +173,12 @@ build/side.prg: build/langfile.inc src/side.s src/ready.inc src/introdef.inc src
 build/intro-texts.json: build/intro.inc ;
 build/langfile.inc: tools/langfile.js tools/filmtext.js tools/pack.js build/intro.inc build/languages.bin $(wildcard endings/*/texts/*.txt)
 	node tools/langfile.js
-DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg tools/d64.js src/filetype.inc
+DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js src/filetype.inc
 # "l.05": the fifth of LANGS
 numbers = $(shell node -p '"$(LANGS)".split(" ").map((l, i) => ["$(ON_SIDE_1)".split(" ").includes(l), String(i + 1).padStart(2, "0")]).filter((x) => x[0] === $(1)).map((x) => x[1]).join(" ")')
 # (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; some small files go where
 # the directory leaves room: the languages of side 1, while they fit (14 blocks). What belongs together stands together in the directory; "lang" is the saved language)
-ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole top1 top2 film end1 end2 end3 end4 lang mentes
+ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole zone vort top1 top2 film end1 end2 end3 end4 lang mentes
 build/zsirsarkany.d64: $(DISK_FILES)
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 	node tools/d64.js $@ intro build/intro.prg 6 10
@@ -182,9 +186,10 @@ build/zsirsarkany.d64: $(DISK_FILES)
 	node tools/d64.js $@ logo build/logo.prg =game
 	node tools/d64.js $@ film build/film.prg 19 5 2
 	set -e; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
-	node tools/d64.js $@ side build/side.prg 5 10
+	node tools/d64.js $@ side build/side.prg 5 10 round
 	set -e; for n in $(call numbers,true); do node tools/d64.js $@ l.$$n build/l.$$n.prg 18 4 2> /dev/null || c1541 -attach $@ -write build/l.$$n.prg "l.$$n,s"; done
-	c1541 -attach $@ -write build/lang.prg "lang,s" -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+	c1541 -attach $@ -write build/lang.prg "lang,s" -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/zone.prg "zone,s" -write build/vort.prg "vort,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+	node tools/zoneat.js $@
 	node tools/d64.js $@ --order $(ORDER)
 build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg
 	c1541 -format "zsirsarkany 2,2b" d64 $@ $(foreach n,$(call numbers,false),-write build/l.$(n).prg "l.$(n),s") -write build/zene.prg "zene"

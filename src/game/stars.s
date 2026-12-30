@@ -101,7 +101,9 @@ done:   sta star_speed,x
         lda #CH_STREAK - CH_STAR        ; near stars get a tail when we are fast
 :       sta near_char
         rts
+.segment "CODE3"
 layer_speed: .byte 20, 24, 56           ; 32 = 1 pixel per frame; the first one per two frames
+.segment "CODE"
 .endproc
 
 .segment "CODE2"

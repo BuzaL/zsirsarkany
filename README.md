@@ -34,9 +34,9 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
-**Két lemezoldal:** az 1. oldalon van a játék magyarul és angolul, a 2. oldalon a többi 70 nyelv (és a `ZENE`, ami csak a zenét játssza). Ha más nyelvet választasz, egy forgó lemez kéri a 2. oldalt, aztán megint az 1.-t; magától észreveszi, ha megfordítottad, a RUN/STOP visszavisz a nyelvekhez. A választott nyelv az 1. oldalra íródik, ezért legközelebb már nem kell fordítani. Írásvédett lemeznél minden alkalommal kell.
+**Két lemezoldal:** az 1. oldalon van a játék magyarul, angolul, németül és franciául, a 2. oldalon a többi 68 nyelv (és a `ZENE`, ami csak a zenét játssza). Ha más nyelvet választasz, egy forgó lemez kéri a 2. oldalt, aztán megint az 1.-t; magától észreveszi, ha megfordítottad, a RUN/STOP visszavisz a nyelvekhez. A választott nyelv az 1. oldalra íródik, ezért legközelebb már nem kell fordítani. Írásvédett lemeznél minden alkalommal kell.
 
-- **Lemezre írás:** a `zsirsarkany.d64` egy sima, 35 sávos lemez 1. oldala, a `zsirsarkany-2.d64` a másik oldalé. Akinek elég a magyar és az angol, annak a 2. oldal nem kell.
+- **Lemezre írás:** a `zsirsarkany.d64` egy sima, 35 sávos lemez 1. oldala, a `zsirsarkany-2.d64` a másik oldalé. Akinek elég ez a négy nyelv, annak a 2. oldal nem kell.
 - **VICE:** ha a lemez forog, a 8-as meghajtóba a másik lemezképet kell csatolni.
 - Az 1. oldalon ne futtass `VALIDATE`-et: a `LOGO` és a `GAME` közös blokkokat használ.
 
@@ -92,7 +92,7 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | Fájl | Mi ez |
 |---|---|
 | `build/zsirsarkany.d64` | a lemez 1. oldala: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
-| `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 70 nyelv és a `ZENE` |
+| `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 68 nyelv és a `ZENE` |
 | `build/zsirsarkany-web.d64` | a két oldal egymás mögött egy fájlban, csak a böngészős változatnak |
 | `build/zene.prg` | külön program, csak a zenét játssza (a 2. oldalon is ott van) |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). A nyelvet a loader adja neki, nélküle üresek a feliratok |

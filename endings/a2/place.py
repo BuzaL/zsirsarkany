@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """The picture part of A2: the small dragons beside a dying star (four sizes of it), the family around it when it burns, other moments of the fire, closed eyes.
 The film has the desert ("sand"; "rock", another campfire, was not chosen: commit ff9be90). Its other half is place.s. art/draw.py draws, tools/title.js makes C64 pictures of it, this puts them into gen/rock or gen/sand (320 x 128 dots, rows 9-24 of the
-screen, multicolour, "empty" is the sky). For the last line there are the two rows LAST_ROW, LAST_ROW + 1 once more ("floor"): their dots have the numbers 0-2 only,
-1 is black, the letters' shadow, 3 the letters themselves; the colours of 3 are LETTERS.
+screen, multicolour, "empty" is the sky).
     place.py rock|sand [quick]         draws what is not there yet; quick: small pictures, for a look"""
 import sys, os, subprocess; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', 'common'), HERE + '/art']
 from c64art import *
@@ -10,8 +9,7 @@ import draw
 KIND = next((a for a in sys.argv[1:] if a in ('rock', 'sand')), 'sand'); SAND = int(KIND == 'sand'); quick = 'quick' in sys.argv; GEN = f'{HERE}/gen/{KIND}'; ART = draw.W + ('/quick' if quick else '/art')
 # ---- what story2.py and a2.s ask for ----
 STAR = (160, 128)                       # the middle of the star in the picture
-LAST_ROW, LETTERS = 23, (7, 10)
-GROUND = ((11, 12, 9, 8), (4, 11, 10, 2, 6))[SAND]      # colours for the rows of the last line
+LAST_ROW = 23                           # this row and the next have a list of their own, see sand_cells
 OPTIONS = (['avoid=3,4,6,14', 'black=0.003'], ['avoid=3,6', 'black=0.003'])[SAND]
 STAGE_BOX = (13, 10, 13, 13)            # column, row, width, height in cells: what changes when the star grows
 FIRE_BOX = (14, 9, 12, 10)              # what moves when it burns
@@ -26,16 +24,6 @@ def picture(stage, phase=0, shut=0):    # -> dots (25, 40, 8), screen, colour (2
 def split(p):                           # cells as numbers 0-3 and three colours
     d = np.stack([(p[0] >> s) & 3 for s in (6, 4, 2, 0)], -1); return d, np.stack([p[1] >> 4, p[1] & 15, p[2]], -1)
 def join(d, c): return [(d * [64, 16, 4, 1]).sum(-1).astype(np.uint8), (c[..., 0] << 4 | c[..., 1]).astype(np.uint8), c[..., 2].astype(np.uint8)]
-def for_letters(p):                     # the rows of the last line: black and one more colour in every cell, dithered
-    d, c = split(p); thr = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16
-    for r in (LAST_ROW, LAST_ROW + 1):
-        for x in range(40):
-            g = p[3][r * 8:r * 8 + 8, x * 4:x * 4 + 4]; best = None
-            for i in GROUND:
-                k = np.clip((g * lin[i]).sum(-1) / (lin[i] ** 2).sum(), 0, 1); e = ((g - k[..., None] * lin[i]) ** 2).sum() + .02 * ((1 - k) * k).sum()
-                if best is None or e < best[0]: best = (e, i, k)
-            d[r, x] = np.where(best[2] > thr[np.ix_(np.arange(8) % 4, np.arange(4))], 2, 0); d[r, x][d[r, x] == 0] = 1; c[r, x] = (0, best[1], LETTERS[r - LAST_ROW])
-    return d, c
 def tidy(d, c):                         # a colour keeps the number that it has in the cell before: packs better
     d = d.copy(); c = c.copy()
     for y in range(25):
@@ -92,12 +80,12 @@ if __name__ == '__main__':
     os.makedirs(GEN, exist_ok=True); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b)); ready = lambda *a: join(*tidy(*split(picture(*a))))
     small = [ready(k) for k in range(4)]; big = ready(4); fire = [ready(4, k) for k in (1, 2)]; shut = like(big, ready(4, 0, 1)); fire = [like(big, q) for q in fire]; small[1:] = [like(small[0], q) for q in small[1:]]; inc = []; lists = []
     if SAND:
-        cells, more = sand_cells(small[0], big); floor_ = (LAST_ROW, LAST_ROW + 1); small = [glints(q, cells + more, True)[0] for q in small]; before_ = big; big, hot = glints(big, cells, False); fire = [glints(q, cells, False)[0] for q in fire]; shut = glints(shut, cells, False)[0]
-        # up to 256 places each: rows 17-22 first (only before the family comes, then all the time), then the last two rows (they become the letters' ground)
+        cells, more = sand_cells(small[0], big); small = [glints(q, cells + more, True)[0] for q in small]; big, hot = glints(big, cells, False); fire = [glints(q, cells, False)[0] for q in fire]; shut = glints(shut, cells, False)[0]
+        # up to 256 places each: rows 17-22 first (only before the family comes, then all the time), then the last two rows
         up = [q for q in more if q[0] < LAST_ROW] + [q for q in cells if q[0] < LAST_ROW]; down = [q for q in cells + more if q[0] >= LAST_ROW]; assert not [q for q in more if q[0] >= LAST_ROW]
         for q in (up, down): lists.append(bytes((y - TOP if y < LAST_ROW else y - LAST_ROW) * 40 + x for y, x in q) + bytes(ring(y, x) | (16 if (y, x) in hot else 0) for y, x in q))
         inc += [f'SAND_MORE = {len([q for q in more if q[0] < LAST_ROW])}', f'SAND_UP = {len(up)}', f'SAND_DOWN = {len(down)}', f'SAND_TOP = {TOP}', f'RINGS = {RINGS}']; print('sand', len(up), len(down), 'hot', len(hot)); out('glow-up.bin', lists[0]); out('glow-down.bin', lists[1])
-    inc += [f'; made by place.py {KIND}', f'STAR_X = {STAR[0]}', f'STAR_Y = {STAR[1]}', f'LAST_ROW = {LAST_ROW}', f'LETTERS_UP = {LETTERS[0]}', f'LETTERS_DOWN = {LETTERS[1]}']
+    inc += [f'; made by place.py {KIND}', f'STAR_X = {STAR[0]}', f'STAR_Y = {STAR[1]}', f'LAST_ROW = {LAST_ROW}']
     for n, p in (('first', small[0]), ('camp', big)):
         for k, q in zip(('dots', 'screen', 'colour'), p):
             b = bytearray(q[9:].tobytes())
@@ -111,11 +99,10 @@ if __name__ == '__main__':
     pieces = [('stage', q, STAGE_BOX) for q in small[1:]] + [('fire', q, FIRE_BOX) for q in fire]
     for x, y, w, h in FACES:
         diff = np.argwhere(np.any(shut[0][y:y + h, x:x + w] != big[0][y:y + h, x:x + w], -1) | (shut[1] != big[1])[y:y + h, x:x + w] | (shut[2] != big[2])[y:y + h, x:x + w]); a, b = diff.min(0), diff.max(0) + 1; pieces.append(('eyes', shut, (int(x + a[1]), int(y + a[0]), int(b[1] - a[1]), int(b[0] - a[0])))); print('eyes', pieces[-1][2])
-    floor = join(*for_letters(picture(4))); pieces += [('floor', floor, (x, LAST_ROW, w, 2)) for x, w in ((0, 14), (14, 13), (27, 13))]     # (at most 16 cells wide)
-    for n in ('stage', 'fire', 'eyes', 'floor'): out(f'{n}.bin', b''.join(crop(p, b) for k, p, b in pieces if k == n))
-    at = {'stage': 0, 'fire': 0, 'eyes': 0, 'floor': 0}; rows = []
+    for n in ('stage', 'fire', 'eyes'): out(f'{n}.bin', b''.join(crop(p, b) for k, p, b in pieces if k == n))
+    at = {'stage': 0, 'fire': 0, 'eyes': 0}; rows = []
     for k, p, (x, y, w, h) in pieces: rows.append((k, at[k], x, y, w, h)); at[k] += w * h * 10
-    inc += ['.macro piece_table', *(f'        piece piece_{k} + {o}, {x}, {y}, {w}, {h}' for k, o, x, y, w, h in rows), '.endmacro', f'PIECES = {len(rows)}', 'STAGES = 0', 'FIRES = 3', 'EYES = 5', 'FLOOR = 9', '.define SKY_ROWS ' + ', '.join(str(r * 40 + c) for r, c, _ in SKY if r * 40 + c < 256), '.define SKY_FAR ' + ', '.join(str(r * 40 + c - 256) for r, c, _ in SKY if r * 40 + c >= 256)]
+    inc += ['.macro piece_table', *(f'        piece piece_{k} + {o}, {x}, {y}, {w}, {h}' for k, o, x, y, w, h in rows), '.endmacro', f'PIECES = {len(rows)}', 'STAGES = 0', 'FIRES = 3', 'EYES = 5', '.define SKY_ROWS ' + ', '.join(str(r * 40 + c) for r, c, _ in SKY if r * 40 + c < 256), '.define SKY_FAR ' + ', '.join(str(r * 40 + c - 256) for r, c, _ in SKY if r * 40 + c >= 256)]
     open(GEN + '/place.inc', 'w').write('\n'.join(inc) + '\n')
     print(KIND, {k: v for k, v in at.items()}, 'bytes of pieces')
-    im = [show(p) for p in (*small, big, *fire, [np.concatenate([q[:LAST_ROW], f[LAST_ROW:]]) for q, f in zip(shut, floor)])]; s = Image.new('RGB', (4 * 648 + 8, 2 * 408 + 8), (60, 60, 60)); [s.paste(Image.fromarray(q.astype(np.uint8)).resize((640, 400), 0), (8 + i % 4 * 648, 8 + i // 4 * 408)) for i, q in enumerate(im)]; s.save(f'{ART}/{KIND}.png')
+    im = [show(p) for p in (*small, big, *fire, shut)]; s = Image.new('RGB', (4 * 648 + 8, 2 * 408 + 8), (60, 60, 60)); [s.paste(Image.fromarray(q.astype(np.uint8)).resize((640, 400), 0), (8 + i % 4 * 648, 8 + i // 4 * 408)) for i, q in enumerate(im)]; s.save(f'{ART}/{KIND}.png')

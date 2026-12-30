@@ -68,11 +68,15 @@ list:   kept_list_rom
 .elseif .not .defined(TAPE)
 .segment "LATE"
 .proc film_want                         ; this round has been survived
-        lda stage
+        lda stage                       ; behind the last stage the film, behind the one before it the last stage
+        ldx #FILE_FILM
         cmp #VORTEX
+        beq :+
+        ldx #FILE_VORTEX
+        cmp #VORTEX - 1
         bne out
-        lda #FILE_FILM
-        sta disk_want
+:       stx disk_want
+        txa
         ldx disk_fast
         beq out
         jmp disk_fetch
@@ -86,7 +90,13 @@ out:    rts
         lda disk_state                  ; it is still coming
         bne out
         jmp quiet_start
-go:     jmp FILM_KERNEL                 ; (which goes on with quiet_start if there is no film)
+go:     lda #$4c                        ; it begins with two jumps, else it is another file (somebody has copied the files to
+        cmp FILM_KERNEL                 ; another disk, and next_file is wrong there)
+        bne no_film
+        cmp FILM_KERNEL + 3
+        bne no_film
+        jmp FILM_KERNEL                 ; (which goes on with quiet_start if there is no film)
+no_film: jmp quiet_start
 out:    rts
 .endproc
 

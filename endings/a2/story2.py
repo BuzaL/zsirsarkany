@@ -5,14 +5,14 @@ from c64art import *
 from paths import *
 import sprites2
 GEN = HERE + '/gen'; out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b))
-EV = {n: i for i, n in enumerate('nothing part boom sound colour0 colour1 flare drop stars still throw medal line floor over'.split())}
+EV = {n: i for i, n in enumerate('nothing part boom sound colour0 colour1 flare drop stars still throw medal over fade'.split())}
 pics, pose, names = sprites2.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}; E = 4
 # ---- the music: the menu's tune, and when the star flares up the victory: two bars of shouting, then a march of 12 bars
 MENU_BAR, WIN_BAR = 83.6, 88.6                  # pictures (as the player has them)
-FLARE = round(11 * MENU_BAR); beat = lambda bar: round(FLARE + WIN_BAR * bar)   # bars of the victory
-RISE, RISEN = 60, 360                           # the ground comes into the picture
-HIT = 22; MEDAL = [beat(b) - HIT for b in (5, 7, 9)]; LAST = beat(10.5); END = beat(14) // 4 * 4       # a medal arrives with the first beat of a bar
-FALL = 32; DROPS = [round(MENU_BAR * (5.5 + .5 * i)) for i in range(12)]; assert DROPS[-1] == FLARE   # every second beat a drop reaches the star, with the last one it flares up
+FLARE = round(10 * MENU_BAR); beat = lambda bar: round(FLARE + WIN_BAR * bar)   # bars of the victory
+RISE, RISEN = 24, 304                           # the ground comes into the picture
+HIT = 22; MEDAL = [beat(b) - HIT for b in (4, 6, 8)]; END = beat(11) // 4 * 4       # a medal arrives with the first beat of a bar
+FALL = 32; DROPS = [round(MENU_BAR * (4.5 + .5 * i)) for i in range(12)]; assert DROPS[-1] == FLARE   # every second beat a drop reaches the star, with the last one it flares up
 # ---- the parents: out of the dark, then round and round over the star, one on each side
 n = FLARE // E + 1; N = n * E + 1; w = 2 * np.pi / (4 * 41.8)
 def around(d, t): a = w * (t - DROPS[0] + FALL) + np.pi * d; return 160 - 104 * np.cos(a), 82 + 22 * np.sin(2 * a) - 6 * d
@@ -21,7 +21,7 @@ AWAY = [(56, 128), (254, 128)]                  # there they are in the picture 
 def wing(i, shift, side, o): return num[f'{side}{[0, 1, 2, 1][(i // 2 + shift) % 4]}' + ('o' if o else '')]
 places, seq = [], []
 for d in range(2):
-    keys = START[d] + [(t, *around(d, t)) for t in range(400, FLARE - 50, 20)] + [(FLARE - 6, *AWAY[d]), (N, *AWAY[d])]; p = spline(keys, N); p[:50 if d else 0] = keys[0][1:]; look, side, turn = [], 'R', []; vx = np.gradient(p[:, 0]); throws = [t - FALL for t in DROPS[d::2]]
+    keys = [(t * .72, x, y) for t, x, y in START[d]] + [(t, *around(d, t)) for t in range(316, FLARE - 50, 20)] + [(FLARE - 6, *AWAY[d]), (N, *AWAY[d])]; p = spline(keys, N); p[:36 if d else 0] = keys[0][1:]; look, side, turn = [], 'R', []; vx = np.gradient(p[:, 0]); throws = [t - FALL for t in DROPS[d::2]]
     for i in range(n):
         t = i * E; v = vx[min(N - 1, t + 10)]; new = 'R' if v > .25 else 'L' if v < -.25 else side
         if new != side and not turn: turn = ['T1', 'T1', 'T2', 'T2', 'T3', 'T3'][::1 if side == 'R' else -1]; side = new
@@ -33,7 +33,7 @@ def way(dots, frames):                  # steps of 1/128 dot per picture; the pr
     u = np.arange(frames + 1) / frames; k = np.where(u < .3, u * u / .6, u - .15); k = k / k[-1]; m = u > .55; e = (u - .55) / .45; k2 = k.copy(); a = np.interp(.55, u, k); k2[m] = a + (1 - a) * (1 - (1 - e[m]) ** 1.8); k = np.maximum.accumulate(k2)
     s = np.diff(np.round(k * dots * 128)).astype(int); assert s.max() < 255, s.max(); return bytes(int(v) for v in s) + bytes([255])
 out('drop.bin', way(178, RISEN - RISE))
-ev = [(0, 'part', 0), (FLARE, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (0, 'stars', 1), (RISE, 'drop', 1), (RISEN - 90, 'stars', 2), (RISEN - 60, 'stars', 3), (RISEN - 30, 'stars', 0), (RISEN + 6, 'still', 0), (FLARE, 'flare', 0), (FLARE, 'boom', 4), (LAST, 'line', 1), (LAST - 16, 'floor', 1), (END, 'over', 0)]
+ev = [(0, 'part', 0), (FLARE, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (0, 'stars', 1), (RISE, 'drop', 1), (RISEN - 90, 'stars', 2), (RISEN - 60, 'stars', 3), (RISEN - 30, 'stars', 0), (RISEN + 6, 'still', 0), (FLARE, 'flare', 0), (FLARE, 'boom', 4), (END - 62, 'fade', 0), (END, 'over', 0)]
 ev += [(t - FALL, 'throw', i % 2) for i, t in enumerate(DROPS)] + [(t - FALL, 'sound', 10) for t in DROPS] + [(m, 'medal', i) for i, m in enumerate(MEDAL)] + [(m + HIT, 'sound', 13) for m in MEDAL]
 out('events.bin', events([(a, EV[b], c) for a, b, c in ev]))
 # ---- a drop's way: how much higher than the straight line; a medal falls and bounces, HIT pictures until it arrives; the numbers count up, slower and slower
@@ -63,4 +63,4 @@ for v in range(48):
 out('starlines.bin', lines.tobytes())
 t = lambda k: ', '.join(str(pose[p][k]) for p in POSES); row = lambda l: ', '.join(map(str, l))
 open(GEN + '/story.inc', 'w').write(f'; made by story2.py\n.segment "DATA"\nPOSE_LEFT: .byte {t(0)}\nPOSE_RIGHT: .byte {t(1)}\nMEDAL_FALL: .byte {row(fall)}\nCOUNTS: .byte {row(count)}\nHUMP: .byte {row(hump)}\nFALL_LEN = {len(fall)}\nCOUNT_LEN = {COUNT}\nPOSES = {len(POSES)}\nHIT = {HIT}\nFALL = {FALL}\n' + '\n'.join(f'{k} = {v}' for k, v in names.items()) + '\n')
-print('drops', DROPS, 'medals', MEDAL, 'last line', LAST, 'end', END)
+print('drops', DROPS, 'medals', MEDAL, 'end', END)

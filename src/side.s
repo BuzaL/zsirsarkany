@@ -226,6 +226,7 @@ screen: lda #8                          ; one colour for each character
         sta SCREEN + $2e8,x
         inx
         bne :-
+        jsr unpack
         lda #<chars
         sta from
         lda #>chars
@@ -246,6 +247,59 @@ screen: lda #8                          ; one colour for each character
         bne :-
         lda #0
         jmp show
+
+; --- the format of tools/lz.js, of which one part needs these only: 0 = end, 1-$3f: so many bytes follow, $80-$bf: 3-66 bytes
+; from further back, the next byte says how far ---
+unpack: lda #<packed
+        sta from
+        lda #>packed
+        sta from + 1
+        lda #<chars
+        sta to
+        lda #>chars
+        sta to + 1
+@token: jsr next
+        tax
+        beq @done
+        bmi @back
+:       jsr next
+        jsr put
+        dex
+        bne :-
+        beq @token
+@back:  jsr next
+        eor #$ff                        ; to - distance
+        sec
+        adc to
+        sta colour
+        lda to + 1
+        sbc #0
+        sta colour + 1
+        txa
+        and #$3f
+        clc
+        adc #3
+        tax
+:       lda (colour),y
+        inc colour
+        bne :+
+        inc colour + 1
+:       jsr put
+        dex
+        bne :--
+        beq @token
+@done:  rts
+next:   ldy #0
+        lda (from),y
+        inc from
+        bne :+
+        inc from + 1
+:       rts
+put:    sta (to),y                      ; (Y is 0)
+        inc to
+        bne :+
+        inc to + 1
+:       rts
 
 ; ================================================================ with the KERNAL. It gets the time between two tries only
 slow_way:
@@ -291,7 +345,9 @@ maps_lo: .repeat 7, i
 maps_hi: .repeat 7, i
         .hibytes maps + i * DISK_W * DISK_H
         .endrepeat
-chars:  disk_chars
-maps:   disk_maps
-colours: disk_colours
-        .assert * <= $f000, error, "SIDE is too long"
+packed: disk_packed
+chars:                                  ; from here on: what "unpack" makes of it
+maps    = chars + DISK_CHARS * 8
+colours = maps + 7 * DISK_W * DISK_H
+        .assert colours + 7 * DISK_W * DISK_H = chars + DISK_SIZE, error, "tools/side.js"
+        .assert chars + DISK_SIZE <= $f000, error, "SIDE is too long"

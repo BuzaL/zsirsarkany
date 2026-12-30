@@ -15,6 +15,7 @@ HAS_LEAVE = 1
 OWN_UNPACK = 1                  ; (nothing is packed here: tools/film.js and the loader do that)
 .define MORE_IRQS do_lines, do_lower
 .include "engine.inc"
+.import music_tick
 .include "song.inc"
 .include "../../src/film/film.inc"
 .include "place.inc"           ; (gen/rock or gen/sand)
@@ -64,13 +65,7 @@ star_made:    .res 1            ; the script's star_v
 star_twice:   .res 1
 medal_n:      .res 1            ; medals so far
 medal_t:      .res 1            ; time of the last one
-line_t:       .res 1            ; <> 0: the last line is being written
-line_n:       .res 1
-last_from:    .res 2
-last_to:      .res 2
-last_at:      .res 1            ; the last line's first column, and how many
-last_wide:    .res 1
-floor:        .res 1
+fade:         .res 1
 drops_down:   .res 1            ; for place.s: how many have reached the star
 text_at:      .res 2            ; texts
 glyph_at:     .res 2
@@ -99,7 +94,6 @@ spark_y:      .res SPARKS
 spark_t:      .res SPARKS
 digit_char:   .res 10
 digits:       .res 4            ; a number as characters, blanks in front
-last_dots:    .res 41 * 8       ; the last line's columns, four dots in each of 8 rows; first an empty one
 pose_left = POSE_LEFT
 pose_right = POSE_RIGHT
 
@@ -194,8 +188,15 @@ scene_logic:                    ; first the script for the picture that comes, f
 :       jsr flash
         jsr move_sparks
 :       jsr move_medals
-        jsr write_line
-        dec logic_busy
+        lda fade                ; the music fades out: 60 ... 1
+        beq :+
+        dec fade
+        lda fade
+        lsr
+        lsr
+        ora #$10
+        sta $d418
+:       dec logic_busy
         rts
 
 .segment "INIT"
@@ -967,124 +968,9 @@ times_8: sta text_at            ; A = letter -> text_at = its picture; carry cle
         rts
 .endproc
 
-.proc write_line                ; the last line, column by column; then a gleam runs over it
-LINE_COLOUR = $d800 + LAST_ROW * 40
-        lda line_t
-        bne :+
-out:    rts
-:       ldx line_n
-        cpx last_wide
-        bcc :+
-        jmp gleam
-:       inc line_t
-        lda line_t
-        lsr
-        bcs out
-        lda #0                  ; the letters are 3, their shadow one dot to the right and one down is 1, the ground's dots stay
-        sta l_t
-        tay
-row:    lda (last_from),y       ; the column before: its last dot throws a shadow on this one
-        sta l_t+2
-        tya
-        clc
-        adc #8
-        tay
-        lda (last_from),y
-        sta l_t+1
-        tya
-        sbc #7                  ; (carry is clear)
-        asl
-        tay
-        jsr dots                ; the upper line with the shadow of the row before
-        lda l_t+1
-        lsr
-        lsr l_t+2
-        bcc :+
-        ora #8
-:       sta l_t
-        iny
-        jsr dots
-        cpy #7
-        bne :+
-        lda last_to             ; the lower one of the two cells
-        clc
-        adc #<(320 - 8)
-        sta last_to
-        lda last_to+1
-        adc #>(320 - 8)
-        sta last_to+1
-:       tya
-        lsr
-        tay
-        iny
-        cpy #8
-        bne row
-        lda last_to             ; the next column
-        sec
-        sbc #<(320 - 16)
-        sta last_to
-        lda last_to+1
-        sbc #>(320 - 16)
-        sta last_to+1
-        lda last_from
-        clc
-        adc #8
-        sta last_from
-        bcc :+
-        inc last_from+1
-:       inc line_n
-        lda #1
-        sta line_t
-        rts
-dots:   ldx l_t                 ; line Y: letter l_t+1, shadow l_t
-        lda four,x
-        and #$55
-        sta l_t+4
-        lda l_t+1
-        ora l_t
-        tax
-        lda four,x
-        eor #$ff
-        and (last_to),y
-        ora l_t+4
-        ldx l_t+1
-        ora four,x
-        sta (last_to),y
-        rts
-four:   .repeat 16, i
-        .byte (i & 8) * 24 + (i & 4) * 12 + (i & 2) * 6 + (i & 1) * 3
-        .endrepeat
-gleam:  inc line_t
-        bne :+
-        inc line_t
-:       lda line_t
-        and #127
-        tay
-        cpy last_wide
-        bcs :+
-        adc last_at
-        tax
-        lda #1
-        sta LINE_COLOUR,x
-        sta LINE_COLOUR + 40,x
-:       tya
-        sec
-        sbc #4
-        bcc done
-        cmp last_wide
-        bcs done
-        adc last_at
-        tax
-        lda #LETTERS_UP
-        sta LINE_COLOUR,x
-        lda #LETTERS_DOWN
-        sta LINE_COLOUR + 40,x
-done:   rts
-.endproc
-
 ; --- events ------------------------------------------------------------------------------------
 event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_colour0-1, ev_colour1-1, ev_flare-1, ev_drop-1, ev_stars-1, ev_still-1
-        .word ev_throw-1, ev_medal-1, ev_line-1, ev_floor-1, ev_over-1
+        .word ev_throw-1, ev_medal-1, ev_over-1, ev_fade-1
 back_:  lda ev_ptr              ; this event again
         sec
         sbc #3
@@ -1097,6 +983,22 @@ ev_nothing:
         beq back_
         rts
 ev_part: tax                    ; 0: on the way, 1: they are at home. Songs of the game
+        bne @new
+        lda film_skip           ; behind another film the loader's music goes on, it is the same tune; this one begins with a half of a bar then
+        cmp #2
+        bne @new
+        lda #$1f
+        sta $d418
+        lda music_tick
+        and #15
+        cmp #2
+        bcc :+
+        lda #1                  ; not yet: with the next picture again
+        sta ev_wait
+        jmp back_
+:       lda ev_wait
+        rts
+@new:
         lda tunes,x
         sei
         jsr music_part
@@ -1199,28 +1101,6 @@ set:    sta number+1
         ora bit_of+RAIN,x
         sta s_en
         rts
-ev_floor: sta floor
-        rts
-ev_line: sta line_t
-        lda #<last_dots
-        sta last_from
-        lda #>last_dots
-        sta last_from+1
-        lda #40                 ; (40 - width) / 2 cells from the left
-        sec
-        sbc last_wide
-        lsr
-        sta last_at
-        asl
-        asl
-        asl                     ; (up to 160)
-        adc #<(CHARS + LAST_ROW * 320)
-        sta last_to
-        lda #0
-        adc #>(CHARS + LAST_ROW * 320)
-        sta last_to+1
-        rts
-
 ; --- the end -------------------------------------------------------------------------------------
 .segment "CODE2"
 skip_film: lda frame+1          ; fire: not in the first second
@@ -1230,6 +1110,9 @@ skip_film: lda frame+1          ; fire: not in the first second
         bcc not_yet
 :       lda #1
         bne leave
+ev_fade: lda #60
+        sta fade
+        rts
 ev_over: lda #'3'               ; the farewell comes next: it lies in END3, too
 leave:  sei
         sta film_skip
@@ -1409,7 +1292,7 @@ not_yet: rts
 .endproc
 
 .segment "INIT"
-.proc texts                     ; the digits, and the columns of the last line
+.proc texts                     ; the digits
         lda #0
         jsr find_text
         ldy #9
@@ -1417,77 +1300,6 @@ not_yet: rts
         sta digit_char,y
         dey
         bpl :-
-        lda #7
-        jsr find_text
-        lda text_at
-        sta glyph_at
-        lda text_at+1
-        sta glyph_at+1
-        lda #<(last_dots + 8)
-        sta last_to
-        lda #>(last_dots + 8)
-        sta last_to+1
-each:   ldy m_t
-        inc m_t
-        lda (glyph_at),y
-        beq out
-        cmp #255
-        beq column              ; a blank: one column (the memory is empty)
-        jsr find_text::times_8
-        ldy #7                  ; which dots does it use from left to right?
-        lda #0
-:       ora (text_at),y
-        dey
-        bpl :-
-        ldx #255
-:       inx
-        asl
-        bcc :-
-        stx m_t+1
-        and #%00111111          ; three dots or fewer (the first one is out already): a narrow letter, one column
-        beq narrow
-        ldy #7
-:       lda (text_at),y
-        lsr
-        lsr
-        lsr
-        lsr
-        sta (last_to),y
-        dey
-        bpl :-
-        jsr column_on
-        ldy #7
-:       lda (text_at),y
-        and #15
-        sta (last_to),y
-        dey
-        bpl :-
-        bmi column
-narrow: ldy #7
-:       lda (text_at),y         ; from its first dot on, one dot from the left edge
-        ldx m_t+1
-        beq :++
-:       asl
-        dex
-        bne :-
-:       .repeat 5
-        lsr
-        .endrepeat
-        sta (last_to),y
-        dey
-        bpl :---
-column: jsr column_on
-        cmp #38                 ; (more are not to be seen)
-        bcc each
-out:    rts
-column_on: lda last_to
-        clc
-        adc #8
-        sta last_to
-        bcc :+
-        inc last_to+1
-:       inc last_wide
-        lda last_wide
         rts
 .endproc
 
@@ -1533,6 +1345,7 @@ film_text:
 .segment "ALONE"
 alone:  sei
         ldx #0
+        stx film_skip
 :       lda stub,x
         sta FILM_OVER,x
         inx

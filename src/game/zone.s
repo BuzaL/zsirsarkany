@@ -1,0 +1,474 @@
+; ---------------------------------------------------------------------------
+; The red zone: behind the red front (front.s) embers glow. A haze of dots rises there, the thinner the farther from the front, and
+; sparks flare up in it.
+;
+; This part is only there while it is needed. When the third size of the hole is on the screen, the packed pictures of the first three
+; have done their duty, and this comes from the disk (or the cartridge) to their place: FILE_ZONE in disk.s. The next round needs the
+; hole again and loads it over this. On tape it stays in memory.
+;
+; What it needs is little, because the front does half of the work: it puts the still picture back into every column that it leaves
+; (front_wipe). So the embers go into the still picture under the front, a few cells in each frame, and appear when it moves on. Shots
+; and rings bring the still picture back, too. The haze rises because its characters are shifted by two lines from set to set: they turn
+; with the hole. What is left are the cells whose haze gets thinner, five at a time with fixed addresses, and the sparks.
+; The hole leaves characters ZC to 255 free in its largest size; the zone never touches its cells.
+; ---------------------------------------------------------------------------
+ZC          = 243               ; first character: six of haze, four of sparks
+ZONE_CHARS  = 10
+SPARKS_N    = 12
+SPARKS_EACH = 2                 ; so many of them take a step in every frame
+THIN_EACH   = 1                 ; five cells each
+ZONE_LINE   = 225               ; behind this raster line there is no time for it in this frame
+ZONE_MAGIC  = $5a
+SPARK_LIFE  = 10                ; steps
+
+; The hole's largest picture must still be there, and what tells where this file lies on the disk.
+.if .not .defined(TAPE)
+.import __ZONE_SIZE__, __ZONE2_SIZE__
+.assert __PACKED_RUN__ + __ZONE_SIZE__ + __ZONE2_SIZE__ <= hole3_packed, lderror, "the red zone is too long"
+.endif
+.segment "ZONE"
+zone_frame_:  jmp zone_frame    ; behind the stars, in every frame
+zone_map_:    jmp zone_map      ; instead of draw_map for the hole
+zone_magic:   .byte ZONE_MAGIC
+zone_state:   .byte 0           ; 1 = there are embers, 3 = the front has stopped, they go out, 2 = they are gone
+zone_step:    .byte 0           ; characters that are ready
+fill_col:     .byte 0           ; the column under the front
+fill_k:       .byte 0           ; and which fifth of it is next
+thin_ch:      .byte 0
+thin_co:      .byte 0
+spark_n:      .byte 0
+out_col:      .byte 0
+map_row:      .byte 0
+spark_lo:     .res SPARKS_N, 0  ; place on the screen
+spark_hi:     .res SPARKS_N, 0
+spark_col:    .res SPARKS_N, 0
+spark_age:    .res SPARKS_N, SPARK_LIFE     ; behind SPARK_LIFE they wait
+forties:      .byte 0, 40, 80, 120, 160
+haze:         .byte ZC, ZC, ZC+1, ZC+1, ZC+1, ZC+2, ZC+2, ZC+2, ZC+3, ZC+3, ZC+3, ZC+4, ZC+4, ZC+4, ZC+4      ; by the distance from the front in columns
+              .res 25, ZC+5
+haze_colour:  .res 19, 2
+              .res 21, 9
+spark_kind:   .byte ZC+6, ZC+7, ZC+8, ZC+9, ZC+9, ZC+8, ZC+8, ZC+7, ZC+7, ZC+6
+.assert * - spark_kind = SPARK_LIFE, error, "one picture for each step, please"
+spark_colour: .byte 10, 8, 7, 1, 7, 7, 8, 8, 10, 2
+zone_shapes:                    ; the haze: dots spread evenly, 36, 27, 19, 13, 8 and 5 of 64; then the sparks with a halo (demos/redzone/build.py made them)
+              .byte 106, 213, 90, 173, 117, 155, 100, 155,  73, 164, 83, 148, 41, 83, 148, 170,  130, 41, 66, 164, 18, 160, 10, 84
+              .byte 8, 128, 42, 128, 10, 128, 42, 128,  4, 32, 0, 66, 0, 9, 32, 128,  128, 0, 16, 2, 0, 64, 8, 0
+              .byte 33, 64, 130, 24, 152, 0, 65, 20,  33, 64, 154, 60, 188, 24, 65, 20,  33, 80, 190, 62, 252, 60, 73, 20,  49, 90, 190, 126, 255, 60, 91, 28
+.assert * - zone_shapes = ZONE_CHARS * 8, error, "eight bytes for each character, please"
+sky:          .repeat 25, i     ; the colour of the stars in each row
+              .byte (.strat(ROW_LAYERS, i) = '0') * 11 + (.strat(ROW_LAYERS, i) = '1') * 12 + (.strat(ROW_LAYERS, i) = '2') * 1
+              .endrepeat
+
+.proc zone_frame
+        lda zone_step                   ; first the characters, one in each frame, as soon as the hole has its last size
+        cmp #ZONE_CHARS
+        bcs ready
+        lda hole_shown
+        eor #3
+        ora load_step
+        bne out
+        jmp zone_shape
+out:    rts
+ready:  lda front_on
+        bne burns
+        lda zone_state
+        lsr
+        bcc out
+        jmp burn_out
+burns:  sta zone_state
+        lda front_col
+        sta pebble_end                  ; pebbles end at the front. Their room gets smaller, so fewer of them come: there are as many
+        lda frame                       ; as before in what is left, and the time they do not take is that of the embers
+        and #3
+        bne :+
+        inc until_pebble
+:       lda front_col
+        cmp fill_col
+        beq :+
+        sta fill_col
+        lda #0
+        sta fill_k
+:       ldx fill_k                      ; --- the column under the front, only in the still picture ---
+        cpx #5
+        bcs filled
+        inc fill_k
+        lda front_col
+        jsr inside
+        adc forties,x                   ; (carry is clear)
+        tay
+        .repeat 5, i
+        .scope
+        lda STILL + i*200,y
+        cmp #DYN
+        bcc cell
+        cmp #ZC
+        bcc no                          ; the hole is there
+cell:   lda #ZC
+        .if i = 2 .or i = 1
+        and tmp+4-i
+        .endif
+        sta STILL + i*200,y
+        lda #2
+        sta STILL_COLOURS + i*200,y
+no:
+        .endscope
+        .endrepeat
+filled: lda #ZONE_LINE
+        jsr too_late
+        bcc :+
+        rts
+:       .repeat ::THIN_EACH
+        jsr thinner
+        .endrepeat
+        lda spark_n
+        clc
+        adc #SPARKS_EACH
+        cmp #SPARKS_N
+        bcc :+
+        lda #0
+:       sta spark_n
+        tax
+        .repeat ::SPARKS_EACH - 1
+        jsr spark
+        ldx spark_n
+        inx
+        .endrepeat
+.endproc                                ; falls through
+.proc spark                             ; one step of spark X
+        inc spark_age,x
+        ldy spark_age,x
+        cpy #SPARK_LIFE
+        bcc old
+        bne fresh
+        lda spark_col,x                 ; it goes out: the haze again
+        sec
+        sbc front_col
+        bcc gone
+        tay
+        lda haze_colour,y
+        sta thin_co
+        lda haze,y
+        bne put                         ; always
+gone:   rts
+none:   lda #SPARK_LIFE                 ; not yet, or no place this time
+        sta spark_age,x
+        rts
+fresh:  jsr random                      ; a new one, near the front
+        cmp #64
+        bcs none
+        and #15
+        sec
+        adc front_col
+        cmp #40
+        bcs none
+        sta spark_col,x
+        jsr random
+        and #31
+        cmp #25
+        bcs none
+        tay
+        lda row_lo,y
+        clc
+        adc spark_col,x
+        sta spark_lo,x
+        lda row_hi,y
+        adc #0
+        sta spark_hi,x
+        ldy #0
+        tya
+        sta spark_age,x
+old:    lda spark_colour,y
+        sta thin_co
+        lda spark_kind,y
+put:    sta thin_ch                     ; --- one cell: thin_ch, thin_co ---
+        lda spark_lo,x
+        sta p
+        sta r
+        sta bk
+        sta bc
+        lda spark_hi,x
+        sta p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        lda spark_hi,x
+        adc #>(STILL - SCREEN)          ; (carry is clear)
+        sta bk+1
+        adc #>(STILL_COLOURS - STILL)
+        sta bc+1
+        ldy #0
+        lda (bk),y
+        cmp #ZC                         ; only over haze: not in the hole
+        bcc out
+        lda thin_ch
+        sta (bk),y
+        lda (p),y
+        cmp #CH_PEBBLE_END              ; a shot is there: it will bring it back itself
+        bcc :+
+        cmp #DYN
+        bcc out
+:       lda thin_ch
+        sta (p),y
+        lda thin_co
+        sta (r),y
+        sta (bc),y
+out:    rts
+.endproc
+
+.proc inside                            ; column A, fifth X: inside the hole, rows 9 to 12, where its picture leaves some cells free, it is
+        pha                             ; dark: tmp+2 = 0 if the third cell of the five lies there, tmp+3 = 0 if the second one does. Else
+        sec                             ; $ff. Keeps A, X; carry is clear
+        sbc hole_mid
+        clc
+        adc #2
+        ldy #$ff
+        sty tmp+2
+        sty tmp+3
+        cmp #5
+        bcs out
+        iny
+        cpx #4
+        bne :+
+        sty tmp+3
+:       cpx #3
+        bcs out
+        sty tmp+2
+out:    pla
+        clc
+        rts
+.endproc
+.proc thinner                           ; every fifth cell of some column gets the haze that belongs to its distance from the front
+        jsr random
+        and #31
+        tax
+        lda haze,x
+        sta thin_ch
+        lda haze_colour,x
+        sta thin_co
+        txa
+        sec
+        adc front_col
+        cmp #40
+        bcc :+
+        rts
+:       sta tmp
+        jsr random
+        and #7
+        cmp #5
+        bcc :+
+        sbc #5
+:       tax
+        lda tmp
+        jsr inside
+        adc forties,x                   ; (carry is clear)
+        tay
+        .repeat 5, i
+        .scope
+        lda STILL + i*200,y
+        cmp #DYN
+        bcc cell
+        cmp #ZC
+        bcc no
+        cmp #ZC + 6                     ; a spark burns there
+        bcs no
+cell:   lda thin_ch
+        .if i = 2 .or i = 1
+        and tmp+4-i
+        .endif
+        sta STILL + i*200,y
+        lda thin_co
+        sta STILL_COLOURS + i*200,y
+        lda SCREEN + i*200,y
+        cmp #CH_PEBBLE_END
+        bcc show
+        cmp #DYN
+        bcc no                          ; a shot
+show:   lda STILL + i*200,y
+        sta SCREEN + i*200,y
+        lda thin_co
+        sta COLOURS + i*200,y
+no:
+        .endscope
+        .endrepeat
+        rts
+.endproc
+
+.segment "ZONE2"
+.proc burn_out                          ; the front has stopped: from there on it gets dark, two fifths of a column in each frame
+        lda zone_state
+        cmp #1
+        bne :+
+        lda #3
+        sta zone_state
+        lda front_col
+        sta out_col
+:       jsr fifth                       ; (from ZONE_CHARS on zone_step counts them)
+fifth:  lda zone_step
+        sec
+        sbc #ZONE_CHARS
+        tax
+        clc
+        lda out_col
+        cmp #40
+        bcc :+
+        lda #2                          ; done
+        sta zone_state
+        lda #40
+        sta pebble_end
+        rts
+:       adc forties,x
+        tay
+        .repeat 5, i
+        .scope
+        lda STILL + i*200,y
+        cmp #ZC
+        bcc no
+        lda #0
+        sta STILL + i*200,y
+        sta SCREEN + i*200,y
+        lda sky + i*5,x
+        sta STILL_COLOURS + i*200,y
+        sta COLOURS + i*200,y
+no:
+        .endscope
+        .endrepeat
+        inc zone_step
+        cpx #4
+        bcc :+
+        lda #ZONE_CHARS
+        sta zone_step
+        inc out_col
+:       rts
+.endproc
+
+.proc zone_shape                             ; the next character into all four sets
+        lda zone_step
+        inc zone_step
+        asl
+        asl
+        asl
+        sta tmp
+        ora #7
+        tay
+        cmp #6*8
+        bcs sparks
+haze_:  tya                             ; the haze: from set to set two lines higher
+        .repeat 4, s
+        and #7
+        ora tmp
+        tax
+        lda zone_shapes,x
+        sta CHARSET + s*$800 + ZC*8,y
+        .if s < 3
+        txa
+        clc
+        adc #2
+        .endif
+        .endrepeat
+        dey
+        cpy tmp
+        bpl haze_1
+        rts
+haze_1: jmp haze_
+sparks: lda zone_shapes,y
+        .repeat 4, s
+        sta CHARSET + s*$800 + ZC*8,y
+        .endrepeat
+        dey
+        cpy tmp
+        bpl sparks
+        rts
+.endproc
+
+; The hole at its new place: q = characters, u = colours, X = row, Y = column, tmp = width, tmp+1 = height. Unlike draw_map it leaves alone what
+; is around the hole, and it wipes the cells that the hole has left: one column more than its square.
+.proc zone_map
+        lda zone_state
+        ora front_on
+        bne :+
+        jmp draw_map
+:       sty at+1
+        stx map_row
+        lda #0                          ; (hole_draw has nothing to wipe)
+        sta hole_edge
+row:    ldx map_row
+        lda row_lo,x
+        clc
+at:     adc #0
+        sta p
+        sta r
+        sta bk
+        sta bc
+        lda row_hi,x
+        adc #0
+        sta p+1
+        clc
+        adc #>(COLOURS - SCREEN)
+        sta r+1
+        lda p+1
+        adc #>(STILL - SCREEN)          ; (carry is clear)
+        sta bk+1
+        adc #>(STILL_COLOURS - STILL)
+        sta bc+1
+        ldy tmp
+        jmp empty
+cell:   lda (q),y
+        beq empty
+        sta (p),y
+        sta (bk),y
+        lda (u),y
+        sta (r),y
+        sta (bc),y
+next:   dey
+        bpl cell
+        lda q
+        clc
+        adc tmp
+        sta q
+        bcc :+
+        inc q+1
+        clc
+:       lda u
+        adc tmp
+        sta u
+        bcc :+
+        inc u+1
+:       inc map_row
+        dec tmp+1
+        bne row
+        rts
+empty:  lda (bk),y
+        cmp #DYN
+        bcc next
+        cmp #ZC
+        bcs next
+        sty keep+1                      ; the hole was here
+        tya
+        clc
+        adc at+1
+        ldx zone_state
+        dex
+        bne dark
+        sec                             ; in the zone?
+        sbc front_col
+        bcc dark
+        beq dark
+        tax
+        lda haze_colour - 1,x
+        sta thin_co
+        lda haze - 1,x
+        bne put                         ; always
+dark:   ldx map_row
+        lda sky,x
+        sta thin_co
+        lda #0
+put:
+keep:   ldy #0
+        sta (p),y
+        sta (bk),y
+        lda thin_co
+        sta (r),y
+        sta (bc),y
+        jmp next
+.endproc

@@ -375,11 +375,7 @@ done:   lda blast_side                  ; a wide ring has much to draw: the glow
         jsr pebbles
 :       lda #4
         sta step
-        lda frame
-        and #3
-        clc                             ; (a pebble outside the ring has set it)
-        adc #ROCKS-4
-        tax
+        jsr every_fourth
         bne each                        ; always
 bomb:   lda #2
         sta step

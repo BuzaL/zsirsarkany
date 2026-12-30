@@ -246,10 +246,7 @@ times_9: .byte 0, 9, 18, 27, 36
         jsr cart_fetch
         lda table_mode
         jsr show_table
-        lda #ITEM_HOLE                  ; that was its place
-        ldx #<SHOW_CODE
-        ldy #>SHOW_CODE
-        jsr cart_fetch
+        jsr cart_hole                   ; that was its place
         jmp leave
 .elseif .not .defined(TAPE)
         lda disk_have                   ; is the show there?

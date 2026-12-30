@@ -6,7 +6,7 @@ import check
 import numpy as np
 check.FILM = check.ROOT + '/build/end-a2-raw'; LAB = {}; noise, Vice = check.noise, check.Vice
 for l in open(check.FILM + '.lbl'): _, a, n = l.split(); LAB.setdefault(n[1:], int(a, 16))
-TEXT, END = LAB['film_text'], 2160
+TEXT, END = LAB['film_text'], 1808
 def start(): v = Vice(check.FILM + '.prg', sound=False, timeout=120, palette='colodore'); v.run_until(LAB['start']); return v
 check.start = start
 def pictures(dirty):
@@ -26,7 +26,7 @@ def stars():
     dots = [np.argwhere(np.unpackbits(np.frombuffer(spr[(first + i) * 64:(first + i) * 64 + 63], np.uint8)).reshape(21, 24)) for i in range(4)]; n = None
     for f in range(30, END + 5):
         v.run_to(f); k = v.byte(LAB['late']); late += [f] * (n is not None and k != n); n = k
-        if f >= 325: continue
+        if f >= 268: continue
         w, h, rgb = v.rgb(); lit = np.frombuffer(rgb, np.uint8).reshape(h, w, 3).any(2)
         now = v.mem(LAB['star_x'], 20), v.mem(LAB['star_h'], 20), v.byte(LAB['star_v'])     # (where a picture ends for us the next places may be there already)
         if len(before) == 3:
@@ -37,6 +37,6 @@ def stars():
 if __name__ == '__main__':
     what = [a for a in sys.argv[1:] if a != 'sand'] or ['end', 'fire', 'junk', 'stars']
     if 'end' in what: check.run()
-    if 'fire' in what: [check.run(f) for f in (200, 700, 925, 1900)]
+    if 'fire' in what: [check.run(f) for f in (200, 700, 842, 1600)]
     if 'junk' in what: bad = [a[0] for a, b in zip(pictures(False), pictures(True)) if a[1] != b[1]]; print('pictures that are different with junk in the memory:', bad); assert not bad
     if 'stars' in what: stars()

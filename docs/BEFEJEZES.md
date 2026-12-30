@@ -1,6 +1,6 @@
 # Filmek a körök között
 
-Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1 (az alagút), a 3. után a zárófilm (érkezés, tábortűz a sivatagban, búcsú), aztán elölről. Film után a játék az új kör 1. pályájával megy tovább, a pont marad. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
+Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1 (az alagút), a 3. után a zárófilm (érkezés, tábortűz a sivatagban, búcsú). Az első két film után a játék az új kör 1. pályájával megy tovább, a pont marad. A zárófilm után a játék meg van nyerve: ha belefér, név a toplistára, aztán a menü. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
 
 ## A film útja
 
@@ -28,7 +28,7 @@ Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jö
 | `$0100`-`$0157` | a verem | az elején `ldx #FILM_STACK` / `txs` |
 | `$1000`-`FILM_MUSIC_END`, `$C100`-`$C15F` | a játék zenéje és változói | maradjon, ha a játék zenéjét használod (ez a jó: kisebb a film, és a visszaúton is szól) |
 
-Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zenét ellenőrzi: ha megváltozott, a visszaút néma.
+Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zenét ellenőrzi: ha megváltozott, a visszaút néma. (Két bájtját a lejátszó maga írja, ezeket nem nézi; ha a `player.s` máshová is ír, azt a `film_out`-ban is ki kell venni.)
 
 **Amíg töltődik**, a töltő a `$E000`-`$F2FF` helyen ül, ezért a film egyetlen darabja sem kerülhet oda; ha kell az a hely, a film induláskor maga másol. A fájl legyen 29 KB-nál kisebb: a böngészőben egyben jön, a `$D000` alá, és ott nem írhatja felül magát (a `tools/film.js` ellenőrzi).
 
@@ -45,16 +45,18 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 
 | Fájl | blokk |
 |---|---|
-| END1 | 102 |
+| END1 | 101 |
 | END2 | 60 |
 | END3 | 53 |
-| END4 | 81 |
+| END4 | 78 |
 
-Az 1. oldalon így **15 blokk szabad**: a magyar és az angol a könyvtár sávján van. A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **2 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Film film után
 
-Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett az `END3` vagy `END4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `END3` (érkezés) -> `END4` (tábortűz) -> `END3` (búcsú). Az `END3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2, ha egy film kérte.
+Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett az `END3` vagy `END4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `END3` (érkezés) -> `END4` (tábortűz) -> `END3` (búcsú). Az `END3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2-3, ha egy film kérte.
+
+Ha az értéke 2, a töltő zenéje (`MUSIC_MENU`) szól, és a film továbbviheti: `$d418` = `$1f`, és hívja tovább a `music_play`-t. Így a tábortűz és a búcsú alatt ugyanaz a dallam megy tovább; csend csak az előző film vége és a csík között van (1,1, illetve 0,6 s, amíg a töltő visszajön). 3: nincs zene (böngésző), a film maga indítja el. A tábortűz a dallam következő félütemére kezdődik, hogy a cseppek ütemre essenek.
 
 Önálló programként: `node tools/film.js --alone KI-raw.prg BE-raw.prg BE.lbl text=CÍM,MAPPA`, utána `tools/pack.js`. Ehhez a filmben kell egy `leave_film: jmp FILM_OVER` és egy `alone:` címke (minta: `endings/a3/src/main.s`).
 

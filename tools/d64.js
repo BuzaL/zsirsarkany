@@ -1,7 +1,7 @@
 // Puts one file into a .d64, on places of our own choice: node tools/d64.js IMAGE NAME FILE TRACK [INTERLEAVE [SKEW]]
 //   From TRACK on, each track with INTERLEAVE sectors from one block to the next (10, if none is given), without track 18. With SKEW the
 //   file is meant to be read in its order: a track begins that many sectors later than INTERLEAVE behind the end of the last one, because
-//   the head has to move.
+//   the head has to move. "round" in its place: go round what is there already (without it that is an error).
 //   INTERLEAVE = "pace": FILE's twin with the ending .pace (tools/pace.js) says how long the film loader is busy with each block; every block
 //   comes to the first free place that passes the head when the loader is ready to ask for it. Milliseconds, at 300 turns a minute.
 //   Beyond track 35 the image gets 40 tracks (196608 bytes). Commodore's DOS does not know them, so they are in no table of free blocks; our
@@ -36,8 +36,8 @@ if (first[0] === '=') { // follow the other file to its last blocks
     used.add(best[0]); chain.push([t, best[0]]); ready = Math.max(ask + best[1] + time, idle); }
   console.log(`${name}: about ${(ready / 1000).toFixed(1)} s`);
 } else {
-  const special = +first === DIR; for (let t = +first, s = special ? 2 : 0; chain.length < blocks; t++) { if (t === DIR && !special) t++; if (t > LAST || special && t > DIR) throw new Error(`d64.js: no room for ${name}`);
-    const used = new Set(special ? [...Array(per(DIR)).keys()].filter((k) => KEEP.includes(k) || !free(DIR, k)) : []); s %= per(t); while (used.size < per(t) && chain.length < blocks) { while (used.has(s)) s = (s + 1) % per(t); used.add(s); chain.push([t, s]); s = (s + step) % per(t); } s = skew ? s + +skew : 0; }
+  const special = +first === DIR, round = special || skew === 'round'; for (let t = +first, s = special ? 2 : 0; chain.length < blocks; t++) { if (t === DIR && !special) t++; if (t > LAST || special && t > DIR) throw new Error(`d64.js: no room for ${name}`);
+    const used = new Set(round ? [...Array(per(t)).keys()].filter((k) => special && KEEP.includes(k) || !free(t, k)) : []); s %= per(t); while (used.size < per(t) && chain.length < blocks) { while (used.has(s)) s = (s + 1) % per(t); used.add(s); chain.push([t, s]); s = (s + step) % per(t); } s = +skew ? s + +skew : 0; }
 }
 if (first[0] !== '=') {
   if (chain[blocks - 1][0] > 35 && d.length < at(LAST + 1, 0)) d = Buffer.concat([d, Buffer.alloc(at(LAST + 1, 0) - d.length)]);

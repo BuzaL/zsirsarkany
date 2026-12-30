@@ -3,7 +3,7 @@
 ; drop of grease, the family around it, the fire and the eyes. What a2.s expects:
 ;   place_first     before the film begins: the first picture's colours (dots and screen are loaded to where they are shown)
 ;   place_live      main program, for ever. drops_down says how many drops have reached the star; when "cue" gets 1 the star flares up and nothing
-;                   is to be seen: bring the second picture, then "inc cue"; when "floor" is not 0 get the rows of the last line ready for letters
+;                   is to be seen: bring the second picture, then "inc cue"
 ; What it may use: PICTURE (rows 9-24, dots), SCREEN, $d800, "pictures" (counts them, 0-255), p_t (20 bytes of its own)
 ; ---------------------------------------------------------------------------
 PLACE_CELLS = 16 * 40
@@ -26,7 +26,6 @@ first_colour: .incbin "first-colour.bin"
 piece_eyes:   .incbin "eyes.bin"
         .byte $ff
 .segment "FLOOR"
-piece_floor:  .incbin "floor.bin"
 glow_up:      .incbin "glow-up.bin"     ; places, then rings (+ 16 where the sand is red)
         .byte $ff
 .segment "PLACE"
@@ -154,21 +153,7 @@ burn:   lda #6
         lda #$ff
         sta seen
 :       inc state
-        lda floor
-        beq :+
-        inc g_floor
-        lda #0                  ; the ground gets ready for letters
-        sta floor
-        lda #FLOOR
-        ldy #0
-        jsr piece
-        lda #FLOOR + 1
-        ldy #0
-        jsr piece
-        lda #FLOOR + 2
-        ldy #0
-        jsr piece
-:       lda state
+        lda state
         and #3
         tax
         lda moment,x
@@ -213,7 +198,6 @@ out:    rts
 g_col:        .res 32           ; colours of the rings: sand, and red sand
 g_wave:       .res 1
 g_low:        .res 1            ; the first places are not used when the family is there
-g_floor:      .res 1            ; <> 0: the last two rows have become the ground for letters
 g_last:       .res 1
 g_t:          .res 1
 .segment "CODE2"
@@ -284,8 +268,6 @@ next:   dex
         dex
         cpx g_low
         bne :-
-        lda g_floor
-        bne out
         ldx #SAND_DOWN
 :       ldy glow_down + SAND_DOWN - 1,x
         lda g_col,y

@@ -14,6 +14,7 @@ COLOUR_COUNT = 12
 .segment "CODE"
 ; the dragons' colours, in the order of colour0, colour1... in texts.txt; any of the 16 will do
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
+.segment "RODATA"
 ; What can be chosen: the lines of the menu, then those on top of the page of settings (settings.s)
 item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, 0, t_shot          ; 0: the word over the name of a stage
 value_text:   .byte 0, t_colour0, t_colour0, t_mode0, t_go_on0, t_stage0, 0, t_shot0            ; + value; 0: a number
@@ -26,6 +27,7 @@ DRAGON_2    = 2                 ; this one gives way to
 GO_ON       = 4                 ; if there is none
 PAGE_ITEM   = 5                 ; the first one on the page of settings
 PAGE_ITEMS  = 3
+STAGE_ITEM  = 5
 SHOT_ITEM   = 7
 .segment "CODE"
 ; the three easiest weapons (1) and the three hardest (2): two bits for each mode, the lowest ones for easy. Measured by test/weapons.py
@@ -52,10 +54,6 @@ SWAPS = 8                       ; so many times nobody has touched the menu: fro
         lda disk_want                   ; the show was wanted and nobody has seen it yet: what has come of it is not thrown away
         cmp #FILE_TABLE
         beq out
-now:    ldx #FILE_HOLE                  ; the last stage needs the hole from its beginning: no show, no picture
-        lda set_stage
-        cmp #VORTEX
-        beq :+
         ldx #FILE_LOGO
         lda shows
         and #<~(SWAPS - 2)              ; even and less than that?
@@ -169,7 +167,9 @@ LOGO_ASIDE = $4f00 - LOGO_BYTES         ; in the second character set, which the
         dex
         bpl :---
         rts
+.segment "CODE3"
 place:  .byte 50, 102
+.segment "CODE"
 .endproc
 
 .proc blanks_to                         ; blanks behind what print_at has just written, up to column X of it
@@ -209,7 +209,7 @@ next:   stx height
 two:    print_last t_control2, CONTROL_LINE, 0, 14
 .endproc
 
-.segment "CODE3"
+.segment "EXTRA"
 .proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
         ldx set_players                 ; behind the number of players
         beq out
@@ -302,6 +302,14 @@ out:    rts
 @value: ldy count
         ldx item_row,y
         lda offset
+        cpy #STAGE_ITEM                 ; the first stage is there only in the first round: else it is grey, and who begins there
+        bne :+                          ; begins with the second one (play_start)
+        ldy shift
+        bne :+
+        ldy set_lap
+        beq :+
+        lda #11
+:       ldy count
         cpy #1
         beq @dye
         cpy #DRAGON_2
@@ -375,6 +383,7 @@ out:    rts
 .endproc
 .segment "RODATA"
 round_word:   .byte CH_R, CH_O, CH_U, CH_N, CH_D | $80
+.segment "EXTRA"
 arrow_colour: .byte 5, 2
 digit_text:   .byte 0
 .segment "CODE"
@@ -445,6 +454,7 @@ none:   lda #0
         rts
 .endproc
 
+        roomy_segment "LATE"
 .proc menu_input
         jsr menu_stick
         sta moved
@@ -523,6 +533,7 @@ set:
         rts
 .endproc
 
+.segment "CODE"
 show_something:                         ; in turns: the table and the picture
         inc shows
         lda shows

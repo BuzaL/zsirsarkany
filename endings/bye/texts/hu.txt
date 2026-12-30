@@ -1,5 +1,5 @@
 # The texts of the farewell (behind the film of lap 3). Order and names as here in every language; 40 long at most, authors 20, last 18: these two, author1 and author2
-# are shown twice as big. last: "the end".
+# are shown twice as big. last: "the end". home: small, under it, when they have landed at last.
 # marks1, marks2: accents for authors and last, in a row of their own above them: as long as those, an apostrophe over the letter. A language may leave them empty and
 # write its letters with their accents instead; they are a little lower then.
 written = "ÍRTA"
@@ -13,3 +13,4 @@ flown   = "HOGY VELÜNK REPÜLTÉL!"
 last    = "VEGE"
 marks1  = "    '        "
 marks2  = " '  "
+home    = "OTTHON, ÉDES OTTHON!"

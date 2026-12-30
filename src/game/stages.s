@@ -9,7 +9,7 @@
 ; After the last round it begins again with the first; "lap" counts that.
 ; ---------------------------------------------------------------------------
 STAGES      = 5
-LAPS        = 3                 ; so many of them can be chosen in the menu
+LAPS        = 3                 ; after so many the game is won. Each of them can be chosen on the page of settings
 WAVE_BAR    = 4                 ; first bar with waves
 EARLY_BARS  = 2                 ; stage 3: rocks begin to fall that long before the hole can be seen
 HOLE_PACE   = 13                ; stage 3: frames for one column of the hole's way

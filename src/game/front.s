@@ -169,6 +169,10 @@ rows:
         cpy #200
         bcc :-
         rts
+.segment "EXTRA"
 bits:   .byte %11000000, %00110000, %00001100, %00000011
+.segment "CODE"
+.segment "CODE3"
 glow:   .byte 10, 2
+.segment "CODE"
 .endproc

@@ -410,7 +410,7 @@ no:     rts
         sta ship_xh,x
         lda hole_high
         sec
-        sbc ship_y,x
+home_y: sbc ship_y,x                    ; (also to_place)
         jsr eighth
         adc ship_y,x
         sta ship_y,x
@@ -461,11 +461,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         bne :++
 :       lda #TALLY_Y
 :       sec
-        sbc ship_y,x
-        jsr fall_in::eighth
-        adc ship_y,x
-        sta ship_y,x
-        rts
+        jmp fall_in::home_y
 win_y:  .byte 90, 170
 .endproc
 .segment "CODE3"

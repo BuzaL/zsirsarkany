@@ -11,6 +11,8 @@
         bpl :-
         lda #1
         sta until_pebble
+        lda #40
+        sta pebble_end
         ldx #NUM_PEBBLES-1
         lda first_slot
         beq :+
@@ -171,7 +173,7 @@ right_cell:
         jsr wipe_pebble
         inc pb_at,x
         lda pb_at,x
-        cmp #40
+        cmp pebble_end
         bcc colour
         lda #0
         sta pb_on,x

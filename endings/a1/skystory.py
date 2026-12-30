@@ -7,7 +7,7 @@ from paths import *
 GEN = sky.GEN; out = sky.out; EV = story.EV
 new, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
 LOOK = 'look' in sys.argv; NAME = 'look' if LOOK else 'sky'; REVEAL, SCROLL = 48, 264; ROWS_ALL = 43 + 2; GONE = SCROLL + ROWS_ALL * 16 + 16      # the credits have gone
-RISE = GONE + 125; RISEN = RISE + 330; LAND = RISEN + 40; END = LAND + 420
+RISE = GONE + 72; TAIL = (10, 8, 6, 5, 4, 3); FAST = ((255 - 112) * 16 - 14 * sum(TAIL) + 20) // 12; RISEN = RISE + FAST + 14 * len(TAIL); LAND = RISEN + 30; END = LAND + 420
 print('credits gone', GONE, 'rise', RISE, 'land', LAND, 'end', END, 'seconds', (END + story.END) / 50)
 def wing(i, shift, side, open_=False): b = [0, 1, 2, 1][(i // 2 + shift) % 4]; return num[f'{side}1o'] if open_ else num[f'{side}{b}']
 def poses(path, shift, n, eat=()):
@@ -27,9 +27,9 @@ E = 8; STOP = END if LOOK else LAND + 176; n = STOP // E    # a step of the flig
 # first dragon: out of the light at the horizon, round the credits, then waits for the planet and lands on it
 PX, PY = 160, 152                       # where they land (a sprite's place), on the bright side of the planet
 A = [(0, 176, 262), (52, 176, 262), (70, 178, 232), (110, 214, 176), (150, 262, 150), (190, 246, 172), (225, 200, 184), (260, 120, 176), (300, 44, 150), (340, 40, 108), (380, 88, 80), (430, 200, 84), (480, 286, 112), (530, 290, 170), (580, 230, 204), (640, 120, 190), (690, 44, 150),
-     (740, 60, 92), (790, 150, 66), (850, 262, 84), (900, 284, 140), (950, 236, 190), (GONE, 140, 180), (RISE + 10, 52, 150), (RISE + 90, 42, 110), (RISE + 180, 56, 86), (RISE + 260, 48, 100), (LAND - 10, 60, 92), (LAND + 40, 96, 78), (LAND + 90, 140, 96), (LAND + 128, PX, PY), (LAND + 170, PX, PY)]
+     (740, 60, 92), (790, 150, 66), (850, 262, 84), (900, 284, 140), (950, 236, 190), (GONE, 140, 180), (RISE + 10, 52, 150), (RISE + 90, 42, 110), (RISE + 160, 56, 86), (RISE + 215, 48, 100), (LAND - 10, 60, 92), (LAND + 40, 96, 78), (LAND + 90, 140, 96), (LAND + 128, PX, PY), (LAND + 170, PX, PY)]
 B = [(0, 176, 262), (72, 172, 262), (92, 168, 234), (130, 128, 186), (170, 74, 160), (205, 52, 178), (240, 88, 196), (290, 196, 194), (340, 284, 160), (380, 292, 112), (430, 250, 70), (480, 140, 62), (530, 52, 92), (580, 36, 150), (640, 92, 186), (700, 214, 176), (750, 288, 130),
-     (800, 270, 76), (850, 170, 90), (900, 70, 128), (950, 60, 176), (GONE, 150, 206), (RISE + 10, 238, 170), (RISE + 90, 282, 104), (RISE + 180, 268, 82), (RISE + 260, 284, 92), (LAND + 10, 276, 84), (LAND + 50, 236, 66), (LAND + 100, 196, 88), (LAND + 142, PX + 22, PY + 10), (LAND + 170, PX + 22, PY + 10)]
+     (800, 270, 76), (850, 170, 90), (900, 70, 128), (950, 60, 176), (GONE, 150, 206), (RISE + 10, 238, 170), (RISE + 90, 282, 104), (RISE + 160, 268, 82), (RISE + 215, 284, 92), (LAND + 10, 276, 84), (LAND + 50, 236, 66), (LAND + 100, 196, 88), (LAND + 142, PX + 22, PY + 10), (LAND + 170, PX + 22, PY + 10)]
 if LOOK:                                # they come out of the light, stop, look around, and fly on
     A = [(0, 176, 262), (52, 176, 262), (70, 174, 232), (110, 150, 172), (160, 112, 132), (205, 104, 116), (380, 104, 116), (400, 114, 114), (440, 200, 98), (490, 350, 76), (STOP, 420, 70)]
     B = [(0, 176, 262), (72, 172, 262), (92, 178, 234), (130, 212, 186), (180, 226, 138), (215, 216, 118), (392, 216, 118), (412, 228, 116), (450, 310, 104), (490, 400, 92), (STOP, 420, 90)]
@@ -58,9 +58,9 @@ GREY = {13: 1}
 ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]
 for i in range(5): ev.append((REVEAL + 74 + i * 7, 'logo', i))
 for i in range(4): ev.append((REVEAL + 150 + i * 8, 'sea', i))
-ev += [(SCROLL, 'scroll', 1), (GONE - 230, 'dusk', 0), (GONE - 130, 'dusk', 1), (GONE - 110, 'dusk', 2), (GONE - 10, 'dusk', 3), (GONE, 'scroll', 0), (GONE, 'light', 0), (RISE, 'rise', 9)]
-for i, v in enumerate((8, 7, 6, 5, 4, 3, 2)): ev.append((RISE + 170 + i * 22, 'rise', v))
-ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4), (LAND + 205, 'dusk', 5), (LAND + 175, 'words', 0), (LAND + 160, 'glint', 0), (LAND + 330, 'glint', 1), (LAND + 555, 'fade', 0), (LAND + 620, 'over', 0)]
+ev += [(SCROLL, 'scroll', 1), (GONE - 230, 'dusk', 0), (GONE - 130, 'dusk', 1), (GONE - 110, 'dusk', 2), (GONE - 10, 'dusk', 3), (GONE, 'scroll', 0), (GONE, 'light', 0), (RISE, 'rise', 12)]
+for i, v in enumerate(TAIL): ev.append((RISE + FAST + i * 14, 'rise', v))
+ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4), (LAND + 205, 'dusk', 5), (LAND + 160, 'glint', 0), (LAND + 178, 'home', 14), (LAND + 184, 'home', 3), (LAND + 190, 'home', 1), (LAND + 196, 'home', 7), (LAND + 290, 'words', 0), (LAND + 330, 'glint', 1), (LAND + 555, 'fade', 0), (LAND + 620, 'over', 0)]
 if LOOK:                                # "logo": 0 the stars begin to twinkle, 1 and 2 the question marks come and go
     ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0), (REVEAL + 20, 'light', 0), (REVEAL + 74, 'logo', 0)] + [(REVEAL + 100 + i * 8, 'sea', i) for i in range(4)]
     ev += [(248, 'dusk', 1), (268, 'dusk', 2), (228, 'logo', 1), (228, 'sound', 7), (356, 'logo', 2), (364, 'words', 0), (END - 62, 'fade', 0), (END, 'over', 0)]

@@ -89,6 +89,7 @@ DRAGON_DATA:
 .include "vortex.s"
 .include "planet.s"
 .include "front.s"
+.include "zone.s"
 .include "blast.s"
 .include "hud.s"
 .include "title.s"
@@ -259,7 +260,36 @@ clear:  sta $7a00,x
         jmp frame_done
 .endproc
 
+.proc the_end                           ; the last round has been survived, its film has been seen: a name in the high scores, then the menu,
+        jsr score_entered               ; which begins with the first stage again
+        lda #0
+        sta set_stage
+        sta set_lap
+        ldy #2
+        cpx #TABLE_SIZE
+        bne :+
+        pla                             ; (play_start has been called by somebody who goes on with frame_done)
+        pla
+        jmp to_menu
+:
+.ifndef TAPE
+        sty disk_want                   ; behind the name the show
+        .assert FILE_TABLE = 2, error, "FILE_TABLE"
+.endif
+        jmp table_open
+.endproc
+
 .proc play_start                        ; a round from its first bar
+        lda round
+        cmp #LAPS * STAGES
+        bcs the_end
+        cmp #STAGES                     ; only the first round has the first stage: the others begin with the second one
+        beq :+
+        cmp #2 * STAGES
+        .assert LAPS = 3, error, "play_start knows three rounds"
+        bne :++
+:       inc round
+:
         lda #0
         sta back_part
         ldx #TALLY_SIZE-1
@@ -269,15 +299,30 @@ clear:  sta $7a00,x
         jsr clock_reset
 .endproc                                ; falls through
 .proc play_on                           ; the same round, from the beginning of the part back_part of the song
+.ifdef CART
+        jsr zone_there                  ; it lies where the hole is needed again
+        bne :+
+        jsr cart_hole
+:
+.elseif .defined(TAPE)
+        lda #0                          ; its characters are made anew in every round
+        sta zone_state
+        sta zone_step
+.endif
+        jsr stage_start
 .ifndef TAPE
-        lda #FILE_HOLE
+        ldx #FILE_HOLE                  ; time enough: it comes after 54 seconds
+        lda stage
+        cmp #VORTEX
+        bne :+
+        ldx #FILE_VORTEX
+:       stx disk_want
+        txa
         jsr disk_fetch                  ; only if it cannot come in the background
 .endif
         lda #S_PLAY
         sta state
 .ifndef TAPE
-        lda #FILE_HOLE                  ; time enough: it comes after 54 seconds
-        sta disk_want
 :       lda disk_file                   ; one block of the show may still be on its way into the character sets
         cmp #FILE_TABLE + 1
         bne :+
@@ -306,7 +351,6 @@ clear:  sta $7a00,x
         jsr fill_screen
         jsr clear_field
         jsr hole_reset
-        jsr stage_start
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
@@ -507,6 +551,9 @@ early:  clc
         jsr too_late
         bcs :+
         jsr stars_update
+:       jsr zone_there                  ; the embers behind the red front
+        bne :+
+        jsr zone_frame_
 :       lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
         jsr too_late                    ; that is less visible than a frame that comes late
         bcc :+
@@ -692,7 +739,10 @@ done:   rts
         bne @who
         print t_turn, 24, 0, 7
 no:     rts
-off:    ldx #24
+off:    lda STILL_COLOURS + 24*40 + 16  ; only if it is there: else the row belongs to the stars, or to the embers
+        cmp #7
+        bne no
+        ldx #24
         jmp clear_row
 .endproc
 

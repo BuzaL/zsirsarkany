@@ -459,7 +459,7 @@ out:    rts
         dey
         tya
         jsr run_at
-        lda #0                  ; the third stage?
+which_part: lda #0              ; the third stage?
 ::part_now = * - 1              ; what music_part has started last
         cmp #<HALF_SONG
         bne others

@@ -1,5 +1,5 @@
 # The texts of the film "The way home" (after lap 3). Order and names as here in every language. Under each medal its name (12 long at most)
-# and, behind the number, what was counted (7 at most). The last line is shown twice as big: 19 at most, or 20 with narrow letters (I , . !) in it.
+# and, behind the number, what was counted (7 at most).
 digits = "0123456789"
 medal1 = "KŐTÖRŐ"
 unit1  = "KŐ"
@@ -7,4 +7,3 @@ medal2 = "TÚLÉLŐ"
 unit2  = "HALÁL"
 medal3 = "ZSÍRMESTER"
 unit3  = "CSEPP"
-last   = "OTTHON, ÉDES OTTHON!"

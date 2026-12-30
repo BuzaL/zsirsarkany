@@ -13,7 +13,7 @@ const bitmap = art('bitmap'), screen = art('screen'), colour = art('colour');
 pieces.push({ name: 'unpacker of the languages', data: file('cart-unlang.bin') }, { name: 'black hole', data: file('cart-hole.bin') }, { name: 'opening picture', data: [...bitmap, ...colour.slice(960)] }, // (its last colours: see cart_picture)
   { name: 'opening picture', data: [...screen, ...new Array(24).fill(0), ...colour.slice(0, 960)] },
   { name: 'show of the high scores', data: file('cart-show1.bin'), whole: true }, { name: 'show of the high scores', data: file('cart-show2.bin'), whole: true },
-  { name: 'films', data: file('film-cart.prg').slice(2), whole: true });
+  { name: 'films', data: file('film-cart.prg').slice(2), whole: true }, { name: 'red zone', data: file('cart-zone.bin') });
 const TOP = 0x3800, DIRECTORY = (pieces.length + 6) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
 // programs: straight copies, whole pages. The file of the game has a hole where other versions keep the picture.
 const game = file('game-cart-raw.prg').slice(2), HOLE = [0x4400, 0x5700], part = (a, b) => game.slice(a - 0x801, b - 0x801); if (part(...HOLE).some((v) => v)) throw new Error('cart.js: the game has something at $4400-$56ff');

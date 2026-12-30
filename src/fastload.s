@@ -44,7 +44,7 @@ F_SAVE = 1                      ; ... these two
 F_GAME = 2
 F_FLAGS = 3                     ; one for each continent
 F_INTRO = 9                     ; the introduction (intro.s), may be missing
-F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, FILM
+F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, VORT
 FILES = 15
 PICTURES = FILES - F_LOGO
 FLAGS_END = 9
@@ -547,8 +547,12 @@ load:   jsr SETNAM
 how:    lda #0                          ; a short rest of a file: by its order. A long one: any
         ldx left                        ; sector that comes, a track takes three turns
         cpx #7
-        bcc :+
-        lda #$40
+        bcs @any
+        dex
+        bne :+                          ; a single one (the save file): this one and no other, and also if the drive has
+        lda #$20                        ; sent it before. It may lie on a track of the introduction
+        .byte $2c
+@any:   lda #$40
 :       sta any
         rts
 
@@ -813,7 +817,7 @@ name_flags:
         .byte "F.", '1' + i, FILE_SUFFIX
         .endrepeat
 name_intro: .byte "INTRO", FILE_SUFFIX
-name_logo: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "FILM", FILE_SUFFIX
+name_logo: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "VORT", FILE_SUFFIX
         .assert * - names < 256, error
 name_at: .byte 0, name_save - names, name_game - names
         .repeat FLAGS_END - F_FLAGS, i

@@ -24,6 +24,15 @@ FIRST_Y  = 6                    ; lines the interrupt needs before a sprite may 
 ; begins, so FIRST_Y + wobble + 21 must stay below BAND_H + 3: wobble is at most 8.
 FRAME_LINE = 249                ; open the lower border, show the lower score line, begin a new frame
 
+; The disk version has room behind the KERNAL since the last stage is a file of its own (vortex.s), the others have it in CODE
+.macro roomy_segment name
+.ifdef TAPE
+.segment "CODE"
+.else
+.segment name
+.endif
+.endmacro
+
 ; sound effects, numbers of programs in music/instruments.s
 SFX_HURT   = 4
 SFX_MENU   = 5
@@ -281,6 +290,7 @@ m_front:      .res 1
 m_tempo:      .res 1
 ; and what the round makes of it (lap_settings)
 hard_lap:     .res 1            ; 0, 1, 2: the first round, the second, all later ones
+pebble_end:   .res 1            ; the column where pebbles end that fly to the right: 40, or that of the red front (zone.s)
 m_steep:      .res 1            ; slowest way up or down of a rock at an angle
 .segment "BSS"
 ; rocks

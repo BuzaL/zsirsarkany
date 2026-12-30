@@ -284,12 +284,7 @@ kept:
         jsr title_start
         ldx #0                          ; keep the colours for the fade, show none yet
         txa
-:       sta COLOURS,x
-        sta COLOURS+$100,x
-        sta COLOURS+$200,x
-        sta COLOURS+$2e8,x
-        inx
-        bne :-
+        jsr fill_screen::fill_colours
         jsr hud_darken
         lda set_bits
         sta $d018
