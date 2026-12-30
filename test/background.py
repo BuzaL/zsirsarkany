@@ -66,9 +66,9 @@ SHIELD = min(int(l.split()[1], 16) for l in open(BUILD + '/game.lbl') if l.split
 turn = [0]
 def die():                                      # every rock is where the dragon is, so the round cannot be won meanwhile
     if v.byte('state') != 1: return
-    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); ys, xs = v.mem('ship_y', 2), v.mem('ship_xh', 2); turn[0] += 1
+    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); ys, xs = v.mem('ship_y', 2), v.mem('ship_xh', 2); turn[0] += 1; fly = [q for q in range(players) if not v.mem('ship_mode', 2)[q]] or [0]
     for i, k in enumerate(v.mem(r, 30)):
-        p = (i + turn[0]) % players              # (with two dragons: at each of them in turn)
+        p = fly[(i + turn[0] // 4) % len(fly)]   # (at those that still fly; the game looks at half of the rocks in every frame, so not every other one)
         if k and k < 4: v.poke(r + 180 + i, ys[p:p + 1]); v.poke(v.sym('r_xh') + i, bytes([min(xs[p] + 8, 170)]))
 until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3 and not v.byte('saved_count'), 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') >= 2 and motor(), 'the show of the table is being loaded')
 count = [0]
