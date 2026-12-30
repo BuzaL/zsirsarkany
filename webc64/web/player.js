@@ -281,7 +281,9 @@ const stick = {
   const up = (e) => { if (e.pointerId + 1 !== stick.id) return; stick.id = 0; stick.way = -1; pads.touch &= FIRE; stick.show(stick.home, 0, 0); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(n, up);
   const fire = () => { pads.touch = pads.touch & ~FIRE | (fires.size ? FIRE : 0); $('fire').classList.toggle('on', fires.size > 0); };
-  f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { f.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } fires.add(e.pointerId); fire(); });
+  const onButton = (e) => { const r = $('fire').getBoundingClientRect(); return Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) <= r.width / 2 + 6; };
+  /* (on a computer with a touch screen and a mouse: a click somewhere on the page, perhaps only to come back to it, is no fire; one on the button is) */
+  f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running || e.pointerType === 'mouse' && !onButton(e)) return; touched = true; try { f.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } fires.add(e.pointerId); fire(); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(n, (e) => { fires.delete(e.pointerId); fire(); });
   const z2 = $('bomb'), z3 = $('turn');
   for (const [z, k] of [[z2, BOMB[0]], [z3, TURN[0]]]) {

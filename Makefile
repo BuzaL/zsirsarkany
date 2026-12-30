@@ -201,7 +201,7 @@ build/start.prg: src/start.s src/start.inc cfg/start.cfg
 build/intro-texts.json: build/intro.inc ;
 build/langfile.inc: tools/langfile.js tools/filmtext.js tools/pack.js build/intro.inc build/languages.bin $(wildcard endings/*/texts/*.txt)
 	node tools/langfile.js
-DISK_FILES = $(FILM_FILES) build/start.prg build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js src/filetype.inc
+DISK_FILES = $(FILM_FILES) build/start.prg build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js tools/diskid.js src/filetype.inc
 CONTINENTS = n.america s.america europe africa asia oceania
 SIDE_2 = $(filter-out $(ON_SIDE_1),$(LANGS))
 D64 = node tools/d64.js $@
@@ -210,7 +210,7 @@ D64 = node tools/d64.js $@
 ORDER = "zsirsarkany" "fast start" "menu" $(CONTINENTS:%="flags-%") "languages" "language-last" "disk side" "intro" "game" "logo" "black hole" "red zone" "stage-5" \
   "high scores-1" "high scores-2" "film loader" "film-1" "film-2" "film-3" "film-4" "saved"
 build/zsirsarkany.d64: $(DISK_FILES)
-	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
+	c1541 -format "zsirsarkany,$$(node tools/diskid.js 1)" d64 $@ -write build/loader.prg "zsirsarkany"
 	$(D64) "fast start,p" build/start.prg 18
 	$(D64) intro build/intro.prg 6 10
 	$(D64) game build/game.prg 8 pace
@@ -223,8 +223,8 @@ build/zsirsarkany.d64: $(DISK_FILES)
 	  $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flags-$(word $(n),$(CONTINENTS)),s")
 	node tools/zoneat.js $@
 	$(D64) --order $(ORDER)
-build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg
-	c1541 -format "zsirsarkany 2,2b" d64 $@ -write build/zene.prg "music" $(foreach l,$(SIDE_2),-write build/language-$(l).prg "language-$(l),s")
+build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg build/game.prg tools/diskid.js
+	c1541 -format "zsirsarkany 2,$$(node tools/diskid.js 2)" d64 $@ -write build/zene.prg "music" $(foreach l,$(SIDE_2),-write build/language-$(l).prg "language-$(l),s")
 # both sides in one file, for the browser version
 build/zsirsarkany-web.d64: build/zsirsarkany.d64 build/zsirsarkany-2.d64
 	cat $^ > $@

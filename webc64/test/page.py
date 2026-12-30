@@ -37,7 +37,7 @@ def run(p, name, size, touch, throttle=1):
     pg.screenshot(path='%s/%s-1.png' % (out, name))
     if touch:
         # DevTools can lift only all touches at once, so the second finger is the mouse here: also a pointer of its own
-        t = Fingers(cdp); X, Y, FX = W * .25, H * .7, W * .8; m = pg.mouse; m.move(FX, Y)
+        t = Fingers(cdp); X, Y, FX = W * .25, H * .7, W * .8; m = pg.mouse; b_ = f.locator('#fire').bounding_box(); m.move(b_['x'] + b_['width'] / 2, b_['y'] + b_['height'] / 2)          # (the mouse counts on the button only)
         def tap(ms=150): m.down(); pg.wait_for_timeout(ms); m.up(); pg.wait_for_timeout(200)
         pg.wait_for_timeout(500); tap(); pg.wait_for_timeout(6000); pg.screenshot(path='%s/%s-2.png' % (out, name)); tap(); pg.wait_for_timeout(2500); tap(); pg.wait_for_timeout(2500); lv = level(f)
         t.down(1, X, Y); t.move(1, X, Y + 40); res['down'] = bits(); t.move(1, X - 60, Y); res['left'] = bits(); m.down(); res['left+fire'] = bits(); t.move(1, X + 40, Y - 60); res['up right+fire'] = bits(); m.up(); res['fire up'] = bits(); m.down(); t.up(1); res['stick up, fire held'] = bits()
