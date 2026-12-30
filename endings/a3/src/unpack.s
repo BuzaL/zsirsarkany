@@ -5,7 +5,7 @@
 .include "a3.inc"
 .export unpack, no_work, clear
 .exportzp due, meanwhile
-.export slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi, hole_map, face_lists_lo, face_lists_hi, star_shapes
+.export slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi, hole_map, face_lists_lo, face_lists_hi, star_small, star_big, star_col, star_row, star_ink, star_vx_lo, star_vx_hi, star_vy0_lo, star_vy0_hi
 LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"

@@ -24,7 +24,8 @@
 .include "a3.inc"
 .importzp due, meanwhile
 .import clear, card_wait, card_off, look_at_fire
-.import face_lists_lo, face_lists_hi, star_shapes, music_tick
+.import star_small, star_big, star_col, star_row, star_ink, star_vx_lo, star_vx_hi, star_vy0_lo, star_vy0_hi
+.import face_lists_lo, face_lists_hi, music_tick
 .import unpack, no_work, music_step, sid_out, sfx, tune, rnd
 .import text_lo, text_hi
 .importzp fire, frames
@@ -71,20 +72,18 @@ gas_front: .res 1               ; the cloud: how far its new colour has come, fr
 gas_ink:  .res 1
 late:     .res 1                ; frames that came too late (for the tests)
 wait:     .res 1
-stars_on: .res 1                ; stars in the air
 bob:      .res 1
-bob_time: .res 2
-bob_x:    .res 2                ; dots, 1/256 dots
-bob_xh:   .res 2
-bob_xf:   .res 2
-bob_y:    .res 2
-bob_yf:   .res 2
-bob_vy:   .res 2
-bob_vyf:  .res 2
-bob_no:   .res 2                ; which of the six stars
+star_steps: .res 1              ; steps that are left to them, 0: none in the air
+star_next: .res 1               ; which one goes next
+star_there: .res 1              ; <> 0: they have arrived
+star_x:   .res BIG_STARS            ; dots - 64, 1/256 dots
+star_xf:  .res BIG_STARS
+star_y:   .res BIG_STARS
+star_yf:  .res BIG_STARS
+star_vy:  .res BIG_STARS
+star_vyf: .res BIG_STARS
 letter:   .res 1
 slot_no:  .res 1
-landed:   .res 1
 over:     .res 1                ; <> 0: it is over
 end_of_story:
 .export picture_late := late
@@ -97,6 +96,7 @@ end_of_story:
         dex
         bpl :-
         ldx #end_of_story-shake-1
+        .assert end_of_story-shake <= 128, error, "too much for this loop"
 :       sta shake,x
         dex
         bpl :-
