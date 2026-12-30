@@ -83,6 +83,7 @@ out('look-zones.bin' if LOOK else 'zones.bin', b''.join(bytes(COLOUR.get(v, v) f
 r = np.random.default_rng(12); band = bytearray()
 for b in range(12):
     xs = (np.arange(3) * 106 + r.integers(0, 86, 3) + 28) // 2
+    if b == 7 and not LOOK: xs = [14, 28, 156]                                    # this one stops right above the last line: a star over a letter would look like an accent
     for x in xs: band += bytes([int(min(160, x)), star[int(r.integers(0, 2))]])
 out('star-bands.bin', bytes(band))
 t = lambda k: ', '.join(str(pose[p][k]) for p in POSES)
