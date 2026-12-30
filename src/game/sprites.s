@@ -100,8 +100,8 @@ LAST_LOAD = __SHAPE_C1_LOAD__
 LAST_RUN  = __SHAPE_C1_RUN__
 LAST_SIZE = __SHAPE_C1_SIZE__ + __SHAPE_C2_SIZE__
 .else
-LAST_LOAD = __SHAPE_B2_LOAD__
-LAST_RUN  = __SHAPE_B2_RUN__
+LAST_LOAD = __SHAPE_C1_LOAD__
+LAST_RUN  = __SHAPE_C1_RUN__
 LAST_SIZE = __SHAPE_B2_SIZE__ + __SHAPE_C1_SIZE__
 .endif
         .assert LAST_SIZE <= $200, lderror, "one more page, please"

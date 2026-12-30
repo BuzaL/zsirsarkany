@@ -19,6 +19,12 @@ def pack(a): return bytes((a.reshape(21, 3, 4) * [64, 16, 4, 1]).sum(2).astype(n
 def dragon(d, turn):
     s, sad = blocks(d + '/ship.txt'), blocks(d + '/sad.txt'); h, f = turning(turn)
     return {**{f'DR_TAIL{i}': s[f'TAIL{i}'] for i in range(3)}, 'DR_HEAD': s['HEAD0'], 'DR_HEAD+1': s['HEAD1'], 'DR_HALF_L': h[:, :12], 'DR_HALF_R': h[:, 12:], 'DR_FRONT': f[:, :12], **{f'DR_SAD+{i}': sad[f'SAD{i}'][:, :12] for i in range(3)}}
+def end_of_shapes():                             # the disk version: what is loaded to $E000 in play leaves the first two bytes of its file, 00 e0, at $DFFE
+    raw = open(ROOT + '/build/game-raw.prg', 'rb').read(); L = {l.split()[2]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if '__SHAPE_' in l}
+    for n in ('A', 'B1', 'B2', 'C1'):
+        load, run, size = (L[f'.__SHAPE_{n}_{x}__'] for x in ('LOAD', 'RUN', 'SIZE')); at = 0xdffe - run
+        say(run + size <= 0xdfff and (at >= size or raw[load - 0x801 + 2 + at] == 0), f'shape {n}: ${run:x} to ${run + size - 1:x}, not touched by a file loaded to $E000')
+end_of_shapes()
 G = ROOT + '/gfx'; SHAPES = [dragon(G, G + '/sheets/dragon-turn.png'), dragon(G + '/medium', G + '/medium/dragon-turn.png'), dragon(G + '/hard', G + '/hard/dragon-turn.png')]
 number = lambda n: C[n.split('+')[0]] + int((n.split('+') + ['0'])[1])
 def there(mem, k): return [n for n, a in SHAPES[k].items() if mem(0xd100 + number(n) * 64, 63) != pack(a)]
