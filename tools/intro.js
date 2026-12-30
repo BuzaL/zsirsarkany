@@ -46,7 +46,25 @@ const enter = picture(5, 2, (x, y) => { const box = (y === 0 || y === 13) ? x > 
 const left = picture(1, 1, (x, y) => Math.abs(y - 3.5) < x && x < 5 && x > 0, () => WHITE), right = picture(1, 1, (x, y) => Math.abs(y - 3.5) < 7 - x && x > 2 && x < 7, () => WHITE);
 const sprite = (n, w = 3, h = 2) => picture(w, h, (x, y) => fine(small[n], x + (24 - w * 8) / 2, y));
 const drop = picture(2, 2, (x, y) => { const cy = 10, r = 5.4, d = Math.hypot(x - 7.5, y - cy), t = y < cy && Math.abs(x - 7.5 + (y < 4 ? 0.8 : 0)) < 0.4 + (y / cy) ** 1.5 * 5; return (d < r || t) && !(Math.abs(x - 5.5) < 1.2 && y > 8 && y < 12); });
-const bomb = picture(2, 2, (x, y) => { const d = Math.hypot(x - 6.5, y - 9.5); return (d < 5.8 && !(Math.hypot(x - 4.5, y - 7.5) < 1.4)) || (x > 8 && x < 12 && y > 1 && y < 5 && x + y > 11 && x + y < 15) || (x === 13 && y === 1) || (x === 12 && y === 0) || (x === 14 && y === 3); }, (cx, cy) => (cx && !cy ? YELLOW : LIGHT));
+const bomb = picture(2, 2, (x, y) => { const d = Math.hypot(x - 6.5, y - 9.5); return (d < 5.8 && !(Math.hypot(x - 4.5, y - 7.5) < 1.4)) || (x > 8 && x < 12 && y > 1 && y < 5 && x + y > 11 && x + y < 15) || (x === 13 && y === 1) || (x === 12 && y === 0) || (x === 14 && y === 3); }, (cx, cy) => (cx && !cy ? YELLOW : PINK));
+// what is picked up in the game: the shield
+const guard = drawn(`
+.##############.
+.#............#.
+.#.##########.#.
+.#.##..###....#.
+.#.##..###....#.
+.#.##.####....#.
+.#.#######....#.
+.#.#######....#.
+.#.#######....#.
+..#.######...#..
+..#.######...#..
+..#..#####..#...
+...#..####..#...
+....#..##..#....
+.....##..##.....
+.......##.......`.trim().split('\n'), () => CYAN);
 const rock = (() => { const t = png.sheet(SHEETS + 'rock-medium1.png', 24, 21, 12)[8]; return picture(3, 3, (x, y) => { const c = (t[y] || [])[x] || 0; return c === 1 || (c === 12 && (x + y) % 2 === 0) || (c === 11 && x % 4 === (y % 2) * 2 && (y >> 1) % 1 === 0); }, () => LIGHT); })();
 const cup = picture(2, 2, (x, y) => (y < 8 && x > 3 && x < 12 && Math.abs(x - 7.5) < 4.5 - Math.max(0, y - 5) && !(x === 5 && y < 5)) || (y < 5 && (x === 1 || x === 14) && y > 0) || ((y === 0 || y === 5) && ((x > 1 && x < 4) || (x > 11 && x < 14))) || (y >= 8 && y < 11 && (x === 7 || x === 8)) || (y >= 11 && y < 13 && x > 4 && x < 11) || (y === 13 && x > 2 && x < 13), () => YELLOW);
 const door = picture(2, 2, (x, y) => (x > 5 && x < 15 && (y === 0 || y === 14)) || ((x === 14 || x === 5) && y < 15 && !(x === 5 && y > 3 && y < 11)) || (y > 5 && y < 9 && x > 3 && x < 10) || (x < 5 && Math.abs(y - 7) <= x), () => LIGHT);
@@ -124,12 +142,9 @@ const weapons = (l, t, o) => { const p = new Page(l, t, o), named = (k, x, y, co
   legend('mode0', 23, LIME, 1); legend('mode2', 24, PINK, -1); return p.foot(2); };
 const things = (l, t, o) => { const p = new Page(l, t, o), at = (k, y, colour) => { const [head, ...more] = t[k].split(/\s*[:：]\s*/), side = { align: RTL[o] ? 'right' : 'left', wide: 22 }, put = (line, y, c) => { if (size(o, k, line) > 22) throw new Error(`intro-${o}.txt, ${k}: more than 22 letters: ${line}`); p.text(k, 17, y, c, { line, ...side }); }; put(head, y, colour); wrap(o, k, more.join(': '), 22).forEach((x, i) => put(x, y + 2 + i, WHITE)); };
   p.put(dragon, 1, 1, GREEN).put(drop, 9, 1, YELLOW).put(drop, 12, 2, YELLOW); at('intro_grease', 1, YELLOW);
-  p.put(dragon, 4, 6, GREEN).put(rock, 13, 5); ring(p, 2, 5); at('intro_shield', 6, SKY);
-  p.put(bomb, 4, 11).put(rock, 9, 10).put(rock, 0, 12); at('intro_bomb', 11, LIGHT);
+  p.put(guard, 1, 6).put(dragon, 4, 6, CYAN).put(rock, 13, 5); at('intro_shield', 6, CYAN);
+  p.put(bomb, 4, 11).put(rock, 9, 10).put(rock, 0, 12); at('intro_bomb', 11, PINK);
   p.put(hole(8), 6, 14).put(dragon, 0, 16, GREEN); at('intro_hole', 16, ORANGE); return p.foot(3); };
-// the shield: an egg of light around the dragon
-const shell = picture(11, 5, (x, y) => { const d = Math.hypot((x - 43.5) / 42, (y - 19.5) / 18.5); return d < 1 && d > 0.9 && (x + y) % 2 === 0 || (d < 1 && d > 0.95); }, () => SKY);
-const ring = (p, x, y) => { shell.cells.forEach((r, cy) => r.forEach((c, cx) => { if (c.g !== '0,0,0,0,0,0,0,0' && !p.cells[y + cy][x + cx]) p.cells[y + cy][x + cx] = { g: c.g, c: SKY }; })); };
 const LANGS = /^LANGS = (.*)/m.exec(fs.readFileSync('Makefile', 'utf8'))[1].trim().split(' '), NEW = ['intro', 'intro_grease', 'intro_shield', 'intro_bomb', 'intro_hole'];
 const INTRO = Object.fromEntries(LANGS.map((l) => [l, `src/texts/intro-${l}.txt`]).filter(([, f]) => fs.existsSync(f)).map(([l, f]) => [l, Object.fromEntries([...fs.readFileSync(f, 'utf8').matchAll(/^(\w+)\s*=\s"(.*)"/gm)].map((m) => [m[1], m[2]]))]));
 // A language without its own introduction gets the English one; what is in the game's texts is its own in any case.
