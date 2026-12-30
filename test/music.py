@@ -48,7 +48,7 @@ if __name__ == '__main__':
     for stage, level, song in ((0, 1, 1), (1, 1, 2), (2, 1, 3), (2, 0, 11), (2, 2, 12), (3, 1, 4), (4, 1, 5)):
         g.until(lambda: g.b('state') == 0 and g.b('idle')); g.run(100); g.ram[AT['set_stage']] = stage; g.ram[AT['set_level']] = level; menu = tunes(g.log)[-1]
         if song == 1: same('menu', menu, sid(9, 30), 8000)
-        g.log = []; g.tap(16); g.until(lambda: g.b('state') == 1); end = 60 if stage == 4 else 54
+        g.log = []; g.tap(16); g.until(lambda: g.b('state') == 1 and g.b('music_bar') < 9); end = 60 if stage == 4 else 54
         def alive():
             for n, v in (('safe', 60), ('hp', 40), ('ship_xh', 24)): g.ram[AT[n]] = v
             return g.b('music_bar') >= 38 or g.b('music_section') == 6
