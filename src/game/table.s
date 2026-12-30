@@ -241,6 +241,10 @@ times_9: .byte 0, 9, 18, 27, 36
         jsr table_draw
         lda table_place
         bpl edit
+.ifdef WITH_PICTURE
+        lda f7_hit                      ; not after all? The show would not notice it any more
+        bne leave
+.endif
 .ifdef CART
         lda #ITEM_SHOW1
         ldx #<SHOW_CODE

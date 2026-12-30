@@ -1,4 +1,5 @@
 /* Two 6526: ports with keyboard matrix and joysticks, timers A and B, interrupts. */
+static u8 scan;                                  /* columns of the keyboard that the program has looked at, see keys_scanned */
 static u8 joy[2], keys[8];                       /* joy[0] = port 1; keys[port A bit] = port B bits; 1 = pressed */
 typedef struct { u8 pra, prb, ddra, ddrb, icr, mask, cra, crb, sdr, tod[4]; u16 la, lb; u16 ca, cb; u64 zero_a, zero_b; } cia_t;
 static cia_t cia[2];
@@ -38,7 +39,7 @@ static u8 cia_read(int i, int r) {
         return v; }
       return ((c->pra | ~c->ddra) & 0x3f) | 0xc0;
     case 1: if (!i) {
-        u8 v = (c->prb | ~c->ddrb) & ~joy[0], a = (c->pra | ~c->ddra) & ~joy[1];
+        u8 v = (c->prb | ~c->ddrb) & ~joy[0], a = (c->pra | ~c->ddra) & ~joy[1]; scan |= ~(c->pra | ~c->ddra);
         for (int k = 0; k < 8; k++) if (!(a >> k & 1)) v &= ~keys[k];
         return v; }
       return c->prb | ~c->ddrb;

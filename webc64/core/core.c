@@ -59,6 +59,7 @@ API(picture) u32 *picture(void) { return rgba; }
 API(palette) u32 *palette(void) { return rgb_of; }
 API(set_joy) void set_joy(int port, int bits) { joy[(port - 1) & 1] = bits & 31; }
 API(set_key) void set_key(int pa, int pb, int down) { if (down) keys[pa & 7] |= 1 << (pb & 7); else keys[pa & 7] &= ~(1 << (pb & 7)); }
+API(keys_scanned) int keys_scanned(void) { int s = scan; scan = 0; return s; }   /* bit n: column n has been read since the last call. So a key can stay down until the program has seen it */
 API(kept_file) u8 *kept_file(void) { return kept; }           /* what the program has saved, address first */
 API(kept_length) int kept_length(void) { return kept_size; }
 API(kept_changes) int kept_changes(void) { return kept_count; }

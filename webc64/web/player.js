@@ -136,7 +136,7 @@ const stats = { frames: 0, ms: 0, draws: 0, draw: 0, skipped: 0 };   // for the 
 function step() {
   input(); const t = performance.now(); const reset = core.run_frame(); const n = core.audio_take();
   stats.ms += performance.now() - t; stats.frames++; kept.look();
-  if (reset) restore(); else sound.push(n);
+  const columns = core.keys_scanned(); matrix.seen(columns); taps.next(columns); if (reset) restore(); else sound.push(n);
 }
 function loop(now) {
   if (!running) return;
@@ -152,7 +152,7 @@ function run(on) {
   if (on) { last = performance.now(); owed = 1; raf = requestAnimationFrame(loop); if (sound.ctx) sound.ctx.resume().catch(() => {}); }
   else if (sound.ctx) { sound.send({ clear: 1 }); sound.ctx.suspend().catch(() => {}); }
 }
-function cover(text) { $('go').textContent = text || ''; $('cover').hidden = !text; $('help').hidden = started; const p = $('pause'); p.setAttribute('aria-pressed', !!text && started); p.querySelector('span').textContent = text && started ? 'Folytatás' : 'Szünet'; }
+function cover(text) { if (core) able.look(true); $('go').textContent = text || ''; $('cover').hidden = !text; $('help').hidden = started; const p = $('pause'); p.setAttribute('aria-pressed', !!text && started); p.querySelector('span').textContent = text && started ? 'Folytatás' : 'Szünet'; }
 async function go() {
   if (!core) return;
   const first = !started; started = true; cover('');
@@ -163,10 +163,10 @@ async function go() {
 function stop() { if (!started) return; run(false); cover('Folytatás'); }
 $('go').onclick = go;
 $('pause').onclick = () => { if (running) stop(); else if (started) go(); };
-const tapKey = (a, b) => () => { if (!started) return; if (!running) go(); core.set_key(a, b, 1); setTimeout(() => core.set_key(a, b, 0), 150); };
-$('menu').onclick = tapKey(7, 7);   // the RUN/STOP key
-$('best').onclick = tapKey(0, 3);   // F7: the high scores, from the menu
-$('again').onclick = () => { if (!started) return; sound.send({ clear: 1 }); restore(); draw(); if (!running) go(); };
+const tapKey = (k) => () => { if (!started) return; if (!running) go(); taps.add(k); };
+$('menu').onclick = tapKey([7, 7]);   // the RUN/STOP key
+$('best').onclick = tapKey([0, 3]);   // F7: the high scores, from the menu
+$('again').onclick = () => { if (!started) return; sound.send({ clear: 1 }); pads.clear(); board.clear(); restore(); draw(); if (!running) go(); };
 $('sound').onclick = (e) => { const m = sound.muted = !sound.muted; if (sound.volume) sound.volume.gain.value = m ? 0 : LOUD; const b = $('sound'); b.setAttribute('aria-pressed', m); b.querySelector('span').textContent = m ? 'Hang be' : 'Hang ki'; b.setAttribute('aria-label', m ? 'Hang bekapcsolása' : 'Hang kikapcsolása'); };
 { const d = document, el = d.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
   if (ask && (d.fullscreenEnabled || d.webkitFullscreenEnabled)) { $('full').hidden = false;
@@ -177,18 +177,32 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 addEventListener('pagehide', stop);
 
 /* ---- controls: every source keeps its own bits, a port gets all of them together ---- */
-const pads = { touch: 0, keys: [0, 0], clear() { this.touch = 0; this.keys = [0, 0]; held.clear(); if (core) matrix.clear(); } };
-/* Keys of the C64: any number of sources can hold the same one; a quick tap lasts for a few frames too */
+const pads = { touch: 0, keys: [0, 0], clear() { this.touch = 0; this.keys = [0, 0]; held.clear(); taps.clear(); if (core) matrix.clear(); } };
+/* Keys of the C64: any number of sources can hold the same one; a quick tap lasts until the program has looked at the keyboard twice (it does not
+   while it unpacks a picture), but not for ever */
 const matrix = { down: new Map(),
   set(k) { let on = 0; for (const e of this.down.values()) if (e.k[0] === k[0] && e.k[1] === k[1]) on = 1; core.set_key(k[0], k[1], on); },
-  press(from, k) { if (!core || !started) return; this.drop(from); this.down.set(from, { k, t: performance.now() }); this.set(k); },
+  press(from, k) { if (!core || !started) return; this.drop(from); this.down.set(from, { k, t: performance.now(), looks: 0, up: false }); this.set(k); },
   drop(from) { const e = this.down.get(from); if (e) { this.down.delete(from); this.set(e.k); } },
-  release(from) { const e = this.down.get(from); if (!e) return; const wait = 70 - (performance.now() - e.t); if (wait <= 0) this.drop(from); else setTimeout(() => { if (this.down.get(from) === e) this.drop(from); }, wait); },
+  release(from) { const e = this.down.get(from); if (e) e.up = true; },
+  seen(columns) { const t = performance.now(); for (const [from, e] of this.down) { if (columns >> e.k[0] & 1) e.looks++; if (e.up && (e.looks > 1 && t - e.t >= 40 || t - e.t > 3000)) this.drop(from); } },
   clear() { this.down.clear(); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) core.set_key(a, b, 0); } };
+/* The buttons above the picture: one key after the other, each until the program has seen it, and then until it has seen that it is up again */
+const taps = { list: [], now: null, rest: 0, add(k) { if (this.list.length < 2) this.list.push(k); }, clear() { this.list = []; this.now = null; this.rest = 0; },
+  next(columns) { if (this.now) { if (matrix.down.get('bar') === this.now) return; columns = 0; this.up = this.now.k[0]; this.now = null; this.rest = 150; }
+    if (this.rest) { this.rest = columns >> this.up & 1 ? 0 : this.rest - 1; if (this.rest) return; }
+    if (this.list.length && /^(menu|settings)$/.test(where()) && (core.peek(PAGE_SLIDE) || core.peek(FADE) && !core.peek(FADE_OUT))) return;       // (the menu does not listen while it comes)
+    const k = this.list.shift(); if (k) { matrix.press('bar', k); this.now = matrix.down.get('bar'); matrix.release('bar'); } } };
 const LSHIFT = [1, 7], RSHIFT = [6, 4], BOMB = [[7, 6], [4, 5]], TURN = [LSHIFT, [5, 6]];   // bombs: Q and K; turning round: left shift and @ (see zsir64/src/game/input.s)
 const two = () => core.peek(STATE) === 1 && core.peek(PLAYERS) === 2;      // two dragons in the air
-const inMenu = () => (core.peek(STATE) === 0 || core.peek(STATE) === 5) && core.peek(0xfffe) === (IRQ & 255) && core.peek(0xffff) === IRQ >> 8;   // the game's menu or its page of settings
-const before = () => core.peek(0xfffe) !== (IRQ & 255) || core.peek(0xffff) !== IRQ >> 8;   // the choice of the language, the introduction: there Return is a key of its own
+/* Which screen is there: from the game's own memory. Each program has its own interrupts; "" = something is being loaded or unpacked, no key does anything */
+const where = () => { const p = core.peek, irq = p(0xfffe) | p(0xffff) << 8;
+  if (p(0x200) === 0x4c && p(0x203) === 0x78 && p(0x204) === 0x8e) return irq === FILM_IRQ || irq >> 8 === IRQ >> 8 ? '' : 'film';                    // (its way back into the game lies there: SLOWREADER in src/film/kernel.s)
+  if (p(0xfc09) === 0x5a && p(0xfc0a) === 0x49) return 'intro' + (p(INTRO_PAGE) & 3);                                     // (src/introdef.inc)
+  if (irq >> 8 === IRQ >> 8) return ['menu', 'play', '', p(SCENE) === 1 ? 'question' : 'result', 'picture', 'settings', p(NAMING) ? 'name' : p(TABLE_MODE) ? 'table' : 'table0', 'load'][p(STATE)] || '';   // game.s: S_TITLE ...
+  return irq === SHOW_IRQ ? p(MODE) ? 'table' : 'table0' : irq === GLOBE_IRQ ? 'globe' : ''; };
+const inMenu = () => { const w = where(); return w === 'menu' || w === 'settings'; };
+const before = () => /^(intro|globe|table)/.test(where());   // there Return and the space bar are keys of their own, not the button
 const SPACE = [7, 4];                            // opens and closes the settings there
 /* What a key does: [port, line] of a joystick, or a key of the C64. Together on one keyboard everybody has a side of it. No Ctrl:
    with W it would close the page. */
@@ -215,7 +229,7 @@ function key(e, down) {
   if (down && e.repeat && !(typist.on && c === 'Backspace')) { if (held.has(c) || typist.on) e.preventDefault(); return; }
   if (down && running && typist.on) { const k = typist.of(e.key); if (k) { e.preventDefault(); typist.key(k); return; } }
   if (down && !running) { if (c === 'Escape' || c === 'KeyP') go(); return; }
-  if (down) { const t = two(), j = c === 'Space' && inMenu() || c === 'Enter' && before() ? null : (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
+  if (down) { const t = two(), j = c === 'Space' && (inMenu() || before()) || c === 'Enter' && before() ? null : (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
   else { if (!held.has(c)) return; held.delete(c); matrix.release(c); }
   e.preventDefault(); pads.keys = [0, 0]; for (const j of held.values()) if (j) pads.keys[j[0]] |= j[1];
 }
@@ -229,10 +243,18 @@ function gamepads() {
   return out;
 }
 const buttons = [0, 0];                          // what they did in the last frame
-let menuNow = false;
+/* What does something on the screen that is there now; the rest is grey. In words of page.html: menu = RUN/STOP, best = F7 */
+const WORKS = { globe: 'fire stick', intro0: 'fire stick', intro: 'menu fire stick', menu: 'best fire stick bomb', settings: 'menu fire stick bomb', picture: 'menu best fire stick', table0: 'menu best fire stick',
+  table: 'menu best fire', name: 'menu', play: 'menu fire stick bomb turn', load: 'menu', result: 'menu fire', question: 'menu fire stick', film: 'menu fire', '': '' };
+const able = { at: null, next: null, n: 0,
+  look(now) { const w = started ? where() : ''; if (w !== this.next) { this.next = w; this.n = 0; } if (w === this.at || (++this.n < 4 && !now)) return;       // (for a frame or two the KERNAL may have the memory, or a new screen is being made)
+    this.at = w; const can = (WORKS[w] ?? WORKS.intro).split(' ');
+    for (const n of ['menu', 'best']) { const b = $(n); b.disabled = !can.includes(n); b.setAttribute('aria-disabled', b.disabled); }
+    for (const [n, what] of [['fire', 'fire'], ['bomb', 'bomb'], ['turn', 'turn'], ['stickzone', 'stick']]) { const b = $(n), off = started && !can.includes(what); b.classList.toggle('off', off); b.setAttribute('aria-disabled', off); }
+    const m = w === 'menu' || w === 'settings'; $('bomb').textContent = m ? 'BE\u00c1LL.' : 'BOMBA'; $('bomb').setAttribute('aria-label', m ? 'Be\u00e1ll\u00edt\u00e1sok' : 'V\u00e1kuumbomba'); $('pause').disabled = $('again').disabled = !started;
+    if (w !== 'play') board.locked = false; board.words(w); } };
 function input() {
-  typist.look();
-  if (inMenu() !== menuNow) { menuNow = !menuNow; $('bomb').textContent = menuNow ? 'BE\u00c1LL.' : 'BOMBA'; $('bomb').setAttribute('aria-label', menuNow ? 'Be\u00e1ll\u00edt\u00e1sok' : 'V\u00e1kuumbomba'); }
+  typist.look(); able.look();
   const p = gamepads(), beside = p.length === 1 && touched;                  // a pad beside the touch screen is player 2
   core.set_joy(2, pads.touch | pads.keys[0] | (beside ? 0 : p[0] || 0)); core.set_joy(1, pads.keys[1] | (beside ? p[0] || 0 : p[1] || 0));
   const now = beside ? [0, extra[0]] : [extra[0] || 0, extra[1] || 0];
@@ -263,7 +285,7 @@ const stick = {
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) f.addEventListener(n, (e) => { fires.delete(e.pointerId); fire(); });
   const z2 = $('bomb'), z3 = $('turn');
   for (const [z, k] of [[z2, BOMB[0]], [z3, TURN[0]]]) {
-    z.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } z.classList.add('on'); matrix.press(z.id, z === z2 && inMenu() ? SPACE : k); });
+    z.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!running) return; touched = true; try { z.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } z.classList.add('on'); if (z === z2 && inMenu()) taps.add(SPACE); else matrix.press(z.id, k); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(n, (e) => { e.stopPropagation(); z.classList.remove('on'); matrix.release(z.id); }); }
   /* Two fingers must never zoom, turn or close the page: the second one is always ours, wherever it is */
   for (const n of ['touchstart', 'touchmove']) window.addEventListener(n, (e) => { if (e.cancelable && e.touches.length > 1) e.preventDefault(); }, { passive: false, capture: true });
@@ -274,24 +296,34 @@ const stick = {
 
 /* ---- the keys of the C64 on the touch screen, as they lie on the machine; those the game does not need are left out ---- */
 const board = { on: false, fingers: new Map(), locked: false,
-  // name, key of the C64, what it does, left edge, row, width, in keys
-  list: [[':', [5, 5], '\u2191', 4.95, 0, 1], [';', [6, 2], '\u2191', 5.95, 0, 1], ['SHIFT', LSHIFT, 'fordul', 0, 1, 1.35], ['Z', [1, 4], '\u2190', 1.35, 1, 1], ['X', [2, 7], '\u2192', 2.35, 1, 1], ['B', [3, 4], 'bomba', 3.9, 1, 1], ['/', [6, 7], '\u2193', 5.45, 1, 1], ['SHIFT', RSHIFT, 'fordul', 6.45, 1, 1.35], ['SPACE', [7, 4], 't\u0171z', 1.35, 2, 5.1]],
-  make() { const box = $('keys'); this.list.forEach((k, i) => { const d = document.createElement('div'); d.innerHTML = '<b></b><i></i>'; d.firstChild.textContent = k[0]; d.lastChild.textContent = k[2]; k.el = d; k.id = 'board' + i; box.append(d); });
+  // name, key of the C64, what it does on which screen (see "words"), left edge, row, width, in keys
+  list: [['F7', [0, 3], 'best', 0, 0, 1.35], ['Q', [7, 6], 'bomb', 1.45, 0, 1], [':', [5, 5], 'up', 4.6, 0, 1], [';', [6, 2], 'up', 5.6, 0, 1], ['RETURN', [0, 1], 'go', 6.65, 0, 1.35],
+    ['SHIFT', LSHIFT, 'turn', 0, 1, 1.35], ['Z', [1, 4], 'left', 1.4, 1, 1], ['X', [2, 7], 'right', 2.4, 1, 1], ['B', [3, 4], 'bomb', 3.5, 1, 1], ['/', [6, 7], 'down', 5.1, 1, 1], ['SHIFT', RSHIFT, 'turn', 6.65, 1, 1.35],
+    ['RUN/STOP', [7, 7], 'stop', 0, 2, 1.35], ['SPACE', [7, 4], 'space', 1.4, 2, 4.4], ['CRSR', [0, 7], 'crsr', 5.85, 2, 1.05], ['CRSR', [0, 2], 'crsr', 6.95, 2, 1.05]],
+  // what each kind of key does on this screen; not there: nothing, the key is dark. Two arrows: with SHIFT the second one
+  words(w) { const ways = { up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192', crsr: '\u2193 \u2191|\u2192 \u2190', turn: ' ' }, on = 'tov\u00e1bb', back = 'vissza', away = { ...ways, go: on, space: on, stop: 'men\u00fc', best: 'men\u00fc' };
+    const all = { globe: { ...ways, go: 'ind\u00edt', space: 'ind\u00edt' }, menu: { ...ways, go: 'ind\u00edt', space: 'be\u00e1ll.', best: 'toplista' }, settings: { ...ways, go: 'ind\u00edt', space: back, stop: back }, picture: { ...away, best: 'toplista' }, table0: away,
+      table: { go: on, space: on, stop: 'men\u00fc', best: 'men\u00fc' }, play: { up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192', turn: 'fordul', bomb: 'bomba', space: 't\u0171z', stop: 'v\u00e9ge' }, load: { stop: 'men\u00fc' },
+      result: { go: on, space: on, stop: 'men\u00fc' }, question: { ...ways, go: on, space: on, stop: 'men\u00fc' }, film: { space: on, stop: on } }, page = /^intro/.test(w) && +w[5];
+    const has = page !== false ? { crsr: '|' + (page < 3 ? '\u2192 ' : '') + (page ? '\u2190' : ''), turn: ' ', go: 'ind\u00edt', ...(page < 3 && { space: on }), ...(page && { stop: back }) } : all[w] || {};
+    for (const k of this.list) { let t = has[k[2]] || ''; if (k[2] === 'crsr') t = t.split('|')[k[1][1] === 2 ? 1 : 0] || ''; if (two() && w === 'play' && (k[0] === 'B' || k[1] === RSHIFT)) t = '';
+      k.off = !t; k.el.classList.toggle('off', k.off); k.el.setAttribute('aria-disabled', k.off); k.el.lastChild.textContent = t; } },
+  make() { const box = $('keys'); this.list.forEach((k, i) => { const d = document.createElement('div'); d.innerHTML = '<b></b><i></i>'; d.firstChild.textContent = k[0]; d.setAttribute('role', 'button'); d.setAttribute('aria-label', k[0]); if (k[0].length > 3) d.className = k[0].length > 6 ? 'w long' : 'w'; k.el = d; k.id = 'board' + i; box.append(d); });
     const at = (e) => this.list.find((k) => { const r = k.el.getBoundingClientRect(); return e.clientX >= r.left - 3 && e.clientX < r.right + 3 && e.clientY >= r.top - 4 && e.clientY < r.bottom + 4; });
     const put = (id, k) => { const old = this.fingers.get(id); if (old === k) return; if (k) this.fingers.set(id, k); else this.fingers.delete(id); for (const x of [old, k]) if (x) this.show(x); };
     box.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!running) return; touched = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } const k = at(e);
-      if (k && k[0] === 'SPACE') { const t = performance.now(); if (this.locked) this.locked = false; else if (t - (this.tapped || -1e4) < 300) this.locked = true; this.tapped = t; } put(e.pointerId, k); });
+      if (k && k[0] === 'SPACE' && able.at === 'play') { const t = performance.now(); if (this.locked) this.locked = false; else if (t - (this.tapped || -1e4) < 300) this.locked = true; this.tapped = t; } put(e.pointerId, k); });
     box.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const k = at(e); if (this.fingers.has(e.pointerId) || k) put(e.pointerId, k); } });   // a finger may slide from key to key
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(n, (e) => put(e.pointerId, undefined)); },
   show(k) { const on = [...this.fingers.values()].includes(k) || (k[0] === 'SPACE' && this.locked); if (on === !!k.on) return; k.on = on; k.el.classList.toggle('on', on);
-    if (!on) matrix.release(k.id); else matrix.press(k.id, !two() ? k[1] : k[0] === 'B' ? BOMB[0] : k[0] === 'SHIFT' ? TURN[0] : k[1]); },
+    if (!on) matrix.release(k.id); else matrix.press(k.id, k[1]); },
   clear() { this.fingers.clear(); this.locked = false; for (const k of this.list) { k.on = false; if (k.el) k.el.classList.remove('on'); } },
   layout(vw, vh, top, safe, wide) { const split = document.body.classList.contains('side'); $('abc').style.setProperty('--mid', $('screen').getBoundingClientRect().width * .5 + 'px');   // on its side: the table stays free in the middle
     const a = split ? Math.min(330, vh * .74) : wide ? Math.min(240, vh * .56) : Math.min(300, vh - top - safe.b - 12); Object.assign($('abc').style, { left: safe.l + 6 + 'px', right: safe.r + 6 + 'px', height: a + 'px', top: (wide ? vh - safe.b - a - 4 : top + (vh - safe.b - top - a) / 2) + 'px' });
-    const room = vw - safe.l - safe.r - 12, u = Math.min(room / 7.8, wide ? 84 : 76), h = Math.min(wide ? 62 : 72, (vh - top - safe.b) / 3.4, u * 1.25), gap = 5, left = safe.l + 6 + (room - 7.8 * u) / 2;
+    const room = vw - safe.l - safe.r - 12, u = Math.min(room / 8, wide ? 60 : 76), h = Math.min(wide ? 62 : 72, (vh - top - safe.b) / 3.4, u * 1.4), gap = 5, left = safe.l + 6 + (room - 8 * u) / 2;
     // on its side the two halves move apart, to where the thumbs are; the space bar joins them
-    const apart = wide ? Math.max(0, (room - 7.8 * u) / 2) : 0, y0 = wide ? vh - safe.b - 3 * h - 6 : top + (vh - safe.b - top - 3 * h) / 2;
-    for (const k of this.list) { const [, , , x, row, w] = k, lean = x < 3.5 ? -apart : x > 4.5 ? apart : 0, l = k[0] === 'SPACE' ? left + x * u - apart : left + x * u + lean, r = k[0] === 'SPACE' ? w * u + 2 * apart : w * u;
+    const apart = wide ? Math.max(0, (room - 8 * u) / 2) : 0, y0 = wide ? vh - safe.b - 3 * h - 6 : top + (vh - safe.b - top - 3 * h) / 2;
+    for (const k of this.list) { const [, , , x, row, w] = k, lean = x < 4 ? -apart : apart, l = k[0] === 'SPACE' ? left + x * u - apart : left + x * u + lean, r = k[0] === 'SPACE' ? w * u + 2 * apart : w * u;
       Object.assign(k.el.style, { left: l + gap / 2 + 'px', width: r - gap + 'px', top: y0 + row * h + gap / 2 + 'px', height: h - gap + 'px' }); } },
   toggle() { this.on = !this.on; pads.clear(); this.clear(); document.body.classList.toggle('board', this.on); const b = $('mode'); b.querySelector('span').textContent = this.on ? 'Joystick' : 'Billenty\u0171k'; b.setAttribute('aria-label', this.on ? 'V\u00e1lt\u00e1s joystickra' : 'V\u00e1lt\u00e1s a C64 billenty\u0171ire'); layout(); } };
 board.make();
@@ -316,7 +348,7 @@ document.body.classList.toggle('notouch', !touch); $('touchhelp').hidden = !touc
 addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 250));
 layout();
 (async () => {
-  try { await loadCore(); await findStart(); restore(); draw(); layout(); $('go').disabled = false; cover('Indítás'); window.c64 = { stats, sound, pads, core, get engine() { return engine; }, get running() { return running; } }; }
+  try { await loadCore(); await findStart(); restore(); draw(); layout(); $('go').disabled = false; cover('Indítás'); able.look(true); window.c64 = { stats, sound, pads, core, where, able, taps, get engine() { return engine; }, get running() { return running; } }; }
   catch (e) { $('go').textContent = 'Nem indul'; say('Hiba: ' + (e && e.message || e), 0); }
 })();
 }

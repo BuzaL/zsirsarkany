@@ -128,4 +128,15 @@ say(last[0] == 'menu', 'RUN/STOP leads back to the menu from everywhere'); say(T
 if MODE == 'core':
     raw = open(ROOT + '/build/game-raw.prg', 'rb').read()[2:]; own = {raw[i + 1] + 256 * raw[i + 2] for i in range(len(raw) - 2) if raw[i] in (0x8c, 0x8d, 0x8e, 0xee, 0xce)}
     d = sorted(m.c.code() - before); say(not set(d) - own, f'the program is still what it was, but for {len(d)} bytes that it writes itself {[hex(x) for x in set(d) - own]}')
+if MODE == 'core':                                                       # a film: space and RUN/STOP leave it, as fire does; then the next round
+    for k in ('space', 'stop', 'fire'):
+        film = lambda: [b(0x200), b(0x203), b(0x204)] == [0x4c, 0x78, 0x8e] and b(0xfffe) + 256 * b(0xffff) != FILM and b(0xffff) != AT['irq'] >> 8
+        FILM = labels('film')['irq']; m.poke('set_stage', 1); m.poke('set_lap', 0); m.key('fire', 1); m.c.run_frames(6); m.key('fire', 0); n = 0
+        while b('state') != 3 and n < 6000: m.poke('safe', 60); m.poke('hp', 40); m.poke('ship_xh', min(b('ship_xh'), 60) if b('music_bar') > 40 else b('ship_xh')); m.frame(); n += 1
+        m.poke('stage', 4); m.poke('round', 4); n = 0                    # as if it had been the last stage of the lap
+        while not film() and n < 2500: m.key('fire', n % 40 < 4); m.frame(); n += 1
+        m.key('fire', 0); here = film(); m.c.run_frames(120); m.key(k, 1); m.c.run_frames(8); m.key(k, 0); m.c.run_frames(20); say(here and not film(), f'{k} leaves the film'); n = 0
+        while (b(0xffff) != AT['irq'] >> 8 or b('state') != 1) and n < 2000: m.frame(); n += 1
+        m.c.run_frames(60); say(b('state') == 1 and b('round') > 4, f"and the next round begins: {b('state')}, {b('round')}")
+        while settle() != 'menu': m.key('stop', 1); [frame(True) for _ in range(6)]; m.key('stop', 0)
 m.close(); print('monkey:', bad, 'wrong'); sys.exit(bad > 0)

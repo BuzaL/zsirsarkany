@@ -21,9 +21,11 @@ function coreAsScript() {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 let player = text('web/player.js'); const queue = /const QUEUE = `([\s\S]*?)`;/.exec(player)[1];
 player = player.replace('@QUEUE@', () => queue);
-/* where the game keeps its state (1 = flying) and the number of players, for the keyboard; from the label file beside the disk image */
-const labels = fs.readFileSync(path.join(path.dirname(game), 'game.lbl'), 'utf8');
-for (const n of ['state', 'players', 'naming', 'irq']) { const l = new RegExp('^al (\\S+) \\.' + n + '$', 'm').exec(labels); if (!l) throw new Error(`no label "${n}"`); player = `const ${n.toUpperCase()} = 0x${l[1]};\n` + player; }
+/* where the programs keep what the page wants to know: which screen is there and what the keys do on it ("where" in player.js); from the label files
+   beside the disk image */
+for (const [file, names] of [['game', ['state', 'players', 'naming', 'irq', 'show_irq', 'scene', 'fade', 'fade_out', 'page_slide', 'table_mode', 'mode']], ['intro', ['page']], ['globe', ['irq']], ['film', ['irq']]]) {
+  const labels = fs.readFileSync(path.join(path.dirname(game), file + '.lbl'), 'utf8');
+  for (const n of names) { const l = new RegExp('^al (\\S+) \\.' + n + '$', 'm').exec(labels); if (!l) throw new Error(`${file}.lbl: no label "${n}"`); player = `const ${(file === 'game' ? '' : file + '_').toUpperCase()}${n.toUpperCase()} = 0x${l[1]};\n` + player; } }
 const parts = { TITLE: esc(title), PLAYER: player, COREJS: coreAsScript(), WASM: fs.readFileSync(here('build/core.wasm')).toString('base64'), PROGRAM: image.toString('base64'),
   SEARCH: esc(title + ': egy Commodore 64-es ügyességi játék a böngészőben, emulátorral. Érintőképernyőn botkormány és tűzgomb, gépen billentyűzet vagy kontroller. Retro 8 bites űrjáték, lövöldözős, C64 game with an emulator, dark page with a pixel picture.') };
 const html = text('web/page.html').replace(/@([A-Z]+)@/g, (m, n) => parts[n] ?? m);
