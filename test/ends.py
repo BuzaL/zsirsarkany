@@ -305,11 +305,12 @@ def compare(what, lap, lang):
         shift = collections.Counter(i - k for k, (c, _) in enumerate(own) for i in where.get(c, ()) if i >= at and len(where[c]) < 9).most_common(4)
         if not shift: say(False, '%s: not one picture is the same' % name); continue
         d = shift[0][0]; same = few = 0; bad = []; cur = 0; P = lambda z: np.frombuffer(zlib.decompress(z), np.uint8).reshape(H, W) & 15
+        SOME = 900 if name == 'hole' else 400       # (a new colour goes through the belch's cloud as quickly as there is time: two columns more or less)
         for k, (c, z) in enumerate(own[:-1]):       # (the camp waits for the music's next half bar and lights its sparks as it likes)
             here = 0 <= k + d + cur < len(pics)
             if here and sums[k + d + cur] == c: same += 1; continue
             if here: p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum())
-            if here and n <= 400: few += 1; continue        # (a piece of work that comes a picture sooner or later; the same picture may well come again soon, that is no shift)
+            if here and n <= SOME: few += 1; continue        # (a piece of work that comes a picture sooner or later; the same picture may well come again soon, that is no shift)
             e = next((e for e in sorted(range(-20, 21), key=lambda e: abs(e - cur)) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c), None)
             if e is not None: same += 1; cur = e; continue
             if here: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
