@@ -21,7 +21,7 @@ hole_turn: .res 1
 hole_edge: .res 1               ; the first column on its right that it has never covered
 .segment "BSS"
 
-.segment "CODE"
+.segment "CODE2"
 .proc hole_reset
         lda #$ff
         sta hole_shown
@@ -37,6 +37,7 @@ hole_edge: .res 1               ; the first column on its right that it has neve
         jmp hole_height
 .endproc
 
+.segment "CODE"
 .proc hole_bar                          ; a new bar: look up size and place
         lda bar
         sec
@@ -232,8 +233,17 @@ more:   jsr lz_token
         sta count
         beq done
         bcc done
-        lda #LOAD_END                   ; not longer than there is time
-        jsr too_late
+        lda ready                       ; not longer than there is time (see no_time_then), but here the lower border counts as well:
+        bne more                        ; the next size has to be there in time
+        lda $d011
+        bmi more
+        lda $d012
+        cmp #FRAME_LINE
+        bcs more
+        ldx state
+        dex                             ; S_PLAY
+        beq done
+        cmp #LOAD_END                   ; the round is over
         bcc more
 done:   rts
 set_done:

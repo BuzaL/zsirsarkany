@@ -1,19 +1,19 @@
 ; ---------------------------------------------------------------------------
 ; Stars: one character each, moved by pixels through eight pictures of a dot.
 ; A star never leaves its row, so every star has its own piece of code with the row's
-; address in it: about 45 bytes and 35 cycles each. NUM_STARS may be anything.
+; address and the star's own place in it: about 43 bytes and 31 cycles each. NUM_STARS may be anything.
 ; ---------------------------------------------------------------------------
 .segment "BSS"
 
 .macro star n, row                      ; the row's layer is known, only its speed may change
-        .local cell, hidden, line, layer
+        .local cell, hidden, line, layer, frac, col
 line  = SCREEN + (row) * 40
 layer = .strat(ROW_LAYERS, row) - '0'
-        lda st_frac + n
+frac:   lda #<((n) * 96)                ; where it is: 1/256 characters, and the column. (Any beginning will do that looks like none)
         adc star_speed + layer          ; carry is clear, except behind a hidden star: no harm
-        sta st_frac + n
+        sta frac + 1
         tax
-        ldy st_col + n
+col:    ldy #((n) * (n) * 12 + (n) * 13 + 5) .mod 251 .mod 40
         bcc cell
         lda line,y                      ; leave the old character
         cmp #CH_STAR_END
@@ -23,7 +23,7 @@ layer = .strat(ROW_LAYERS, row) - '0'
 :       dey
         bpl :+
         ldy #39
-:       sty st_col + n
+:       sty col + 1
 cell:   lda line,y                      ; only empty space may show a star
         cmp #CH_STAR_END
         bcs hidden
@@ -64,23 +64,6 @@ hidden:
 .endproc
 
 .segment "CODE"
-.proc stars_init
-        ldx #NUM_STARS-1
-next:   jsr random
-        eor #$ff
-        sta st_frac,x
-        jsr random
-        and #31
-        sta tmp+1
-        jsr random
-        and #7
-        clc
-        adc tmp+1
-        sta st_col,x
-        dex
-        bpl next
-        lda #1
-.endproc
 .proc stars_speed                       ; A = 0..4
         tay
         ldx #2

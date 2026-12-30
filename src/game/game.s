@@ -51,11 +51,12 @@ state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, pic
 .endif
 
 frame_done:
+        inc ready                       ; the frame is complete
+turn_done:
         lda $d012                       ; when it was done, for test/load.py
         sta busy
         lda $d011
         sta busy+1
-        inc ready                       ; the frame is complete
         jmp main
 
 .assert * <= $0858, error, "OLDBOOT (cfg/game.cfg) must begin behind this"
@@ -200,6 +201,7 @@ clear:  sta $7a00,x
         sta split_colour
         ldx #3
 :       sta live_id,x
+        sta live_old,x
         dex
         bpl :-
         lda #1                          ; the second dragon starts red
@@ -472,30 +474,6 @@ done:   rts
 done:   rts
 .endproc
 
-.proc too_late                          ; carry set: the raster beam is already behind line A
-        sta tmp
-        lda handed
-        beq strict
-        lda ready                       ; the sprites are done. As long as they are not even on the screen, there is time
-        bne early
-        lda $d011                       ; the next turn should have begun already: it needs about 170 lines
-        bmi early
-        lda $d012
-        cmp #FRAME_LINE
-        bcs early
-        cmp #OVERTIME
-        rts
-strict: lda $d011
-        bmi early                       ; lines 256-311: the frame has just begun
-        lda $d012
-        cmp #FRAME_LINE
-        bcs early
-        cmp tmp
-        rts
-early:  clc
-        rts
-.endproc
-
 .proc play_frame
         lda stop_key
         beq :+
@@ -509,6 +487,8 @@ early:  clc
         jmp frame_done
 :       jsr ships_update
         jsr big_spawn
+        lda #1
+        sta count                       ; (see "attract")
         lda fall_way
         beq :+
         jsr rocks_gravity
@@ -518,8 +498,8 @@ early:  clc
         bne :+
         jsr vortex_rocks
 :       jsr rocks_update
-        inc handed                      ; the sprites of this frame are complete and may be shown. Everything below only
-        inc ready                       ; changes characters and variables: it may take longer than the frame does
+        inc ready                       ; the sprites of this frame are complete and may be shown. Everything below only
+                                        ; changes characters and variables: it may take longer than the frame does
         jsr cool_down
         jsr beams_update
         jsr rocks_hits
@@ -532,9 +512,7 @@ early:  clc
 :       lda stage
         cmp #VORTEX
         beq :+
-        lda #PLANET_LINE                ; a planet that stands still for a frame is not noticed either
-        jsr too_late
-        bcs :+
+        no_time_then :+                 ; a planet that stands still for a frame is not noticed either
         jsr planet_update
 :       jsr planet_bends
         jsr hud_update
@@ -547,16 +525,15 @@ early:  clc
         lda frame
         lsr
         bcs :+
-@stars: lda #STAR_LINE                  ; a star that stands still for a frame is not noticed, a late frame is
-        jsr too_late
-        bcs :+
+@stars: lda ready                       ; a star that stands still for a frame is not noticed, a late frame is
+        ora waited                      ; (but not twice in a row, see below)
+        beq :+
         jsr stars_update
 :       jsr zone_there                  ; the embers behind the red front
         bne :+
         jsr zone_frame_
-:       lda #LOAD_LINE                  ; the rest may wait for one frame when time is short,
-        jsr too_late                    ; that is less visible than a frame that comes late
-        bcc :+
+:       lda ready                       ; the rest may wait for one frame when time is short,
+        bne :+                          ; that is less visible than a frame that comes late
         lda waited
         bne :+                          ; but not twice in a row
         inc waited
@@ -571,19 +548,13 @@ early:  clc
         jsr vortex_draw
         jmp out
 :       jsr hole_moves
-        lda #PEBBLE_LINE
-        jsr too_late
-        bcs out
+        lda ready                       ; the same for the pebbles, but not with two dragons: it would happen too often
+        ora first_slot
+        beq out
         jsr background_waits
         bcs out
         jsr pebbles_update
-out:    lda $d012                       ; when it was done, for test/load.py
-        sta busy
-        lda $d011
-        sta busy+1
-        lda #0
-        sta handed
-        jmp main
+out:    jmp turn_done
 .endproc
 
 .segment "CODE2"

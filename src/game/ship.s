@@ -66,9 +66,10 @@ next:   lda #0
         lda tmp
         sbc speed_lo,x
         sta tmp+2
+        beq same                        ; most of the time it has the speed it wants
         lda tmp+1
         sbc speed_hi,x
-        cmp #$80
+more:   cmp #$80
         ror
         ror tmp+2
         cmp #$80
@@ -89,6 +90,10 @@ next:   lda #0
         lda speed_hi,x
         adc tmp+3
         sta speed_hi,x
+        rts
+same:   lda tmp+1
+        sbc speed_hi,x
+        bne more
         rts
 .endproc
 
@@ -115,11 +120,10 @@ next:   lda #0
 
 .proc ships_update
         lda #0
-        ldx #3
-:       sta so_y,x
-        sta so_msb,x
-        dex
-        bpl :-
+        .repeat 4, i
+        sta so_y+i
+        sta so_msb+i
+        .endrepeat
         sta copied
         inc flap                        ; wing beat
         lda flap
@@ -135,16 +139,11 @@ next:   dex
         jsr one_ship
         ldx player
         bpl next
-done:   ldx #3                          ; ninth bits of the x places
-        lda #0
-        sta ship_msb
-:       lda so_msb,x
-        lsr
-        rol ship_msb
-        dex
-        bpl :-
-        lda ship_msb
-        and #7
+done:   lda so_msb+2                    ; ninth bits of the x places, 0 or 1
+        asl
+        ora so_msb+1
+        asl
+        ora so_msb
         sta ship_msb
         rts
 .endproc
@@ -731,30 +730,30 @@ wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
         tya                             ; which half: player * 2 + (right half)
         clc
         adc first_slot
-        sec
-        sbc #1                          ; alone: sprites 1, 2 -> 0, 1; together: 0-3
         tax
+        dex                             ; alone: sprites 1, 2 -> 0, 1; together: 0-3
         lda tmp+3
         cmp live_id,x
         bne :+
-near:   jmp ready_
+near:   jmp there
 :
         lda copied                      ; one picture per frame: the others wait for the next one or two,
         beq :+                          ; that is not visible, but four at once cost too much time
         ldy live_id,x
         iny                             ; (nothing in it yet?)
-        php
-        ldy pic_y
-        plp
         bne near
 :       inc copied
-        lda tmp+3
-        sta live_id,x
         lda live_shown,x
         eor #1
         sta live_shown,x
-        lda tmp+3                       ; from = DRAGONS + 64 * picture
-        lsr
+        ldy live_old,x                  ; is it still in the other one? (Most of the time: the mouth, half of the wing beats)
+        lda live_id,x
+        sta live_old,x
+        lda tmp+3
+        sta live_id,x
+        cpy tmp+3
+        beq there
+        lsr                             ; from = DRAGONS + 64 * picture
         lsr
         clc
         adc #>DRAGON_DATA
@@ -770,36 +769,35 @@ near:   jmp ready_
         bcc :+
         inc from+2
 :       jsr target
-        tya
-        pha
-        lda from+1                      ; three bytes per turn; the last two rows are empty anyway
+        lda from+1                      ; three bytes per turn, in three parts; the last two rows are empty anyway
+        ora #19                         ; (a picture begins at a multiple of 64)
         sta from2+1
+        eor #19 ^ 38
         sta from3+1
         lda from+2
         sta from2+2
         sta from3+2
         lda to+1
+        ora #19
         sta to2+1
+        eor #19 ^ 38
         sta to3+1
         lda to+2
         sta to2+2
         sta to3+2
         look_behind                     ; interrupts look after themselves
-        ldy #56
+        ldy #18
 from:   lda $ffff,y
 to:     sta $ffff,y
-        dey
 from2:  lda $ffff,y
 to2:    sta $ffff,y
-        dey
 from3:  lda $ffff,y
 to3:    sta $ffff,y
         dey
         bpl from
         look_front
-        pla
-        tay
-ready_: txa
+there:  ldy pic_y
+        txa
         asl
         ora live_shown,x
         clc

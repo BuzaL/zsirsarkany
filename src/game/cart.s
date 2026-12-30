@@ -334,6 +334,7 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         lda #$ff
         ldx #3
 :       sta live_id,x
+        sta live_old,x
         dex
         bpl :-
 kept:   lda #S_TITLE                    ; (0)

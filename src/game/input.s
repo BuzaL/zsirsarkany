@@ -33,9 +33,33 @@
         tax
         and #$1f
         sta input+1
-        txa                             ; whatever is in port 1 looks like keys, so no keyboard now
-        bne done
-        lda input
+        ldy state                       ; while a round is played there is mostly no key at all: one look at all the columns
+        dey                             ; S_PLAY
+        bne look
+        sty $dc00
+        txa
+        eor $dc01
+        cmp #$ff
+        bne look
+        txa                             ; (joystick 1 alone looks like none of the keys of two players)
+        beq no_key
+        ldy first_slot
+        beq look
+        cmp #$20
+        bcs look
+no_key: lda input
+        beq :+
+        lda #1
+        sta by_stick
+:       lda #0
+        ldx #3
+:       sta bomb_hit,x
+        sta bomb_key,x
+        dex
+        bpl :-
+        jmp moment
+look:   txa                             ; whatever is in port 1 looks like keys, so no keyboard now
+        ora input
         bne done
         lda naming                      ; somebody enters a name: letters, no directions
         beq :+
@@ -43,9 +67,10 @@
         jmp keys
 :       ldx #KEYS-1                     ; keyboard
 :       lda key_col,x
-        jsr keys_down
+        sta $dc00                       ; (keys_down, written out)
+        lda $dc01
         and key_row,x
-        beq :+
+        bne :+
         lda key_bit,x
         ora input
         sta input
@@ -156,7 +181,8 @@ edges:  lda #$ff
         bcc :+
         lda #0                          ; not before the shift key has been released, though
         sta turn_hit
-:       lda #$ff
+:
+moment: lda #$ff
         sta $dc00
         ldx #1
 :       lda old_input,x
@@ -204,7 +230,6 @@ F7_BIT = 8
 :       sty space_down
 out:    rts
 .endproc
-.segment "CODE2"
 .segment "CODE"
 ; 8-bit random number in A; keeps X and Y
 .proc random

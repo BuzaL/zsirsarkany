@@ -30,18 +30,22 @@ A főprogram (`game.s`) közben a következő képkockát írja a pufferek rejte
 
 A számolás egy része kétfelé van osztva, és csak minden második képkockán fut: sziklák lebegése és forgása, ütközések, lövedékek, kavicsok.
 
-**Túlfutás (2026-12-28):** a sárkányok és a kövek sprite-jai készülnek el először, és rögtön át is adjuk őket (`handed`, `ready`). Ami utána jön (lövések, találatok, bolygó, csillagok, a lyuk betöltése, kavicsok), csak karaktert és változót ír, ezért átnyúlhat a következő képkockába, a 8. sorig (`OVERTIME`). Így a könnyű képkockák ideje kisegíti a nehezeket. Két játékosnál a késő képkockák aránya 11-16%-ról 3-5%-ra esett.
+**Túlfutás (2026-12-28):** a sárkányok és a kövek sprite-jai készülnek el először, és rögtön át is adjuk őket (`ready`). Ami utána jön (lövések, találatok, bolygó, csillagok, a lyuk betöltése, kavicsok), csak karaktert és változót ír, ezért átnyúlhat a következő képkockába. Így a könnyű képkockák ideje kisegíti a nehezeket.
+
+**Mi várhat (2026-12-30):** a bolygó, a golyók, a csillagok, a kavicsok és a parázs csak addig kezdődhet el, amíg az átadott sprite-ok még nem látszanak (`no_time_then`: `ready` még nem 0); ami már elkezdődött, átnyúlhat a 249. sor mögé. (Korábban a 8. sorig kezdődhettek.) A csillagok, a golyók és a lyuk forgása nem várhat kétszer egymás után, két sárkánynál a kavicsok pedig egyáltalán nem, különben túl sokszor állnának. A lyuk képének kibontása az alsó keretben is folytatódhat, hogy a következő méret időben ott legyen. Mérve a vörös front alatt (24 kör, ugyanabból az állásból): a képkockák 20%-a helyett 6%-a késik, és a háttér összesen gyakrabban lép, mint előtte (a legnehezebb esetben, a 3. kör 3. pályáján két sárkánnyal a lyuk forgása kb. hetedével, a csillagok és a golyók kb. huszadával ritkábban).
+
+**Megszakítások:** ami nem sáv, annak a bejárata az `EXTRA` elején álló ugrótáblában van (`jump_to`, `irq.s`). Egy sávban az üres helyek csak a 0. sort kapják; a képek mutatói utoljára íródnak, mert a sáv harmadik soráig még az előző sáv legalsó kövei látszanak. Amíg a főprogram a hardver mögé néz, a megszakítás másik bejáraton jön (`irq_behind`), így a többinek nem kell a memóriával foglalkoznia.
 
 ## Karakterekből készül
 
-- Csillagok (`stars.s`): soronként egy sebesség és egy szín, képpontonként mozognak 8 előre rajzolt karakterrel.
+- Csillagok (`stars.s`): soronként egy sebesség és egy szín, képpontonként mozognak 8 előre rajzolt karakterrel. Minden csillagnak saját kódja van, a helye is abban áll.
 - Lövedék (`beam.s`): 13 karakter hosszú, 8 függőleges helyzetben előre rajzolva. Minden oszlopban külön magassága van (`bm_path`), ezért tudja a lyuk elgörbíteni.
 - A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó egy cellájához mindig ugyanaz a másolat tartozik, ezért semmi sem ugrál. A cella a lövés színét kapja, a színezés pedig egyetlen menetben megy végig az egész lövésen.
 - Vákuumbomba és tűzijáték (`blast.s`): szikrakarakterekből rajzolt gyűrű az állókép fölött. Egy lépés 4 képkocka, mindegyikben minden negyedik sor. Közben a csillagok és a kavicsok lassabban mozognak, így jut rá idő.
 - Ami a lövés és a vonal mögött van, arról másolat él `$C000`-tól, onnan áll vissza a kép.
-- Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`PEBBLE_LINE`). A sugár hegye összetöri azt, amelyiknek a karakterét felülírná (`pebble_shot`).
+- Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`no_time_then`). A sugár hegye összetöri azt, amelyiknek a karakterét felülírná (`pebble_shot`).
 - Vonzás (`attract` a `rocks.s`-ben): egyszerre egy tárgyat húz a közeli sárkányhoz; távolság és sebesség: `MAGNET_X`, `MAGNET_Y`, `MAGNET_SPEED`.
-- Ha kevés az idő, a csillagok is megállnak egy képkockára (`STAR_LINE`).
+- Ha kevés az idő, a csillagok is megállnak egy képkockára (`no_time_then`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.
 - Piros vonal (`front.s`): egyetlen karakter 25 példányban, lépésenként csak ezt az egyet kell átrajzolni.
 - Fekete lyuk (`hole.s`): 4 méret, méretenként 4 fázis. A forgás a karakterkészletek váltása, ez nem kerül processzoridőbe; az új méret képkockánként 80 bájtonként töltődik be a háttérben.
@@ -60,7 +64,7 @@ A menüben egyszerre egy irány számít (`menu_stick`): a fel-le erősebb, a jo
 
 A `weapons.s` táblázataiban minden fegyver egy oszlop: hossz, szünet, hő, színsor. A legtöbb a `beam.s` sugara más számokkal; a géppuska lövései közt (0-s szín) nem rajzol semmit, a hullám magassága oszloponként a `wave_step` szerint változik. A tűzkúp a `blast.s` gyűrűje (`blast_breaks` = 2), a `blast_side` és a `cone_from` miatt csak egy szelet. Egyszerre egy gyűrű lehet, ezért a bomba megvárja a fegyverét (`bomb_wait`). Találatkor a `special_hit` dönt a jégről.
 
-A rakétától kezdve a fegyverek golyók (`orbs.s`): sárkányonként legfeljebb három, két karaktert lépnek minden második képkockán. A képük egy lista (`shapes`, `inks`), a tulajdonságaik egy-egy oszlop: élettartam, találati szélesség és magasság, átüt-e, mekkora gyűrűvel ér véget. A bolygó előtt csak a színük látszik. Ha kevés az idő, egy képkockát várnak (`ORB_LINE`).
+A rakétától kezdve a fegyverek golyók (`orbs.s`): sárkányonként legfeljebb három, két karaktert lépnek minden második képkockán. A képük egy lista (`shapes`, `inks`), a tulajdonságaik egy-egy oszlop: élettartam, találati szélesség és magasság, átüt-e, mekkora gyűrűvel ér véget. A bolygó előtt csak a színük látszik. Ha kevés az idő, egy képkockát várnak.
 
 Az átütő golyók (`o_does` = PIERCES) ereje maga a fajta: `o_next` mondja meg, mivé lesz egy közepes kő után (`O_FAINT`, `O_DIM`, vagy vége). A nagy kő mindig megállítja őket; teljes erőnél a kő `big_hp` értéke előbb 1-re esik, ezért egy találattól szétrobban. A célkövető (`steer`) minden lépésben újraszámolja a meredekségét: sor / távolság, 8 bites osztással, a kő közeledése miatt negyeddel többet, legfeljebb 45 fokig. A lézer (`laser_meets`, `beam.s`) az első közepes vagy nagy kőben ér véget: ami a sugárból azon túl már kint van, azt azonnal letörli.
 
@@ -123,7 +127,7 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$E000` | a nyitókép, a lyuk négy képe (rajtuk később a vörös zóna programja), az 5. pálya a maga képével **vagy** a műsor: mindig csak az egyik, lásd `HATTERTOLTES.md` |
 | `$F300`, `$F7A0` | program (`LATE`, kb. 480 bájt szabad; `LATE2`), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
 
-**A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az elmenti és visszaállítja (`main_bank`). Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
+**A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az ilyenkor az `irq_behind` bejáraton jön, és visszakapcsol (`main_bank`). Aki saját megszakítást használ (`show_irq`), ne ezt a kettőt hívja, hanem maga kapcsoljon. Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
 
 A `$3FFF` alatti rész, a `$8000`-es program és az `EXTRA` szinte tele van; új kódnak előbb helyet kell keresni (`MENTOOTLETEK.md`). A pontos számok: `build/game.map`. A kazetta térképét a `tools/tapecfg.js` készíti a lemezéből: ott a lyuk képei végig a memóriában vannak, a lemezkezelés viszont nincs.
 
@@ -165,7 +169,7 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 
 ## Bolygók
 
-`planet.s`. Amíg nincs bolygó, a `planet_wait` számol vissza (8 képkockánként egyet), aztán a `planet_comes` új magasságot, színt és sebességet sorsol. Mire egy bolygó átér, a képe pontosan ötször fordul körbe a gyűrűben, ezért nem kell újra bemásolni. Páros `planet_ink` a gyors bolygó. A lyuk előtt már nem indul olyan, amelyik nem érne át. Két játékosnál csak lassú jön és csak felül, mert a lövések előtte sok időbe kerülnek. Ha kevés az idő, egy képkockára megáll (`PLANET_LINE`). A kövek színét a `rock_tint` tolja el, a dal minden szakaszában újrasorsolva.
+`planet.s`. Amíg nincs bolygó, a `planet_wait` számol vissza (8 képkockánként egyet), aztán a `planet_comes` új magasságot, színt és sebességet sorsol. Mire egy bolygó átér, a képe pontosan ötször fordul körbe a gyűrűben, ezért nem kell újra bemásolni. Páros `planet_ink` a gyors bolygó. A lyuk előtt már nem indul olyan, amelyik nem érne át. Két játékosnál csak lassú jön és csak felül, mert a lövések előtte sok időbe kerülnek. Ha kevés az idő, egy képkockára megáll (`no_time_then`). A kövek színét a `rock_tint` tolja el, a dal minden szakaszában újrasorsolva.
 
 ## Billentyűk
 

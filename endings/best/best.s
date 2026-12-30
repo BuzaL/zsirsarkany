@@ -38,8 +38,6 @@ fire_was:     .res 1
 
 .segment "STARVARS"
 star_char:    .res 256
-st_col:       .res NUM_STARS
-st_frac:      .res NUM_STARS
 
 .segment "RODATA"
 .include "best/entries.inc"
@@ -112,7 +110,8 @@ row:    lda row_lo,x
         dex
         bpl row
         jsr star_table
-        jsr stars_init                  ; (runs on into stars_speed)
+        lda #1
+        jsr stars_speed
         jsr hs_open
         lda #0
         sta shot_mode

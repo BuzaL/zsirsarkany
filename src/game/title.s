@@ -82,7 +82,8 @@ out:    rts
         jsr rocks_clear
         jsr pebbles_clear
         jsr beams_clear
-        jsr stars_init
+        lda #1
+        jsr stars_speed
         lda #PLANET_GONE
         sta planet_at
         jsr choose_weapons

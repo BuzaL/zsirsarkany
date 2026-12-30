@@ -63,14 +63,26 @@ TALLY_SIZE  = 34
 
 ; pictures in the RAM behind the I/O chips: only between these two
 .macro look_behind
+        lda #<irq_behind                ; (irq.s)
+        sta $fffe
         lda #$34
         sta main_bank
         sta $01
 .endmacro
 .macro look_front
-        lda #$35
+        lda #$35                        ; (in this order: an interrupt may come behind each of these instructions)
         sta main_bank
         sta $01
+        lda #<irq
+        sta $fffe
+.endmacro
+
+; Behind "inc ready" in play_frame: on to "target" if there is no time left. There is as long as the sprites that are ready are
+; not on the screen yet (the interrupt at FRAME_LINE clears "ready"). What has begun may go on behind that line. (Until 2026-12-30
+; things could also begin there until line 8: then half as many frames again were late, and the pebbles moved no more often)
+.macro no_time_then target
+        lda ready
+        beq target
 .endmacro
 
 .macro move_pages from, to, pages
@@ -240,7 +252,7 @@ bm_head:      .res NUM_BEAMS    ; column of the tip, may be outside the screen
 bm_dir:       .res NUM_BEAMS    ; 1 or $ff
 
 .segment "PAGE2"                        ; cleared at the start, when the saved settings have been read. Not for save.s: it puts these pages aside
-handed:       .res 1            ; 1 = the sprites of this turn have been handed over, but its work goes on
+              .res 1            ; free
 ; two halves of 32: one shown by the interrupts, one being written
 b_x:          .res 64
 b_y:          .res 64
@@ -315,7 +327,7 @@ r_col:        .res ROCKS
 r_dir:        .res ROCKS        ; 0 = stays in its band, 1 = down, $ff = up
 r_link:       .res ROCKS        ; 1 = between two bands, both hold it
 .segment "PAGE1"                        ; below the stack; not cleared at the start
-main_bank:    .res 1            ; what the main program has in $01: $35, or $34 when it reads behind the I/O chips
+main_bank:    .res 1            ; what the main program has in $01: $35, or $34 when it reads behind the I/O chips (for irq_behind)
 big_hp:       .res 3
 big_flash:    .res 3
 big_col:      .res 3
@@ -333,9 +345,8 @@ bm_phase:     .res NUM_BEAMS    ; of the wave
 bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
 .segment "OLDVARS"                      ; not cleared at the start
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
-; stars
-st_col:       .res NUM_STARS
-st_frac:      .res NUM_STARS
+live_old:     .res 4            ; the picture in the other one of the two sprites, see live_shown
+              .res 2 * NUM_STARS - 4    ; free. (The places of the stars are in the code now)
 ; pebbles
 pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right (pebbles_clear is their beginning)
 pb_at:        .res NUM_PEBBLES  ; column
@@ -395,5 +406,5 @@ hole_y:       .res 1            ; the middle of the hole: lines from the top of 
 hole_high:    .res 1            ; ship_y of a dragon at that height,
 hole_line:    .res 1            ; row of characters
 .segment "TOP"                          ; tables made at the start, in the last page of the RAM
-star_char:    .res 256          ; st_frac (grows to the left) -> picture
+star_char:    .res 256          ; fraction of the place (grows to the left) -> picture
 .segment "BSS"

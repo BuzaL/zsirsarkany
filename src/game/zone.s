@@ -17,7 +17,6 @@ ZONE_CHARS  = 10
 SPARKS_N    = 12
 SPARKS_EACH = 2                 ; so many of them take a step in every frame
 THIN_EACH   = 1                 ; five cells each
-ZONE_LINE   = 225               ; behind this raster line there is no time for it in this frame
 ZONE_MAGIC  = $5a
 SPARK_LIFE  = 10                ; steps
 
@@ -114,9 +113,8 @@ cell:   lda #ZC
 no:
         .endscope
         .endrepeat
-filled: lda #ZONE_LINE
-        jsr too_late
-        bcc :+
+filled: lda ready
+        bne :+
         rts
 :       .repeat ::THIN_EACH
         jsr thinner

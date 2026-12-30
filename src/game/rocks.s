@@ -114,6 +114,30 @@ empty:  sta b_y + half + place,x        ; line 0 is never visible
         lsr msb
         .if animate
         jmp done
+angle:  lda r_wob + place,x             ; on its way through the bands: does it take a step? (as in "cross")
+        clc
+        adc r_wobv + place,x
+        bcs step
+        sta r_wob + place,x
+        lda r_cy + place,x
+        sta b_y + half + place,x
+        bcc spin                        ; always
+step:   sta r_wob + place,x
+        .if place > 0
+        stx save_x
+        txa
+        adc #place - 1                  ; carry is set
+        tax
+        jsr cross_step
+        ldx save_x
+        .else
+        jsr cross_step
+        .endif
+        bcs played
+        sta b_y + half + place,x
+        bcc spin                        ; always
+played: asl msb                         ; take its bit out again
+        jmp gone
 turn:   lda r_frame + place,x
         clc
         adc r_step + place,x
@@ -128,43 +152,17 @@ turn:   lda r_frame + place,x
         adc r_base + place,x
         sta r_ptr + place,x
         sta b_ptr + half + place,x
-        jmp done
-angle:  lda r_wob + place,x             ; on its way through the bands: does it take a step? (as in "cross")
-        clc
-        adc r_wobv + place,x
-        bcs step
-        sta r_wob + place,x
-        lda r_cy + place,x
-        sta b_y + half + place,x
-        bcc spin                        ; always
-step:   sta r_wob + place,x
-        txa
-        pha
-        clc
-        adc #place
-        tax
-        jsr cross_step
-        pla
-        tax
-        lda r_kind + place,x
-        beq played
-        lda r_cy + place,x
-        sta b_y + half + place,x
-        clc
-        bcc spin
-played: asl msb                         ; take its bit out again
-        jmp gone
         .endif
 done:
 .endmacro
 
-.macro to_bands where                   ; the first place of every band
+.macro to_bands where                   ; the first place of every band, in the half X
         .repeat ::BANDS, i
-        sta where + i * SLOTS
+        sta where + i * SLOTS,x
         .endrepeat
 .endmacro
 
-.macro all_rocks half
+.macro all_rocks half, out
         .local next_band, alone, others
         ldx #0
 next_band:
@@ -185,19 +183,8 @@ others: rock 1, half, (half <> 0)
         adc #SLOTS
         tax
         cpx #ROCKS
-        bcs :+
+        bcs out
         jmp next_band
-:       lda first_slot
-        beq :+
-        lda so_y+3                      ; the second dragon's head in every band
-        to_bands b_y + half
-        lda so_x+3
-        to_bands b_x + half
-        lda so_ptr+3
-        to_bands b_ptr + half
-        lda so_col+3
-        to_bands b_col + half
-:       jmp stop_glowing
 .endmacro
 
 .segment "NEAR"
@@ -223,11 +210,24 @@ set:    tay
         lda back
         beq :+
         jmp second
-:       all_rocks 0
-second: all_rocks 32
+:       all_rocks 0, all_done
+all_done:
+        jmp stop_glowing
+second: all_rocks 32, stop_glowing
 
 stop_glowing:
-        jsr join_band
+        lda first_slot
+        beq :+
+        ldx back
+        lda so_y+3                      ; the second dragon's head in every band
+        to_bands b_y
+        lda so_x+3
+        to_bands b_x
+        lda so_ptr+3
+        to_bands b_ptr
+        lda so_col+3
+        to_bands b_col
+:       jsr join_band
         ldx #2                          ; big rocks stop glowing
 flash:  lda big_flash,x
         beq :+
@@ -246,7 +246,7 @@ flash:  lda big_flash,x
 ; (r_dir must be the 18th field after r_xl)
 .assert r_dir - r_xl = 17 * ROCKS, error, "join_band copies the wrong fields"
 LEAVE_AT = FIRST_Y + 8          ; lowest place inside a band
-.proc cross                             ; one step of rock X; keeps X and Y
+.proc cross                             ; one step of rock X; keeps X
         lda r_wob,x
         clc
         adc r_wobv,x                    ; here: vertical speed
@@ -279,7 +279,8 @@ down_linked:
         lda #0
         sta r_link+SLOTS,x
         sta r_kind,x
-        beq done
+        sec
+        rts
 up:     lda r_y,x                       ; --- up ---
         sec
         sbc slot_top,x
@@ -292,9 +293,11 @@ up:     lda r_y,x                       ; --- up ---
         lda r_kind-SLOTS,x
         bne turn
 ask:    lda pending                     ; the copy is made when all rocks have moved
-        bpl done
+        bpl :+
         stx pending
-        bmi done
+:       lda r_cy,x
+        clc
+        rts
 up_linked:
         cmp #<(LEAVE_AT - BAND_H + 1)
         bcs step
@@ -307,7 +310,8 @@ up_linked:
         lda #0
         sta r_link-SLOTS,x
         sta r_kind,x
-        beq done
+        sec
+        rts
 turn:   lda #0
         sec
         sbc r_dir,x
@@ -317,10 +321,10 @@ step:   lda r_y,x
         adc r_dir,x
         sta r_y,x
         sta r_cy,x
-done:   tya
+        clc
         rts
 .endproc
-cross_step = cross::step_now
+cross_step = cross::step_now            ; -> A = its height, carry set: the other band has taken over, this place is free
 
 .proc join_band                         ; make the copy that "cross" has asked for
         ldx pending
@@ -387,11 +391,9 @@ no:     rts
         bcs go
         lda #$ff
         sta magnet
-:       lda frame                       ; look for one, a quarter of the slots in every frame
-        and #3
-        clc
-        adc #ROCKS-4
-        tax
+:       lda count                       ; look for one, a quarter of the slots in every frame
+        beq none                        ; (rocks_gravity has seen none among them)
+        jsr every_fourth
 look:   lda r_kind,x
         cmp #K_GREASE
         bcs go
@@ -400,7 +402,7 @@ more:   dex
         dex
         dex
         bpl look
-        rts
+none:   rts
 go:     ldy players
 near:   dey
         bpl alive
@@ -592,17 +594,20 @@ skip:   iny
 
 ; Near the hole everything falls to the right, faster and faster.
 .proc rocks_gravity
-        jsr every_fourth                       ; a quarter of them in every frame
+        jsr every_fourth                ; a quarter of them in every frame
+        lda #0
+        sta count                       ; (for "attract", which looks at the same ones: how many things to pick up)
+        ldy stage
 next:   lda r_kind,x
         beq skip
-        cmp #K_GREASE
-        bcs :+
         cmp #K_BIG                      ; the big ones are too heavy
-        bcs skip
+        bcc :+
+        cmp #K_GREASE
+        bcc skip
+        inc count
 :       lda r_dir,x                     ; and copies must stay in step
         bne skip
-        lda stage
-        cmp #3
+        cpy #3
         beq around
         lda r_vl,x
         sec
@@ -616,11 +621,12 @@ next:   lda r_kind,x
         ldy hole_shown                  ; only in the bands it covers
         txa
         cmp hole_slot_a,y
-        bcc skip
+        bcc :+
         cmp hole_slot_b,y
-        bcs skip
+        bcs :+
 eaten_: lda #K_FREE
         sta r_kind,x
+:       ldy stage
 skip:   dex
         dex
         dex
@@ -1292,17 +1298,28 @@ band_:  ldx reach_from,y
         ldx #0
         stx ship_bands
         stx beam_bands
-        inx
+        stx far+1                       ; what is right of both dragons or left of both (most of the rocks) touches none
+        dex
+        stx near+1
+        ldx #1
 box:    lda ship_mode,x
         bne nobody
         lda ship_xh,x
         clc
         adc #4
         sta ship_l,x
+        cmp near+1
+        bcs :+
+        sta near+1
+:       clc
         adc #19
         sta ship_r,x
-        lda ship_y,x
+        cmp far+1
+        bcc :+
+        sta far+1
+:       lda ship_y,x
         tay
+        clc
         adc #6
         sta ship_t,x
         adc #11
@@ -1417,13 +1434,20 @@ solid:  asl                             ; F_SHOT
         and #2
         bne shootable
 no_beam:
+        lda r_xh,x
+        clc
+        adc k_left,y
+far:    cmp #255                        ; (written above, as the one below; 255 never is: then test/table.py knows it as changed)
+        bcs skip
+        adc k_width,y                   ; (carry is clear)
+near:   cmp #0
+        bcc skip
         lda here
         lsr
         bcc skip
         lda r_xh,x
         clc
         adc k_left,y
-        sta tmp
         cmp ship_r+1
         bcs one
         ldy #1

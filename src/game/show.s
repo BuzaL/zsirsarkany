@@ -4592,6 +4592,7 @@ over:   jsr blank
         ldx #3
         lda #$ff
 :       sta live_id,x
+        sta live_old,x
         dex
         bpl :-
         lda #SPR_HUD                    ; empty ones, until the game has its own
@@ -4649,9 +4650,11 @@ over:   jsr blank
         jsr dragon_move
         jsr puffs_move
         jsr tremble
-        jsr behind
+        lda #$34                        ; (not "behind": show_irq looks after itself)
+        sta $01
         jsr hs_build
-        jsr front_again
+        lda #$35
+        sta $01
         lda $d012
         sta busy
         lda $d011

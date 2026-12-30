@@ -3,13 +3,24 @@
 ; two score lines, which are sprites in the opened upper and lower border.
 ; ---------------------------------------------------------------------------
 .segment "RODATA"
-EV_MUSIC = $80
-EV_FRAME = $c0
-EV_TOP   = $a0
-EV_DRAGONS = $e0
-EV_SPLIT = $90
-EV_SHOW  = $98
-EV_DISK  = $88                  ; (disk.s)
+; what is not a band: $80 and the low byte of a jump. All of them lie together at the beginning of EXTRA (the same page in every version)
+.segment "EXTRA"
+.macro jump_to name, handler
+name    = $80 | <*
+        .assert >* = >go_special && <* < $80, lderror, "the jumps of the interrupts have to begin in the lower half of a page"
+        jmp handler
+.endmacro
+go_special:
+        jump_to EV_MUSIC, music
+        jump_to EV_FRAME, new_frame
+        jump_to EV_TOP, top
+        jump_to EV_DRAGONS, ships
+        jump_to EV_SPLIT, split
+        jump_to EV_SHOW, show_hud
+.ifndef TAPE
+        jump_to EV_DISK, disk_event       ; (disk.s)
+.endif
+.segment "RODATA"
 TOP_LINE    = 8                 ; the upper score line is prepared here
 SHOW_LINE   = 22                ; and here it gets its pictures: until now the lower line's sprites
                                 ; are still running (they match line 2 as well), but empty
@@ -34,69 +45,84 @@ EVENTS = * - ev_what
 
 .segment "CODE"
 .macro next_event
-        ldx event
+        ldx event                       ; (the last one of a frame leaves $ff there)
         inx
-        cpx #EVENTS
-        bcc :+
-        ldx #0
-:       stx event
+        stx event
         lda ev_line,x
         sta $d012
         lda #1
         sta $d019
 .endmacro
 
+; While the main program looks behind the I/O chips (look_behind) its interrupts come here: the chips back, and all the rest as if
+; the interrupt had come in the middle of this
+irq_behind:
+        pha
+        lda #$35
+        sta $01
+        lda #>behind_again
+        pha
+        lda #<behind_again
+        pha
+        php
+        jmp irq
+behind_again:
+        lda #<irq_behind
+        sta $fffe
+        lda main_bank
+        sta $01
+        pla
+        rti
 irq:    pha
         txa
         pha
-        lda #$35                        ; the main program may be looking behind the I/O chips
-        sta $01
         ldx event
         lda ev_what,x
         bpl bands
         jmp special
 bands:  ora front
         tax
-        .repeat SLOTS, i                ; heights first: they are needed first
-        lda b_y+i,x
-        sta SPR_X + 7 + i*2
-        .endrepeat
-        .repeat SLOTS, i
-        lda b_x+i,x
-        sta SPR_X + 6 + i*2
-        .endrepeat
         lda b_msb,x
         sta SPR_MSB
+        .repeat SLOTS, i                ; heights first: they are needed first. An empty place needs nothing but its line 0
+        .scope
+        lda b_y+i,x
+        sta SPR_X + 7 + i*2
+        beq empty
+        lda b_x+i,x
+        sta SPR_X + 6 + i*2
+        lda b_col+i,x
+        sta SPR_COL + 3 + i
+empty:
+        .endscope
+        .endrepeat
+; The pictures come last, not before the third line of the band: until then the lowest rocks of the band above show their last
+; (empty) line. So what has to be done for the next interrupt is done here, that is just enough even if all the places are empty.
+; (9 cycles to get here from line 0, then 17 + 5 + 8 + 5 * 10 + 26)
+        stx band_x+1
+        next_event
+band_x: ldx #0
         .repeat SLOTS, i
         lda b_ptr+i,x
         sta SPR_PTR + 3 + i
         .endrepeat
-        .repeat SLOTS, i
-        lda b_col+i,x
-        sta SPR_COL + 3 + i
-        .endrepeat
+        pla
+        tax
+        pla
+        rti
 irq_done:
         next_event
-        lda main_bank
-        sta $01
         pla
         tax
         pla
 nmi:    rti
 
 special:
-        cmp #EV_MUSIC
-        bne :+
-        jmp music
-:       cmp #EV_FRAME
-        bne :+
-        jmp new_frame
-:       cmp #EV_TOP
-        bne :+
-        jmp top
+        and #$7f
+        sta where+1
+where:  jmp go_special
 .ifndef TAPE
-:       cmp #EV_DISK
-        bne :+
+disk_event:
         lda $d011                       ; the other lines are below 256
         and #$7f
         sta $d011
@@ -105,11 +131,11 @@ special:
         jsr disk_frame
         pla
         tay
+        ldx #$ff                        ; the last event of a frame
+        stx event
         jmp irq_done
 .endif
-:       cmp #EV_SPLIT
-        bne dragons
-        lda split_colour
+split:  lda split_colour
         bmi no_split
         .repeat BAR_SPRITES, i
         sta SPR_COL + BAR_SPRITE + i
@@ -117,9 +143,7 @@ special:
 no_split:
         jmp irq_done
 
-dragons:
-        cmp #EV_SHOW
-        bne ships
+show_hud:
         .repeat 8, i
         lda #SPR_HUD + i
         sta SPR_PTR + i
@@ -157,10 +181,9 @@ ships:
 music:  next_event
         tya
         pha
-        lda main_bank
-        pha
-        lda #$35
-        sta main_bank
+        .assert >irq = >irq_behind, lderror, "irq and irq_behind have to lie in one page"
+        lda #<irq
+        sta $fffe
         cli                             ; bands may interrupt the music
         lda shots                       ; a shot has its own ways of getting into the music
         beq no_shot
@@ -188,9 +211,6 @@ no_shot:
 silent: jsr music_play
         sei
         pla
-        sta main_bank
-        sta $01
-        pla
         tay
         pla
         tax
@@ -199,23 +219,29 @@ silent: jsr music_play
 
 .macro score_line row, line             ; eight sprites side by side
         lda #line
+        .if row = 1
         jsr side_by_side
-        ldx #7
+        clc                             ; (it stays clear)
+        .else
+        jsr same_height                 ; from the lower line on nobody has moved them to the side
+        .endif
+        ldx #3
 :       lda hud_colour + row*8,x
         sta SPR_COL,x
+        lda hud_colour + row*8 + 4,x
+        sta SPR_COL+4,x
         .if row = 1
         txa
-        clc
         adc #SPR_HUD + row*8
         sta SPR_PTR,x
+        adc #4
+        sta SPR_PTR+4,x
         .endif
         dex
         bpl :-
 .endmacro
-side_by_side:                           ; at line A
-        .repeat 8, i
-        sta SPR_X+1 + i*2
-        .endrepeat
+side_by_side:                           ; at line A (heights first: a dragon at the lower edge is still being drawn)
+        jsr same_height
         .repeat 8, i
         lda #<(HUD_LEFT + i*24)
         sta SPR_X + i*2
@@ -224,6 +250,11 @@ side_by_side:                           ; at line A
         sta SPR_MSB
         lda #0
         sta $d01c
+        rts
+same_height:
+        .repeat 8, i
+        sta SPR_X+1 + i*2
+        .endrepeat
         rts
 HUD_LEFT = 24 + (320 - 192) / 2
 HUD_MSB  = %10000000                    ; 88 + 24 * i passes 255 at i = 7
@@ -279,4 +310,8 @@ new_frame:
         beq :+
 late:   inc lost
 :       inc frame
+.ifdef TAPE
+        ldx #$ff                        ; the last event of a frame
+        stx event
+.endif
         jmp irq_done

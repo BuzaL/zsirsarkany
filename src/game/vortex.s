@@ -20,7 +20,6 @@ VX_FASTEST  = 112               ; up or down: 1/64 pixel per frame
 VX_ROCKS    = 7                 ; never more of them at once, with two dragons
 VX_ROCKS_2  = 5
 VX_PAUSE    = 8                 ; between two rocks, and as many 32nd notes more as m_step says
-VX_LINE     = 185               ; drawing the hole does not begin behind this line
 VX_FLASH    = 9                 ; frames of the flash in which a rock appears at the upper or lower edge
 
 .macro vx_segment name
@@ -379,9 +378,8 @@ one_step:                               ; Y towards A by one; A = the new one. Z
 .proc vortex_draw                       ; when there is time: a quarter of the hole at its new place
         lda vx_draw
         beq :+
-        lda #VX_LINE
-        jsr too_late
-        bcc :++
+        lda ready
+        bne :++
 :       rts
 :
 again:  dec vx_draw                     ; 3, 2: upper and lower half in the still picture, from which shots take what was behind

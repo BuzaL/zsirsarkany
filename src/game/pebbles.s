@@ -153,9 +153,8 @@ gone:   jsr wipe_pebble
         lda #0
         sta pb_on,x
 skip:   dex
-        bmi :+
-        jmp next
-:       rts
+        bpl next
+        rts
 hidden: cmp #DYN                        ; the hole swallows it
         bcc hits
         lda pb_on,x
@@ -166,25 +165,17 @@ left_cell:
         jsr wipe_pebble
         dec pb_at,x
         bpl colour
-        lda #0
-        sta pb_on,x
-        beq skip
+        bmi off
 right_cell:
         jsr wipe_pebble
         inc pb_at,x
         lda pb_at,x
         cmp pebble_end
         bcc colour
-        lda #0
+off:    lda #0
         sta pb_on,x
         beq skip
-colour: lda p
-        sta r
-        lda p+1
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta r+1
-        ldy pb_at,x
+colour: ldy pb_at,x                     ; (wipe_pebble has left p and r)
         lda (p),y
         cmp #CH_PEBBLE_END              ; do not dye anything else
         bcs :+
@@ -201,7 +192,7 @@ colour: lda p
 :       jmp draw
 .endproc
 
-.proc wipe_pebble                       ; keeps X, leaves its row in p
+.proc wipe_pebble                       ; keeps X, leaves its row in p and r
         lda pb_lo,x
         sta p
         sta r

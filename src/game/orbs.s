@@ -175,10 +175,8 @@ fan_hi: .hibytes 0, -$b0, $b0
 .endproc
 
 .proc orbs_move                         ; the same, but when time is short they may wait: not twice in a row
-        lda #ORB_LINE
-        jsr too_late
-        lda orb_waited
-        bcc orbs_update
+        lda ready
+        ora orb_waited
         bne orbs_update
         inc orb_waited
         rts

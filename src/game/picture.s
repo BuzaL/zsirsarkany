@@ -266,6 +266,7 @@ picture_frame = table_frame
         lda #$ff                        ; the live sprites have to be drawn again
         ldx #3
 :       sta live_id,x
+        sta live_old,x
         dex
         bpl :-
 kept:

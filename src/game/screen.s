@@ -14,9 +14,7 @@ row_hi:  .repeat 25, i
 row_layer: .repeat .strlen(ROW_LAYERS), i
          .byte .strat(ROW_LAYERS, i) - '0'
          .endrepeat
-.segment "LATE2"                         ; (room)
 layer_colour: .byte 11, 12, 1
-.segment "RODATA"
 
 .segment "CODE"
 ; print text (number) at row, column, colour: the numbers go into a table

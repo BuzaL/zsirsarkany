@@ -8,6 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE);
 from native import Core
 AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
 file = lambda n: open(f'{ROOT}/build/{n}', 'rb').read(); raw = file('game-raw.prg'); hole = file('hole.prg')[2:]
+def stars(raw, at):                                         # the places of the stars lie in their code (stars.s): the operands that it writes itself. (By chance they may be as in the file)
+    c = raw[2 + at - 0x801:][:1400]; r = {c[i + 1] + 256 * c[i + 2] for i in range(1398) if c[i] in (0x8c, 0x8d)}; return {a for a in r if at <= a < at + 1400}
 bad = 0; UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16; F7, RETURN, SPACE, STOP = (0, 3), (0, 1), (7, 4), (7, 7)
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
@@ -42,7 +44,7 @@ def end(g, points):                                         # the round is lost;
     g.poke('score', *points); g.until(lambda: not g.b('flying'), 9000, g.lose); g.until(lambda: g.b('state') == 3 and g.b('scene') == 1); g.run_frames(80); g.key((4, 7)); g.until(lambda: g.b('scene') == 2, 2000); g.run_frames(200)
 def main():
     ref = Game(ROOT + '/build/zsirsarkany-web.d64'); ref.menu(); before = ref.code(); tunes = [round_of(ref, 0)]
-    ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before   # the game writes into some of its own instructions
+    ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before | stars(raw, AT['stars_update'])   # the game writes into some of its own instructions
     g = Game(ROOT + '/build/zsirsarkany-web.d64'); g.menu(); b = g.b; code, sets = g.code(), g.sets(); same = [i for i in range(0x400) if len({x[i] for x in sets}) == 1]
     def whole(when):
         g.until(g.in_menu); d = sorted(g.code() - code - own); t = g.sets(); e = [i for i in same if len({x[i] for x in t}) != 1 or t[0][i] != sets[0][i]] if b('disk_have') == 0 else [i for i in same if t[0][i] != sets[0][i]]

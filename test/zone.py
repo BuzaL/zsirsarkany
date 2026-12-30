@@ -41,6 +41,9 @@ else:
         o = at(t, s) + 2 + n; d[o:o + 2] = bytes(find(b'TOP1')); open(disk, 'wb').write(d)
     l = Load(disk=disk, wait=170); v = l.v; l.choose(); l.finish(25); v.labels = load_labels(B + 'game.lbl'); v.frame = 0; robot.start(v, 1, False)
 b = v.byte; here = (lambda: b('zone_here') == 1) if WHAT == 'cart' else (lambda: b('disk_have') == 5 and b('zone_magic') == 0x5a); hole = open(B + ('cart-hole.bin' if WHAT == 'cart' else 'hole.bin'), 'rb').read()
+def over():                                          # the round is over. (Not only for a moment: during a LOAD our variables lie elsewhere, see kernal_begin)
+    if b('state') != 1: v.run_frames(4)
+    return b('state') != 1
 def until(f, limit, each=lambda: None):
     n = 0
     while not f() and n < limit: each(); v.run_frames(1); n += 1
@@ -52,12 +55,12 @@ for r in (1, 2):
     was = [0, b('frame'), 0]
     def watch():                                     # how long the game stands still: the interrupt counts the frames
         play(); now = b('frame'); was[0] = was[0] + 1 if now == was[1] else 0; was[1] = now; was[2] = max(was[2], was[0])
-    until(lambda: here() or b('front_on') and (r == 1 or WHAT == 'bad' or b('front_col') < 33) or b('state') != 1, 4000, watch);   # (the song of stage 3 is fast)
+    until(lambda: here() or b('front_on') and (r == 1 or WHAT == 'bad' or b('front_col') < 33) or over(), 4000, watch);   # (the song of stage 3 is fast)
     say(not here() if WHAT == 'bad' else here() and (not b('front_on') or r == 2 and b('front_col') > 32), f'the zone {"is there" if here() else "is not there"} in bar {b("music_bar")}, the front {"has come" if b("front_on") else "has not come"}; the game stood still for {was[2]} frames at most'); lost = b('lost')
-    until(lambda: b('front_on') or b('state') != 1, 2000, play); f0 = v.frame
-    for col in (30, 22): until(lambda: b('front_col') < col or b('state') != 1, 2000, play); v.screenshot(f'/tmp/zone-{WHAT}-{r}-{col}.png')
+    until(lambda: b('front_on') or over(), 2000, play); f0 = v.frame
+    for col in (30, 22): until(lambda: b('front_col') < col or over(), 2000, play); v.screenshot(f'/tmp/zone-{WHAT}-{r}-{col}.png')
     n = v.frame - f0; own = sum(c >= 243 for c in v.mem(0xc800, 1000)); say(own > 200 if WHAT != 'bad' else own == 0, f'{own} cells with embers; late frames {b("lost") - lost & 255} of {n}')
-    until(lambda: b('state') != 1, 2000, play); say(b('saved_count') == 1, 'survived'); v.joy(0, 1); v.joy(0, 2); until(lambda: b('state') == 3 and b('scene') == 2, 2000); v.run_frames(30); own = sum(c >= 243 for c in v.mem(0x6000, 1000)); say(own == 0, f'the table of the round: {own} cells are left'); v.screenshot(f'/tmp/zone-{WHAT}-{r}-table.png')
+    until(lambda: over(), 2000, play); say(b('saved_count') == 1, 'survived'); v.joy(0, 1); v.joy(0, 2); until(lambda: b('state') == 3 and b('scene') == 2, 2000); v.run_frames(30); own = sum(c >= 243 for c in v.mem(0x6000, 1000)); say(own == 0, f'the table of the round: {own} cells are left'); v.screenshot(f'/tmp/zone-{WHAT}-{r}-table.png')
     k = [0]
     def press(): k[0] += 1; v.joy(16 if k[0] % 40 < 4 else 0)
     s = b('stage'); until(lambda: b('state') == 1 and b('stage') == s + 1 and b('music_bar') < 9, 2000, press); v.joy(0); say(b('stage') == s + 1, 'the next round')
