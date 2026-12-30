@@ -1,0 +1,8 @@
+digits = "0123456789"
+medal1 = "ROCK BUSTER"
+unit1  = "ROCKS"
+medal2 = "SURVIVOR"
+unit2  = "DEATHS"
+medal3 = "GREASE ACE"
+unit3  = "DROPS"
+last   = "HOME, SWEET HOME!"

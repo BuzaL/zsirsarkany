@@ -1307,6 +1307,7 @@ next:   lda fl_r,x
         lda #7
         cpx own
         bne :+
+own_light:
         lda #13
 :       sta ct
         lda #15
@@ -2788,8 +2789,10 @@ full:   jsr wave_place
         adc wave_now
         and #31
         cmp #3
+ink_calm:
         lda #13
         bcs :+
+ink_glow:
         lda #7
 :
 ink:    sta d_col + O_LETTER,x
@@ -2827,7 +2830,9 @@ mixed_: sta mf                          ; how far from home, 0-255
         dec l_flash,x
         lda #1
         bne :++
-:       lda #13
+:
+ink_home:
+        lda #13
 :       sta d_col + O_LETTER,x
         jmp skip
 
@@ -3665,10 +3670,25 @@ few:    cmp #ROCKS_AWAY
         bcs name
         jsr rock_spawn
 name:   lda nm_state
-        ora nm_rest
         bne enough
         lda own
         bmi enough                      ; nobody has a name to be proud of
+        sta ln
+        lda frame                       ; at home the letters of the own line hop, one after the other: place, name, first digit
+        and #7
+        bne :+
+        lda frame
+        lsr
+        lsr
+        lsr
+        and #7
+        sta lt
+        lda #1
+        sta sy
+        tay
+        jsr nod
+:       lda nm_rest
+        bne enough
         lda job_ready
         beq enough
         lda frame
@@ -4283,6 +4303,15 @@ entry:  sta ln
         asl
         adc #57
         sta home_y
+        dec own
+        bne :+
+        lda #7                          ; the first of all: gold, with a white glimmer
+        sta letters_move::ink_calm + 1
+        sta letters_move::ink_home + 1
+        sta flash_draw::own_light + 1
+        lda #1
+        sta letters_move::ink_glow + 1
+:       inc own
         ldx #NAME-1                     ; blanks in it
 :       stx job_letter
         jsr own_letter
@@ -4503,7 +4532,12 @@ loop:   lda ready
         beq now
         jsr hs_idle
         jmp loop
-now:    jsr read_input
+now:
+.ifdef CART
+        jsr cart_input                  ; (its function keys are for the menu)
+.else
+        jsr read_input
+.endif
         lda f7_hit
         ldx mode
         bne button                      ; it stays until somebody says so
@@ -4532,12 +4566,6 @@ time:   lda time_left+1
         lda time_left+1
         beq over
 :
-.ifdef CART
-        lda #$fe                        ; its function keys: for the menu
-        jsr keys_down
-        and #$70
-        bne over
-.endif
         jsr hs_frame
         lda #$1b                        ; (dark until the first picture is complete)
         sta $d011

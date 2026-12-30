@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """The film behind a lap (docs/BEFEJEZES.md): the last round of a lap is won (its end is poked), the button starts the film, and the next round has to be as
 it would have been without one.
-    python3 test/film.py disk [full] [mt]  true 1541, fast loader: skipped with fire, or "full": to its end; "mt": in Maltese (it has no texts yet: English)
+    python3 test/film.py disk [full] [mt]  true 1541, fast loader: skipped with fire, or "full": to its end; a language, like "de" or "fi": in that one (not on side 1: as if it had been saved there)
         twice                              and once more behind the second lap (also with cart)
     python3 test/film.py gone              the disk is taken out before the film is loaded: the next round comes without it
     python3 test/film.py cart [full]       the cartridge
     python3 test/film.py browser           the browser version's emulator core, where LOAD takes no time
 Another word: "lap2", "lap3": the film behind that lap (default: the first).
 DISK=file: another disk. Pictures: /tmp/film-*.png"""
-import os, re, sys
+import json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'
 sys.path[:0] = [HERE + '/drive', HERE]
-TWICE = 'twice' in sys.argv; WHAT = (sys.argv[1:] or ['disk'])[0]; FULL = 'full' in sys.argv; LANG = 'mt' if 'mt' in sys.argv else 'hu'; LAP = 3 if 'lap3' in sys.argv else 2 if 'lap2' in sys.argv else 1; bad = 0
+TWICE = 'twice' in sys.argv; WHAT = (sys.argv[1:] or ['disk'])[0]; FULL = 'full' in sys.argv; ALL, QUICK = (re.search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), re.M)[1].split() for n in ('LANGS', 'QUICK')); LANG = next((a for a in sys.argv[1:] if a in ALL), 'hu'); LAP = 3 if 'lap3' in sys.argv else 2 if 'lap2' in sys.argv else 1; bad = 0
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
 labels = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n) if l.startswith('al ')}
@@ -54,7 +54,11 @@ if WHAT in ('disk', 'gone'):
     from drive import Load
     drive.BUILD = B[:-1]; drive.DISK = os.environ.get('DISK') or B + 'zsirsarkany.d64'
     import robot
-    m = VICE(); l = Load(disk=drive.DISK, wait=170, line=1 if LANG == 'mt' else 0); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)
+    if LANG not in QUICK:
+        chain = drive.files(drive.DISK)['LANG'][0]; d = bytearray(open(drive.DISK, 'rb').read()); new = open(B + 'l.%02d.prg' % (ALL.index(LANG) + 1), 'rb').read()
+        for i, (t, s) in enumerate(chain): part = new[i * 254:i * 254 + 254]; o = drive.AT(t, s) + 2; d[o:o + len(part)] = part
+        drive.DISK = drive.WORK + '/film.d64'; open(drive.DISK, 'wb').write(d); drive.LANGS = QUICK + [LANG]
+    m = VICE(); l = Load(disk=drive.DISK, wait=170, line=drive.LANGS.index(LANG)); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)
 elif CART:
     sys.argv = ['cart.py', 'nothing']; src = open(HERE + '/cart.py').read(); src = src[:src.index('def play():')]; exec(src.replace('__file__', repr(HERE + '/cart.py')))
     import robot
@@ -63,14 +67,14 @@ else:
     sys.path.insert(0, ROOT + '/webc64/test')
     from native import Core
     class Browser(Machine):
-        def __init__(self): self.g = Core(os.environ.get('DISK') or B + 'zsirsarkany.d64'); self.n = 0
+        def __init__(self): self.g = Core(os.environ.get('DISK') or B + 'zsirsarkany-web.d64'); self.n = 0
         def mem(self, a, n=1): return bytes(self.g.ram[a:a + n])
         def poke(self, n, d): a = G[n] if isinstance(n, str) else n; self.g.ram[a:a + len(d)] = list(d)
         def run(self, n): self.g.run_frames(n); self.n += n
         def fire(self, on): self.g.L.joy_raw(2, 16 if on else 0)
         def shot(self, n): pass
         def time(self): return self.n / 50.12
-    m = Browser(); idle = lambda s: m.b('state') == s and not m.b('fade'); m.until(lambda: idle(4) and m.n > 60, 4000); m.run(30); m.press(6); m.until(lambda: idle(0) and m.b('idle'), 2000); m.run(30)
+    m = Browser(); idle = lambda s: m.b('state') == s and not m.b('fade'); M = labels('globe.lbl'); m.until(lambda: m.mem(M['frame'])[0] > 60, 2000); m.g.ram[M['item_language']:M['item_language'] + 83] = [ALL.index(LANG)] * 83; m.press(6); m.until(lambda: idle(4) and m.n > 60, 4000); m.run(30); m.press(6); m.until(lambda: idle(0) and m.b('idle'), 2000); m.run(30)
 
 # ---- the last round of the first lap begins ----
 m.poke('set_players', SETTINGS + bytes([VORTEX])); m.poke('set_go_on', b'\1'); m.press(); m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 500)
@@ -94,8 +98,10 @@ if WHAT == 'gone':
 film = lambda: m.mem(0x80d, 3) != RAW[2 + 12:2 + 15]
 if WHAT == 'browser': n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500)
 else: v.run_until(0x80d); v._advance_to(100, 200); v._advance_to(288, 311); m.shot('begins')
-say(film(), 'the film begins %.1f s after the button' % (m.time() - t)); info = m.mem(0x1e0, 14)
-number = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split().index(LANG)
+say(film(), 'the film begins %.1f s after the button' % (m.time() - t))
+where, folder = re.search(r'^build/end%d\.prg:.*\n.* text=(\w+),(\S+)' % LAP, open(ROOT + '/Makefile').read(), re.M).groups(); want = bytes(json.loads(subprocess.check_output(['node', '-p', 'JSON.stringify(require("./tools/filmtext.js").block("%s", "%s"))' % (folder, LANG)], cwd=ROOT)))
+say(m.mem(int(where, 16), len(want)) == want, 'its texts: %s, %d bytes' % (LANG, len(want))); info = m.mem(0x1e0, 14)
+number = ALL.index(LANG)
 say(info[:12] == bytes([LAP, 2, 7, 8]) + score + b'\x34\1\7\x21\0' and info[12] == number and info[13] == 0, 'what it knows: ' + info.hex())
 bundle = m.mem(0x1b0, 0x3d), m.mem(0x200, 0x600); back = lambda: m.mem(0xfffe, 2) == G['irq'].to_bytes(2, 'little') and m.b('state') == 1 and m.mem(0x80d, 3) == RAW[14:17]
 if FULL: m.run({1: 3000, 2: 2000, 3: 1500}[LAP]); m.shot('film')

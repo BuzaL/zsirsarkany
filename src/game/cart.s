@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; Cartridge version (CART, together with TAPE: no disk, one language in memory, the black hole there from the start).
-;   cart_keys     F1: back to the language menu. F3, F5: the next or the last language of a short list. In the menu, over the
-;                 opening picture and over the table; called once in every frame
+;   cart_keys     F1: back to the language menu. F3: a short list of languages to choose from. F5: the next one of that list, F6 (with
+;                 shift): the one before. In the menu, over the opening picture and over the table; called once in every frame
 ;   cart_fetch    a piece of the ROM into memory
 ;   save_game     the table and the settings into the cartridge's flash ROM
 ; What the ROM holds: tools/cart.js; the program that starts everything: src/cart.s; docs/CARTRIDGE.md
@@ -233,14 +233,16 @@ look:   lda #$ff
         beq out
         cmp #KEY_F1
         beq home
-        tay
-        ldx #SHORT_COUNT-1              ; where are we in the list?
-        lda RECORD + REC_LANGUAGE
-:       cmp short_language,x
-        beq :+
-        dex
-        bpl :-                          ; ($ff: nowhere, so the first or the last one is next)
-:       cpy #KEY_F3
+        cmp #KEY_F3
+        bne :+
+        jmp cart_list
+:       jsr short_place
+        lda #$fd                        ; F5, with a shift key: F6
+        jsr keys_down
+        bmi back
+        lda #$bf
+        jsr keys_down
+        and #$10
         bne back
         inx
         cpx #SHORT_COUNT
@@ -278,13 +280,21 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         jmp BOOT_AGAIN
 .endproc
 
-.proc cart_switch                       ; to line X of the short list
-        stx new_line
+.proc short_place                       ; X = the language's line in the short list; $ff: it is not there, so the first or the last one is next
+        ldx #SHORT_COUNT-1
+        lda RECORD + REC_LANGUAGE
+:       cmp short_language,x
+        beq :+
+        dex
+        bpl :-
+:       rts
+.endproc
+
+.proc cart_dark                         ; the screen dark and empty, with Latin letters; the state is that of the menu then
         lda state
         pha
         jsr blank
         pla
-        pha
         cmp #S_PICTURE
         bne kept
         ldx #0                          ; the picture lies where the letters belong, see menu_open
@@ -311,7 +321,25 @@ kept:   lda #S_TITLE                    ; (0)
         sta hidden
         jsr latin_letters               ; (some languages have others in their place)
         lda #1
-        jsr fill_screen
+        jmp fill_screen
+.endproc
+.proc cart_light                        ; now it can be seen
+        lda #$c8
+        sta $d016
+        lda set_bits
+        sta charset_bits
+        sta $d018
+        lda #$1b
+        sta screen_mode
+        sta $d011
+        rts
+.endproc
+
+.proc cart_switch                       ; to line X of the short list
+        stx new_line
+        lda state
+        pha
+        jsr cart_dark
         ldx #0                          ; find the country
         ldy new_line
         beq found
@@ -345,14 +373,7 @@ found:  stx tmp
         jsr put
         pla
         bpl :-
-        lda #$c8
-        sta $d016
-        lda set_bits
-        sta charset_bits
-        sta $d018
-        lda #$1b
-        sta screen_mode
-        sta $d011
+        jsr cart_light
         lda frame
         sta until
         ldx new_line
@@ -391,6 +412,160 @@ put:    and #$7f                        ; A to column Y; the letters have the nu
 message: .byte "SWITCHING TO LANGUAGE OF "
 MESSAGE_LEN = * - message
         short_list
+
+.proc cart_input                        ; for the show of the high scores: one of these keys is as good as the button there
+        jsr read_input
+        lda #$fe
+        jsr keys_down
+        and #KEY_F1 | KEY_F3 | KEY_F5
+        beq :+
+        lda #16
+        sta pressed
+        sta input
+:       rts
+.endproc
+
+; F3: the languages of the short list as they call themselves, and their countries. A digit, or the joystick and the button (space, return)
+LIST_ROW  = 4
+LIST_OWN  = 9
+LIST_LAND = 20
+.segment "CODE"
+.proc cart_list
+        jsr cart_dark
+        ldx #OWN_LETTERS * 8 - 1
+:       lda own_letters,x
+        cl_put_row
+        dex
+        cpx #$ff
+        bne :-
+        inx                             ; X: into short_names, new_line: into own_names, Y: line
+        stx new_line
+        ldy #0
+line:   sty until
+        jsr row_of
+        ldy #LIST_OWN - 3
+        lda until
+        clc
+        adc #CH_0 + 1
+        sta (p),y
+        ldy #LIST_OWN
+own:    stx tmp
+        ldx new_line
+        inc new_line
+        lda own_names,x
+        ldx tmp
+        pha
+        and #$7f
+        sta (p),y
+        iny
+        pla
+        bpl own
+        ldy #LIST_LAND
+land:   lda short_names,x
+        inx
+        pha
+        and #$7f
+        cmp #' '
+        bne :+
+        lda #0
+:       sta (p),y
+        iny
+        pla
+        bpl land
+        ldy until
+        iny
+        cpy #SHORT_COUNT
+        bne line
+        jsr short_place
+        inx
+        beq :+
+        dex
+:       stx new_line
+        jsr cart_light
+paint:  ldy #SHORT_COUNT - 1            ; the line that is chosen is white
+:       jsr row_of
+        sty until
+        lda #14
+        cpy new_line
+        bne :+
+        lda #1
+:       ldy #39
+:       sta (r),y
+        dey
+        bpl :-
+        ldy until
+        dey
+        bpl :---
+wait:   lda frame
+:       cmp frame
+        beq :-
+        jsr read_input
+        lda stop_key
+        bne leave
+        lda input+1                     ; (joystick 1 looks like keys)
+        bne sticks
+        lda #$fe
+        jsr keys_down
+        and #KEY_F3
+        tax
+        eor fkeys
+        stx fkeys
+        and fkeys
+        bne leave
+        ldx #SHORT_COUNT - 1            ; digits: 1 3 5 7 9 are in the first row of a column, 2 4 6 8 in the fourth
+:       lda digit_col,x
+        jsr keys_down
+        and digit_row,x
+        bne chosen
+        dex
+        bpl :-
+sticks: lda pressed
+        ora pressed+1
+        lsr
+        bcs up
+        lsr
+        bcs down
+        and #4
+        beq wait
+        ldx new_line
+chosen: jmp cart_switch
+up:     dec new_line
+        bpl paint
+        lda #SHORT_COUNT - 1
+        sta new_line
+        bne paint                       ; always
+down:   ldx new_line
+        inx
+        cpx #SHORT_COUNT
+        bcc :+
+        ldx #0
+:       stx new_line
+        jmp paint
+leave:  lda RECORD + REC_LANGUAGE       ; as it was
+        jsr cart_language
+        jsr menu_open
+        ldx #$ff                        ; (cart_keys does not come back)
+        txs
+        jmp frame_done
+row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
+        pha
+        txa
+        pha
+        tya
+        asl
+        adc #LIST_ROW
+        tax
+        jsr row_pointers
+        pla
+        tax
+        pla
+        tay
+        rts
+digit_col: .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $f7, $ef
+digit_row: .byte $01, $08, $01, $08, $01, $08, $01, $08, $01
+.endproc
+        own_list
+.segment "CODE2"
 
 ; ---- saving --------------------------------------------------------------------------------------------------------------------------
 .proc cart_record                       ; what is worth keeping to RECORD

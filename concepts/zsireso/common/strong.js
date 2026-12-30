@@ -1,0 +1,3 @@
+// node strong.js IN OUT: packs with tools/pack.js for src/decrunch.inc in RAM: 48 bytes of offset classes (bits, base low, base high), then the packed bytes
+const fs = require('fs'), { crunch, encode } = require('../../tools/pack.js'), [, , from, to] = process.argv, d = fs.readFileSync(from), plan = crunch(d), sets = [plan.long, plan.short];
+fs.writeFileSync(to, Buffer.concat([Buffer.from([...sets.flatMap((c) => c.widths.map((w) => (w >= 8 ? 128 | (w - 8) : w))), ...sets.flatMap((c) => c.bases.map((v) => v & 255)), ...sets.flatMap((c) => c.bases.map((v) => (v & 0xffff) >> 8))]), encode(d, plan)]));

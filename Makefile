@@ -94,7 +94,7 @@ build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
 	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(MUSIC)
-build/zsirsarkany.crt: build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
+build/zsirsarkany.crt: build/langfile.inc build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
 	node tools/cart.js $(subst $(space),$(comma),$(FILMS))
 cart: build/zsirsarkany.crt
 
@@ -129,7 +129,7 @@ build/film-game.inc: build/game.prg tools/film.js
 	node tools/film.js --game game
 build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js
 	node tools/film.js --game game-cart
-build/film-cart.prg: src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game-cart.inc build/song.inc src/cart.inc
+build/film-cart.prg: build/langfile.inc src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game-cart.inc build/song.inc src/cart.inc
 	ca65 -g -D CART -I src/film -I src -I build --bin-include-dir build -o build/film-cart.o src/film/kernel.s
 	ld65 -C cfg/film.cfg -o $@ -m build/film-cart.map -Ln build/film-cart.lbl build/film-cart.o
 build/film.prg: build/langfile.inc src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game.inc build/song.inc

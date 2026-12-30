@@ -46,6 +46,7 @@ CLK_LO   = $10
 DATA_LO  = $20
 REST     = $ff                          ; command to the drive: motor off
 DAMAGED  = $80
+FILM_ENTRY = $080d                      ; every film's
 TEXT_LONGEST = 768                      ; the texts of a film (tools/filmtext.js)
 ENGLISH  = 1                            ; for a language that is not there
 THIS_ONE = $20                          ; and no other sector
@@ -86,7 +87,6 @@ offs:   .res 2
 class:  .res 1
 rest:   .res 2
 flags:  .res 1
-entry:  .res 2
 head    = G_save_x - 1                  ; 8 bytes: a block's header and what the end of the transfer writes over
 
 .segment "VARS"
@@ -114,6 +114,7 @@ vectors:  .res 6
 fails:    .res 1
 homeward: .res 1                        ; 1 = the game is being loaded, not a film
 kept_at:  .res 1
+entry:    .res 2
 
 .segment "LOADADDR"
         .word FILM_KERNEL
@@ -881,11 +882,11 @@ HALF_END:
         jsr line_of
         lda film_language
         asl
-        rol from_at + 1                 ; (the list begins with a page: its low byte is 0)
         asl
-        rol from_at + 1
-        sta from_at
-        jsr line_at
+        sta from_at                     ; (the list begins with a page)
+        bcc :+
+        inc from_at + 1
+:       jsr line_at
         jsr text_take
         lda G_lap                       ; laps: A3, A1, A2, A3 ...
 :       cmp #3
@@ -1124,12 +1125,12 @@ pieces: jsr getbyte
         jsr classes
         jsr unpack
         jmp pieces
-done:   jsr getbyte
-        sta entry
-        jsr getbyte
+done:   lda #<FILM_ENTRY
+        sta entry                       ; (test/film.py waits for that)
+        lda #>FILM_ENTRY
         sta entry + 1
         jsr leave
-        jmp (entry)
+        jmp FILM_ENTRY
 .endproc
 
 .ifndef CART
