@@ -126,7 +126,7 @@ class  = take_zp + 11
         sta src
         lda #>(LANG_AT + LANG_HEAD + 48)
         sta src + 1
-to_:    lda #<LANG_RAW
+take_dest: lda #<LANG_RAW
         sta dst
         lda #>LANG_RAW
         sta dst + 1
@@ -135,11 +135,11 @@ to_:    lda #<LANG_RAW
         ldy #0
         decrunch_main
 .ifdef STAGE_2
-finish: dec left                        ; (in LANGUAGES) another one behind it?
+finish: dec take_more                      ; (in LANGUAGES) another one behind it?
         bmi :+
         jmp after_match
 :       rts
-left:   .byte 0
+take_more: .byte 0
 .else
 finish: rts
 .endif
@@ -155,8 +155,8 @@ offset_width = LANG_AT + LANG_HEAD
 offset_lo    = offset_width + 16
 offset_hi    = offset_width + 32
 .ifdef STAGE_2
-take_to   = take_unpack::to_
-take_left = take_unpack::left
+take_to   = take_unpack::take_dest
+take_left = take_unpack::take_more
 together_tables
 together_front
 tg_front_lo = front_lo

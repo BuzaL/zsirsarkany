@@ -1,7 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; The other side of the disk, please. The language menu loads this (src/langload.s) when the chosen language is not on the side in the drive:
-; a disk turns round on the screen until LANGUAGES is there, the language is unpacked, the disk turns back, and the game is loaded. No key is
-; needed. RUN/STOP: back to the menu. The introduction then writes the language to LANG on the first side, so that the next start needs no turning.
+; a disk turns round on the screen and rests with the side in front that is wanted; below it: from which side to which. As soon as the language's file
+; is there it is unpacked, the disk turns back, and the game is loaded. No key is needed. RUN/STOP: back to the menu. The introduction then writes the
+; language to LANGUAGE-LAST on the first side, so that the next start needs no turning.
 ; ---------------------------------------------------------------------------
 .include "introdef.inc"
 .include "core.inc"
@@ -9,18 +10,19 @@
 .include "side.inc"
 .include "filetype.inc"
 .include "ready.inc"
+.include "langfile.inc"
 langs_idle = idle_
 SCREEN  = $c000
 CHARS   = $f000
 COLOURS = $d800
-PLACE   = 9 * 40 + 15                   ; upper left corner of the disk
+PLACE   = 4 * 40 + (40 - DISK_W) / 2    ; upper left corner of the disk
+WAY     = 16 * 40 + 11                  ; and of what stands below it: 17 columns, 5 rows
 SERIAL  = $dd00
 LOOK    = 50                            ; frames from one look at the disk to the next
 
 .segment "ZP" : zeropage                ; free: the menu's own ones are still in use
 from:   .res 2
 to:     .res 2
-colour: .res 2
 .segment "LOADADDR"
         .word $e000
 .segment "CODE"
@@ -59,6 +61,7 @@ fast_way:
 
 until_there:                            ; file X
         stx wanted
+        jsr show_way
         tsx
         stx stack
 look_again:
@@ -128,8 +131,8 @@ turn:   pha
         tax
 @out:   pla
         rts
-pictures: .byte 0, 1, 2, 3, 4, 5, 6, 5, 6
-delays:   .byte 25, 4, 3, 2, 3, 4, 60, 1, 1
+pictures: .byte 0, 1, 2, 3, 4, 5, 6
+delays:   .byte 20, 4, 3, 2, 3, 4, 100
 STEPS   = 7
 stopped: .byte 0
 
@@ -164,13 +167,8 @@ show:   ldx backwards                   ; picture A
 :       tax
         lda maps_lo,x
         sta from
-        clc
-        adc #<(colours - maps)
-        sta colour
         lda maps_hi,x
         sta from + 1
-        adc #>(colours - maps)
-        sta colour + 1
         lda #<(SCREEN + PLACE)
         sta to
         lda #>(SCREEN + PLACE)
@@ -181,40 +179,89 @@ show:   ldx backwards                   ; picture A
         sta (to),y
         dey
         bpl :-
-        lda to + 1                      ; the colours lie $1800 behind the screen
-        clc
-        adc #>(COLOURS - SCREEN)
-        sta to + 1
+        jsr colours
         ldy #DISK_W - 1
-:       lda (colour),y
-        sta (to),y
+:       lda (from),y
+        cmp #LABEL_FROM
+        lda #SLEEVE
+        bcc :+
+        lda #LABEL
+:       sta (to),y
         dey
-        bpl :-
-        lda to + 1
-        sec
-        sbc #>(COLOURS - SCREEN)
-        sta to + 1
+        bpl :--
+        jsr screen_again
         lda from
         clc
         adc #DISK_W
         sta from
         bcc :+
         inc from + 1
-:       lda colour
+:       jsr next_row
+        dex
+        bne @row
+        rts
+colours: lda to + 1                     ; they lie $1800 behind the screen
         clc
-        adc #DISK_W
-        sta colour
-        bcc :+
-        inc colour + 1
-:       lda to
+        adc #>(COLOURS - SCREEN)
+        bne :+                          ; always
+screen_again:
+        lda to + 1
+        sec
+        sbc #>(COLOURS - SCREEN)
+:       sta to + 1
+        rts
+next_row:
+        lda to
         clc
         adc #40
         sta to
         bcc :+
         inc to + 1
-:       dex
+:       rts
+
+; --- the side that has been there, an arrow, the one that is wanted: whole characters, three bytes for each row ---
+show_way:
+        lda #<(SCREEN + WAY)
+        sta to
+        lda #>(SCREEN + WAY)
+        sta to + 1
+        ldx #0
+        lda backwards
+        beq @row
+        ldx #15
+@row:   ldy #0
+@byte:  lda ways,x
+        inx
+        sta bits
+@bit:   lda #0
+        asl bits
+        bcc :+
+        lda #SOLID
+:       sta (to),y
+        jsr colours
+        lda #11
+        cpy #5
+        bcc :+
+        lda #12
+        cpy #14
+        bcc :+
+        lda #7
+:       sta (to),y
+        jsr screen_again
+        iny
+        tya
+        and #7
+        bne @bit
+        cpy #24
+        bne @byte
+        jsr next_row
+        cpx #15
+        beq :+
+        cpx #30
         bne @row
-        rts
+:       rts
+ways:   which_way
+bits:   .byte 0
 
 screen: lda #8                          ; one colour for each character
         sta $d016
@@ -226,80 +273,27 @@ screen: lda #8                          ; one colour for each character
         sta SCREEN + $2e8,x
         inx
         bne :-
-        jsr unpack
+:       .repeat (PACKED_SIZE + 255) / 256, i    ; what unpacks the languages unpacks this, too (src/langtake.inc)
+        lda packed + i * 256,x
+        sta LANG_AT + LANG_HEAD + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        stx take_more
         lda #<chars
-        sta from
+        sta take_dest + 1
         lda #>chars
-        sta from + 1
-        lda #<(CHARS + 8)
-        sta to
-        lda #>(CHARS + 8)
-        sta to + 1
-        ldx #>(DISK_CHARS * 8 + 255)
-        ldy #0
-:       lda (from),y
-        sta (to),y
-        iny
+        sta take_dest + 5
+        jsr take_unpack
+        ldx #0
+:       .repeat (DISK_CHARS * 8 + 255) / 256, i
+        lda chars + i * 256,x
+        sta CHARS + 8 + i * 256,x
+        .endrepeat
+        inx
         bne :-
-        inc from + 1
-        inc to + 1
-        dex
-        bne :-
-        lda #0
-        jmp show
-
-; --- the format of tools/lz.js, of which one part needs these only: 0 = end, 1-$3f: so many bytes follow, $80-$bf: 3-66 bytes
-; from further back, the next byte says how far ---
-unpack: lda #<packed
-        sta from
-        lda #>packed
-        sta from + 1
-        lda #<chars
-        sta to
-        lda #>chars
-        sta to + 1
-@token: jsr next
-        tax
-        beq @done
-        bmi @back
-:       jsr next
-        jsr put
-        dex
-        bne :-
-        beq @token
-@back:  jsr next
-        eor #$ff                        ; to - distance
-        sec
-        adc to
-        sta colour
-        lda to + 1
-        sbc #0
-        sta colour + 1
         txa
-        and #$3f
-        clc
-        adc #3
-        tax
-:       lda (colour),y
-        inc colour
-        bne :+
-        inc colour + 1
-:       jsr put
-        dex
-        bne :--
-        beq @token
-@done:  rts
-next:   ldy #0
-        lda (from),y
-        inc from
-        bne :+
-        inc from + 1
-:       rts
-put:    sta (to),y                      ; (Y is 0)
-        inc to
-        bne :+
-        inc to + 1
-:       rts
+        jmp show
 
 ; ================================================================ with the KERNAL. It gets the time between two tries only
 slow_way:
@@ -346,8 +340,7 @@ maps_hi: .repeat 7, i
         .hibytes maps + i * DISK_W * DISK_H
         .endrepeat
 packed: disk_packed
-chars:                                  ; from here on: what "unpack" makes of it
+chars:                                  ; from here on: what comes out of it
 maps    = chars + DISK_CHARS * 8
-colours = maps + 7 * DISK_W * DISK_H
-        .assert colours + 7 * DISK_W * DISK_H = chars + DISK_SIZE, error, "tools/side.js"
+        .assert maps + 7 * DISK_W * DISK_H = chars + DISK_SIZE, error, "tools/side.js"
         .assert chars + DISK_SIZE <= $f000, error, "SIDE is too long"
