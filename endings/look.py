@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pictures and film of an ending, from VICE:  look.py a1   (after make end-a1; needs the Python modules of test/, ffmpeg)
-look.py a1, arrive, bye. (A2: a2/film.py) Writes endings/a1/kepek.png (a contact sheet) and endings/a1/end-a1.mp4 (384x272 doubled, 30 pictures a second, with sound)."""
-import sys, os, subprocess; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT + '/test/vicetools')
+look.py a1, arrive, bye. (A2: a2/film.py) Writes endings/a1/kepek.png (a contact sheet) and endings/a1/end-a1.mp4 (384x272 doubled, all 50 pictures a second, so that nothing is hidden; with sound)."""
+import sys, os; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT + '/test/vicetools')
 from PIL import Image, ImageDraw
 from play import Vice
 from film import film
@@ -15,8 +15,7 @@ def sheet(name, frames, across=5):
     for i, p in enumerate(out): s.paste(p, (8 + i % across * 392, 8 + i // across * 280))
     s.quantize(64, dither=Image.Dither.NONE).save(f'{ROOT}/endings/{name}/kepek.png')
 def movie(name, first, seconds):
-    whole, out = f'{ROOT}/build/{name}-50.mp4', f'{ROOT}/endings/{name}/end-{name}.mp4'; print(film(f'{ROOT}/build/end-{name}-raw.prg', None, whole, seconds, f'f{first}', scale=2, crf=14, preset='veryfast', palette='colodore'))
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', whole, '-r', '30', '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', out], check=True); os.remove(whole)
+    out = f'{ROOT}/endings/{name}/end-{name}.mp4'; print(film(f'{ROOT}/build/end-{name}-raw.prg', None, out, seconds, f'f{first}', scale=2, crf=18, preset='veryfast', palette='colodore'))
 if __name__ == '__main__':
     n = sys.argv[1]; frames, first, seconds = SHOW[n]; sheet(n, frames)
     if len(sys.argv) < 3: movie(n, first, seconds)
