@@ -1,10 +1,8 @@
 #!/bin/sh
-# Puts the proposals of this folder into a copy of the project, for a try:   concepts/kepek-atnezese/beepites.sh TARGET      (TARGET: a copy of the project folder; then "make" there)
-# uj/ has the drawings, uj/valtozasok.patch the lines of the programs that draw the rest. Single proposals:
-#   1 dragon       uj/ship.txt, sad.txt, dragon-turn.png, and the films' sprites (the python3 and node lines below)
-#   2 introduction the patch: tools/intro.js (its shield, bomb and headings belong to 3), src/fastload.s and src/globe.s (the bar)
-#   3 pickups      uj/small.txt, grease.png            4 letters  the patch: gfx/font.txt, and OWN in tools/gfx.js (the logo stays)
-#   5 pebbles      the patch: "peb" in tools/gfx.js    6 hole     the patch: endings/arrive/hole.py     7 names  the patch: src/game/table.s
-set -e; here=$(cd "$(dirname "$0")" && pwd); cd "$1"
-cp "$here"/uj/ship.txt "$here"/uj/sad.txt "$here"/uj/small.txt gfx/; cp "$here"/uj/dragon-turn.png "$here"/uj/grease.png gfx/sheets/; patch -p1 < "$here"/uj/valtozasok.patch
-for s in a1/sprites a1/story a1/sky a1/skystory arrive/hole arrive/arrive a2/sprites2 a2/story2; do python3 endings/$s.py; done; python3 endings/a1/skystory.py look; python3 endings/a2/awards.py 3; node "$here"/slim.js
+# Builds the proposals into a copy of the project, for a try:   concepts/kepek-atnezese/beepites.sh TARGET A      (TARGET: a clone of this repository at commit 8161b7c or later; A, B, C or D: which dragon; then "make" there)
+# javitasok/ has one patch for each, made one behind the other in this order:
+#   4 letters   3 things to pick up   7 colours of the high scores   8 the grease pulses   5 pebbles   6 the stray black hole   1 the dragon   2 the introduction
+# Alone they apply in any order as long as 4 comes before 5, and 3 and 1 before 2. The dragon on the pages of 2 is drawn after A; for another one DRAWN and LOW in tools/intro.js have to be drawn again.
+# 1 brings the pictures of the films along (endings/*/gen, endings/a3/gfx/sprites.json: slim.js)
+set -e; here=$(cd "$(dirname "$0")" && pwd)/javitasok; cd "$1"; d=${2:-A}
+for p in 4-betuk 3-targyak 7-toplista-szinei 8-zsir-luktet 5-kavicsok 6-fekete-lyuk 1-sarkany-$d 2-tajekoztato; do git apply "$here/$p.patch"; echo "$p"; done

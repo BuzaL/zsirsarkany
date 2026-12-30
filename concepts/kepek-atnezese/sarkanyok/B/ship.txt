@@ -57,11 +57,11 @@
 ..........w.
 ..........gg
 ......gggggg
-.....ggggkkg
-.....gggkkkg
-....ggkggkkg
-....kkggkggg
-...kgggggggw
+.....gggggkg
+.....gggggkg
+....gggggkkg
+...gggggkggg
+...ggggggggw
 .ggggggkgkww
 .gggggkggkww
 .gg.gg.ggk..

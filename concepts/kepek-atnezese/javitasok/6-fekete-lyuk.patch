@@ -1,0 +1,63 @@
+diff --git a/endings/arrive/gen/hole.bin b/endings/arrive/gen/hole.bin
+index a0aabcb30f7760eb4f92e127bc7401d69e060815bd7a905edb588c360c60649a..57a17c9997952c95e1a34e093ff68dedeec708b36cb6f31cd7aa730327a9b434 100644
+GIT binary patch
+literal 1152
+zcmb`_!K%|x5C-6%tZWMU3Q=%jy6CHj@DJu}yc8NRPjQyPbq{D)rO-<{g?8`a<|%xH
+zE}Dg|Tr`VD&WV-kRc{4<hRG(7nal?Oh=6xMibp#{HR2OSEp{i2ThvWdYt$X0ZWVWK
+zc*o(%r7a&HIXZH4B+AOB%Veu%-7dSX(Tz6RXkM&8=!)WK_)CnVuEb?R$w>e8AF;p!
+zD1jxQ78-g1XoY+MQ$cRP3M@eN-KoXsD>ny@8}3eS+^u%q;mMa4O@~x55IhyU2sJqO
+zf%u9AF%c0{vae613q^8Iek9GB(mz=6-Xi_Wa0RBuP7N|+Gx41Q8Y_~B?+{~ifzEAl
+z3!_$UlWe}o3S`!X?fWqz=L-&a4y^qx5Qn=w6c^@yOJ;sV5of4t7S8!SWKEM!C$W~%
+zv+!f@hZa*{W-$Za1FwMBzzzH@aPAN0>?c-4ig=5(hMur#v1_B<KCTZ@?fpb|jDw%y
+zk;B#>4q92&q}f(Mj?ZUREqXt>^K1Q_Yy2#L>cY>wgh^mZ$O2M9Cg2>L^nQ*UA2_=7
+z)3rEtNb~P<dOw%_N<VM*6b+32<|hw+f}B75NxYxj`(d7BbNf3#ScUq3ejIuBQ(fg}
+K2E6=NKi>fMjYabS
+
+literal 1152
+zcmbW#F>4xe7{~Fi2Zo$4AVVh!)FB=E7Nk?h4*8oJAq}BQI6-GSg#S`7?gyF<34xRI
+zIXI^jJPE!UOTB`f+Tn(~awn#Zq)q6Lhi7{p9v(jM?-XDc&S4J(qeMY4nrvTUv>EyL
+zhcy)G_PV=9u{Ux{!=cE?67iD7IEiKw2bK0hwH<X}tBOiX-Jky>*{Zacp$k{gPY>X$
+zCM*(m35rZyz&N9KYg~5<;lz-jFpiBE36fBnk@v}4<g1kCm~*xq%pc@$Fel_Xn78E4
+zQ0v%AIZB1L5=Sk?jss^Ii$udP7E9z%L|F}0mDSmI;lnX4msZw~jyZCvoltXi?UYY_
+zns4!3rYFo?rY^p#Eukt}y`o;GQwGcywBZt(@C<gqge}Nr^;oh?Dz>W3)xko&3o7kd
+z7&nv1N)`=qs-wY9W8bXmbWPSaGbwWe3(Xw*n*Hq0$JyJ<e;IjVw!z@HpAz&o{q!F4
+zv)%0)yNpI%u`)l?p_hd1|M0_Fjtkcro*{&qFU7QfE)rY;g)`1?jlE96pBS^qm@SQ$
+zG2@t$kD2-TsCd5ili%>u+Vmr~@*K5{?Br+tdn8^o^do7?^l;&+hA8!@pZ>}ZH7oVw
+z9pbs#JLQ|pRFFUqgR6mPbwa(YSAP7ppBh|be$F#LX7>NbvXX48igV{jQa=~Tq9V>f
+Y20Qilx$5h5jeZEwL_gr?&C~t-0%~j|QUCw|
+
+diff --git a/endings/arrive/hole.py b/endings/arrive/hole.py
+index bac7231..17758a9 100644
+--- a/endings/arrive/hole.py
++++ b/endings/arrive/hole.py
+@@ -3,19 +3,21 @@
+ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common'))
+ from c64art import *
+ W, H, PHASES = 36, 63, 2
+-def hole(phase):                        # 0 nothing, 1 black, 2 the sprite's own colour, 3 white
+-    y, x = np.mgrid[0:H, 0:W]; X, Y = (x - 17.5) * 2, y - 31.; a = .22; u, v = X * np.cos(a) - Y * np.sin(a), X * np.sin(a) + Y * np.cos(a)
+-    r = np.hypot(u, v); out = np.zeros((H, W), int); noise = np.random.default_rng(5).random(64); t = np.arctan2(v, u); swirl = lambda k, s: noise[((t * k / np.pi + r * s - phase * k / 8) % 8).astype(int) * 7 % 64]
+-    light = np.zeros((H, W)); d = r - 18.5; light += np.exp(-(d / 2.2) ** 2) * 1.15                                                       # the thin ring around the shadow
+-    up = np.where(v < 0, 1, .62); d = np.hypot(u * .93, v) - 22.5; light += np.exp(-(np.abs(d) / np.where(d > 0, 5.5, 3)) ** 1.5) * .62 * up * (.75 + .5 * swirl(24, .5))    # the far side of the disc, bent over and under it
+-    q = np.hypot(u, v * 6.2); disc = np.clip((36 - q) / 14, 0, 1) * (q > 15) + 0.; front = np.exp(-(v / 3.4) ** 2) * np.clip((36.5 - np.abs(u)) / 12, 0, 1); band = np.maximum(disc * .8, front * 1.1) * (.8 + .4 * noise[((np.abs(u) * .9 + phase * 4 * np.sign(u)) % 16).astype(int)]) * np.where(u < 0, 1.12, .85); light = np.where(np.abs(v) < 5.5, np.maximum(light * (v < 1), band), light)
+-    dark = (r < 19); th = np.tile(BAYER4, (H // 4 + 1, W // 4 + 1))[:H, :W]; out[dark] = 1; out[(r < 27) & (r >= 19)] = 1
+-    out[light > .28 + .42 * th] = 2; out[light > .86 + .3 * th] = 3; edge = (r >= 24) & (out == 1); out[edge] = 0; return out
++def hole(phase):                        # 0 nothing, 1 black, 2 the sprite's own colour, 3 white. Lit like the big ones of the game: the side that comes towards us, on the left, is white
++    y, x = np.mgrid[0:H, 0:W]; X, Y = (x - 17.5) * 2, y - 31.; a = -.22; u, v = X * np.cos(a) - Y * np.sin(a), X * np.sin(a) + Y * np.cos(a)
++    r = np.hypot(u - 1, v); t = np.arctan2(v, u); noise = np.random.default_rng(5).random(64); out = np.zeros((H, W), int); near = np.clip(.5 - u / 60, 0, 1)            # 1 on the left, 0 on the right
++    turn = lambda k, s: noise[((t * k / np.pi + r * s - phase * k / 8) % 16).astype(int)]
++    thin = np.exp(-((np.hypot(u - 3, v - 1) - 16) / 1.1) ** 2) * (.55 + .5 * near)                                                    # the ring of light round the shadow
++    q = np.hypot((u + 1) * .86, v + 2.5); up = np.exp(-(np.abs(q - 24) / np.where(q > 24, 5.2, 4.2)) ** 2) * (v < 3) * (.5 + .9 * near ** 1.4) * (.8 + .35 * turn(12, .6))        # the far side of the disc, bent over it
++    q = np.hypot(u * .95, v - 1); low = np.exp(-((q - 22.5) / 2.2) ** 2) * (v > 3) * (.35 + .5 * near) * (.8 + .3 * turn(12, .5))         # and a little of it below
++    wide = 1.2 + 4.6 * np.clip(np.abs(u) - 12, 0, 30) / 24 * np.clip((36 - np.abs(u)) / 10, 0, 1); band = np.exp(-(v / wide) ** 2) * np.clip((36.5 - np.abs(u)) / 5, 0, 1) * (.5 + .85 * near) * (.85 + .25 * noise[((np.abs(u) * .8 + phase * 4 * np.sign(u)) % 16).astype(int)])
++    light = np.maximum.reduce([thin, up, low, band]); th = np.tile(BAYER4, (H // 4 + 1, W // 4 + 1))[:H, :W]
++    out[np.hypot(u, v) < 23] = 1; out[(np.hypot((u + 1) * .86, v + 2.5) < 24) & (v < 3)] = 1; out[light > .26 + .36 * th] = 2; out[light > .84 + .22 * th] = 3; return out
+ def sprites(): return b''.join(sprite(hole(p)[r * 21:r * 21 + 21, c * 12:c * 12 + 12]) for p in range(PHASES) for r in range(3) for c in range(3))
+ if __name__ == '__main__':
+     open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen', 'hole.bin'), 'wb').write(sprites())
+     if len(sys.argv) > 1:
+         ims = []
+         for p in range(PHASES):
+-            h = hole(p); c = np.zeros((H + 8, W + 8), int) + 6; own = np.repeat([8, 7, 8], 12)[None].repeat(H, 0); c[4:-4, 4:-4] = np.choose(h, [6, 0, own, 1]); ims.append(PAL[np.repeat(c, 2, 1)])
++            h = hole(p); c = np.zeros((H + 8, W + 8), int) + 6; own = np.repeat([8, 8, 8], 12)[None].repeat(H, 0); c[4:-4, 4:-4] = np.choose(h, [6, 0, own, 1]); ims.append(PAL[np.repeat(c, 2, 1)])
+         Image.fromarray(np.hstack(ims)).resize((88 * 2 * 6, 71 * 6), 0).save(sys.argv[1])
