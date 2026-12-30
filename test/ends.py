@@ -328,7 +328,7 @@ def compare(what, lap, lang):
 
 def scene_of(f):
     n = f.name; z = lambda k: f.zp(k) if any(a < 256 for a in f.labels.get(k, [])) else 0
-    if n == 'hole': return 'END1 the hole is eaten' if f.n < 2690 else 'END1 the big picture'
+    if n == 'hole': return 'END1 the hole is eaten' if f.n < 2310 else 'END1 the big picture'
     if n == 'camp': return 'END4 the ground comes' if not z('still') else 'END4 star and drops' if not z('cue') else 'END4 family and fire'
     if n == 'tunnel': return 'END2 tunnel' if z('scene') == 0 else 'END2 the other side'
     if n == 'arrival': return 'END3 arrival: light' if not z('fld_on') and not z('landed') else 'END3 arrival: planet rises' if not z('landed') else 'END3 arrival: hole'
