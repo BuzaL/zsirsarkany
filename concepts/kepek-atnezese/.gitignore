@@ -1,2 +1,3 @@
 # the film is big: demo/film.py makes it
 *.mp4
+__pycache__/

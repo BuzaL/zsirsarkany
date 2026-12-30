@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """kepek-demo-2: everything that demo.s shows.   make.py [prg]        (in the project's folder: build/ has to be there, and a build with the proposals in NEW=folder/build)
 Writes $WORK (/tmp/kepek-demo): demo.inc, tables.inc, *.bin, demo.prg, and ../kepek-demo-2.d64"""
-import os, sys, re, subprocess, random, math; import numpy as np
+import os, shutil, sys, re, subprocess, random, math; import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); UP = os.path.dirname(HERE); ROOT = os.path.abspath(UP + '/../..'); W = os.environ.get('WORK', '/tmp/kepek-demo'); os.makedirs(W, exist_ok=True); sys.path[:0] = [UP + '/sarkanyok', ROOT + '/endings/common']
 import fordulas, lyuk
 from PIL import Image
@@ -246,3 +246,4 @@ run = lambda *a: subprocess.run([str(x) for x in a], check=True, cwd=ROOT)
 run('ca65', '-g', '-I', 'src', '-I', 'build', '-I', W, '--bin-include-dir', W, '-o', W + '/demo.o', HERE + '/demo.s')
 run('ld65', '-C', HERE + '/demo.cfg', '-o', W + '/demo-raw.prg', '-m', W + '/demo.map', '-Ln', W + '/game.lbl', W + '/demo.o', *(f'build/{m}.o' for m in ('player', 'instruments', 'data')))
 run('node', 'tools/pack.js', W + '/demo-raw.prg', W + '/kepek-demo-2.prg', '080d'); run('c1541', '-format', 'kepek demo 2,26', 'd64', W + '/kepek-demo-2.d64', '-write', W + '/kepek-demo-2.prg', 'kepek-demo-2')
+shutil.copy(W + '/kepek-demo-2.d64', UP)
