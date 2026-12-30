@@ -190,7 +190,7 @@ def whole(look):                                          # the first stage to i
     def alive(): g.poke('safe', 9); g.poke('hp', 40); g.poke('ship_xh', 20)
     g.until(lambda: b('bar') >= 40, 6000, alive); look.page('black hole', [('hole', 4, 14)], limit=400, each=alive); g.until(lambda: b('bar') >= 43, 500, alive); look.page('turn round', [('turn', 24, 'c')], limit=500, each=alive)
 def lost(look):
-    g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1)) if b('flying') else None); g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
+    g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1), g.poke('ship_xh', min(b('ship_xh') + 1, b('hole_x'))), g.poke('ship_y', 141)) if b('flying') else None)     # (into the hole: a stone may not come in time); g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
     look.page('the question', [('continue', 5, 'c'), ('yes', 17, 9), ('no', 17, 25)], strict=True); g.key(KEY_N); g.until(lambda: b('scene') == 2, 900); g.run_frames(130)
     for k in ('over', 'mainmenu', 'newhigh'): look.page('table of the round' + {'over': '', 'mainmenu': ', button', 'newhigh': ', record'}[k], [(k, 24, 'c')], limit=300, strict=k == 'over')
     g.poke('saved_count', 1); look.page('survived', [('survived', 24, 'c')], limit=300); look.page('survived, button', [('start', 24, 'c')], limit=300, picture=False); g.poke('saved_count', 0)
@@ -224,7 +224,7 @@ def block(texts):                                         # as tools/filmtext.js
         out.append(0)
     return bytes([len(pics)] + [int(v) for p in pics for v in p.split(',')] + out)
 def film_state(g, lap):                                   # in a round: its end, as if it were the last one of a lap; the button; -> does a film begin?
-    b = g.b
+    b = g.b; d = open(B + 'vort.prg', 'rb').read(); a = d[0] | d[1] << 8; g.ram[a:a + len(d) - 2] = list(d[2:]); g.poke('disk_have', 4)      # (the last stage is a file of its own)
     for n in ('scene', 'dim_row', 'dim_step', 'calm_time', 'no_fire', 'won'): g.poke(n, 0)
     g.poke('lap', lap - 1); g.poke('stage', 4); g.poke('round', lap * 5 - 1); g.poke('lap_rocks', 0x34, 1, 7, 0x21, 0); g.poke('score', 0x50, 0x34, 0x12); g.poke('saved_count', 1); g.poke('scene_next', 2); g.poke('ship_mode', 6, 6); g.poke('state', 3)
     g.until(lambda: b('scene') == 2, 900); g.run_frames(200); g.tap(FIRE, 4); return g.until(lambda: bytes(g.ram[0x80d:0x810]) != RAW[14:17], 1500) and g.entry()
@@ -327,6 +327,7 @@ def language(g, lang, exp, data):                         # the whole way
             n = len(l.bad); r = branch(lambda: (film(l), l.bad[n:])[1]); l.bad += r if isinstance(r, list) else [r]
         lost(l)
     part(rounds); return look.pics, look.bad, look.left
+VARIES = {'menu for two': [(8, 23 + i) for i in range(3)], 'the question': [(y, x) for y in range(7, 12) for x in range(17, 23)]}     # CPU, if one of them has the rocket; the big digit
 def main():
     global PARTS
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); PARTS = os.environ.get('PARTS', 'game films').split(); t0 = time.time(); silent(); some = os.environ.get('LANGS', '').split(); need = [*dict.fromkeys(['hu', *some])] if some else []
@@ -341,7 +342,7 @@ def main():
     base = left.get('hu') or next(iter(left.values()), {})
     for l, pages in left.items():
         for p, s in pages.items():
-            d = sorted(s - base.get(p, s)); bad.extend([f'{l:6} {p}: {len(d)} characters that no text explains, the first at row, column {d[0]}'] if d else [])
+            d = sorted(c for c in s - base.get(p, s) if c not in VARIES.get(p, ())); bad.extend([f'{l:6} {p}: {len(d)} characters that no text explains, the first at row, column {d[0]}'] if d else [])
     if 'films' in PARTS and 'disk_have' in G: films(g, langs, X, pics, bad, data, t0)
     sheets(out, langs, pics); bad.sort(key=lambda x: (langs + ['hu']).index(x.split()[0]) if x.split()[0] in langs + ['hu'] else -1); open(out + '/report.txt', 'w').write('\n'.join(bad) + '\n'); print('\n'.join(bad)); print(f'{len(langs)} languages, {sum(map(len, pics.values()))} pictures, {len(bad)} wrong, {time.time() - t0:.0f} s'); sys.exit(bool(bad))
 def films(g, langs, X, pics, bad, data, t0):
@@ -353,7 +354,8 @@ def films(g, langs, X, pics, bad, data, t0):
             film = Film(g, f'film {n}' + (chr(97 + k) if k else ''), hu)
             if film.at is None: faults.append(f'hu     {film.name}: no block of texts that belongs to a film')
             else:
-                plan, missing = learn(film, X); faults += [f'hu     {film.name}: {key} has not been found in its pictures: "{hu["films"][film.folder][key]["text"]}"' for key in missing if not key.startswith('marks')]
+                plan, missing = learn(film, X); missing = missing if film.folder != 'bye' or k else []     # (the arrival has the farewell's texts in its file, but shows none)
+                faults += [f'hu     {film.name}: {key} has not been found in its pictures: "{hu["films"][film.folder][key]["text"]}"' for key in missing if not key.startswith('marks')]
                 def tell(l, r):
                     if isinstance(r, str): faults.append(f'{l:6} {film.name}: {r}')
                     else: shown[l] += r[0]; found[(film.name, l)] = r[1]

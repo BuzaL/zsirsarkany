@@ -241,12 +241,19 @@ set_done:
         lda load_step
         cmp #5
         beq finished
+.ifndef TAPE
+        cmp #2
+        bne :+
+        jmp zone_at_once
+:
+.endif
         cmp #4
         bne :+
         lda set_bits                    ; sets 0-2 are ready: change over
         sta charset_bits
         jsr hole_draw
-:       jmp hole_bar::to_set
+:
+next_set: jmp hole_bar::to_set
 finished:
         lda #0
         sta load_step
@@ -284,6 +291,18 @@ turn:   lda hole_shown
         sta charset_bits
         rts
 .endproc
+.ifndef TAPE
+.segment "LATE"
+zone_at_once:                           ; the first set is full, so nobody reads any more where the zone's program begins to lie. Where LOAD
+        lda disk_fast                   ; takes no time (the browser version) it comes now: the third set, where "kernal_begin" keeps our
+        beq :+                          ; variables, is not on the screen and not filled yet
+        lda disk_want
+        cmp #FILE_ZONE
+        bne :+
+        jsr disk_fetch
+:       jmp hole_update::next_set
+.segment "CODE"
+.endif
 
 ; Stage 3 (stages.s): the hole flies through the picture
 .proc hole_enters                       ; instead of hole_bar's table: the biggest size, just behind the right border

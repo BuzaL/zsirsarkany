@@ -546,13 +546,15 @@ file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX,
         lda save_device
         cmp #8
         bcc out
+        ldx disk_fast                   ; no time to read anything
+        bne :+
         ldx #24
         jsr clear_row
         lda #CH_DOT                     ; "...", as in the loader
         sta SCREEN + 24*40 + 18
         sta SCREEN + 24*40 + 20
         sta SCREEN + 24*40 + 22
-        sei
+:       sei
         jsr kernal_begin
         jsr kernal_on
         lda #1                          ; to the address in the file

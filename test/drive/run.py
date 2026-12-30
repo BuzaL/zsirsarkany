@@ -34,7 +34,9 @@ def languages():
     f = files(DISK); print('blocks:', {k: len(v[0]) for k, v in f.items()})
     for n, (chain, data) in f.items():
         src = {'ZSIRSARKANY': 'loader'}.get(n, n.lower().replace('f.', 'flag-') if n[1] == '.' else n.lower())
-        if open('%s/%s.prg' % (BUILD, src), 'rb').read() != data: say(False, n + ' differs on the disk')
+        want = open('%s/%s.prg' % (BUILD, src), 'rb').read()
+        if n in ('HOLE', 'VORT'): want = want[:2] + data[2:4] + want[4:]      # (where the next file begins: tools/zoneat.js)
+        if want != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 
 def repeat(n=30):

@@ -18,7 +18,7 @@ The rest of this page is in Hungarian.
 
 **Kiszállás:** játék közben a RUN/STOP (böngészőben Esc vagy a Menü gomb) befejezi a játékot: jön a pálya statisztikája, és ha belefér, a név a toplistára. Még egy RUN/STOP rögtön a menübe visz. Az ÖRÖK LÁNG módból is így lehet kilépni.
 
-**Alsó sor játék közben:** `R.1 L.3` = hányadik kör (mind az öt pálya egy kör) és hányadik pálya, mellette a zene tempója és a csúcs.
+**Alsó sor játék közben:** `R.1 L.3` = hányadik kör (mind az öt pálya egy kör; a 2. és a 3. kör a 2. pályával kezdődik, a 3. után meg van nyerve a játék) és hányadik pálya, mellette a zene tempója és a csúcs.
 
 A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható.
 

@@ -1158,7 +1158,6 @@ other:  dex
 .endproc
 
 ; Blows are carried out one in each frame
-.segment "SHOW1"                         ; (28 bytes less in SHOWA are a block less on the disk, and here there is room)
 .proc hit_later                         ; ln, lt, sy, force; the sound comes at once
         ldy ln
         iny
@@ -1177,7 +1176,6 @@ other:  dex
         sta q_force,x
 :       rts
 .endproc
-.segment "SHOWA"
 .proc hits
         lda q_n
         beq :++

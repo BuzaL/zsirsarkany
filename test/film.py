@@ -132,7 +132,7 @@ if LAP == 3:                                    # the game is won
     if not LOW:
         say(m.b('naming') == 1 and m.peek('table', 9) == HOLD['last_name'] + score, 'the first line of the table: %s' % m.peek('table', 9).hex()); m.press(); n = m.until(lambda: m.b('naming') == 0, 50)
         if WHAT == 'disk': n = m.until(lambda: m.mem(0xffff, 1) == b'\xe0', 1500); say(n < 1500, 'the show, %.1f s later' % (n / 50.12)); m.run(100); m.shot('show')
-        m.until(lambda: m.b('state') == 0, 4000, lambda: (m.press(), m.run(40)) if m.b('state') else None)
+        m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 200, lambda: (m.press(), m.run(40)) if m.b('state') else None)     # (where LOAD takes no time the show comes now, behind the table)
     n = m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 600); m.run(80); m.shot('menu'); say(n < 600, 'the menu'); say((m.b('set_stage'), m.b('set_lap')) == (0, 0) and m.peek('set_players', 5) == SETTINGS, 'it begins with the first stage; settings as before')
     own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
     m.press(); n = m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 300); m.run(30); say((m.b('round'), m.b('lap'), m.b('stage')) == (0, 0, 0) and m.peek('score', 3)[1:] == b'\0\0', 'a new game'); m.shot('new'); print(bad, 'wrong'); sys.exit(bad > 0)
@@ -152,6 +152,7 @@ if WHAT != 'browser':
     def play(): pilot.play(1); m.poke('safe', b'\x40\x40'); m.v.frame += 0
     b0 = m.b('music_bar'); n = 0
     while m.b('music_bar') < robot.HOLE + 8 and m.b('state') == 1 and n < 5000: play(); n += 1
+    v.joy(0, 1); v.joy(0, 2)
     m.shot('hole'); say(m.b('state') == 1 and m.b('hole_shown') < 4, 'played to bar %d, state %d, the hole is on the screen: size %d, late frames %d' % (m.b('music_bar'), m.b('state'), m.b('hole_shown'), m.b('lost') - lost & 255)); 
     if TWICE:                     # the second lap ends: the same again (without a film of its own the first one comes)
         m.fly(); m.poke('round', b'\x09'); m.poke('stage', b'\4'); m.poke('lap', b'\1')

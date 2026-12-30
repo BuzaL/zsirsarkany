@@ -117,11 +117,11 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$C000` | mutatók a szövegekhez |
 | `$C0E1` | változók (`NEAR`), a `$CBE8`-nál is van pár (`GAP2`) |
 | `$C100` | a zene változói, `$C160`-tól a játéké |
-| `$C442` | program (`EXTRA`) `$C7FF`-ig |
+| `$C43E` | program (`EXTRA`) `$C7FF`-ig, kb. 330 bájt szabad |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a hardver mögötti RAM, csak képeknek és tábláknak: a sárkány 32 képe, felirat, bolygó, ritkán kellő táblák (`BEHIND`). Kb. 1 KB szabad |
-| `$E000` | a nyitókép **vagy** a lyuk négy képe, lásd `HATTERTOLTES.md` |
-| `$F300`, `$F7A0` | program (`LATE`, `LATE2`), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
+| `$E000` | a nyitókép, a lyuk négy képe (rajtuk később a vörös zóna programja), az 5. pálya a maga képével **vagy** a műsor: mindig csak az egyik, lásd `HATTERTOLTES.md` |
+| `$F300`, `$F7A0` | program (`LATE`, kb. 480 bájt szabad; `LATE2`), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
 
 **A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az elmenti és visszaállítja (`main_bank`). Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
 

@@ -1,6 +1,6 @@
 # Filmek a körök között
 
-Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1 (az alagút), a 3. után a zárófilm (érkezés, tábortűz a sivatagban, búcsú). Az első két film után a játék az új kör 1. pályájával megy tovább, a pont marad. A zárófilm után a játék meg van nyerve: ha belefér, név a toplistára, aztán a menü. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
+Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1 (az alagút), a 3. után a zárófilm (érkezés, tábortűz a sivatagban, búcsú). Az első két film után a játék a pontokkal együtt megy tovább, a zárófilm után meg van nyerve. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
 
 ## A film útja
 
@@ -51,6 +51,10 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 | END4 | 78 |
 
 Az 1. oldalon így **2 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+
+### Mikor jön, és mi van utána
+
+Egy játék három kör. Az 1. és a 2. kör utolsó pályája után az END1, illetve az END2 jön, és a következő kör a **2. pályával** kezdődik (a beállításoknál az 1. pálya ilyenkor szürke). A 3. kör után a zárófilm végén a játék meg van nyerve: név a toplistára (ha van rá elég pont), a toplista-műsor, majd a menü.
 
 ### Film film után
 

@@ -7,7 +7,7 @@ from play import Vice
 from film import film
 SHOW = {'a1': ([80, 170, 280, 420, 490, 580, 660, 690, 717, 760, 776, 795, 820, 870, 920, 980, 1010, 1060, 1100, 1160], 56, 24),       # pictures for the sheet, seconds, first picture
         'arrive': ([40, 90, 140, 200, 280, 340, 430, 470, 500, 540, 580, 620, 640, 655, 670, 700, 720, 760, 840, 870], 14, 17.8),
-        'bye': ([60, 90, 115, 170, 300, 500, 650, 800, 1000, 1100, 1200, 1300, 1420, 1500, 1560, 1620, 1660, 1700, 1760, 1950], 14, 40.5)}
+        'bye': ([60, 90, 115, 170, 300, 500, 650, 800, 1000, 1100, 1200, 1300, 1420, 1500, 1560, 1620, 1660, 1700, 1760, 1950], 14, 38.7)}
 def sheet(name, frames, across=5):
     v = Vice(f'{ROOT}/build/end-{name}-raw.prg', sound=False, palette='colodore'); out = []
     for f in frames: v.run_to(f); w, h, rgb = v.rgb(); out.append(Image.frombytes('RGB', (w, h), rgb))
