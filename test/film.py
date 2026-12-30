@@ -112,7 +112,7 @@ say(m.mem(int(where, 16), len(want)) == want, 'its texts: %s, %d bytes' % (LANG,
 number = ALL.index(LANG)
 say(info[:12] == bytes([LAP, 2, 7, 8]) + score + b'\x34\1\7\x21\0' and info[12] == number and info[13] == 0, 'what it knows: ' + info.hex())
 bundle = m.mem(0x1b0, 0x3d), m.mem(0x200, 0x600); back = lambda: m.mem(0xfffe, 2) == G['irq'].to_bytes(2, 'little') and m.b('state') == STATE and m.mem(0x80d, 3) == RAW[14:17]
-if FULL: m.run({1: 3000, 2: 1000, 3: 700}[LAP]); m.shot('film')
+if FULL: m.run({1: 2400, 2: 1000, 3: 700}[LAP]); m.shot('film')
 else:
     m.run(30); m.press(8); m.run(5); say(m.mem(0x1ed, 1) == b'\0' and film(), 'fire at once does nothing'); m.run(60); m.shot('film'); m.press(6)
 t = m.time()
