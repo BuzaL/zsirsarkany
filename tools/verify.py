@@ -7,7 +7,7 @@ f = lambda v: [[at(a), at(e), n, i] for a, e, n, i in z['v'][v] if a < END]; fee
 ev = {'v1': f(0), 'v2': f(1), 'v3': f(2), 'drums': [[at(a), d] for a, _, d, i in z['drums'] if a < END], 'sec': [[k, T[i * 4]] for i, k in enumerate(feels) if i == 0 or k != feels[i - 1]], 'end': T[END], 'hor': feels.index('horizon')}
 L = int(ev['end']) + 5  # seconds to record; FALL: the bar in which everything falls
 for name, mute in (('mix', []), ('v1', ['-u2', '-u3']), ('v2', ['-u1', '-u3']), ('v3', ['-u1', '-u2'])):
-    subprocess.run(['sidplayfp', '-q', '-os', f'-t{L}', '-mof', '-vpf', '-f44100', *mute, f'-wout/{name}.wav', 'build/zsirsarkany.sid'], check=True, capture_output=True)
+    subprocess.run(['sidplayfp', '-q', '-os', f'-t{L}', '-mof', '-vpf', '-f44100', *mute, f'-wout/{name}.wav', 'build/player.sid'], check=True, capture_output=True)
 A = {k: sf.read(f'out/{k}.wav')[0] for k in ('mix', 'v1', 'v2', 'v3')}; SR = 44100
 A = {k: (x if x.ndim == 1 else x.mean(1)) for k, x in A.items()}
 hp = lambda x, f: signal.sosfiltfilt(signal.butter(2, f, 'high', fs=SR, output='sos'), x)
@@ -27,7 +27,7 @@ for (n, a), (_, b) in zip(secs, secs[1:]): print(f'{n:8}', ' '.join(f"{k} {np.sq
 print('peak', np.abs(A['mix']).max().round(2))
 # CPU time of music_play, measured on a 6502 simulator
 from py65.devices.mpu6502 import MPU
-d = open('build/zsirsarkany.sid', 'rb').read()[0x7e:]; m = MPU(); m.memory = [0]*65536; m.memory[0x1000:0x1000+len(d)] = list(d); h = open('build/zsirsarkany.sid', 'rb').read(12)
+d = open('build/player.sid', 'rb').read()[0x7e:]; m = MPU(); m.memory = [0]*65536; m.memory[0x1000:0x1000+len(d)] = list(d); h = open('build/player.sid', 'rb').read(12)
 def call(a, A=0):
     m.pc = a; m.a = A; m.sp = 0xfd; m.memory[0x1fe] = 0xfe; m.memory[0x1ff] = 0xff; c = m.processorCycles
     while m.pc != 0xffff: m.step()

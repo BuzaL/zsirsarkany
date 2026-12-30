@@ -10,7 +10,7 @@ run = lambda *a: subprocess.run([str(x) for x in a], check=True, capture_output=
 def render(n, mute=()):
     sid = f'{OUT}/loves-{n + 1}-{NAMES[n]}.sid' if n < 2 else f'{WORK}/music.sid'
     run('ca65', '-I', SRC, '-I', OBJ, '-D', f'MODE={n}', '-o', f'{WORK}/demo.o', 'tools/shotdemo.s')
-    run('ld65', '-C', 'cfg/sid.cfg', '-o', sid, *(f'{OBJ}/{m}.o' for m in ('player', 'instruments', 'data')), f'{WORK}/demo.o')
+    run('ld65', '-C', 'cfg/player.cfg', '-o', sid, *(f'{OBJ}/{m}.o' for m in ('player', 'instruments', 'data')), f'{WORK}/demo.o')
     parts = []
     for song in (1, 2, 3):
         run('sidplayfp', '-q', '--delay=0', f'-os{song}', f'-t{SECONDS + 1}', '-mof', '-vpf', f'-f{SR}', *mute, f'-w{WORK}/x.wav', sid)

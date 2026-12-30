@@ -115,8 +115,20 @@ build/%.o: src/music/%.s src/config.inc build/song.inc
 	ca65 -g -I src -I build -o $@ $<
 build/%.o: src/%.s src/config.inc build/song.inc
 	ca65 -g -I src -I build -o $@ $<
-build/zsirsarkany.sid: $(MUSIC) build/sidheader.o cfg/sid.cfg
-	ld65 -C cfg/sid.cfg -o $@ -Ln build/sid.lbl $(MUSIC) build/sidheader.o
+# for the measurements (make test): the player alone
+build/player.sid: $(MUSIC) build/measure.o cfg/player.cfg
+	ld65 -C cfg/player.cfg -o $@ -Ln build/sid.lbl $(MUSIC) build/measure.o
+# all tunes as the game plays them, for the .sid files and the music program
+build/tour.o: src/music/tour.s src/tune.s src/game/faster.s src/config.inc build/song.inc build/globe.inc
+	ca65 -g -I src -I build -o $@ $<
+# the .sid files to listen to: this one has all tunes; "make sid": one file for each tune as well, their lengths, a text, a .zip, all in
+# build/sid-release (tools/sidrelease.py; with MP3s: make sid MP3=mp3)
+build/zsirsarkany.sid: $(MUSIC) build/tour.o src/music/sidheader.s cfg/sid.cfg
+	ca65 -g -I src -I build -o build/sidheader.o src/music/sidheader.s
+	ld65 -C cfg/sid.cfg -o $@ -Ln build/zsirsarkany.lbl build/sidheader.o $(MUSIC) build/tour.o
+sid: build/zsirsarkany.sid
+	python3 tools/sidrelease.py $(MP3)
+.PHONY: sid
 build/zene.prg: $(MUSIC) build/main.o cfg/c64.cfg
 	ld65 -C cfg/c64.cfg -o $@ -m build/prg.map -Ln build/prg.lbl build/main.o $(MUSIC)
 
@@ -319,7 +331,7 @@ end-pictures:
 .PRECIOUS: build/end-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
 .PHONY: end-a1 end-a2 end-bye end-arrive end-pictures
 
-test: all
+test: all build/player.sid
 	python3 tools/verify.py
 run: all
 	x64sc -sidenginemodel 256 -autostart build/zsirsarkany.d64

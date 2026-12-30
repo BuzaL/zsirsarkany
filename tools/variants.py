@@ -1,4 +1,4 @@
-# Makes the listening files in out/: MP3s of the songs of the stages and of the sad tune (from build/zsirsarkany.sid: run make first),
+# Makes the listening files in out/: MP3s of the songs of the stages and of the sad tune (from build/player.sid: run make first),
 # and every version of the explosions, one .sid (three versions = three songs in it) and an MP3 of each. All equally loud.
 #   python3 tools/variants.py [songs|boom ...] [--sid]     --sid: no MP3s
 import subprocess, os, sys, re, json, numpy as np, soundfile as sf
@@ -43,7 +43,7 @@ def version(what, base, bss, choice, name, defs=()):  # one block at an address 
     open(f'{W}/script.inc', 'w').write(script() if what == 3 else f'FIRST = {FIRST}\n' + table('half0', [(100 * k + 40, 4 << k) for k in range(3)] + [(340 + 100 * k, 1 << k) for k in range(2)]) + table('half1', [(20, 0)]))
     for f, src in (('player', 'src/music/player.s'), ('instruments', 'src/music/instruments.s'), ('data', f'{W}/data.s'), ('demo', 'tools/demo.s')):
         run('ca65', '-g', *d, '-D', f'WHAT={what}', '-I', W, '-I', 'src', '-o', f'{W}/{f}.o', src)
-    cfg = open('cfg/sid.cfg').read().replace('start = $1000', f'start = ${base:04x}').replace('start = $CF00', f'start = ${bss:04x}').replace('file = %O;\n  MUSIC', 'file = "";\n  MUSIC').replace('load = HEADER,', 'load = HEADER, optional = yes,')
+    cfg = open('cfg/player.cfg').read().replace('start = $1000', f'start = ${base:04x}').replace('start = $CF00', f'start = ${bss:04x}').replace('file = %O;\n  MUSIC', 'file = "";\n  MUSIC').replace('load = HEADER,', 'load = HEADER, optional = yes,')
     open(f'{W}/v.cfg', 'w').write(cfg)
     run('ld65', '-C', f'{W}/v.cfg', '-Ln', f'{W}/{name}.lbl', '-o', f'{W}/{name}.bin', *(f'{W}/{f}.o' for f in ('player', 'instruments', 'data', 'demo')))
     lab = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(f'{W}/{name}.lbl')}
@@ -51,7 +51,7 @@ def version(what, base, bss, choice, name, defs=()):  # one block at an address 
 def sid(path, blocks, title, delay=0):  # blocks: three of [bytes, init, play], at $1000, $3000, $5000
     open(f'{W}/head.inc', 'w').write(''.join(f'I{i + 1} = {b[1]}\nP{i + 1} = {b[2]}\n' for i, b in enumerate(blocks)) + f'.define TITLE "{title}"\nDELAY = {delay}\n')
     run('ca65', '-I', W, '-I', 'src', '-o', f'{W}/head.o', 'tools/demohead.s')
-    open(f'{W}/h.cfg', 'w').write(open('cfg/sid.cfg').read().replace('start = $1000, size = $2000', 'start = $0fc0, size = $0040'))
+    open(f'{W}/h.cfg', 'w').write(open('cfg/player.cfg').read().replace('start = $1000, size = $2000', 'start = $0fc0, size = $0040'))
     run('ld65', '-C', f'{W}/h.cfg', '-o', f'{W}/head.bin', f'{W}/head.o'); out = open(f'{W}/head.bin', 'rb').read()
     for i, b in enumerate(blocks):
         out = out.ljust(0x7e + 0x40 + i * 0x2000, b'\0'); assert len(b[0]) <= 0x2000; out += b[0]
@@ -70,7 +70,7 @@ def clean(x): return signal.sosfiltfilt(signal.butter(2, 28, 'high', fs=SR, outp
 def lufs(path):
     r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
     return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1]), float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', r)[-1])
-# The songs of build/zsirsarkany.sid as src/music/sidheader.s starts them: number in SONGS (song.js), music_scale, music_again
+# The songs of build/player.sid as src/music/measure.s starts them: number in SONGS (song.js), music_scale, music_again
 SID_SONGS = [(0, 0, 0), (1, 0, 0), (2, 64, 1), (2, 96, 1), (2, 128, 2), (4, 0, 0), (7, 0, 0), (5, 0, 0), (6, 0, 0)]
 LISTEN = {'felvezeto-2-palya2': 2, 'palya3-gyors-50': 3, 'palya3-gyors-75': 4, 'palya3-gyors-100': 5, 'palya5': 6, 'szomoru': 7}
 JS = '''const S=require('./tools/song.js'),[n,scale,again,rounds]=process.argv.slice(1).map(Number),bars=S.heard(n,again,rounds),f=1+scale/128;let slow=false,t=0;const T=[0];
@@ -81,8 +81,8 @@ console.log(JSON.stringify({bars,T,swallow:bars.indexOf(S.SWALLOW),feel:bars.map
 def score(song, rounds=1):  # what is heard in that song: bars, start of every beat in seconds, notes [beat, beat, midi, index of the bar]
     n, scale, again = SID_SONGS[song - 1]; return json.loads(run('node', '-e', JS, n, scale, again, rounds).stdout)
 def song_wav(song, seconds, mute=()):  # a recording, from its very first moment
-    if not os.path.exists(f'{W}/songs.sid') or os.path.getmtime(f'{W}/songs.sid') < os.path.getmtime('build/zsirsarkany.sid'):
-        run('ca65', '-I', 'src', '-I', 'build', '-D', f'DELAY={DELAY}', '-o', f'{W}/s.o', 'src/music/sidheader.s'); run('ld65', '-C', 'cfg/sid.cfg', '-o', f'{W}/songs.sid', *(f'build/{m}.o' for m in ('player', 'instruments', 'data')), f'{W}/s.o')
+    if not os.path.exists(f'{W}/songs.sid') or os.path.getmtime(f'{W}/songs.sid') < os.path.getmtime('build/player.sid'):
+        run('ca65', '-I', 'src', '-I', 'build', '-D', f'DELAY={DELAY}', '-o', f'{W}/s.o', 'src/music/measure.s'); run('ld65', '-C', 'cfg/player.cfg', '-o', f'{W}/songs.sid', *(f'build/{m}.o' for m in ('player', 'instruments', 'data')), f'{W}/s.o')
     return record(f'{W}/songs.sid', song, seconds, mute)
 def mp3(x, t, path, fade, note=''):
     n = np.arange(len(x)) / SR; x = clean(x * np.clip((t - n) / fade, 0, 1) * np.clip(n / .005, 0, 1)); sf.write(f'{W}/y.wav', x, SR); loud, peak = lufs(f'{W}/y.wav')

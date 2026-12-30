@@ -1,4 +1,4 @@
-# Checks every song of build/zsirsarkany.sid call by call on a 6502 simulator and by ear of the emulated 6581: every note
+# Checks every song of build/player.sid call by call on a 6502 simulator and by ear of the emulated 6581: every note
 # against the score, tempo, the seams where something begins again, hanging notes, silence, CPU time.
 #   python3 tools/verify_tunes.py [number of a song ...] [--quick]      --quick: without the emulated 6581
 # and the rest of the player's interface: music_continue from every section, the count of rounds.
@@ -23,7 +23,7 @@ def check(ok, text):
     global bad
     print(('ok    ' if ok else 'WRONG ') + text); bad += [] if ok else [text]
 if __name__ == '__main__':
-    SID = 'build/zsirsarkany.sid'; LAB = labels('build/sid.lbl'); args = sys.argv[1:]
+    SID = 'build/player.sid'; LAB = labels('build/sid.lbl'); args = sys.argv[1:]
     for song in [int(a) for a in args if a.isdigit()] or range(1, 10):
         s = V.score(song, 3 if song > 6 else 1); T = np.array(s['T']); at = lambda b: T[int(b)] + (b % 1) * (T[min(int(b) + 1, len(T) - 1)] - T[int(b)])
         p = Player(SID, song - 1, LAB); R = []; C = []; tick = []; last = s['swallow'] if s['swallow'] >= 0 else len(s['bars'])

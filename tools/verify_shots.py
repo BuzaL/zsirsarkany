@@ -36,7 +36,7 @@ class Player:
     def mode(self, n): self.mem[LAB['shot_mode']] = n
 
 # --- the song alone: reference registers, one saved state per call -------------------
-p = Player('build/zsirsarkany.sid'); p.start(); ref = []; state = []; log = []; bar = []; cyc = []; ctl = []; feel_at = []
+p = Player('build/player.sid'); p.start(); ref = []; state = []; log = []; bar = []; cyc = []; ctl = []; feel_at = []
 while True:
     s = p.save(); c, w = p.play()
     if p.var('music_bar') == INC['BAR_OVER']: break  # the sad tune
@@ -46,7 +46,7 @@ N = len(ref); print(f'song {WHICH}: {N} calls of {CALL_MS:.2f} ms, cycles mean {
 if OLD:
     q = Player(OLD)
     for n in range(2):
-        q.start(); r = Player('build/zsirsarkany.sid'); r.mode(n); r.start(); bad = [i for i in range(N) if r.play()[1] != q.play()[1]]
+        q.start(); r = Player('build/player.sid'); r.mode(n); r.start(); bad = [i for i in range(N) if r.play()[1] != q.play()[1]]
         check(not bad and r.var('shot_mode') == n, f'{MODES[n]}: without shots every SID write equals {OLD} {bad[:5]}')
     q.start(); r.mode(0); r.start(); bad = []; soft = lambda w: [(a, v & 15 if a == 13 else v) for a, v in w]
     for i in range(N):
