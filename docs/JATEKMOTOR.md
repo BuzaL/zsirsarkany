@@ -10,6 +10,10 @@ A pálya 6 vízszintes sáv, sávonként 5 sprite jut a szikláknak, a 0-2. spri
 
 - Átlós kő: amíg két sáv között van, mindkét sáv ugyanazon a helyen, ugyanazokkal az értékekkel tartja (`cross`, `join_band`), ezért a váltás nem látszik. Ha a szomszéd hely foglalt, visszapattan.
 
+## Három alak
+
+A három nehézségnek három sárkánya van: könnyű `gfx/`, normál `gfx/medium/`, nehéz `gfx/hard/` (mindegyikben `ship.txt`, `sad.txt`, `dragon-turn.png`; a könnyűé a `gfx/sheets` mappában). A saját beállítás annak az alakját tartja, amelyikből készült: ami a tizenkét beállítás több mint felénél még áll. A `tools/gfx.js` csomagolja őket (kb. 400 bájt egy), darabokban, ahol hely van (`SHAPE_...` a `cfg/game.cfg`-ben); a menüben a `take_shape` (`shapes.s`) bontja ki a választottat, ez kb. 5 képkocka. Csak a jobbra néző képek vannak meg, a többit a `copy_dragon` másolás közben tükrözi. A toplista-műsor alatt a kibontott képek helyén program van. A kazettán csak kettő fér el: ott a nehéz olyan, mint a normál. A faroktűz helye alakonként: `flame_x`, `flame_down` (`ship.s`), a rajza `tools/flame.js`. A zsír csillanása: `GREASE_SHINE` (`settings.inc`; 1 = lüktet, 0 = egyik sem).
+
 ## Két sárkány
 
 Egy játékosnál a 0-2. sprite a láng, a farok és a fej. Két játékosnál a 0-2. sprite az első sárkány két fele és a második farka; a második feje a sávok első helyén ül, mind a hat sávban ugyanazokkal az értékekkel. Így sávonként négy hely marad a szikláknak, és láng nincs. A szín egyetlen regiszter sárkányonként, ezért bármelyik a 16-ból választható.
@@ -123,9 +127,9 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$C100` | a zene változói, `$C160`-tól a játéké |
 | `$C43E` | program (`EXTRA`) `$C7FF`-ig, kb. 230 bájt szabad (kazettán és cartridge-ben kb. 90 és 50) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
-| `$D000` | a hardver mögötti RAM, csak képeknek és tábláknak: a sárkány 32 képe, felirat, bolygó, ritkán kellő táblák (`BEHIND`). Kb. 1 KB szabad |
+| `$D000` | a hardver mögötti RAM, csak képeknek, tábláknak és olyan programnak, amelyiknek nem kell a hardver: tükrözőtábla (`$D000`), a választott sárkány 11 képe és az eső sárkány 9 képe (`$D100`), felirat, bolygó, ritkán kellő táblák (`BEHIND`), egy csomagolt sárkány. Majdnem tele van |
 | `$E000` | a nyitókép, a lyuk négy képe (rajtuk később a vörös zóna programja), az 5. pálya a maga képével **vagy** a műsor: mindig csak az egyik, lásd `HATTERTOLTES.md` |
-| `$F300`, `$F7A0` | program (`LATE`, kb. 480 bájt szabad; `LATE2`), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
+| `$F300`, `$F7A0` | program (`LATE`, benne a középső sárkány csomagolva; `LATE2`; mindkettő majdnem tele), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
 
 **A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az ilyenkor az `irq_behind` bejáraton jön, és visszakapcsol (`main_bank`). Aki saját megszakítást használ (`show_irq`), ne ezt a kettőt hívja, hanem maga kapcsoljon. Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
 
@@ -165,7 +169,7 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 
 `table.s`. Névbeíráskor (`naming`) a `read_input` nem irányt, hanem betűt olvas (`type_key`). A nyelvi fájl harmadik részében a felirat mögött a toplista fejléce jön (`best_text`). A koreai és a kínai szövegek néhány latin betű rajzát lecserélik; ezek eredetije a nyelvi fájlban a cserebetűk mögött van, és a `latin_letters` teszi vissza a toplista idejére. Ezért ott a `best` és a `saving` szöveg nem használhat cserebetűt, ezt a `tools/checktexts.js` ellenőrzi.
 
-**A toplista-műsor** (`show.s`, sárkányos írás, kövek, lángoló sorok) két külön darab: `$E000` (4835 bájt) és `$4F00` (4352 bájt). Ez utóbbi a karakterkészletek és a kör változóinak helyére költözik, ezért a végén a `wipe` és a `copy_sets` állít helyre mindent. Saját megszakítása van (`show_irq`, legfeljebb 22 mozgó kép). Amíg nincs a memóriában, a `table.s` egyszerű lapja látszik; kazettáról mindig az. Magától (15 s) sárkány nélkül jön, F7-re és játék után sárkánnyal; F7-re gombnyomásig marad, játék után 40 s-ig. Aki így megnézte, annak a menü után a nyitókép jön, nem megint a toplista (`shows`). A legutóbbi beírás sora (`last_entry`, csak a memóriában) repül. Próba: `python3 test/table.py`, minden nyelv képe: `python3 test/table.py pictures MAPPA`.
+**A toplista-műsor** (`show.s`, soronként egy sárkány, más-más színben, a következő akkor jön, amikor az előző félúton van; kövek, lángoló sorok) két külön darab: `$E000` (4835 bájt) és `$4F00` (4352 bájt). Ez utóbbi a karakterkészletek és a kör változóinak helyére költözik, ezért a végén a `wipe` és a `copy_sets` állít helyre mindent. Saját megszakítása van (`show_irq`, legfeljebb 22 mozgó kép). Amíg nincs a memóriában, a `table.s` egyszerű lapja látszik; kazettáról mindig az. Magától (15 s) sárkány nélkül jön, F7-re és játék után sárkánnyal; F7-re gombnyomásig marad, játék után 40 s-ig. Aki így megnézte, annak a menü után a nyitókép jön, nem megint a toplista (`shows`). A legutóbbi beírás sora (`last_entry`, csak a memóriában) repül. Próba: `python3 test/table.py`, minden nyelv képe: `python3 test/table.py pictures MAPPA`.
 
 ## Bolygók
 

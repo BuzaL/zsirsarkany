@@ -47,7 +47,7 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 |---|---|
 | END1 | 101 |
 | END2 | 55 |
-| END3 | 50 |
+| END3 | 52 |
 | END4 | 83 (`AWARDS=1`: 84) |
 
 A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`.
