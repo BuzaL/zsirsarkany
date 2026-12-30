@@ -50,7 +50,7 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 | END3 | 53 |
 | END4 | 81 |
 
-Az 1. oldalon így **1 blokk szabad**. A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **15 blokk szabad**: a magyar és az angol a könyvtár sávján van. A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Film film után
 

@@ -108,10 +108,10 @@ if FULL: m.run({1: 3000, 2: 1000, 3: 700}[LAP]); m.shot('film')
 else:
     m.run(30); m.press(8); m.run(5); say(m.mem(0x1ed, 1) == b'\0' and film(), 'fire at once does nothing'); m.run(60); m.shot('film'); m.press(6)
 t = m.time()
-over = lambda: 0x160 <= v.pc < 0x300
+over = lambda: 0x160 <= v.pc < 0x300 or back()                    # (the cartridge's reader is so quick that one look in each frame may miss it)
 part = 1
 while WHAT != 'browser':
-    n = m.until(over, 6000); say(n < 6000, 'the film is over %.1f s later' % (m.time() - t)); t = m.time(); more = m.mem(0x1ed, 1)[0]
+    n = m.until(over, 6000); say(n < 6000, 'the film is over %.1f s later' % (m.time() - t)); t = m.time(); more = 0 if back() else m.mem(0x1ed, 1)[0]
     if more < 50: break                    # (0, 1; or the digit of the film that follows)
     v.run_until(0x80d); v._advance_to(100, 200); v._advance_to(288, 311); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
 if WHAT == 'browser' and FULL:

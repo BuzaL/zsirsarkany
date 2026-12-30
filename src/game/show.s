@@ -1990,30 +1990,6 @@ out:    rts
         sta ro_yh,x
         rts
 .endproc
-.proc rock_at_own                       ; straight to the own name
-        jsr rock_new
-        bcs out
-        lda #0
-        sta ro_kind,x
-        sta far
-        jsr random
-        sta tmp+1
-        jsr side_in
-        jsr random
-        and #31
-        adc home_y
-        sec
-        sbc #17
-        sta ro_yh,x
-        lda #74
-        sta cx
-        ldy home_y
-        dey
-        tya
-        sta tmp+3
-        jmp rock_aim
-out:    rts
-.endproc
 
 .proc rocks_move
         ldx #NR-1
@@ -2896,7 +2872,7 @@ lands:  lda #0
 WAVE_FROM = 92                          ; the place on the wave that is near the name
 PAUSE = 6                               ; the line trembles, then they go
 REST_TIME  = 50                              ; steps of 4 frames at home at least
-WAIT  = 40                              ; then the director waits so long for a rock, before he sends one
+WAIT  = 20                              ; then the director waits so long for a rock, before he sends one
 .segment "SHOWD2"
 l_first:      .repeat NAME, i
               .byte PAUSE + LEAVE_STEP * i
@@ -3649,9 +3625,10 @@ lines:  cmp #2
         sta nm_wait
         lda #FIRST_REST
         sta nm_rest
-        rts
+gone:   rts
 .endproc
 .proc goes_on
+enough = no_dragon::gone
 
         dec next_rock
         bne name
@@ -3676,7 +3653,7 @@ name:   lda nm_state
         sta ln
         lda frame                       ; at home the letters of the own line hop, one after the other: place, name, first digit
         and #7
-        bne :+
+        bne enough                      ; (everything from here on: every eighth picture)
         lda frame
         lsr
         lsr
@@ -3687,19 +3664,38 @@ name:   lda nm_state
         sta sy
         tay
         jsr nod
-:       lda nm_rest
+        lda nm_rest
         bne enough
         lda job_ready
         beq enough
-        lda frame
-        and #3
-        bne enough
         dec nm_wait
         bne enough
-        lda #14                         ; a rock flies there; if that one misses it, another one
+        lda #7                          ; a rock flies there; if that one misses it, another one
         sta nm_wait
-        jmp rock_at_own
-enough: rts
+.endproc                                ; falls through
+.proc rock_at_own                       ; straight to the own name
+        jsr rock_new
+        bcs out
+        lda #0
+        sta ro_kind,x
+        sta far
+        jsr random
+        sta tmp+1
+        jsr side_in
+        jsr random
+        and #31
+        adc home_y
+        sec
+        sbc #17
+        sta ro_yh,x
+        lda #74
+        sta cx
+        ldy home_y
+        dey
+        tya
+        sta tmp+3
+        jmp rock_aim
+out:    rts
 .endproc
 FIRST_REST = 30
 

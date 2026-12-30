@@ -1082,6 +1082,12 @@ no_film: sei
         jsr name_language
         lda fast
         beq slow
+        lda #<(FILM_KERNEL - 4)         ; the reader changes itself: ready for the end of this film
+        sta put + 1
+        lda #>(FILM_KERNEL - 4)
+        sta put + 2
+        lda #>(HALF_END + 255)
+        sta enough + 1
         jsr directory
         bcs none
         lda files

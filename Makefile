@@ -154,7 +154,7 @@ build/end3.prg: build/film-last-raw.prg tools/film.js tools/pack.js build/film-g
 	node tools/film.js $@ $< music text=3d00,endings/bye/texts
 build/end4.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
 	node tools/film.js $@ $< music text=5900,endings/a2/texts
-# (their first tracks on side 1; END4 fills its four tracks to the last block, two blocks are free on the whole side)
+# (their first tracks on side 1; END4 fills its four tracks to the last block)
 FILM_TRACKS = 20 26 30 1
 FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
 # --- the disk, two sides. Side 1 has everything but the languages: Hungarian and English lie on it ready to use, and a third place for the last other
@@ -173,7 +173,7 @@ DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/langfile.inc bui
 # "l.05": the fifth of LANGS
 numbers = $(shell node -p '"$(LANGS)".split(" ").map((l, i) => ["$(ON_SIDE_1)".split(" ").includes(l), String(i + 1).padStart(2, "0")]).filter((x) => x[0] === $(1)).map((x) => x[1]).join(" ")')
 # (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; some small files go where
-# the directory leaves room. What belongs together stands together in the directory; "lang" is the saved language)
+# the directory leaves room: the languages of side 1, while they fit (14 blocks). What belongs together stands together in the directory; "lang" is the saved language)
 ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole top1 top2 film end1 end2 end3 end4 lang mentes
 build/zsirsarkany.d64: $(DISK_FILES)
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
@@ -183,7 +183,8 @@ build/zsirsarkany.d64: $(DISK_FILES)
 	node tools/d64.js $@ film build/film.prg 19 5 2
 	set -e; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
 	node tools/d64.js $@ side build/side.prg 5 10
-	c1541 -attach $@ -write build/lang.prg "lang,s" $(foreach n,$(call numbers,true),-write build/l.$(n).prg "l.$(n),s") -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+	set -e; for n in $(call numbers,true); do node tools/d64.js $@ l.$$n build/l.$$n.prg 18 4 2> /dev/null || c1541 -attach $@ -write build/l.$$n.prg "l.$$n,s"; done
+	c1541 -attach $@ -write build/lang.prg "lang,s" -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
 	node tools/d64.js $@ --order $(ORDER)
 build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg
 	c1541 -format "zsirsarkany 2,2b" d64 $@ $(foreach n,$(call numbers,false),-write build/l.$(n).prg "l.$(n),s") -write build/zene.prg "zene"

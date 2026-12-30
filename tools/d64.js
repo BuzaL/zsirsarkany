@@ -7,7 +7,7 @@
 //   Beyond track 35 the image gets 40 tracks (196608 bytes). Commodore's DOS does not know them, so they are in no table of free blocks; our
 //   loaders do not mind. Who copies only 35 tracks loses what is there and nothing else.
 //   Beyond track 40, up to 44: only for the browser version, whose LOAD does not care; no drive and not VICE.
-//   TRACK 18: what the directory leaves free there, except for three blocks of it (24 files).
+//   TRACK 18: what the directory leaves free there, except for four blocks of it (32 files).
 //   node tools/d64.js IMAGE NAME FILE =OTHER    a second name for the end of the file OTHER, which has to be the same as FILE
 //   node tools/d64.js IMAGE --order NAME NAME ...    these files are listed in this order; a name that is not there does not matter. The blocks stay
 // All files become SEQ (src/filetype.inc). Everything else on the disk is written by c1541, before and after this.
@@ -18,7 +18,7 @@ if (process.argv[3] === '--order') {
   if (lost.length) throw new Error('d64.js --order: where does this one belong? ' + lost); all.sort((a, b) => rank(a) - rank(b)); places.forEach((e, i) => { d.fill(0, e + 2, e + 32); if (all[i]) all[i].copy(d, e + 2); }); fs.writeFileSync(file, d); return;
 }
 const [image, name, file, first, own, skew] = process.argv.slice(2), data = fs.readFileSync(file), LAST = 40, step = +own || 10;
-let d = fs.readFileSync(image); const DIR = 18, KEEP = [0, 1, 4, 7], per = (t) => (t < 18 ? 21 : t < 25 ? 19 : t < 31 ? 18 : 17), at = (t, s) => { let n = 0; for (let k = 1; k < t; k++) n += per(k); return (n + s) * 256; }, blocks = Math.ceil(data.length / 254);
+let d = fs.readFileSync(image); const DIR = 18, KEEP = [0, 1, 4, 7, 10], per = (t) => (t < 18 ? 21 : t < 25 ? 19 : t < 31 ? 18 : 17), at = (t, s) => { let n = 0; for (let k = 1; k < t; k++) n += per(k); return (n + s) * 256; }, blocks = Math.ceil(data.length / 254);
 const bam = (t, s) => [at(DIR, 0) + t * 4, at(DIR, 0) + t * 4 + 1 + (s >> 3), 1 << (s & 7)], free = (t, s) => { if (t > 35) return !d[at(t, s)] && !d[at(t, s) + 1]; const [, b, bit] = bam(t, s); return d[b] & bit; }, take = (t, s) => { if (!free(t, s)) throw new Error(`d64.js: ${t}/${s} is not free`); if (t > 35) return; const [n, b, bit] = bam(t, s); d[b] &= ~bit; d[n]--; };
 const find = (want) => { // the place of a name in the directory, or of the first free one
   for (let t = DIR, s = 1; ;) { const o = at(t, s); for (let e = o; e < o + 256; e += 32) if (want ? d[e + 2] && d.toString('latin1', e + 5, e + 21).replace(/\xa0+$/, '') === want.toUpperCase() : !d[e + 2]) return e;
