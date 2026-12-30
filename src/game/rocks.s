@@ -384,6 +384,24 @@ no:     rts
 ; One at a time: "magnet" is its slot. It moves up and down like the rocks flying at an angle,
 ; so it may be in two bands at once; both copies are kept alike here.
 .proc attract                           ; every frame
+.if ::GREASE_SHINE = 1
+        jsr every_fourth                ; the drops pulse: white for four frames, twice in 32
+pulse:  lda r_kind,x
+        cmp #K_GREASE
+        bne :++
+        lda frame
+        and #$14
+        cmp #$14
+        lda #7
+        bcc :+
+        lda #1
+:       sta r_col,x
+:       dex
+        dex
+        dex
+        dex
+        bpl pulse
+.endif
         ldx magnet                      ; the one that is being pulled comes first
         bmi :+
         lda r_kind,x
