@@ -31,7 +31,7 @@ colour11 = "BẠC"
 # The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
 lowline  = "HI.000000"
 toptitle = " CỦA BLZ VÀ CLAUDE 2026 "
-lowtitle = "JOY 2 / ZX:/   PHÍM CÁCH"
+lowtitle = "JOY 2 / ZX;/   PHÍM CÁCH"
 ready    = "SẴN SÀNG!"
 hole     = "HỐ ĐEN!"
 turn     = "QUAY ĐẦU! PHẢI-TRÁI RỒI BẮN / SHIFT"

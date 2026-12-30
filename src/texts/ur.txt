@@ -31,7 +31,7 @@ colour11 = "چاندی"
 # The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
 lowline  = "HI.000000"
 toptitle = "      BLZ - CLAUDE 2026 "
-lowtitle = " JOY 2 یا ZX:/  SPACE   "
+lowtitle = " JOY 2 یا ZX;/  SPACE   "
 ready    = "تیار!"
 hole     = "بلیک ہول!"
 turn     = "پلٹو! دائیں-بائیں، پھر فائر / SHIFT"

@@ -31,7 +31,7 @@ colour11 = "ΑΣΗΜΙ"
 # The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
 lowline  = "HI.000000"
 toptitle = "    BLZ ΚΑΙ CLAUDE 2026 "
-lowtitle = "JOY 2 Ή ZX;/ - ΔΙΑΣΤΗΜΑ "
+lowtitle = " JOY 2 Ή ZX;/, ΔΙΑΣΤΗΜΑ "
 ready    = "ΕΤΟΙΜΑΣΟΥ!"
 hole     = "ΜΑΥΡΗ ΤΡΥΠΑ!"
 turn     = "ΓΥΡΝΑ ΠΙΣΩ! ΔΕΞΙΑ-ΑΡΙΣΤΕΡΑ, ΠΥΡ / SHIFT"

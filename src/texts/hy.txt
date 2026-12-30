@@ -31,7 +31,7 @@ colour11 = "ԱՐԾԱԹԵ"
 # The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
 lowline  = "ՌԵ.000000"
 toptitle = "     BLZ ԵՎ CLAUDE 2026 "
-lowtitle = " JOY 2 ԿԱՄ ZX:/ ԵՎ SPACE"
+lowtitle = " JOY 2 ԿԱՄ ZX;/ ԵՎ SPACE"
 ready    = "ՊԱՏՐԱՍՏՎԻՐ!"
 hole     = "ՍԵՎ ԽՈՌՈՉ!"
 turn     = "ՇՐՋՎԻՐ! ԱՋ-ՁԱԽ ԵՎ ԿՐԱԿ / SHIFT"

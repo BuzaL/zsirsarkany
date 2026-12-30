@@ -31,7 +31,7 @@ colour11 = "ብርማ"
 # The lines in the borders: the end of the lower one in a round, with the high score, 9 characters; then both in the menu, 24 each
 lowline  = "HI.000000"
 toptitle = "     BLZ እና CLAUDE 2026 "
-lowtitle = " JOY 2 / ZX:/   SPACE   "
+lowtitle = " JOY 2 / ZX;/   SPACE   "
 ready    = "ዝግጁ!"
 hole     = "ጥቁር ጉድጓድ!"
 turn     = "ዙር! ቀኝ-ግራ, ተኩስ / SHIFT"
