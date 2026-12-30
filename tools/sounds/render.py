@@ -13,16 +13,18 @@ STUB = """.import music_init, music_play, music_part, music_shot, music_boom, we
 .segment "MUSICMORE"
 .include "weaponsounds.inc"
 """
-def build():
+def build(*options):                                                             # e.g. 'WS_LIVE': see weapon-sounds.s
+    global AT
     os.makedirs(W, exist_ok=True); open(ROOT + '/build/weaponsounds.inc', 'w').write(table.text()); open(W + '/stub.s', 'w').write(STUB)
-    open(W + '/r.cfg', 'w').write('MEMORY { M: start = $10D7, size = $3000, file = %O; V: start = $CF00, size = $0100; }\nSEGMENTS { MUSICENTRY: load = M, type = rw; MUSIC: load = M, type = rw; MUSICMORE: load = M, type = rw; WEAPONSOUND: load = M, type = rw; MUSICVAR: load = V, type = bss; }\n')
-    run = lambda *a: subprocess.run(a, check=True, cwd=ROOT)
-    run('ca65', '-g', '-D', 'WEAPON_SOUNDS', '-I', 'src', '-I', 'build', '-o', W + '/player.o', 'src/music/player.s'); run('ca65', '-g', '-I', 'build', '-o', W + '/stub.o', W + '/stub.s')
+    run = lambda *a: subprocess.run(a, check=True, cwd=ROOT); size = lambda f: next(int(l.split(':')[1]) for l in subprocess.run(['od65', '--dump-segsize', f], capture_output=True, text=True, cwd=ROOT).stdout.split('\n') if l.split(':')[0].strip() == 'MUSIC')
+    run('ca65', '-g', '-D', 'WEAPON_SOUNDS', *(x for o in options for x in ('-D', o)), '-I', 'src', '-I', 'build', '-o', W + '/player.o', 'src/music/player.s'); run('ca65', '-g', '-I', 'build', '-o', W + '/stub.o', W + '/stub.s')
+    AT = 0x1100 - (size(W + '/player.o') - 2156)                                  # the notes at the same place in a page as in the game
+    open(W + '/r.cfg', 'w').write(f'MEMORY {{ M: start = {AT}, size = $3000, file = %O; V: start = $CF00, size = $0100; }}\nSEGMENTS {{ MUSICENTRY: load = M, type = rw; MUSIC: load = M, type = rw; MUSICMORE: load = M, type = rw; WEAPONSOUND: load = M, type = rw; MUSICVAR: load = V, type = bss; }}\n')
     run('ld65', '-C', W + '/r.cfg', '-Ln', W + '/r.lbl', '-o', W + '/r.bin', W + '/player.o', 'build/instruments.o', 'build/data.o', W + '/stub.o')
 class Player:
     def __init__(self):
         self.lab = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(W + '/r.lbl')}; b = open(W + '/r.bin', 'rb').read()
-        ram = [0] * 65536; ram[0x10d7:0x10d7 + len(b)] = b; self.m = MPU(); self.mem = self.m.memory = Memory(ram); self.quiet = False; self.cycles = []
+        ram = [0] * 65536; ram[AT:AT + len(b)] = b; self.m = MPU(); self.mem = self.m.memory = Memory(ram); self.quiet = False; self.cycles = []
     def call(self, name, a=0, x=0, y=0):
         m = self.m; m.pc = self.lab[name]; m.a, m.x, m.y = a, x, y; m.sp = 0xfd; list.__setitem__(self.mem, slice(0x1fe, 0x200), [0xfe, 0xff]); c = m.processorCycles
         while m.pc != 0xffff: m.step()
@@ -45,6 +47,10 @@ class Chip:                                                                    #
     def step(self, writes):
         for r, v in writes: self.L.sid_direct(r, v); self.L.sid_run(8)
         self.L.sid_run(9828 - 8 * len(writes)); return self.take()
+def patch(p, share=2, music=15, chords=15, kept={}):                             # what the demo's sliders do to the tables: share 0 to 4, see src/sounds.s
+    a, b = p.lab['inst_sr'], p.lab['premix_mask']; old = kept.setdefault('sr', list(p.mem[a:a + 33]))
+    for i, v in enumerate(old): n = v >> 4; k = music * (chords if 11 <= i < 22 else 15); list.__setitem__(p.mem, a + i, max(1 if n else 0, (n * k * 2 + 225) // 450) << 4 | v & 15)
+    list.__setitem__(p.mem, slice(b, b + 4), [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][share])
 KEPT = {}
 def begun(tune, mix, skip, scale=0):                                            # a player that has already gone so far (kept: the way there takes time)
     k = tune, mix, skip, scale; p = Player()

@@ -55,6 +55,34 @@
 .import PREMIX_LEN
 
 SID = $d400
+.ifdef WEAPON_SOUNDS            ; how shots and music get along, see weapon-sounds.s
+.ifdef WS_LIVE                  ; everything can be switched on and off
+WS_UP = 0
+WS_DOWN = 0
+WS_FIRST = 1
+WS_DUCK = 1
+WS_TUNED = 1
+WS_GRID = 1
+.endif
+.ifndef WS_UP                   ; as it was at first
+WS_UP = 0
+.endif
+.ifndef WS_DOWN
+WS_DOWN = $60
+.endif
+.ifndef WS_FIRST
+WS_FIRST = 0
+.endif
+.ifndef WS_DUCK
+WS_DUCK = 0
+.endif
+.ifndef WS_TUNED
+WS_TUNED = 0
+.endif
+.ifndef WS_GRID
+WS_GRID = 0
+.endif
+.endif
 FAST = 32                       ; music_scale from which on drums and slides are short: 125 %
 
 .segment "MUSICVAR"
@@ -382,6 +410,18 @@ control:
         clc
         lda env
         adc filt_base,y
+        .if .defined(WEAPON_SOUNDS)
+        .if ::WS_DUCK
+        ldx ws_left             ; the bass goes back for a shot
+        beq :+
+        .ifdef WS_LIVE
+        ldx ws_duck
+        beq :+
+        .endif
+        lsr
+:
+        .endif
+        .endif
         sta SID+$16
         lda env
         lsr
@@ -753,6 +793,12 @@ trigger:
         lda shot_mix            ; a mixed shot keeps its own envelope
         .ifdef WEAPON_SOUNDS
         ora ws_left
+        .if ::WS_FIRST
+        beq :+
+        lda #2                  ; a new note, for WS_FIRST
+        sta ws_note
+        bne quiet
+        .endif
         .endif
         bne quiet
 :       ldy ins,x
@@ -761,6 +807,20 @@ trigger:
         lda inst_ad,y
         pha
         lda inst_sr,y
+        .if .defined(WEAPON_SOUNDS)
+        .if ::WS_DUCK
+        cpx #2
+        bne :+
+        .ifdef WS_LIVE
+        ldy ws_duck
+        beq :+
+        .endif
+        ldy ws_left
+        beq :+
+        and #$7f
+:
+        .endif
+        .endif
         ldy sid_ofs,x
         sta SID+6,y
         pla
@@ -837,7 +897,11 @@ running:
         ldx shot_mix            ; (only the arpeggio's voice has shots)
         beq :+
         and #$0f
+        .ifdef WS_LIVE
+        ora ws_old
+        .else
         ora #PREMIX_LOUD
+        .endif
 :       ldx tmp+1
         sta SID+6,y
 pitch:  pla

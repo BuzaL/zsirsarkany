@@ -16,10 +16,19 @@
 ;   6  pulse width: low digit (8 = square), high digit: what is added with every call, 1/16 of that
 ;   7  loudness: high digit; low digit: one level softer after so many calls, 0 = it stays
 ; (Loudness can only go down within a piece, or go up with a strike: the chip knows nothing else.)
+;
+; How shot and music get along. With -D WS_LIVE these are variables that a program may change while it plays (the demo), otherwise constants:
+;   WS_UP, WS_DOWN   added to the loudness and taken from it, $10 = one level; past 15 it stays at 15, so the sound holds longer
+;   WS_FIRST    1    PREMIX: the arpeggio is only heard for the first two calls of its notes, instead of premix_mask
+;   WS_DUCK     1    while a sound lasts the bass goes back: half the cutoff, and half its loudness until its next note
+;   WS_TUNED    1    what is no noise begins on the note that the arpeggio plays, in the octave that is nearest to the table's pitch;
+;                    alt becomes a fifth, the second dragon plays an octave lower
+;   WS_GRID     1    a sound begins with the next step of the notes (32nd), not at once
 ; ---------------------------------------------------------------------------
 .export weapon_shot, ws_left
-MIXED_LESS  = $60               ; PREMIX: so much softer than CLASSIC, as with the laser ($f0 and $90) ...
-MIXED_LEAST = $40               ; ... but never softer than the arpeggio, which is heard through the same envelope
+.ifdef WS_LIVE
+.export ws_up, ws_down, ws_first, ws_duck, ws_tuned, ws_grid, ws_old, ws_wave
+.endif
 
 .segment "MUSICVAR"
 ws_left:    .res 1              ; calls left of this piece, 0 = no sound
@@ -39,7 +48,25 @@ ws_sweep:   .res 1
 ws_loud:    .res 1
 ws_fade:    .res 1
 ws_wait:    .res 1
+ws_go:      .res 1              ; a step of the notes has gone by
+ws_note:    .res 1              ; calls that still belong to a new note of the arpeggio
+.ifdef WS_LIVE
+ws_up:      .res 1
+ws_down:    .res 1
+ws_first:   .res 1
+ws_duck:    .res 1
+ws_tuned:   .res 1
+ws_grid:    .res 1
+ws_old:     .res 1              ; the same for the laser of now: its loudness in PREMIX
+.endif
 
+.macro setting op, variable, constant
+        .ifdef WS_LIVE
+        op variable
+        .else
+        op #constant
+        .endif
+.endmacro
 .segment "WEAPONSOUND"             ; (behind the notes, which must begin at their place)
 .proc weapon_shot
         sta ws_at
@@ -55,6 +82,7 @@ ws_wait:    .res 1
         ldx #0
         stx prog+1
         stx ws_wave                     ; (not begun yet)
+        stx ws_go
         inx
         stx ws_left                     ; the first piece begins with the next call
         lda shot_mode
@@ -69,6 +97,20 @@ out:    rts
         beq ours
         ldy gate+1
         beq ours                        ; (no note to mix with)
+        .if ::WS_FIRST
+        .ifdef WS_LIVE
+        ldy ws_first
+        beq :+
+        .endif
+        ldy ws_note
+        beq ours
+        dec ws_note
+        bpl arps                        ; always
+        .ifdef WS_LIVE
+:
+        .endif
+        .endif
+        .if .defined(WS_LIVE) .or (!::WS_FIRST)
         ldy premix_mask-1,x
         inx
         cpx #<PREMIX_LEN+1
@@ -77,7 +119,8 @@ out:    rts
 :       stx shot_mix
         tya
         bne ours
-        jsr ws_move                     ; it goes on unheard
+        .endif
+arps:   jsr ws_move                     ; it goes on unheard
         clc
         rts
 ours:   jsr ws_move
@@ -85,13 +128,26 @@ ours:   jsr ws_move
         ldx ws_wave
         beq later
         lda ws_loud
+        .if .defined(WS_LIVE) .or ::WS_UP
+        clc
+        setting adc, ws_up, ::WS_UP
+        bcc :+
+        lda #$f0
+:
+        .endif
+        .if .defined(WS_LIVE) .or ::WS_DOWN
+        sec
+        setting sbc, ws_down, ::WS_DOWN
+        bcs :+
+        lda #0
+:
+        .endif
         ldx shot_mix
         beq :+
-        sbc #MIXED_LESS                 ; (carry is set)
-        bcc least
-        cmp #MIXED_LEAST
+        ldy ins+1                       ; never softer than the arpeggio, which is heard through the same envelope
+        cmp inst_sr,y
         bcs :+
-least:  lda #MIXED_LEAST
+        lda inst_sr,y
 :       ora #1
         sta SID+7+6
         ldx ws_wave
@@ -108,6 +164,11 @@ least:  lda #MIXED_LEAST
         lda ws_alt
 :       clc
         adc ws_ph
+        .if ::WS_TUNED
+        bcc :+
+        lda #$ff
+:
+        .endif
         sta SID+7+1
         lda ws_pl
         sta SID+7
@@ -152,11 +213,44 @@ out:    rts
         rts
 piece:  lda acc+1                       ; not in the same call as a step of the notes, that would take too long. (They never come in two
         cmp rate+1                      ; calls one after the other. After an overflow the sum is less than what was added)
+        .if ::WS_GRID
         bcs :+
-        inc ws_left
+        inc ws_go
+        bne later                       ; always
+:
+        .ifdef WS_LIVE
+        lda ws_grid
+        beq load
+        .endif
+        lda ws_wave                     ; only the first piece waits for that step
+        ora ws_go
+        bne load
+        lda rate+1
+        beq load                        ; (the music stands still)
+        .else
+        bcs load
+        .endif
+later:  inc ws_left
         sec
         rts
-:       lda ws_at
+load:
+        .if ::WS_DUCK
+        lda ws_wave                     ; the bass goes back
+        bne loud
+        .ifdef WS_LIVE
+        lda ws_duck
+        beq loud
+        .endif
+        lda fx_pos                      ; (not an explosion)
+        ora fx_pos+1
+        bne loud
+        ldy ins+2
+        lda inst_sr,y
+        and #$7f
+        sta SID+14+6
+loud:
+        .endif
+        lda ws_at
         sta ZP_PTR
         clc
         adc #8
@@ -167,8 +261,9 @@ piece:  lda acc+1                       ; not in the same call as a step of the 
         sta ws_at+1
         ldy #0
         lda (ZP_PTR),y
-        beq over
-        tax
+        bne :+
+        jmp over
+:       tax
         and #8
         beq :+
         lda #1
@@ -182,12 +277,26 @@ piece:  lda acc+1                       ; not in the same call as a step of the 
         sta ws_left
         iny
         lda (ZP_PTR),y
-        beq :+
+        beq pitched
+        .if ::WS_TUNED
+        .ifdef WS_LIVE
+        ldx ws_tuned
+        beq as_it_is
+        .endif
+        ldx ws_wave
+        bmi as_it_is                    ; noise
+        ldx cur_hi+1
+        beq as_it_is                    ; (nothing has been played yet)
+        jsr on_the_note
+        jmp pitched
+as_it_is:
+        .endif
         jsr lower
         sta ws_ph
         lda #0
         sta ws_pl
-:       iny
+pitched:
+        iny
         lda (ZP_PTR),y
         tax
         and #$f0
@@ -200,9 +309,21 @@ piece:  lda acc+1                       ; not in the same call as a step of the 
 :       sta ws_dh
         iny
         lda (ZP_PTR),y
+        beq alt
+        .if ::WS_TUNED
+        .ifdef WS_LIVE
+        ldx ws_tuned
         beq :+
+        .endif
+        ldx ws_wave
+        bmi :+
+        lda ws_ph
+        lsr
+        bpl alt                         ; always
+:
+        .endif
         jsr lower
-:       sta ws_alt
+alt:    sta ws_alt
         iny
         lda (ZP_PTR),y
         sta ws_mask
@@ -237,6 +358,7 @@ over:   sta shot_mix                    ; the arpeggio gets its envelope back
         rts
 lower:  ldx ws_low                      ; a fourth lower for the second dragon
         beq :+
+three_quarters:
         sta tmp
         lsr
         lsr
@@ -244,4 +366,31 @@ lower:  ldx ws_low                      ; a fourth lower for the second dragon
         sec
         adc tmp
 :       rts
+        .if ::WS_TUNED
+on_the_note:                            ; ws_pl, ws_ph = the arpeggio's pitch, so many octaves away that it is at least 3/4 of A and less than 3/2
+        ldx ws_low
+        beq :+
+        lsr                             ; the second dragon: an octave lower
+:       jsr three_quarters
+        sta tmp
+        lda cur_lo+1
+        sta ws_pl
+        lda cur_hi+1
+:       cmp tmp
+        bcs down
+        asl ws_pl
+        rol
+        bpl :-
+        sta ws_ph
+        rts
+down:   sta ws_ph
+        lsr
+        cmp tmp
+        bcc :+
+        lsr ws_ph
+        ror ws_pl
+        lda ws_ph
+        bne down                        ; always
+:       rts
+        .endif
 .endproc

@@ -8,7 +8,8 @@ import render as R, table as T, measure as M
 from scipy import signal
 bad = 0
 def say(ok, t): global bad; bad += not ok; print('ok   ' if ok else 'WRONG', t, flush=True)
-R.build(); every = T.every(); shots = [n for n in every if not n.startswith('charging')]
+GAME = ('WS_UP=64', 'WS_DOWN=0', 'WS_DUCK=1', 'WS_TUNED=1', 'WS_GRID=1')         # "climbs into the music", as constants: what the game would have
+R.build(*GAME); every = T.every(); shots = [n for n in every if not n.startswith('charging')]
 PAUSE = dict(fire=13, cone=24, ice=13, gun=7, laser=18, wave=18, rocket=32, plasma=30, shot=22, seek=14, charge=46, mine=32, tapped=10, charging=46, now=13); pace = lambda n: 2 * PAUSE[n.rstrip('123')]
 # --- processor time: two dragons, every weapon in its own rhythm, the laser of now for comparison
 TUNES = {'stage 1': (0, 0), 'stage 3, twice as fast': (2, 128), 'vortex': (4, 0)}
@@ -27,7 +28,8 @@ for t, (tune, scale) in TUNES.items():
         for n in every:
             p, regs = run([n, n], tune, scale, mix); mean.append(np.mean(p.cycles)); top.append(max(p.cycles)); worst[n] = max(worst.get(n, 0), max(p.cycles) - max(q.cycles))
             other = [k for k in range(len(regs)) if regs[k][0:7] + regs[k][14:25] != ref[k][0:7] + ref[k][14:25]]
-            if other: say(False, f'{t}: {n} touches the other voices at {other[:3]}')
+            other = [k for k in range(len(regs)) if regs[k][0:7] != ref[k][0:7]]                                          # (the bass goes back on purpose)
+            if other: say(False, f'{t}: {n} touches the melody at {other[:3]}')
         say(max(top) <= max(o.cycles) + 63 * 3, f'{t}, {("CLASSIC", "PREMIX")[mix]}: cycles for one step, mean / most: music alone {np.mean(q.cycles):.0f} / {max(q.cycles)}, laser of now {np.mean(o.cycles):.0f} / {max(o.cycles)}, new sounds {np.mean(mean):.0f} / {max(top)}; so in raster lines at most {(max(top) - max(o.cycles)) / 63:+.1f}')
 # --- the arpeggio comes back
 for mix in (0, 1):
@@ -67,10 +69,14 @@ get = lambda n, mix: np.mean([r[3] for r in res if r[0] == n and r[2] == mix])
 say(all(r[4] < .95 for r in res), f'no clipping: peak at most {max(r[4] for r in res):.2f} (music alone {max(r[5] for r in res):.2f}, full scale 1)')
 print('      held fire over the music, dB against the music, CLASSIC / PREMIX: ' + ', '.join(f'{n} {get(n, 0):+.0f}/{get(n, 1):+.0f}' for n in ['now'] + shots))
 # --- what it would cost in the game
+import masking as K
 size = lambda *d: {l.split(':')[0].strip(): int(l.split(':')[1]) for l in subprocess.run(f'ca65 -g {" ".join("-D " + x for x in d)} -I src -I build -o build/sounds/size.o src/music/player.s && od65 --dump-segsize build/sounds/size.o', shell=True, capture_output=True, text=True, cwd=ROOT).stdout.split('\n') if ':' in l and l.split(':')[1].strip()}
-a, b = size(), size('WEAPON_SOUNDS'); engine = b.get('WEAPONSOUND', 0); hooks = b['MUSIC'] - a['MUSIC']; v = b['MUSICVAR'] - a['MUSICVAR']
+a, b = size(), size('WEAPON_SOUNDS', *GAME); engine = b.get('WEAPONSOUND', 0); hooks = b['MUSIC'] - a['MUSIC']; v = b['MUSICVAR'] - a['MUSICVAR']
 print(f'      bytes: engine {engine}, hooks in the player {hooks}, variables {v}')
 print('      each sound: ' + ', '.join(f'{n} {len(x)}' for n, x in every.items()))
+for text, o in (('without all that', ()), ('ducking', ('WS_DUCK=1',)), ('tuned', ('WS_TUNED=1',)), ('on the beat', ('WS_GRID=1',)), ('nearly all instead of 3/4', ('WS_FIRST=1',))): c = size('WEAPON_SOUNDS', 'WS_UP=64', 'WS_DOWN=0', *o); print(f'      {text}: {c["MUSIC"] - a["MUSIC"] + c["WEAPONSOUND"]} bytes')
 BEST = sys.argv[1].split(',') if len(sys.argv) > 1 else ['fire1', 'cone2', 'ice1', 'gun1', 'wave1', 'rocket1', 'plasma1', 'shot2', 'seek1', 'charge1', 'mine1', 'charging1', 'tapped1']   # (the laser stays as it is)
 t = sum(len(every[n]) for n in BEST); print(f'      in the game with {", ".join(BEST)}: table {t} + {len(BEST)} for its places, engine {engine}, hooks {hooks}, variables {v}, about 40 in the weapons: {t + len(BEST) + engine + hooks + v + 40} bytes; and all versions of the table together {sum(map(len, every.values()))}')
+R.build('WS_LIVE'); ref = K.result('now', {**K.PRESETS['now'], 'share': 4}).mean(0)[0]; H = {n: K.result(n, K.PRESETS['climbs'])[:, 0] / ref for n in shots}; weak = min(H, key=lambda n: H[n].mean()); low = min(H, key=lambda n: H[n].min())
+say(H[weak].mean() > .7 and H[low].min() > .4, f'heard through the music (1 = the laser of now in CLASSIC): on average {np.mean([h.mean() for h in H.values()]):.2f}, the weakest sound {weak} {H[weak].mean():.2f}, the worst moment {low} {H[low].min():.2f}')
 sys.exit(bool(bad))

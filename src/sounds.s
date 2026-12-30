@@ -9,7 +9,8 @@
 .include "game/settings.inc"
 .include "soundnames.inc"
 .import music_init, music_play, music_shot, music_boom, sfx_play, shot_mode, weapon_shot
-.import music_section, rate
+.import music_section, rate, inst_sr, premix_mask
+.import ws_up, ws_down, ws_first, ws_duck, ws_tuned, ws_grid, ws_old
 .import tune_start, tune_after, tune_level
 .import __BSS_RUN__, __BSS_SIZE__
 .importzp TUNE_MENU
@@ -51,7 +52,7 @@ want:       .res 2              ; for each dragon: sound of the table + 1
 turn:       .res 1
 muted:      .res 1
 song:       .res 1              ; which of the four
-page:       .res 1              ; 0 try, 1 marks
+page:       .res 1              ; 0 try, 1 mixer (sounds-mixer.s), 2 marks
 language:   .res 1              ; 0 or TEXTS
 line:       .res 1              ; of the list of weapons
 version:    .res 12             ; for each line
@@ -133,10 +134,14 @@ start:  sei
         bpl :-
         lda #0
         sta $dc03
-        lda #SHOT_PREMIX
-        sta shot_mode
         lda #2
         sta tune_level
+        ldx #32
+:       lda inst_sr,x
+        sta sr_kept,x
+        dex
+        bpl :-
+        jsr do_reset
         ldx #62                         ; the dragon
 :       lda dragon_head,x
         sta SPRITES,x
@@ -330,6 +335,10 @@ do_nothing: rts
         pla
         bcs :+
 back:   lda #255
+:       ldy page
+        cpy #1
+        bne :+
+        jmp mix_cursor
 :       clc
         adc line
         bpl :+
@@ -352,8 +361,11 @@ back:   lda #255
         tax
         pla
         sta line
+        ldy page
+        bne :+
         txa
         jsr draw_line                   ; the one that was chosen, and the new one
+:       jsr mix_drawn                   ; (its own loudness)
         jmp chosen
 .endproc
 .proc do_version
@@ -421,12 +433,6 @@ back:   lda #255
 :       cli
         jmp draw_status
 .endproc
-.proc do_mix
-        lda shot_mode
-        eor #SHOT_CLASSIC ^ SHOT_PREMIX
-        sta shot_mode
-        jmp draw_status
-.endproc
 .proc do_language
         lda language
         eor #TEXTS
@@ -434,9 +440,12 @@ back:   lda #255
         jmp draw_page
 .endproc
 .proc do_page
-        lda page
-        eor #1
-        sta page
+        ldx page
+        inx
+        cpx #3
+        bcc :+
+        ldx #0
+:       stx page
         jmp draw_page
 .endproc
 
@@ -446,7 +455,8 @@ back:   lda #255
 :       lda held,x
         ora touch,x
         ldy page
-        beq :+
+        cpy #2
+        bne :+
         lda #0
 :       sta fire,x
         dex
@@ -458,8 +468,10 @@ back:   lda #255
         beq out
         lda fire                        ; whoever fires himself ends it
         ora fire+1
-        ora page
         bne stop
+        lda page
+        cmp #2
+        beq stop
         dec all_left
         bne :+
         lda #ALL_TIME
@@ -792,6 +804,7 @@ cells:  .byte 0
 .endproc
 
 ; --- pictures -------------------------------------------------------------------------------------------------
+.segment "CODEMORE"
 .proc place                             ; q, r = screen and colours of row X, column A
         clc
         adc row_lo,x
@@ -877,15 +890,11 @@ logo:   ldy #0
         inc r+1
 :       cpx count
         bcc logo
-        lda page
-        bne marks
-        lda #<page_try
-        ldx #>page_try
-        bne :+
-marks:  lda #<page_marks
-        ldx #>page_marks
-:       sta entry
-        stx entry+1
+        ldx page
+        lda pages_lo,x
+        sta entry
+        lda pages_hi,x
+        sta entry+1
 entries:
         jsr read
         cmp #$ff
@@ -904,8 +913,11 @@ done:   lda #3
         lda #0
 :       sta $d015
         lda page
+        beq try
+        cmp #1
         bne list
-        lda #11
+        jmp draw_mixer
+try:    lda #11
 :       pha
         jsr draw_line
         pla
@@ -955,11 +967,12 @@ none:   lda #CH_MINUS
         sta (q),y
         lda #11
         sta (r),y
-:       ldx count
+:       jsr own_mark
+        ldx count
         dex
         bmi :+
         jmp next
-:       rts
+:       jmp all_marks
 read:   lda $ffff
 entry = * - 2
         inc entry
@@ -967,6 +980,8 @@ entry = * - 2
         inc entry+1
 :       rts
 .endproc
+pages_lo:   .lobytes page_try, page_mixer, page_marks
+pages_hi:   .hibytes page_try, page_mixer, page_marks
 .proc text_of                           ; the name of version A of line X
         sta tmp+2
         lda weapon_at,x
@@ -1087,18 +1102,18 @@ number: stx tmp
         lda song
         clc
         adc #t_tune0
-        .assert t_tune3 = t_tune0 + 3 && t_mix1 = t_mix0 + 1, error, "numbers of the texts"
+        .assert t_tune3 = t_tune0 + 3 && t_share4 = t_share0 + 4, error, "numbers of the texts"
 :       jsr print
         ldx #STATUS_ROW
-        lda #14
+        lda #13
         jsr place
         lda #13
         sta ink
-        lda #8
+        lda #12
         sta width
-        lda shot_mode
+        lda mixer + M_SHARE
         clc
-        adc #t_mix0
+        adc #t_share0
         jsr print
 out:    rts
 .endproc
@@ -1132,6 +1147,7 @@ out:    rts
 .endproc
 lamp_ink: .byte 5, 5, 5, 13, 7, 7, 8, 8, 10, 2
 
+.include "sounds-mixer.s"
 .segment "RODATA"
 .include "sounddemo.inc"
 .include "weaponsounds.inc"

@@ -45,7 +45,22 @@ for _ in range(200): g.run_frames(1); hot = hot or g.b('hot')
 g.picture('demo-gun'); g.down('space', 0); g.run_frames(200); say(hot == 1 and g.b('heat') == 0, 'held for long: too hot, and cool again'); g.key('a'); seen = set()
 for _ in range(560): g.run_frames(1); seen.add((g.b('version', 3), g.b('all_on') > 0))
 say({v for v, on in seen if on} == {0, 1, 2, 3} and not g.b('all_on'), 'A: all versions one after the other'); g.key('crsr_down'); g.key('crsr_down'); g.key('1'); g.down('space'); g.run_frames(12); g.picture('demo-plasma'); g.down('space', 0); g.run_frames(80)
-g.key('f7'); g.picture('demo-marks'); a = g.ram[0x6000 + 7 * 40 + 19::40][:12].copy(); say(all(int(a[i]) - AT.get('x', 0) >= 17 for i in range(12)) and len(set(a)) == 4, 'the page of marks'); g.key('l'); g.picture('demo-marks-en'); g.key('l'); g.key('f7')
+# --- the mixer: what stands in the tables afterwards
+sr = lambda: [int(x) >> 4 for x in g.ram[AT['inst_sr']:AT['inst_sr'] + 33]]; kept = [int(x) >> 4 for x in g.ram[AT['sr_kept']:AT['sr_kept'] + 33]]; mask = lambda: [int(x) for x in g.ram[AT['premix_mask']:AT['premix_mask'] + 4]]; scaled = lambda n, m: max(1, (n * m + 7) // 15) if n else 0
+def right():
+    m = [g.b('mixer', i) for i in range(7)]; up = m[2] - 11 + g.b('own_level', g.b('line')) - 8; want = [scaled(scaled(n, m[0]), m[1]) if 11 <= i < 22 else scaled(n, m[0]) for i, n in enumerate(kept)]
+    return sr() == want and (g.b('ws_up'), g.b('ws_down')) == (max(0, up) * 16, min(15, max(0, -up)) * 16) and mask() == [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][m[3]] and (g.b('ws_first'), g.b('shot_mode'), g.b('ws_duck'), g.b('ws_tuned'), g.b('ws_grid')) == (int(m[3] == 3), int(m[3] < 4), *m[4:])
+g.key('f7'); ok = [g.b('page') == 1]; g.picture('demo-mixer')
+for k, p in (('f1', 0), ('f3', 1), ('f5', 2)): g.key(k); ok.append(g.b('preset') == p and right()); g.picture('demo-mixer-now') if p == 0 else 0
+say(all(ok), 'the three presets'); g.key('f1'); ok = [g.ram[AT['ws_old']] == 0x90 and sr() == kept]; g.key('f5')
+for l in range(8):
+    top = [15, 15, 15, 4, 1, 1, 1, 16][l]; ok.append(g.b('mix_line') == l)
+    for _ in range(18): g.key('crsr_right'); ok.append(right())
+    v = g.b('mixer', l) if l < 7 else g.b('own_level', g.b('line')); ok.append(v == top); g.down('lshift')
+    for _ in range(18): g.key('crsr_right'); ok.append(right())
+    v = g.b('mixer', l) if l < 7 else g.b('own_level', g.b('line')); ok.append(v == 0); g.down('lshift', 0); g.key('crsr_down')
+say(all(ok) and g.b('preset') == 3, f'every line of the mixer from end to end {sum(ok)} of {len(ok)}'); g.key('r'); say(g.b('preset') == 2 and right() and g.b('own_level', g.b('line')) == 8, 'R: as at the beginning'); g.key('+'); g.key('+'); say(g.b('own_level', g.b('line')) == 10 and right(), '+: this weapon louder')
+g.key('f7'); g.picture('demo-marks'); a = g.ram[0x6000 + 7 * 40 + 19::40][:12].copy(); say(all(int(a[i]) - AT.get('x', 0) >= 17 for i in range(12)) and len(set(a)) == 4, 'the page of marks'); g.key('l'); g.picture('demo-marks-en'); g.key('l'); g.key('f7'); say(g.b('page') == 0, 'three pages')
 random.seed(3); keys = [k for k in where if k not in ('lshift', 'rshift')]
 for i in range(3000):
     k = random.choice(keys); g.down(k); g.run_frames(random.randint(1, 5)); g.down(k, random.random() < .05)
