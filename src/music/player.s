@@ -227,6 +227,21 @@ check_again = * - 1
 .endproc
 
 .proc start_prog                ; A = program, X = voice
+        .ifdef WEAPON_SOUNDS
+        cpx #1
+        bne own
+        pha
+        cmp #P_HURT             ; the song's own drums do not cut a weapon's sound, everything else does. (Y stays)
+        bcs :+
+        lda ws_left
+        beq :+
+        pla
+        rts
+:       lda #0
+        sta ws_left
+        pla
+own:
+        .endif
         clc
         adc #1
         sta prog,x
@@ -248,6 +263,14 @@ check_again = * - 1
         beq :+
         jsr explosions
         bcc :+                  ; the music's turn
+        jmp done
+:
+        .endif
+        .if v = 1 .and .defined(WEAPON_SOUNDS)
+        lda ws_left             ; a weapon's own sound: weapon-sounds.s
+        beq :+
+        jsr ws_play
+        bcc tone
         jmp done
 :
         .endif
@@ -725,6 +748,9 @@ trigger:
 :       cpx #1
         bne :+
         lda shot_mix            ; a mixed shot keeps its own envelope
+        .ifdef WEAPON_SOUNDS
+        ora ws_left
+        .endif
         bne quiet
 :       ldy ins,x
         lda inst_wave,y
@@ -1085,3 +1111,6 @@ down:   sec
         dec vib_hi,x
 no_vib: rts
 .endproc
+.ifdef WEAPON_SOUNDS
+.include "weapon-sounds.s"
+.endif

@@ -350,6 +350,22 @@ end-pictures:
 .PRECIOUS: build/end-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
 .PHONY: end-a1 end-a2 end-bye end-arrive end-pictures
 
+# --- a demo to choose from: a sound of its own for every weapon (src/sounds.s, src/music/weapon-sounds.s, tools/sounds/). make sounds: the disk
+# build/hangok.d64, the page for the browser build/hangok.html, the recording build/hangok.mp3 (webc64: make) ---
+build/weaponsounds.inc: tools/sounds/table.py
+	python3 tools/sounds/table.py
+build/sounddemo.inc: tools/sounds/demo.js tools/sounds/dragon.json build/weaponsounds.inc build/gfx.inc src/texts/hu.txt src/texts/en.txt $(addprefix src/game/,weapons.s orbs.s title.s level.s vars.s)
+	node tools/sounds/demo.js
+build/player-weapons.o: src/music/player.s src/music/weapon-sounds.s src/config.inc build/song.inc
+	ca65 -g -D WEAPON_SOUNDS -I src -I build -o $@ $<
+build/sounds.o: src/sounds.s build/sounddemo.inc src/game/sounds.s src/game/stars.s src/game/settings.inc
+	ca65 -g -I src -I build --bin-include-dir build -o $@ $<
+build/sounds-raw.prg: build/sounds.o build/player-weapons.o build/instruments.o build/data.o build/tour.o cfg/sounds.cfg
+	ld65 -C cfg/sounds.cfg -o $@ -m build/sounds.map -Ln build/sounds.lbl build/sounds.o build/player-weapons.o build/instruments.o build/data.o build/tour.o
+build/sounds.prg: build/sounds-raw.prg tools/pack.js src/unpack.s
+	node tools/pack.js $< $@ 080d
+build/hangok.d64: build/sounds.prg
+	c1541 -format "zsirsarkany sound,26" d64 $@ -write $< "sounds"
 test: all build/player.sid
 	python3 tools/verify.py
 # the .sid files and the music program against the game itself (about ten minutes)
