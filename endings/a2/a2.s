@@ -15,7 +15,7 @@ HAS_LEAVE = 1
 NO_SPLIT = 1
 NO_ZONES = 1
 OWN_UNPACK = 1                  ; (nothing is packed here: tools/film.js and the loader do that)
-.define MORE_IRQS do_lines, do_lower
+.define MORE_IRQS do_lines, do_lower, do_letters, do_lower2
 .include "engine.inc"
 .import music_tick
 .include "song.inc"
@@ -31,7 +31,6 @@ NOTHING = $2f                   ; a register that does not exist
 LANE    = 47                    ; the lines LANE + 5 * k of the script belong to $d011
 KERNEL  = 45                    ; the loop's interrupt; it starts one line later
 DROP4   = 4                     ; sprites: from here on stars, then drops of grease
-RAIN    = 5                     ; medals
 SPARKS  = 5                     ; 0-4: sparks, when the parents are in the picture
 .segment "LOADADDR"
         .word $0801
@@ -65,15 +64,12 @@ star_v:       .res 1            ; 0-47
 star_t:       .res 1
 star_made:    .res 1            ; the script's star_v
 star_twice:   .res 1
-medal_n:      .res 1            ; medals so far
-medal_t:      .res 1            ; time of the last one
 fade:         .res 1
 drops_down:   .res 1            ; for place.s: how many have reached the star
 text_at:      .res 2            ; texts
 glyph_at:     .res 2
-number:       .res 2            ; what is on the medal
+number:       .res 2            ; an award's
 n_t:          .res 4
-place_at:     .res 1            ; column of the number
 r_t:          .res 6
 m_t:          .res 6
 p_t:          .res 20
@@ -95,7 +91,7 @@ spark_x:      .res SPARKS
 spark_y:      .res SPARKS
 spark_t:      .res SPARKS
 digit_char:   .res 10
-digits:       .res 4            ; a number as characters, blanks in front
+digits:       .res 4
 pose_left = POSE_LEFT
 pose_right = POSE_RIGHT
 
@@ -188,9 +184,9 @@ scene_logic:                    ; first the script for the picture that comes, f
         jsr move_drops
         jmp :++
 :       jsr flash
+        jsr move_awards         ; (first what changes in rows 0-5)
         jsr move_sparks
-:       jsr move_medals
-        lda fade                ; the music fades out: 60 ... 1
+:       lda fade                ; the music fades out: 60 ... 1
         beq :+
         dec fade
         lda fade
@@ -652,7 +648,7 @@ wait:   lda LINE                ; the lower border can still be seen
 sky:    sta $d021
         lda #0
         sta $d020
-        lda #$1b
+        lda #$3b
         sta v_d011
         sta D011                ; (with the black border, not one picture later)
         cpx #FLASH_LEN
@@ -747,187 +743,6 @@ next:   dex
         rts
 sway:   .byte 0,1,1,2,2,2,1,1,0,<-1,<-1,<-2,<-2,<-2,<-1,<-1
 spark_colour: .byte 9,2,8,10,7,1,1
-.endproc
-
-; --- medals: they fall, bounce, get a name and a number that counts up -------------------------
-.proc move_medals
-        ldx medal_n
-        bne :+
-out:    rts
-:       dex
-        ldy medal_t
-        cpy #255
-        beq out
-        inc medal_t
-        cpy #FALL_LEN
-        bcs lies
-        txa
-        asl
-        tax
-        lda MEDAL_FALL,y
-        sta s_xy + RAIN * 2 + 1,x
-        ldx medal_n
-        dex
-        lda #7
-        cpy #HIT
-        bcc :+
-        cpy #HIT + 5
-        bcs :+
-        lda #1                  ; a flash when it arrives
-:       sta s_col+RAIN,x
-lies:   cpy #HIT
-        beq name
-        bcs counts
-none:   rts
-name:   txa
-        asl
-        adc #1                  ; (line 1, 3, 5)
-        jsr find_text
-        ldx medal_n
-        lda middle_of - 1,x
-        jsr centred
-        jsr print
-        lda number+1            ; where the number will be: in the middle as it is at the end
-        ldx number
-        jsr decimal
-        lda medal_n
-        asl
-        jsr find_text
-        tya
-        sec
-        adc n_t                 ; digits, a blank, what it is
-        tay
-        ldx medal_n
-        lda middle_of - 1,x
-        jsr centred
-        clc
-        adc #40 - 4
-        adc n_t
-        sta place_at
-        rts
-counts: cpy #30
-        bcc none
-        cpy #30 + COUNT_LEN
-        beq unit
-        bcs none
-        tya
-        and #7
-        eor #30 & 7
-        bne :+
-        lda #5
-        sei
-        jsr sfx_play
-        cli
-        ldy medal_t
-        dey
-:       cpy #29 + COUNT_LEN
-        bne :+
-        lda number+1
-        ldx number
-        jmp show
-:       lda COUNTS - 30,y       ; a part of it: number * n / 256
-        sta n_t
-        lda #0
-        sta n_t+1
-        sta n_t+2
-        sta n_t+3
-        ldx #8
-:       asl n_t+1
-        rol n_t+2
-        rol n_t+3
-        asl n_t
-        bcc :+
-        clc
-        lda n_t+1
-        adc number
-        sta n_t+1
-        lda n_t+2
-        adc number+1
-        sta n_t+2
-        bcc :+
-        inc n_t+3
-:       dex
-        bne :--
-        lda n_t+3
-        ldx n_t+2
-show:   jsr decimal
-        ldx place_at
-        ldy #0
-:       lda digits,y
-        sta SCREEN + 5 * 40,x
-        inx
-        iny
-        cpy #4
-        bne :-
-        rts
-unit:   lda medal_n
-        asl
-        jsr find_text
-        lda place_at
-        clc
-        adc #5
-.endproc                        ; falls through
-.proc print                     ; the text at text_at, column A of row 5 (from 40 on: of row 6)
-        tax
-        ldy #0
-:       lda (text_at),y
-        beq out
-        cmp #255
-        bne :+
-        lda #0
-:       sta SCREEN + 5 * 40,x
-        inx
-        iny
-        bne :--
-out:    rts
-.endproc
-.proc centred                   ; Y = length, A = its middle -> A = first column
-        sta n_t+3
-        tya
-        lsr
-        eor #$ff
-        sec
-        adc n_t+3
-        rts
-.endproc
-.proc decimal                   ; A, X = number, high byte first -> digits, n_t = how many
-        sta n_t+2
-        stx n_t+1
-        ldx #0
-        stx n_t
-each:   ldy #255
-        sec
-:       iny
-        lda n_t+1
-        sbc ten_lo,x
-        sta n_t+1
-        lda n_t+2
-        sbc ten_hi,x
-        sta n_t+2
-        bcs :-
-        lda n_t+1               ; once too often
-        adc ten_lo,x
-        sta n_t+1
-        lda n_t+2
-        adc ten_hi,x
-        sta n_t+2
-        tya
-        bne digit
-        lda n_t
-        bne digit
-        cpx #3
-        beq digit
-        lda #0                  ; a blank in front
-        beq have
-digit:  inc n_t
-        lda digit_char,y
-have:   sta digits,x
-        inx
-        cpx #4
-        bne each
-        rts
-ten_lo: .byte <1000, 100, 10, 1
-ten_hi: .byte >1000, 0, 0, 0
 .endproc
 
 ; --- texts: tools/film.js puts one language to film_text: how many pictures of letters, the pictures, then the lines -------------
@@ -1050,8 +865,7 @@ ev_flare: lda #$0b               ; (we are below the picture: all of it at once,
         sta $d015
         sta s_en
         sta s_msb
-        lda #$e0                ; sparks are fine, medals have three colours
-        sta $d01c
+        sta $d01c               ; sparks are fine
         rts
 ev_stars: sta star_on
         cmp #0
@@ -1065,51 +879,6 @@ ev_stars: sta star_on
         lda #$ff                ; from now on all sprites have three colours
         sta $d01c
 :       rts
-ev_medal: tax
-        inx
-        stx medal_n
-        dex
-        lda #0
-        sta medal_t
-        lda #$e0                ; twice as big
-        sta $d017
-        sta $d01d
-        txa
-        clc
-        adc #MEDAL0
-        sta s_pic+RAIN,x
-        txa
-        asl
-        tay
-        lda medal_x,x
-        sta s_xy + RAIN * 2,y
-        ldy count_what,x        ; how many: the game has counted them
-        lda FILM_INFO,y
-        sta number
-        lda FILM_INFO + 1,y
-        cpx #1
-        bne :+
-        lda #0                  ; (one byte)
-:       cmp #>10000
-        bcc set
-        bne toobig
-        ldy number
-        cpy #<10000
-        bcc set
-toobig: lda #<9999              ; there is room for four digits
-        sta number
-        lda #>9999
-set:    sta number+1
-        lda s_msb
-        and #$7f
-        cpx #2
-        bne :+
-        ora #$80
-:       sta s_msb
-        lda s_en
-        ora bit_of+RAIN,x
-        sta s_en
-        rts
 ; --- the end -------------------------------------------------------------------------------------
 .segment "CODE2"
 skip_film: lda frame+1          ; fire: not in the first second
@@ -1145,6 +914,8 @@ not_yet: rts
 ; --- the main program ----------------------------------------------------------------------------
 .proc home
         jsr place_first         ; (moves something away from the place of the characters)
+        jsr texts
+        jsr award_letters
         ldx #0
         txa
 :       sta SCREEN,x            ; no letters
@@ -1152,18 +923,11 @@ not_yet: rts
         sta CHARS,x
         sta CHARS+$100,x
         sta CHARS+$200,x
-        .repeat 3, i
-        sta CHARS + 8 * 320 + i * 32,x ; row 8 of the picture is empty, too
-        .endrepeat
         inx
         bne :-
         ldx #0
 :       lda #7
         sta $d800,x
-        lda film_text + 1,x     ; letter n is character n (64 at most)
-        sta CHARS + 8,x
-        lda film_text + 257,x
-        sta CHARS + 8 + 256,x
         lda #NOTHING
         sta sreg,x
         txa
@@ -1177,8 +941,8 @@ not_yet: rts
         inx
         bne :-
         ldx #39
-:       lda #1
-        sta $d800 + 6 * 40,x
+        lda #0
+:       sta $d800 + 8 * 40,x    ; row 8 of the picture has the awards' digits: black
         dex
         bpl :-
         ldy #LANE
@@ -1192,7 +956,6 @@ not_yet: rts
         bcc :-
         lda #0
         sta $7fff               ; what the chip shows when it has nothing to show
-        jsr texts
         ldx #sky_far - sky_at - 1 ; some stars that stand still, in the rows of letters
 :       ldy sky_at,x
         txa
@@ -1328,11 +1091,8 @@ irq_line: .byte 255, 8, KERNEL
 irq_do:   .byte IQ_FRAME, IQ_MUSIC, IQ_MORE
 star_ink: .byte 11, 12, 15, 1,  11, 11, 12, 15,  11, 11, 11, 12
 stars:  .byte 20, 150, 90, 61,  133, 40, 12, 170,  75, 101, 160, 20,  168, 9, 57, 120,  44, 128, 110, 84
-medal_x:  .byte 56, 160, <264
-STAR_CHAR = 72                  ; (letters are 1-64)
+STAR_CHAR = 72
 star_chars: .byte 0, 0, 0, $10, 0, 0, 0, 0,  0, 0, $08, $1c, $08, 0, 0, 0
-middle_of: .byte 7, 20, 33      ; the medals' columns
-count_what: .byte film_rocks - FILM_INFO, film_falls - FILM_INFO, film_grease - FILM_INFO
 sky_at:  .byte SKY_ROWS
 sky_far: .byte SKY_FAR
 sky_end:
@@ -1342,6 +1102,7 @@ event_list: .incbin "gen/events.bin"
         .incbin "gen/sprites.bin"
 flight: .incbin "gen/flight.bin"
 .include "place.s"
+.include "awards.s"
 
 .segment "TEXT"
 film_text:

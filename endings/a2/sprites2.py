@@ -1,40 +1,11 @@
 #!/usr/bin/env python3
-"""The sprites of A2: the dragons, grease, medals, stars (they are the sparks, too). sprites2.py out.png shows them."""
+"""The sprites of A2: the dragons, grease, the awards' sparkles, stars (they are the sparks, too). sprites2.py out.png shows them."""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'common')); sys.path.insert(0, os.path.join(HERE, '..', 'a1'))
 from c64art import *
 import sprites
 GEN = HERE + '/gen'; full = sprites.full
 def draw(s): return np.array([[MC[c] for c in r] for r in s.split()])
-MEDAL = """
-.ww......ww.
-.ggw....wgg.
-.gggw..wggg.
-..gggwwggg..
-...gggggg...
-....gkkg....
-...kkkkkk...
-..kwwggggk..
-.kwwggggggk.
-.kwggggggkk.
-kwgg____ggkk
-kwgg____ggkk
-kggg____ggkk
-kggg____ggkk
-kggg____ggkk
-.kggggggkkk.
-.kkggggggkk.
-..kkggggkk..
-...kkkkkk...
-............
-............"""
-# what is on them: a broken rock, a small winged dragon, a drop of grease
-SIGN = ['kwkw kkwk wkkk kwkk kkkw', 'kkkk wkkw wwww kwwk kkkk', 'kkwk kwwk wwwk wwwk kwwk']
-def medal(n):
-    rows = MEDAL.split(); sign = SIGN[n].split(); i = 0; out = []
-    for r in rows:
-        if '____' in r: r = r.replace('____', sign[i]); i += 1
-        out.append(r)
-    return draw(' '.join(out))
+def gleam(r, k): y, x = np.mgrid[-10:11, -12:12]; return hires(((abs(x * y) <= k) & (abs(x) + abs(y) <= r) & (np.maximum(abs(x), abs(y)) < 10)).astype(int))     # a light with four rays, its middle is 12, 10
 def put(small, box_h=21, bottom=20):            # a small picture standing on row "bottom"
     b = np.zeros((21, 12), int); h, w = small.shape; x = (12 - w) // 2; b[bottom - h + 1:bottom + 1, x:x + w] = small; return b
 def star(n):
@@ -52,7 +23,7 @@ def pictures():
     for n in (1, 2, 3): two(f'T{n}', turn[n])
     names = {}
     drop = drawings('small.txt')['GREASE']; names['DROP'] = one(sprite(drop))
-    for n in range(3): names[f'MEDAL{n}'] = one(sprite(medal(n)))
+    for n in range(3): names[f'GLEAM{n}'] = one(gleam(*[(9, 4), (5, 2), (2, 1)][n]))
     for n in range(4): names[f'STAR{n}'] = one(star(n))
     return pics, pose, names
 if __name__ == '__main__':

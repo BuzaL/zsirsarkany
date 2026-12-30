@@ -289,17 +289,22 @@ build/film-arrive-raw.prg build/end-arrive-raw.prg: build/%-arrive-raw.prg: buil
 	ld65 -C endings/arrive/arrive.cfg -o $@ -m build/$*-arrive.map -Ln build/$*-arrive-raw.lbl $< $(MUSIC)
 # A2, the campfire, the same way; its pictures: gen/sand, the desert (another campfire, among rocks: endings/a2 in commit ff9be90)
 A2_PLACE = sand
-FILM_A2 = endings/a2/a2.s endings/a2/place.s $(wildcard endings/a2/gen/*.* endings/a2/gen/*/*) $(END_COMMON) src/film/film.inc
+# its three awards: 1 = things (rock, heart, tub), 3 = badges
+AWARDS = 3
+build/awards-$(AWARDS):
+	mkdir -p build; rm -f build/awards-?; touch $@
+FILM_A2 = endings/a2/a2.s endings/a2/place.s endings/a2/awards.s build/awards-$(AWARDS) $(wildcard endings/a2/gen/*.* endings/a2/gen/*/*) $(END_COMMON) src/film/film.inc
 A2_WITH = -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 --bin-include-dir build
+A2_GEN = -D AWARDS=$(AWARDS) $(foreach d,$(A2_PLACE) awards$(AWARDS),-I endings/a2/gen/$(d) --bin-include-dir endings/a2/gen/$(d))
 build/film-a2.o: $(FILM_A2)
-	ca65 -g $(A2_WITH) -I endings/a2/gen/$(A2_PLACE) --bin-include-dir endings/a2/gen/$(A2_PLACE) -o $@ endings/a2/a2.s
+	ca65 -g $(A2_WITH) $(A2_GEN) -o $@ endings/a2/a2.s
 build/film-a2-raw.prg: build/film-a2.o endings/a2/a2.cfg
 	ld65 -C endings/a2/a2.cfg -o $@ -m build/film-a2.map -Ln build/film-a2-raw.lbl build/film-a2.o $(MUSIC)
 A2_TEXT = hu
 build/end-a2-text.bin: endings/common/filmtext.py $(wildcard endings/a2/texts/*.txt)
 	python3 endings/common/filmtext.py $@ endings/a2/texts/hu.txt endings/a2/texts/$(A2_TEXT).txt
 build/end-a2.o: $(FILM_A2) build/end-a2-text.bin
-	ca65 -g -D ALONE=1 $(A2_WITH) -I endings/a2/gen/$(A2_PLACE) --bin-include-dir endings/a2/gen/$(A2_PLACE) -o $@ endings/a2/a2.s
+	ca65 -g -D ALONE=1 $(A2_WITH) $(A2_GEN) -o $@ endings/a2/a2.s
 build/end-a2-raw.prg: build/end-a2.o endings/a2/a2.cfg
 	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl $< $(MUSIC)
 build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s
@@ -310,7 +315,7 @@ end-a1 end-a2 end-bye end-arrive: end-%: build/end-%.prg build/end-%.d64
 end-pictures:
 	python3 endings/a1/tunnel.py && python3 endings/a1/sprites.py && python3 endings/a1/story.py && python3 endings/a1/sky.py && python3 endings/a1/skystory.py && python3 endings/a1/skystory.py look
 	python3 endings/arrive/hole.py && python3 endings/arrive/arrive.py
-	python3 endings/a2/place.py sand && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
+	python3 endings/a2/place.py sand && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py && python3 endings/a2/awards.py 1 && python3 endings/a2/awards.py 3
 .PRECIOUS: build/end-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
 .PHONY: end-a1 end-a2 end-bye end-arrive end-pictures
 

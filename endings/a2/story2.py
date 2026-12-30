@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Who does what when in A2: two small dragons freeze beside a dying star; their parents bring grease, drop by drop it burns again; medals. 50 pictures are a second."""
+"""Who does what when in A2: two small dragons freeze beside a dying star; their parents bring grease, drop by drop it burns again; awards. 50 pictures are a second."""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'common')); sys.path.insert(0, HERE)
 from c64art import *
 from paths import *
@@ -36,10 +36,8 @@ out('drop.bin', way(178, RISEN - RISE))
 ev = [(0, 'part', 0), (FLARE, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (0, 'stars', 1), (RISE, 'drop', 1), (RISEN - 90, 'stars', 2), (RISEN - 60, 'stars', 3), (RISEN - 30, 'stars', 0), (RISEN + 6, 'still', 0), (FLARE, 'flare', 0), (FLARE, 'boom', 4), (END - 62, 'fade', 0), (END, 'over', 0)]
 ev += [(t - FALL, 'throw', i % 2) for i, t in enumerate(DROPS)] + [(t - FALL, 'sound', 10) for t in DROPS] + [(m, 'medal', i) for i, m in enumerate(MEDAL)] + [(m + HIT, 'sound', 13) for m in MEDAL]
 out('events.bin', events([(a, EV[b], c) for a, b, c in ev]))
-# ---- a drop's way: how much higher than the straight line; a medal falls and bounces, HIT pictures until it arrives; the numbers count up, slower and slower
+# ---- a drop's way: how much higher than the straight line; the numbers count up, slower and slower
 hump = [round(4 * 26 * (i / FALL) * (1 - i / FALL)) for i in range(FALL + 1)]
-fall = [round(4 + 48 * (i / (HIT - 1)) ** 2) for i in range(HIT)]
-for h, l in ((14, 16), (5, 10), (2, 6)): fall += [round(52 - 4 * h * (i / l) * (1 - i / l)) for i in range(1, l + 1)]
 COUNT = 40; count = [min(255, round(256 * (1 - (1 - (i + 1) / COUNT) ** 2.2))) for i in range(COUNT)]    # 256ths of the number
 # ---- the lines of the script on which the stars get their new places, for every height of the bands
 LANE, KERNEL = 47, 45; free = lambda l: l + 1 if l % 5 == LANE % 5 else l; lines = np.zeros((72, 48), np.uint8)
@@ -62,5 +60,5 @@ for v in range(48):
     assert len(set(lines[:36, v])) == 36, v
 out('starlines.bin', lines.tobytes())
 t = lambda k: ', '.join(str(pose[p][k]) for p in POSES); row = lambda l: ', '.join(map(str, l))
-open(GEN + '/story.inc', 'w').write(f'; made by story2.py\n.segment "DATA"\nPOSE_LEFT: .byte {t(0)}\nPOSE_RIGHT: .byte {t(1)}\nMEDAL_FALL: .byte {row(fall)}\nCOUNTS: .byte {row(count)}\nHUMP: .byte {row(hump)}\nFALL_LEN = {len(fall)}\nCOUNT_LEN = {COUNT}\nPOSES = {len(POSES)}\nHIT = {HIT}\nFALL = {FALL}\n' + '\n'.join(f'{k} = {v}' for k, v in names.items()) + '\n')
+open(GEN + '/story.inc', 'w').write(f'; made by story2.py\n.segment "DATA"\nPOSE_LEFT: .byte {t(0)}\nPOSE_RIGHT: .byte {t(1)}\nCOUNTS: .byte {row(count)}\nHUMP: .byte {row(hump)}\nCOUNT_LEN = {COUNT}\nPOSES = {len(POSES)}\nHIT = {HIT}\nFALL = {FALL}\n' + '\n'.join(f'{k} = {v}' for k, v in names.items()) + '\n')
 print('drops', DROPS, 'medals', MEDAL, 'end', END)

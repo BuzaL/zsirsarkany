@@ -70,7 +70,7 @@ seen  = p_t + 19
 .segment "INIT"
 .proc place_first
         ldx #0
-:       .repeat ::FIRE_LEN / 256 + 1, i
+:       .repeat 12, i           ; (the fire, and a part of the awards)
         lda CHARS + i * 256,x
         sta MOVED + i * 256,x
         .endrepeat
@@ -138,6 +138,7 @@ flares: lda #<camp_dots         ; the family
         sta g_wave
         lda #SAND_MORE          ; (where the big ones sit now the sand is not to be seen any more)
         sta g_low
+        jsr award_place
         inc cue
         lda #0                  ; the fire: three moments of it in turn, from time to time somebody blinks
         sta state
@@ -145,6 +146,7 @@ flares: lda #<camp_dots         ; the family
         sta seen
 burn:   lda #6
         jsr pause
+        jsr award_dots
         ldx seen                ; open the eyes again
         bmi :+
         txa

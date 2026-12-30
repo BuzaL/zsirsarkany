@@ -376,7 +376,7 @@ def films(g, langs, X, pics, bad, data, t0):
             for l, v in p.items():
                 size = 8 if v[4] == 'squeezed' else v[4][0] * 8
                 if v[6] and (v[0] < .88 or v[1] > .16): bad.append(f'{l:6} {film}: {key} is not complete: {v[0]:.2f} of its dots, {v[1]:.2f} too many')
-                if not fixed and not key.startswith('unit') and abs(v[2] + v[5] / 2 - mid) > size: bad.append(f'{l:6} {film}: {key} is not in the middle: {v[2] + v[5] / 2:.0f}, elsewhere {mid:.0f}')
+                if not fixed and abs(v[2] + v[5] / 2 - mid) > size: bad.append(f'{l:6} {film}: {key} is not in the middle: {v[2] + v[5] / 2:.0f}, elsewhere {mid:.0f}')
                 if v[2] < X0 or v[2] + v[5] > X0 + 320: bad.append(f'{l:6} {film}: {key} reaches over the edge: {v[2]} to {v[2] + v[5]}')
                 if not v[7]: bad.append(f'{l:6} {film}: {key}: the first letter does not stand on the right')
 def in_copy(film, texts, what, *more):

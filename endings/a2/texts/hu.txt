@@ -1,9 +1,6 @@
-# The texts of the film "The way home" (after lap 3). Order and names as here in every language. Under each medal its name (12 long at most)
-# and, behind the number, what was counted (7 at most).
+# The texts of the film "The way home" (after lap 3). Order and names as here in every language. Under each award its name (12 long
+# at most). What else is in the other files is not used any more.
 digits = "0123456789"
 medal1 = "KŐTÖRŐ"
-unit1  = "KŐ"
 medal2 = "TÚLÉLŐ"
-unit2  = "HALÁL"
 medal3 = "ZSÍRMESTER"
-unit3  = "CSEPP"
