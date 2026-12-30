@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Do the weapons sound in the game as in the demo? A stage is played with every weapon in the browser version's core (two dragons, shooting all the time); whatever the game
 asks of its player and every write into the SID is recorded. Then the demo's engine (test/weaponengine.py) gets the same requests: it must write the same.
+CLASSIC: the laser of old for every weapon (the demo's music_shot), a rock's explosion for the cone. A weapon with version 0 in PREMIX: only whether the pitches of that laser are heard.
     python3 test/weapongame.py [premix | classic]      (after make; ca65, gcc, clang)"""
 import ctypes, json, os, random, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); os.chdir(ROOT); MODES = [m for m in ('premix', 'classic') if m in sys.argv] or ['premix', 'classic']; sys.argv[1:] = []
@@ -41,11 +42,14 @@ def play(weapon, stage, mode, seed, seconds=25):
     k = g.L.ev_take(); ev = np.ctypeslib.as_array(ctypes.cast(g.L.ev_(), ctypes.POINTER(ctypes.c_uint32)), (k, 7)).copy(); w = (g.L.sid_log_(None) - buf.ctypes.data) // 8; return ev, buf[:w].astype(np.int64)
 def check(weapon, stage, mode, seed):
     global bad
-    ev, log = play(weapon, stage, mode, seed); old, new, _ = E.both(line); first = next(i for i, e in enumerate(ev) if e[0] == 1 and e[1] == stage); ev = ev[first:]; asked = {}; calls = wrong = 0; last = None; clocks = log[:, 0]
+    ev, log = play(weapon, stage, mode, seed); old, new, _ = E.both(line); first = next(i for i, e in enumerate(ev) if e[0] == 1 and e[1] == stage); ev = ev[first:]; asked = {}; calls = wrong = silent = 0; last = None; clocks = log[:, 0]
     plays = [i for i, e in enumerate(ev) if e[0] == 5]
     for i, e in enumerate(ev[:plays[-1]]):
         what = CALLS[e[0] - 1]
         if what == 'music_init' and i and ev[i - 1][0] in (1, 6): continue       # (called by music_part itself)
+        if what == 'weapon_shot' and not mode: asked['laser of old'] = asked.get('laser of old', 0) + 1; e[1] in (1, 2, 3) or sys.exit(f'WRONG weapon_shot {e[1]}'); [old.call('music_shot', k) for k in (0, 1) if e[1] >> k & 1]; continue
+        if what == 'music_boom' and e[1] == 2 and weapon == 1 and not mode: asked['explosion'] = asked.get('explosion', 0) + 1
+        if what == 'weapon_shot' and 'ws_' + NAMES[(e[1] & 127) - 1] not in old.asked: silent += 1; continue
         if what == 'weapon_shot': n = NAMES[(e[1] & 127) - 1]; asked[n] = asked.get(n, 0) + 1; a = old.at['ws_' + n]; old.call('weapon_shot', a & 255, e[1] >> 7, a >> 8); continue
         if what == 'music_boom' and e[1] & 4 and not e[1] & 8 and old.s.m[old.at['ws_left']]:     # on purpose: in the game the crash of a big rock does not cut off a weapon's sound. As if that voice were busy
             v = old.at['prog'] + 1; was = old.s.m[v]; old.s.m[v] = 99; old.call(what, int(e[1]), int(e[2])); old.s.m[v] = was; continue
@@ -54,7 +58,9 @@ def check(weapon, stage, mode, seed):
         nxt = next(int(f[3]) for f in ev[i + 1:] if f[0] != 7 or True); a, z = np.searchsorted(clocks, [int(e[3]), nxt]); game = [(int(v) >> 8, int(v) & 255) for v in log[a:z, 1] if v >> 8 < 24]
         if game != mine:
             wrong += 1
-            if wrong == 1: d = next((j for j, (x, y) in enumerate(zip(game, mine)) if x != y), 0); print(f'      call {calls}: game {game[d:d + 3]}, demo {mine[d:d + 3]}; before it: {last}')
+            if wrong == 1 and not silent: d = next((j for j, (x, y) in enumerate(zip(game, mine)) if x != y), 0); print(f'      call {calls}: game {game[d:d + 3]}, demo {mine[d:d + 3]}; before it: {last}')
+    if silent:                                                                  # version 0
+        zap = {0xb9, 0x96, 0x7a, 0x64, 0x53, 0x45, 0x39, 0x30, 0x29, 0x23, 0x1f, 0x1b, 0x18, 0x16}; heard = zap & {int(v) & 255 for v in log[:, 1] if v >> 8 == 8}; asked = {'laser of old': silent}; wrong = len(heard) < 12
     bad += wrong > 0 or not asked; print(('ok    ' if not wrong and asked else 'WRONG ') + f'{NAMES[weapon] if weapon != 10 else "charge"}, stage {stage + 1}, {("classic", "premix")[mode]}: {calls} calls, {wrong} different; asked for {asked}', flush=True)
 for m in MODES:
     for w in range(12): check(w, (0, 1, 3)[w % 3], int(m == 'premix'), w + 1)

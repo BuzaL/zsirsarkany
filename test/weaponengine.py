@@ -2,7 +2,8 @@
 """The engine of the weapons' sounds in the game (src/music/weapon-sounds-game.s) against that of the demo (weapon-sounds.s): with many settings (lines of JSON like
 tools/sounds/valasztas.json, chosen at random) both must write the same into the SID, call by call, whatever is shot, breaks or is picked up meanwhile.
     python3 test/weaponengine.py [LINES [SEED]]      (after make; ca65, gcc)
-Not compared, because it is different on purpose: version 0 (the laser as it was), and the crash of a big rock while a weapon is heard (it does not cut that off)."""
+With the setting CLASSIC the game has the laser of old for every weapon: then the same as music_shot, which the demo still has.
+Not compared, because it is different on purpose: version 0 in PREMIX (the laser as it was, but on the grid), and the crash of a big rock while a weapon is heard (it does not cut that off)."""
 import ctypes, json, os, random, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [ROOT + '/tools/sounds']; os.chdir(ROOT)
 import table as T, levels, choose
@@ -30,11 +31,12 @@ def both(line):
     game = '-D', 'WEAPON_SOUNDS', '-D', 'WS_GAME', '-I', W, '-I', 'src', '-I', 'src/music'
     for n in ('player', 'instruments'): run('ca65', '-g', *game, '-o', f'{W}/g{n}.o', f'src/music/{n}.s')
     run('ca65', '-g', *game[4:], '-o', W + '/gengine.o', 'src/music/weapon-sounds-game.s')
-    new = link('game', {0x1000: 0x2000, 0x8000: 0x1000, 0xbffd: 3}, [('MUSIC', 0x1000), ('SOUND', 0x8000), ('SOUNDTAB', 0x8000), ('SOUNDTAB2', 0x8000), ('LATE2', 0x8000), ('SOUNDJUMP', 0xbffd)], W + '/gplayer.o', W + '/ginstruments.o', 'build/data.o', W + '/gengine.o')
+    new = link('game', {0x1000: 0x2000, 0x8000: 0x1000, 0xbffd: 3}, [('MUSIC', 0x1000), ('SOUND', 0x8000), ('SOUNDTAB', 0x8000), ('LATE2', 0x8000), ('EXTRA', 0x8000), ('LATE', 0x8000), ('CODE3', 0x8000), ('SOUNDJUMP', 0xbffd)], W + '/gplayer.o', W + '/ginstruments.o', 'build/data.o', 'build/lasers.o', W + '/gengine.o')
     body, options = T.game(line); open(W + '/demotab.s', 'w').write('.export ' + ', '.join(re.findall(r'^(ws_\w+):', body, re.M)) + '\n.segment "TAB"\n' + body)
     run('ca65', '-g', *(x for o in options for x in ('-D', o)), '-I', 'src', '-I', 'build', '-o', W + '/dplayer.o', 'src/music/player.s'); run('ca65', '-g', '-o', W + '/demotab.o', W + '/demotab.s')
     size = next(int(l.split(':')[1]) for l in subprocess.run(['od65', '--dump-segsize', W + '/dplayer.o'], capture_output=True, text=True).stdout.split('\n') if l.split(':')[0].strip() == 'MUSIC'); at = 0x1100 - (size - 2156)       # (the notes at their place in a page)
     old = link('demo', {at: 0x2000, 0x8000: 0x1000}, [('MUSIC', at), ('WEAPONSOUND', 0x8000), ('TAB', 0x8000)], W + '/dplayer.o', 'build/instruments.o', 'build/data.o', W + '/demotab.o')
+    old.asked = set(re.findall(r'^(ws_\w+):', body, re.M))
     names = ('inst_wave', 'inst_ad', 'inst_sr', 'inst_pwspeed', 'inst_pwbase'); t = [list(old.s.m[old.at[n]:old.at[n] + 33]) for n in names]        # the demo's program changes these while it runs
     for n, b in zip(names, levels.instruments(*t, c['music'], c['chords'])): old.poke(n, *b)
     old.poke('premix_mask', *[[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][c['share']])
@@ -51,8 +53,9 @@ def compare(line, r):
             cost = []
             for p in (old, new): p.cost = 0
             if r.random() < .06:
-                n, d = r.choice([*number]), r.randrange(2); a = old.at['ws_' + n]; shots += 1
-                old.cost += old.call('weapon_shot', a & 255, d, a >> 8); new.cost += new.call('weapon_shot', number[n] | 128 * d)
+                n, d = r.choice([n for n in number if 'ws_' + n in old.asked]), r.randrange(2); shots += 1
+                if mode: a = old.at['ws_' + n]; old.cost += old.call('weapon_shot', a & 255, d, a >> 8); new.cost += new.call('weapon_shot', number[n] | 128 * d)
+                else: d = r.randrange(1, 4); old.cost += sum(old.call('music_shot', k) for k in (0, 1) if d >> k & 1); new.cost += new.call('weapon_shot', d)
             if r.random() < .02: b = r.choice((1, 2, 3, 8, 9)); [p.call('music_boom', b) for p in (old, new)]
             if r.random() < .006: b = r.choice((0, 1, 2, 3)); [p.call('sfx_play', b) for p in (old, new)]
             for p in (old, new): p.cost += p.call('music_play'); p.most = max(p.most, p.cost)
@@ -61,11 +64,14 @@ def compare(line, r):
     print(f'ok    {n_calls} calls, {shots} shots: the same. Longest call {old.most} -> {new.most} cycles, on average {sum(more) / len(more):+.0f}: {json.dumps({k: v for k, v in c.items() if k not in ("zs", "v", "versions")})}', flush=True)
 def any_line(r):
     own = {w: r.randrange(-8, 9) for w in r.sample(T.WEAPONS, r.randrange(4))}
-    return json.dumps(dict(zs='weapon-sounds', v=3, versions={w: r.randrange(1, 4) for w in T.WEAPONS}, own={w: n for w, n in own.items() if n}, music=r.choice((15, 15, r.randrange(3, 16))), chords=r.choice((10, r.randrange(1, 16))), shot=r.choice((15, 15, r.randrange(1, 16))), share=r.randrange(5), duck=r.randrange(2), tuned=r.randrange(2), grid=r.randrange(2)))
+    return json.dumps(dict(zs='weapon-sounds', v=3, versions={w: r.choice((1, 2, 3, 1, 2, 3, 1, 2, 3, 0, *(['cone0', 'gun2'] * (w != 'charge')))) for w in T.WEAPONS}, own={w: n for w, n in own.items() if n}, music=r.choice((15, 15, r.randrange(3, 16))), chords=r.choice((10, r.randrange(1, 16))), shot=r.choice((15, 15, r.randrange(1, 16))), share=r.randrange(5), duck=r.randrange(2), tuned=r.randrange(2), grid=r.randrange(2)))
 if __name__ == '__main__':
     r = random.Random(SEED); lines = [open('tools/sounds/valasztas.json', encoding='utf-8').read().strip()]
     try:
-        if any(not v for v in json.loads(lines[0])['versions'].values()): lines = []     # (version 0)
-        for l in lines + [any_line(r) for _ in range(LINES)]: compare(l, r)
+        while len(lines) <= LINES:
+            l = any_line(r)
+            try: choose.text(l); lines.append(l)
+            except SystemExit: pass          # (more bytes than the disk has room for)
+        for l in lines: compare(l, r)
     finally: shutil.rmtree(W)
     print(bad, 'wrong'); sys.exit(bad > 0)

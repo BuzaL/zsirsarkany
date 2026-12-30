@@ -21,7 +21,7 @@
 ; Tables are laid out as voice 1 (lead) row, voice 2 (arpeggio) row, voice 3 (bass) row.
 ; Waveforms: $10 triangle, $20 sawtooth, $40 pulse, $80 noise
 ;                    start field zig denser hole horizon silence sad victory menu vortex
-.ifdef WS_GAME                  ; the game: the same with the levels of music and chords that were chosen, tools/sounds/choose.py
+.if .defined(WS_GAME) .and (.not .defined(WS_FILM))     ; the game: the same with the levels of music and chords that were chosen, tools/sounds/choose.py. (The films keep these here)
 .include "gameinstruments.inc"
 .else
 inst_wave:    .byte $40,$40,$40,$40,$20,$20,$40,$10, $40,$40,$40
@@ -33,15 +33,18 @@ inst_ad:      .byte $22,$22,$11,$22,$22,$22,$22,$33, $22,$22,$22
 inst_sr:      .byte $b2,$b2,$b1,$b2,$c2,$d2,$02,$e3, $c2,$b2,$c2
               .byte $51,$41,$41,$41,$51,$61,$01,$31, $71,$51,$51
               .byte $e1,$e1,$e1,$e1,$e1,$f1,$01,$c1, $e1,$e1,$e1
-.endif
-inst_vib:     .byte 1,1,1,1,2,3,0,2, 1,1,1      ; vibrato depth, 1 = about a quarter semitone; only the lead
 .ifndef WS_GAME
+inst_vib:     .byte 1,1,1,1,2,3,0,2, 1,1,1      ; vibrato depth, 1 = about a quarter semitone; only the lead
+.endif
 inst_pwspeed: .byte 3,3,5,3,3,3,0,1, 2,3,4      ; pulse width sweep per call
               .byte 1,1,1,1,2,3,0,1, 1,1,2
               .byte 0,0,0,0,0,4,0,0, 0,0,0
 inst_pwbase:  .byte 3,3,2,3,3,3,8,8, 3,3,2      ; narrowest pulse width (high nibble, $8 = square)
               .byte 1,1,1,1,1,1,8,4, 2,1,1
               .byte 8,8,8,8,8,4,8,8, 8,8,8
+.endif
+.ifdef WS_GAME
+inst_vib:     .byte 1,1,1,1,2,3,0,2, 1,1,1      ; (as above, but behind the five that can change)
 .endif
 
 ; Bass filter (6581): cutoff = base + envelope, the envelope restarts on every bass note.
@@ -81,13 +84,11 @@ clank:  .byte NOISE,$90,PULSE,$a0,$62,$a0,$62,$9c,$60,0
 second: .byte PULSE,$9d,$4e,$4e,$4e,0
 
 ; The laser. CLASSIC: zap = player 1, zap2 = player 2, zap12 = both at the same moment.
-.ifdef WS_GAME                  ; every weapon has its own sound there, but the numbers of the effects stay
-zap2  = zap
-zap12 = zap
-.export zap
+.ifdef WS_GAME
+.export zap                     ; (weapon-out.inc)
+.import zap2, zap12             ; lasers.s: behind the song, whose patterns must stay where they are
 .else
-zap2:   .byte PULSE,$5c,$4b,$3d,$32,$29,$22,$1c,$18,$14,$11,$0f,$0d,$0c,$0b,0
-zap12:  .byte PULSE,$b9,$4b,$7a,$32,$53,$22,$39,$18,$29,$11,$1f,$0d,$18,$0b,0
+.include "lasers.inc"
 .endif
 
 ; PREMIX: whose turn is it, one entry per 10 ms call: 1 = the shot, 0 = the arpeggio; then

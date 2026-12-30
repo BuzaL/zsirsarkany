@@ -9,8 +9,34 @@ sound_vars:   .res SOUND_VARS
         .assert * <= $09b0, lderror, "sound.s: the variables"
 ; Sound number A for dragon Y (tools/sounds/choose.py): 1 to 12 = its weapon + 1, 11 being the tap of the charged one; 13 = its big ball,
 ; 14 = it charges. There is one voice: when both shoot at the same moment they take turns in being heard. Keeps Y
+; With the setting CLASSIC everything is as it was before the weapons had sounds of their own: the laser for all of them, a rock's explosion for the cone
+.ifndef CART
 .segment "CODE2"
+.else
+.segment "CODE"                         ; (room)
+.endif
 .proc shot_sound
+        ldx set_shot
+        stx shot_mode                   ; (in the menu nobody else does it)
+        bne premix
+        .if ::SOUND_CHARGING
+        cmp #SOUND_CHARGING
+        beq out
+        .endif
+        .if !::WS_OLD_CONE
+        cmp #W_CONE + 1
+        bne :+
+        lda #2
+        jmp boom
+:
+        .endif
+        iny                             ; 1, 2; both: 3
+        tya
+        dey
+        ora shots
+        sta shots
+        rts
+premix:
         cpy #1
         bcc :+
         ora #$80

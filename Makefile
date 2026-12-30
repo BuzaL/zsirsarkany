@@ -4,7 +4,10 @@
 MUSIC = build/player.o build/instruments.o build/data.o
 # The game's own player: without the laser, with the way to the sounds of the weapons. Films keep it byte by byte (tools/film.js), so they are linked with it, too.
 # The engine of those sounds and their table are only in the game; which sounds: tools/sounds/valasztas.json
-GAME_MUSIC = build/player-game.o build/instruments-game.o build/data.o
+GAME_MUSIC = build/player-game.o build/instruments-game.o build/data.o build/lasers.o
+# The films have the same player at the same place, but the music as loud as it was composed: five tables and one byte are different.
+# These come with each film's file, the game brings its own back (tools/film.js, src/film/kernel.s)
+FILM_MUSIC = build/player-film.o build/instruments-film.o build/data.o build/lasers.o
 GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc build/gamesounds.inc src/music/weapon-vars.inc src/music/weapon-out.inc
 # the films that go onto the disk and the cartridge (here, because the rules below look at it at once: otherwise the cartridge would keep old films)
 FILMS ?= 1 2 3 4
@@ -119,6 +122,10 @@ build/gamesounds.inc build/gameinstruments.inc build/gamesoundtab.inc: tools/sou
 WITH_WEAPONS = src/config.inc build/song.inc build/gamesounds.inc build/gameinstruments.inc src/music/weapon-vars.inc src/music/weapon-out.inc
 build/player-game.o build/instruments-game.o: build/%-game.o: src/music/%.s $(WITH_WEAPONS)
 	ca65 -g -D WEAPON_SOUNDS -D WS_GAME -I src -I build -o $@ $<
+build/player-film.o build/instruments-film.o: build/%-film.o: src/music/%.s $(WITH_WEAPONS)
+	ca65 -g -D WEAPON_SOUNDS -D WS_GAME -D WS_FILM -I src -I build -o $@ $<
+build/film-music.prg: $(FILM_MUSIC) endings/a3/cfg/player.cfg
+	ld65 -C endings/a3/cfg/player.cfg -o $@ $(FILM_MUSIC)
 build/weapons.o: src/music/weapon-sounds-game.s build/gamesoundtab.inc $(WITH_WEAPONS)
 	ca65 -g -I src -I build -o $@ $<
 build/%.o: src/music/%.s src/config.inc build/song.inc
@@ -171,9 +178,9 @@ build/top2.prg: build/game-raw.prg
 # --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
 # go onto the disk as FILM-1 ... (build/end1.prg ...); 1 = A3, 2 = A1, 3 = the arrival, which asks for 4 = A2, which asks for the farewell; that lies in 3, too.
 # Their texts come with the language (tools/langfile.js) ---
-build/film-game.inc: build/game.prg tools/film.js
+build/film-game.inc: build/game.prg build/film-music.prg tools/film.js
 	node tools/film.js --game game
-build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js
+build/film-game-cart.inc: build/game-cart-raw.prg build/film-music.prg tools/film.js
 	node tools/film.js --game game-cart
 build/film-cart.prg: build/langfile.inc src/film/kernel.s src/film/film.inc src/decrunch.inc cfg/film.cfg build/film-game-cart.inc build/song.inc src/cart.inc
 	ca65 -g -D CART -I src/film -I src -I build --bin-include-dir build -o build/film-cart.o src/film/kernel.s
@@ -273,15 +280,14 @@ build/a3/player.s: src/music/player.s
 	sed -e 's/^SID = .d400/SID = $$ce00/' -e 's/"..\/config.inc"/"config.inc"/' $< > $@
 	grep -q '^SID = .ce00' $@
 build/a3/player.o: build/a3/player.s src/config.inc build/gamesounds.inc src/music/weapon-vars.inc src/music/weapon-out.inc
-	ca65 -g -D WEAPON_SOUNDS -D WS_GAME -I src -I src/music -I build -o $@ $<
+	ca65 -g -D WEAPON_SOUNDS -D WS_GAME -D WS_FILM -I src -I src/music -I build -o $@ $<
 # (the film uses the game's own player; this one only says where the addresses of the SID stand in it)
-build/a3/sidplaces.inc: build/a3/player.o $(GAME_MUSIC) endings/a3/cfg/player.cfg endings/a3/tools/sidplaces.js
-	ld65 -C endings/a3/cfg/player.cfg -o build/a3/player-d400.prg $(GAME_MUSIC)
-	ld65 -C endings/a3/cfg/player.cfg -o build/a3/player-shadow.prg build/a3/player.o build/instruments-game.o build/data.o
-	node endings/a3/tools/sidplaces.js build/a3/player-d400.prg build/a3/player-shadow.prg $@
+build/a3/sidplaces.inc: build/a3/player.o build/film-music.prg endings/a3/cfg/player.cfg endings/a3/tools/sidplaces.js
+	ld65 -C endings/a3/cfg/player.cfg -o build/a3/player-shadow.prg build/a3/player.o build/instruments-film.o build/data.o build/lasers.o
+	node endings/a3/tools/sidplaces.js build/film-music.prg build/a3/player-shadow.prg $@
 build/a3/%.o: endings/a3/src/%.s endings/a3/src/a3.inc build/a3/sidplaces.inc src/film/film.inc build/a3/data.inc build/song.inc src/decrunch.inc $(wildcard endings/a3/src/*.s)
 	ca65 -g -I endings/a3/src -I src/film -I src -I build --bin-include-dir build -o $@ $<
-build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) $(GAME_MUSIC) endings/a3/cfg/a3.cfg
+build/end-a3-raw.prg: $(A3SRC:%=build/a3/%.o) $(FILM_MUSIC) endings/a3/cfg/a3.cfg
 	ld65 -C endings/a3/cfg/a3.cfg -o $@ -m build/end-a3.map -Ln build/end-a3-raw.lbl $(filter %.o,$^)
 build/end-a3.prg: build/end-a3-raw.prg tools/pack.js tools/film.js src/unpack.s src/decrunch.inc endings/a3/texts/hu.txt build/film-game.inc
 	node tools/film.js --alone build/end-a3-alone.prg $< build/end-a3-raw.lbl text=4000,endings/a3/texts
@@ -292,33 +298,33 @@ end-a3: build/end-a3.prg build/end-a3.d64
 .PHONY: end-a3
 # --- endings to look at, each a program of its own (endings/a1, endings/a2); their pictures and paths are ready made in gen/,
 # "make end-pictures" calculates them again (Python 3, numpy, Pillow) ---
-END_COMMON = $(wildcard endings/common/*.inc) build/song.inc $(GAME_MUSIC)
+END_COMMON = $(wildcard endings/common/*.inc) build/song.inc $(FILM_MUSIC)
 # A1 as the game's film (build/film-a1-raw.prg, for tools/film.js) and, with one language and a stub for the loader, to look at it (end-a1)
 FILM_A1 = endings/a1/a1.s endings/a1/sky.s $(wildcard endings/a1/gen/*) $(END_COMMON) src/film/film.inc
 build/film-a1.o: $(FILM_A1)
 	ca65 -g -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 -o $@ endings/a1/a1.s
 build/film-a1-raw.prg: build/film-a1.o endings/a1/a1.cfg
-	ld65 -C endings/a1/a1.cfg -o $@ -m build/film-a1.map -Ln build/film-a1-raw.lbl build/film-a1.o $(GAME_MUSIC)
+	ld65 -C endings/a1/a1.cfg -o $@ -m build/film-a1.map -Ln build/film-a1-raw.lbl build/film-a1.o $(FILM_MUSIC)
 A1_TEXT = hu
 build/end-a1-text.bin: endings/common/filmtext.py $(wildcard endings/a1/texts/*.txt)
 	python3 endings/common/filmtext.py $@ endings/a1/texts/hu.txt endings/a1/texts/$(A1_TEXT).txt
 build/end-a1.o: $(FILM_A1) build/end-a1-text.bin
 	ca65 -g -D ALONE=1 -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 --bin-include-dir build -o $@ endings/a1/a1.s
 build/end-a1-raw.prg: build/end-a1.o endings/a1/a1.cfg
-	ld65 -C endings/a1/a1.cfg -o $@ -m build/end-a1.map -Ln build/end-a1-raw.lbl build/end-a1.o $(GAME_MUSIC)
+	ld65 -C endings/a1/a1.cfg -o $@ -m build/end-a1.map -Ln build/end-a1-raw.lbl build/end-a1.o $(FILM_MUSIC)
 # the farewell: A1's second part as a film of its own (END4, behind A2)
 FILM_BYE = endings/bye/bye.s $(FILM_A1)
 BYE_WITH = -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 --bin-include-dir build
 build/film-bye.o: $(FILM_BYE)
 	ca65 -g $(BYE_WITH) -o $@ endings/bye/bye.s
 build/film-bye-raw.prg: build/film-bye.o endings/bye/bye.cfg
-	ld65 -C endings/bye/bye.cfg -o $@ -m build/film-bye.map -Ln build/film-bye-raw.lbl build/film-bye.o $(GAME_MUSIC)
+	ld65 -C endings/bye/bye.cfg -o $@ -m build/film-bye.map -Ln build/film-bye-raw.lbl build/film-bye.o $(FILM_MUSIC)
 build/end-bye-text.bin: endings/common/filmtext.py $(wildcard endings/bye/texts/*.txt)
 	python3 endings/common/filmtext.py $@ endings/bye/texts/hu.txt endings/bye/texts/$(A1_TEXT).txt
 build/end-bye.o: $(FILM_BYE) build/end-bye-text.bin
 	ca65 -g -D ALONE=1 $(BYE_WITH) -o $@ endings/bye/bye.s
 build/end-bye-raw.prg: build/end-bye.o endings/bye/bye.cfg
-	ld65 -C endings/bye/bye.cfg -o $@ -m build/end-bye.map -Ln build/end-bye-raw.lbl build/end-bye.o $(GAME_MUSIC)
+	ld65 -C endings/bye/bye.cfg -o $@ -m build/end-bye.map -Ln build/end-bye-raw.lbl build/end-bye.o $(FILM_MUSIC)
 # the arrival: the first part of the last film, in front of A2
 FILM_ARRIVE = endings/arrive/arrive.s $(wildcard endings/arrive/gen/*) $(FILM_A1)
 ARRIVE_WITH = -I src -I build -I endings/common -I endings/a1 -I endings/arrive --bin-include-dir endings/a1 --bin-include-dir endings/arrive
@@ -327,7 +333,7 @@ build/film-arrive.o: $(FILM_ARRIVE)
 build/end-arrive.o: $(FILM_ARRIVE)
 	ca65 -g -D ALONE=1 $(ARRIVE_WITH) -o $@ endings/arrive/arrive.s
 build/film-arrive-raw.prg build/end-arrive-raw.prg: build/%-arrive-raw.prg: build/%-arrive.o endings/arrive/arrive.cfg
-	ld65 -C endings/arrive/arrive.cfg -o $@ -m build/$*-arrive.map -Ln build/$*-arrive-raw.lbl $< $(GAME_MUSIC)
+	ld65 -C endings/arrive/arrive.cfg -o $@ -m build/$*-arrive.map -Ln build/$*-arrive-raw.lbl $< $(FILM_MUSIC)
 # A2, the campfire, the same way; its pictures: gen/sand, the desert (another campfire, among rocks: endings/a2 in commit ff9be90)
 A2_PLACE = sand
 # its three awards: 1 = things (rock, heart, tub), 3 = badges
@@ -340,14 +346,14 @@ A2_GEN = -D AWARDS=$(AWARDS) $(foreach d,$(A2_PLACE) awards$(AWARDS),-I endings/
 build/film-a2.o: $(FILM_A2)
 	ca65 -g $(A2_WITH) $(A2_GEN) -o $@ endings/a2/a2.s
 build/film-a2-raw.prg: build/film-a2.o endings/a2/a2.cfg
-	ld65 -C endings/a2/a2.cfg -o $@ -m build/film-a2.map -Ln build/film-a2-raw.lbl build/film-a2.o $(GAME_MUSIC)
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/film-a2.map -Ln build/film-a2-raw.lbl build/film-a2.o $(FILM_MUSIC)
 A2_TEXT = hu
 build/end-a2-text.bin: endings/common/filmtext.py $(wildcard endings/a2/texts/*.txt)
 	python3 endings/common/filmtext.py $@ endings/a2/texts/hu.txt endings/a2/texts/$(A2_TEXT).txt
 build/end-a2.o: $(FILM_A2) build/end-a2-text.bin
 	ca65 -g -D ALONE=1 $(A2_WITH) $(A2_GEN) -o $@ endings/a2/a2.s
 build/end-a2-raw.prg: build/end-a2.o endings/a2/a2.cfg
-	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl $< $(GAME_MUSIC)
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl $< $(FILM_MUSIC)
 build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/end-%.d64: build/end-%.prg

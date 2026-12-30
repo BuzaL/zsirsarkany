@@ -444,11 +444,13 @@ out:    clc
         sta colours,x
         dex
         bpl :-
-        ldx #0                          ; has the film left the music alone?
+        ldx #0
         stx dst + 1
         stx tune_on
         stx ptr
-        lda #>FILM_MUSIC + 1            ; (its first page holds two bytes that the player changes)
+        lda chain                       ; on the way home the music has to wait for the game's own, "from_disk"
+        beq screen
+        lda #>FILM_MUSIC + 1            ; has the film left the music alone? (Its first page holds two bytes that the player changes)
         sta ptr + 1
         txa
         sta G_which_part + 1            ; (and here is one more)
@@ -464,11 +466,11 @@ add:    clc
         cpx #>FILM_MUSIC_END
         bne add
         cmp #MUSIC_SUM
-        bne :+
+        bne screen
         lda #MUSIC_MENU
         jsr G_music_part
         inc tune_on
-:       jsr open_screen
+screen: jsr open_screen
         lda chain
         beq home
         jmp chain_in
@@ -519,6 +521,7 @@ put_:   sta FILM_KERNEL - 256,y
         jsr memory_block
         jmp here
 from_disk:
+        dec tune_on                     ; $ff: it begins as soon as GAME has brought it, "tune". The film's has other levels (tools/film.js)
         ldx #3
         jsr open_file
         lda #GAME_BLOCKS                ; (behind them there is something that is not needed now)
@@ -731,10 +734,19 @@ tune:   lda tune_on
         beq :+
         lda homeward
         beq play
-        lda dst + 1                     ; the game's file is close to the music's variables: silence
+        lda dst + 1
         cmp #$bf
-        bcc play
-        lda #0
+        bcs quiet                       ; the game's file is close to the music's variables: silence
+        ldx tune_on
+        bpl play
+        cmp #>FILM_MUSIC_END + 1        ; is it there?
+        bcc :+
+        lda #1
+        sta tune_on
+        lda #MUSIC_MENU
+        jsr G_music_part
+        jmp :+
+quiet:  lda #0
         sta tune_on
         sta $d418
         beq :+

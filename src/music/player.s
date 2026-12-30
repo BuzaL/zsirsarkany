@@ -60,7 +60,7 @@
 
 SID = $d400
 .ifdef WS_GAME
-LASER = 0                       ; (a weapon that keeps its old sound gets it from the new engine, weapon-out.inc)
+LASER = 0                       ; (PREMIX: a weapon that keeps its old sound gets it from the new engine, weapon-out.inc)
 .else
 LASER = 1
 .export music_shot
@@ -948,7 +948,12 @@ running:
         ora ws_drum
         .else
         .ifdef WS_GAME
+        .ifdef WS_FILM
+        ora #$40                ; (the films have the levels as they were composed)
+        .else
         ora #WS_DRUM
+        .endif
+drum_least := * - 1             ; tools/film.js
         .else
         ora #$40                ; audible even where the voice itself is silent
         .endif

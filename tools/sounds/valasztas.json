@@ -1,1 +1,1 @@
-{"zs": "weapon-sounds", "v": 3, "versions": {"fire": 1, "cone": 1, "ice": 1, "gun": 1, "laser": 1, "wave": 1, "rocket": 1, "plasma": 1, "shot": 1, "seek": 1, "charge": 1, "mine": 1}, "own": {}, "music": 15, "chords": 10, "shot": 15, "share": 2, "duck": 1, "tuned": 1, "grid": 1}
+{"zs":"weapon-sounds","v":3,"versions":{"fire":"cone0","cone":1,"ice":2,"gun":1,"laser":1,"wave":0,"rocket":1,"plasma":3,"shot":3,"seek":1,"charge":2,"mine":1},"unmarked":["fire"],"own":{},"music":12,"chords":9,"shot":15,"share":2,"duck":1,"tuned":1,"grid":1}

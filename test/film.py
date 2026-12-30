@@ -104,6 +104,10 @@ if WHAT == 'browser': n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1
 else: v.run_until(0x80d); v._advance_to(100, 200); v._advance_to(288, 311); m.shot('begins')
 say(film(), 'the film begins %.1f s after the button' % (m.time() - t))
 where, folder = re.search(r'^build/end%d\.prg:.*\n.* text=(\w+),(\S+)' % LAP, open(ROOT + '/Makefile').read(), re.M).groups(); want = bytes(json.loads(subprocess.check_output(['node', '-p', 'JSON.stringify(require("./tools/filmtext.js").block("%s", "%s"))' % (folder, LANG)], cwd=ROOT)))
+levels = lambda: m.mem(G['inst_wave'], 165) + m.mem(G['drum_least'], 1); place = lambda b, at: b[G['inst_wave'] - at:][:165] + b[G['drum_least'] - at:][:1]; FILMS, GAMES = place(open(B + 'film-music.prg', 'rb').read(), 0x1000), place(RAW, 0x7ff)
+say(levels() == FILMS, 'the music has the levels it was composed with: %d bytes are not as in the game' % sum(a != b for a, b in zip(FILMS, GAMES))); tune = []
+def home():                                     # on the way back: when does the menu's tune begin, and has the game brought its own levels before?
+    if not tune and m.mem(K['homeward'], 1) == b'\1' and m.mem(K['tune_on'], 1) == b'\1' and m.mem(0xe000, 1) == b'\x4c' and not back(): tune.append((m.time() - t, levels() == GAMES))
 say(m.mem(int(where, 16), len(want)) == want, 'its texts: %s, %d bytes' % (LANG, len(want))); info = m.mem(0x1e0, 14)
 number = ALL.index(LANG)
 say(info[:12] == bytes([LAP, 2, 7, 8]) + score + b'\x34\1\7\x21\0' and info[12] == number and info[13] == 0, 'what it knows: ' + info.hex())
@@ -122,14 +126,14 @@ while WHAT != 'browser':
         if not seen and m.mem(0x1ed, 1) == b'\2': seen = 1; m.v.poke(K['entry'], b'\0\0')
         m.run(1); q = m.peek('music_tick'); still = still + 1 if q == tick else 0; tick = q; most = max(most, still)
         if m.time() - t > 60: break
-    m.run(2); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); more == 52 and handed(); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
+    m.run(2); say(levels() == FILMS, 'this film has them, too'); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); more == 52 and handed(); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
 if WHAT == 'browser' and FULL:
     for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1)[0] in (2, 3), 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); more == b'4' and handed(); part += 1
 if not CART:
     if WHAT == 'browser': m.until(lambda: m.mem(0x1ed, 1) == (b'\0' if FULL else b'\1') and m.mem(0xe000, 1) == b'\x4c', 4000)
     skip = m.mem(0x1ed, 1)[0]; say(skip == (not FULL), 'film_skip = %d' % skip); now = m.mem(0x1b0, 0x3d), m.mem(0x300, 0x500); d = [hex(a + i) for a, x, y in ((0x1b0, now[0], bundle[0]), (0x300, now[1], bundle[1][0x100:])) for i in range(len(x)) if x[i] != y[i]]; say(not d, 'the game\'s bundle: %d bytes are different %s' % (len(d), d[:9]))
 if LAP == 3:                                    # the game is won
-    n = m.until(back, 2500); m.run(1); say(n < 2500, ('the menu' if LOW else 'a name for the high scores') + ' %.1f s after the film' % (m.time() - t)); m.run(60); m.shot('won')
+    n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0][1], 'on the way back the tune begins with the game\'s levels, after %.1f s' % (tune or [(-1,)])[0][0]); say(levels() == GAMES, 'the game\'s levels are back'); say(n < 2500, ('the menu' if LOW else 'a name for the high scores') + ' %.1f s after the film' % (m.time() - t)); m.run(60); m.shot('won')
     if not LOW:
         say(m.b('naming') == 1 and m.peek('table', 9) == HOLD['last_name'] + score, 'the first line of the table: %s' % m.peek('table', 9).hex()); m.press(); n = m.until(lambda: m.b('naming') == 0, 50)
         if WHAT == 'disk': n = m.until(lambda: m.mem(0xffff, 1) == b'\xe0', 1500); say(n < 1500, 'the show, %.1f s later' % (n / 50.12)); m.run(100); m.shot('show')
@@ -137,7 +141,7 @@ if LAP == 3:                                    # the game is won
     n = m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 600); m.run(80); m.shot('menu'); say(n < 600, 'the menu'); say((m.b('set_stage'), m.b('set_lap')) == (0, 0) and m.peek('set_players', 5) == SETTINGS, 'it begins with the first stage; settings as before')
     own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
     m.press(); n = m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 300); m.run(30); say((m.b('round'), m.b('lap'), m.b('stage')) == (0, 0, 0) and m.peek('score', 3)[1:] == b'\0\0', 'a new game'); m.shot('new'); print(bad, 'wrong'); sys.exit(bad > 0)
-n = m.until(back, 2500); m.run(1); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
+n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0][1], 'on the way back the tune begins with the game\'s levels, after %.1f s' % (tune or [(-1,)])[0][0]); say(levels() == GAMES, 'the game\'s levels are back'); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
 
 # ---- the next round ----
 say((m.b('round'), m.b('stage'), m.b('lap')) == (LAP * 5 + 1, 1, LAP), 'round %d: lap %d, stage %d' % (m.b('round'), m.b('lap'), m.b('stage')))

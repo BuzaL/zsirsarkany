@@ -3,7 +3,8 @@
 ; is, and what the WS_ settings do, is told there; both write the same into the SID (compared call by call: 24 settings and choices, 600000 calls).
 ; The settings and the sounds: tools/sounds/valasztas.json, from which tools/sounds/choose.py makes build/gamesounds.inc and build/gamesoundtab.inc.
 ;
-;   weapon_shot  A = number of the sound (1 to 14, SOUND_...), + $80 for the second dragon. Just before music_play
+;   weapon_shot  PREMIX: A = number of the sound (1 to 14, SOUND_...), + $80 for the second dragon. Just before music_play
+;                CLASSIC: A = 1, 2 or 3, the first dragon, the second one or both: the laser of old for every weapon, as music_shot in player.s does it
 ;   ws_play      from the player, by way of WS_ENTRY: the films keep the game's player byte by byte, on disk and cartridge, so
 ;                it cannot know where this lies. There something else lies in this place, but no film begins a shot
 ; ---------------------------------------------------------------------------
@@ -11,12 +12,13 @@
 .include "gamesounds.inc"
 .include "weapon-vars.inc"
 .export weapon_shot
-.import ws_left, ws_note
+.import ws_left, ws_note, sfx_play
 .import shot_mode, shot_mix, prog, gate, ins, acc, rate, cur_lo, cur_hi, fx_pos
 .import inst_ad, inst_sr, premix_mask, PREMIX_LEN
 .import ws_out, ws_lower, ws_three_quarters
 SID = $d400
 P_HURT = 4                      ; as in player.s
+P_ZAP = 6
 P_GREASE = 10
 P_SHIELD = 11
 
@@ -32,6 +34,8 @@ P_SHIELD = 11
         beq out
         cpy #P_SHIELD+1
         beq out
+        ldx shot_mode
+        beq classic
         sta ws_low
         asl
         tay
@@ -50,6 +54,11 @@ P_SHIELD = 11
         lda shot_mode                   ; (SHOT_CLASSIC = 0, SHOT_PREMIX = 1)
         sta shot_mix
 out:    rts
+classic:
+        and #3                          ; (the setting may have changed since the shot)
+        clc
+        adc #P_ZAP - 1
+        jmp sfx_play                    ; (this ends a sound of ours, too)
 .endproc
 
 .proc ws_play                           ; carry clear: the arpeggio's turn
