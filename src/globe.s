@@ -19,6 +19,7 @@
 .ifndef CART
 .include "core.inc"
 .include "filetype.inc"             ; addresses inside the fast loader
+.include "start.inc"
 .include "menu-languages.inc"
 menu_languages
 .else                           ; cartridge: the flags are here from the start, nothing has to be loaded (src/cart.s)
@@ -208,6 +209,16 @@ start:  sei
         inx
         cpx #$55
         bne :-
+.ifndef CART
+        ldx #MARK_LENGTH - 1            ; has FAST START been here (src/start.s)?
+:       lda MARK_AT,x
+        cmp fast_mark,x
+        bne @globe
+        dex
+        bpl :-
+        jmp at_once
+@globe:
+.endif
         jsr prepare
         jsr still_picture
         jsr tune_init
@@ -3288,25 +3299,8 @@ finish: lda #1
         adc first
         tax
         lda item_language,x
-        pha
-        lda #$34                        ; what brings the language waits behind the I/O chips
-        sta $01
-        ldy #LANGS_PAGES
-        ldx #0
-@page:  lda LANGS_WAIT,x
-@to:    sta LANGS_RUN,x
-        inx
-        bne @page
-        inc @page+2
-        inc @to+2
-        dey
-        bne @page
-        lda #$35
-        sta $01
-        pla
-        sta langs_number
-        sta language
-        ldx #F_SAVE                     ; the next job: the introduction, which goes on with the game; without one the game
+        jsr langs_there
+goes_on: ldx #F_SAVE                     ; the next job: the introduction, which goes on with the game; without one the game
         ldy #F_GAME
         lda fast
         beq :+                          ; (nobody has read the directory)
@@ -3330,6 +3324,50 @@ finish: lda #1
 .endif
 
 .ifndef CART
+langs_there:                            ; language A. What brings it waits behind the I/O chips: to its place
+        pha
+        lda #$34
+        sta $01
+        ldy #LANGS_PAGES
+        ldx #0
+langs_from: lda LANGS_WAIT,x
+@to:    sta LANGS_RUN,x
+        inx
+        bne langs_from
+        inc langs_from+2
+        inc @to+2
+        dey
+        bne langs_from
+        lda #$35
+        sta $01
+        pla
+        sta langs_number
+        sta language
+        rts
+.segment "ONCE"
+; --- without the globe: the loader's picture stays, the language is that of the last time. If nobody has chosen one, or it would have to come from the
+; other side of the disk: Hungarian (src/langload.s) ---
+at_once:
+        lda #0
+        sta MARK_AT                     ; only once
+        lda #<__LANGS_LOAD__            ; (it has not been moved yet)
+        sta langs_from + 1
+        lda #>__LANGS_LOAD__
+        sta langs_from + 2
+        lda SAVED + 1
+        cmp #'S'
+        bne :+
+        lda SAVED
+        cmp #LANGS_ALL
+        bcc :++
+:       lda #0
+:       jsr langs_there
+        inc langs_at_once
+        lda #$1b
+        sta $d011
+        jmp goes_on
+fast_mark: start_mark
+.segment "CODE"
 ; --- the language of the last time (its number is the first byte of SAVED): the menu begins there, and goes on by itself after some seconds
 ; if nobody touches anything ---
 SAVED = $0334

@@ -58,7 +58,7 @@ build/loader.prg: tools/core.js src/loader.s src/fastload.s src/filetype.inc src
 # the language menu: src/globe.s, loaded by it
 build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
 	node tools/globe.js
-build/globe-raw.prg: src/globe.s src/langload.s src/langtake.inc src/langplace.inc src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/langfile.inc
+build/globe-raw.prg: src/globe.s src/start.inc src/langload.s src/langtake.inc src/langplace.inc src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/langfile.inc
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s

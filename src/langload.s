@@ -31,6 +31,7 @@ take_zp = shown_view                    ; twelve bytes that the globe no longer 
         .assert LANGS_SLOW = *, error, "LANGS_SLOW: another address, see src/fastload.s"
         jmp langs_slow
 langs_number: .byte 0                   ; the language that is wanted
+langs_at_once: .byte 0                  ; <> 0: FAST START. Nobody shall have to turn the disk then
 
 langs_fast:                             ; our program is in the drive
         jsr name_it
@@ -54,7 +55,9 @@ langs_ready:
         lda #$36
         sta $01
         jmp stage2                      ; the rest: the introduction, what was saved, and the game
-other_side: ldx #name_side - langs_names
+other_side: jsr no_turning
+        bcs langs_fast
+        ldx #name_side - langs_names
         jsr find_file
         bcs langs_fail
         jsr read_file
@@ -74,7 +77,9 @@ langs_slow:                             ; the KERNAL is there, interrupts are on
         bcs @side
         jsr take_slowly
         bcc @ready
-@side:  ldx #name_side - langs_names
+@side:  jsr no_turning
+        bcs langs_slow
+        ldx #name_side - langs_names
         jsr langs_load
         bcs @no
         sei
@@ -83,6 +88,13 @@ langs_slow:                             ; the KERNAL is there, interrupts are on
         jmp SIDE_SLOW
 @ready: jmp slow
 @no:    jmp failed                      ; red border, and once more
+no_turning:                             ; carry: Hungarian instead
+        lsr langs_at_once
+        bcc :+
+        lda #0
+        sta langs_number
+        sta language
+:       rts
 kernal_load:                            ; for src/side.s, which lies below the ROM
         lda #$37
         sta $01
