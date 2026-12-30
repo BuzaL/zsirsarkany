@@ -62,25 +62,6 @@ scrolling:    .res 1
 scroll:       .res 1            ; dots, 0-7
 half:         .res 1
 logo_ink:     .res 1
-.ifdef WORDS
-risen:        .res 1            ; dots that the credits have moved, 8 bits
-v_lag:        .res 1            ; how many dots the fading may be late: 4 while a new row is being made, else 2
-v_next:       .res 1            ; the fading row that was made last
-gap_row:      .res 1            ; a row between the name of the game and the credits: there the characters change
-char_page:    .res 1            ; where the letters get theirs
-hidden:       .res 1            ; page of the screen that is not on
-top_slot:     .res 1            ; the next one, 0-3
-low_slot:     .res 1            ; 4-7
-spare_char:   .res 1            ; the next character for a copy
-v_s:          .res 1
-v_n:          .res 1
-v_y:          .res 1
-v_own:        .res 1            ; <> 0: no copies
-v_src:        .res 2
-v_dst:        .res 2
-v_m:          .res 8
-row_as:       .res 1            ; (in the interrupts)
-.endif
 star_s:       .res 1            ; how far the stars have moved, 0-51
 star_base:    .res 1            ; first band
 star_wait:    .res 1
@@ -100,6 +81,32 @@ fade:         .res 1
 glints:       .res 1
 b_t:          .res 6            ; for the list
 s_t:          .res 4            ; the main program under the sky
+.ifdef FAREWELL
+bitbuf:       .res 1            ; for the unpacker
+len:          .res 2
+offs:         .res 2
+class:        .res 1
+.endif
+; (from here on the two programs of END3 are different, see COMMON)
+.ifdef WORDS
+risen:        .res 1            ; dots that the credits have moved, 8 bits
+v_lag:        .res 1            ; how many dots the fading may be late: 4 while a new row is being made, else 2
+v_next:       .res 1            ; the fading row that was made last
+gap_row:      .res 1            ; a row between the name of the game and the credits: there the characters change
+char_page:    .res 1            ; where the letters get theirs
+hidden:       .res 1            ; page of the screen that is not on
+top_slot:     .res 1            ; the next one, 0-3
+low_slot:     .res 1            ; 4-7
+spare_char:   .res 1            ; the next character for a copy
+v_s:          .res 1
+v_n:          .res 1
+v_y:          .res 1
+v_own:        .res 1            ; <> 0: no copies
+v_src:        .res 2
+v_dst:        .res 2
+v_m:          .res 8
+row_as:       .res 1            ; (in the interrupts)
+.endif
 
 .ifdef ARRIVE
 hole_t:       .res 2            ; pictures since it came
@@ -159,7 +166,7 @@ BASE = 6
 .ifdef FAREWELL
 .include "gen/logo.inc"
 .endif
-.segment "CODE"
+COMMON "CODE"
 .ifdef FAREWELL
 lz_to:  sta lz_dst
         stx lz_dst+1
@@ -1853,6 +1860,7 @@ plain:  .repeat 3, i
 ; Keeps the chip from fetching the planet too early: vertical scrolling is always set so that the next line of fetching
 ; is seven lines away, until the planet's first line comes.
 .ifdef HAS_FLD
+COMMON "CODE2"
 .proc fld_step
         lda D011
         bmi out
@@ -1878,6 +1886,7 @@ set:
 fld_write: sta D011
 out:    rts
 .endproc
+.segment "CODE2"
 .endif
 
 ; --- the list of a picture's interrupts, sorted by time ----------------------------------
@@ -2289,9 +2298,11 @@ e_t_first:   .byte 0, 30, 108, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $
 .else
 e_t_first:   .byte 0, 30, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
+COMMON "CODE2"
 e_do_first:  .byte IQ_SKY, IQ_MUSIC, IQ_MUSIC, IQ_OPEN, IQ_TOP, IQ_SHADE, IQ_FLD, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_HOLE, IQ_HOLE, IQ_HOLE
 e_arg_first: .byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2
 e_long:      .byte 9, 2, 2, 1, 2, 2, 2, 11, 11, 11, 11, 3, 3, 3, 3, 3, 3, 5, 5, 5     ; pairs of lines
+.segment "CODE2"
 OUT = -40 * 64
 .ifdef ARRIVE
 NIGHT = 400 * 64                ; far below
@@ -2803,6 +2814,7 @@ zones:     .incbin "gen/zones.bin"
 .else
 zones:     .incbin "gen/look-zones.bin"
 .endif
+COMMON "STORE2"
 star_bands: .incbin "gen/star-bands.bin"
 movable:     .byte 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 14, 15, 15, 1, 1, 14, 12, 14, 15, 1, 3, 1, 15, 14
@@ -2840,12 +2852,7 @@ gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
 LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"
-.segment "ZEROPAGE"
-bitbuf:       .res 1
-len:          .res 2
-offs:         .res 2
-class:        .res 1
-.segment "CODE2"
+COMMON "CODE2"
 .proc unpack                    ; A/Y = from: 48 bytes of offset classes, the packed bytes. lz_dst = to
 src = lz_src
 dst = lz_dst

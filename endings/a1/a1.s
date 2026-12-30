@@ -20,7 +20,7 @@ OWN_UNPACK = 1
 .ifdef ARRIVE
 .define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld, do_hole
 .else
-.define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld
+.define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld, iq_hard
 .endif
 .include "engine.inc"
 .include "song.inc"
@@ -138,6 +138,11 @@ start:  sei
         inc held                ; the fire that started the film
         jsr steady_timer
         .ifdef FAREWELL
+        ldx #IRQS * 2 - 1
+:       lda iq_vec,x
+        sta iq_vec_lo,x
+        dex
+        bpl :-
         jmp farewell
         .else
         jmp tunnel

@@ -21,6 +21,17 @@ D016 = $d016
 D018 = $d018
 LINE = $d012
 
+; What both programs in the file END3 have (../common/join.py) lies in a segment of its own, at the same place in both, so it is there only once.
+; So nothing in it may know an address that is not the same in both: only variables (the zero page and BSS begin alike), the music, and itself
+.macro COMMON other
+.ifdef FAREWELL
+.segment "SHARED"
+.else
+.segment other
+.endif
+.endmacro
+IRQS = 11                       ; kinds of interrupts
+
 .segment "ZEROPAGE": zeropage
 frame:        .res 2            ; pictures since the start
 iq_at:        .res 1            ; the entry that is waited for
@@ -80,9 +91,13 @@ fly_dy:       .res 6
 fly_pose:     .res 2
 fly_col:      .res 2
 zone_lo:      .res ZONES * 2    ; first line of the zone; two sets here, too
+.ifdef FAREWELL
+iq_vec_lo:    .res IRQS
+iq_vec_hi:    .res IRQS
+.endif
 
 ; ---------------------------------------------------------------------------
-.segment "CODE"
+COMMON "CODE"
 LOOP_AT = ZONE_AT - 1           ; the same for a loop that waits: its first possible moment. With ZONE_AT the last 7 dots of the line had the new colour now and then
 GLOW_AT = ZONE_AT + 10          ; (see do_open)
 .macro SOFT                     ; from here on this interrupt may be interrupted
@@ -290,7 +305,7 @@ sl:     .repeat ::SLIDE_LEN / 2 - 1
         .byte $c5, $ea
 .endmacro
 
-.segment "INIT"                 ; used once, at the start
+COMMON "INIT"                   ; used once, at the start
 .proc steady_timer              ; two interrupts one line apart, the second one lands within a cycle
         sei
         lda #0
@@ -372,8 +387,14 @@ IQ_SPLIT = 2
 IQ_ZONE = 3
 IQ_OPEN = 4
 IQ_MORE = 5                     ; from here on defined by the program
+.ifdef FAREWELL
+iq_vec: .lobytes do_frame, do_music, do_split, do_zone, do_open, MORE_IRQS      ; (copied to iq_vec_lo, iq_vec_hi)
+        .hibytes do_frame, do_music, do_split, do_zone, do_open, MORE_IRQS
+        .assert * - iq_vec = IRQS * 2, error, "IRQS"
+.else
 iq_vec_lo: .lobytes do_frame, do_music, do_split, do_zone, do_open, MORE_IRQS
 iq_vec_hi: .hibytes do_frame, do_music, do_split, do_zone, do_open, MORE_IRQS
+.endif
 
 do_frame:                       ; below the picture: show what has been prepared
         lda v_d011
@@ -415,6 +436,7 @@ do_frame:                       ; below the picture: show what has been prepared
         jsr scene_logic
         jmp iq_out
 
+COMMON "CODE"
 do_music:
         SOFT
         jsr music_play
@@ -572,7 +594,7 @@ zone_exact:
 zone_jump: jmp zone_slide
 zone_done: jmp iq_hard
         .assert <zone_slide = 0, lderror, "the slide has to be at the beginning of a page"
-.segment "CODE"
+COMMON "CODE"
 .assert (<zone_col) + ZONES * 32 <= 256, lderror, "zone_col lies in two pages"
 .proc do_zone                   ; X = number of the zone (0-3, second set 4-7)
         ldy zone_lo,x
@@ -680,6 +702,7 @@ now:    ldy #0
         rts
 .endproc
 
+COMMON "CODE"
 ; --- flight paths: every four pictures how far (quarters of a dot per picture) and which picture, for both dragons
 .macro TAKE_STEP to                     ; a signed byte of quarters -> 16 bits and a part
         .local minus, on
