@@ -26,7 +26,7 @@ Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jö
 |---|---|---|
 | `$0158`-`$07FF` | a játék csomagja: nyelv, állás, beállítások, toplista, a visszaút | `jmp FILM_OVER` pillanatában **érintetlen**. Közben elteheted máshová, ha visszateszed (az A3 a `$0400`-`$07FF` részt teszi el) |
 | `$0100`-`$0157` | a verem | az elején `ldx #FILM_STACK` / `txs` |
-| `$1000`-`FILM_MUSIC_END`, `$C100`-`$C15F` | a játék zenéje és változói | maradjon, ha a játék zenéjét használod (ez a jó: kisebb a film, és a visszaúton is szól) |
+| `$1000`-`FILM_MUSIC_END`, `$C100`-`$C15F` | a játék zenéje és változói | maradjon, ha a játék zenéjét használod (ez a jó: kisebb a film, és a következő film töltése alatt is szól) |
 
 Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zenét ellenőrzi: ha megváltozott, a visszaút néma. (Két bájtját a lejátszó maga írja, ezeket nem nézi; ha a `player.s` máshová is ír, azt a `film_out`-ban is ki kell venni.)
 
@@ -38,7 +38,7 @@ Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zené
     make FILMS="1 2 3 4"      # ezek kerülnek a lemezre és a cartridge-be: build/end1.prg ... end4.prg
 
 - `BE-raw.prg`: a linker kimenete, mint eddig, `$0801`-től bármeddig, a belépési pont `$080D`. A hosszú, csupa nulla részekről a `tools/film.js` dönti el, bekerülnek-e (ami rövidebb): **amit a film nullának vár, azt maga törölje**.
-- `music`: a zene helyén bájtra a játék zenéjének kell állnia (különben hiba), és kimarad a fájlból. Ehhez a zenét ugyanúgy kell linkelni, mint a játékban: `MUSIC` a `$1000`-en, `player.o instruments.o data.o` sorrendben, `MUSICVAR` a `$C100`-on, `MUSICENTRY` máshová. Más dallam a játék dalai közül választható: `music_part` a `MUSIC_...` számokkal.
+- `music`: a zene helyén bájtra a játék zenéjének kell állnia (különben hiba), és kimarad a fájlból. Kivétel a hangerő: a játékban a zene halkabb lehet (`tools/sounds/valasztas.json`), a filmekben mindig a szerzett hangerővel szól. Ez öt táblázat és egy bájt (`FILM_MUSIC` a Makefile-ban); ami belőlük más, az a film fájljának végén jön, közvetlenül a kezdete előtt. Hazafelé a menü dallama csak akkor indul, amikor a játék a saját zenéjét már visszahozta, így dallam közben sosem változik a hangerő. Ehhez a zenét ugyanúgy kell linkelni, mint a játékban: `MUSIC` a `$1000`-en, a `FILM_MUSIC` fájljaival, abban a sorrendben, `MUSICVAR` a `$C100`-on, `MUSICENTRY` máshová. Más dallam a játék dalai közül választható: `music_part` a `MUSIC_...` számokkal.
 - `text=CÍM,MAPPA`: ide kerülnek a film szövegei a választott nyelven, lásd lent.
 
 A lemezen a nevek: `FILM-1` (A3), `FILM-2` (A1), `FILM-3` (érkezés és búcsú egy fájlban), `FILM-4` (A2, a tábortűz); a szabály mintája a `Makefile`-ban a `build/end1.prg`. Amelyik az 1-3. közül kimarad, helyette az A3 jön. Mind az 1. oldalon van, a `FILM_TRACKS` sávjain:

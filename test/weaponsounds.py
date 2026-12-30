@@ -10,7 +10,7 @@ bad = 0
 def say(ok, t): global bad; bad += not ok; print('ok   ' if ok else 'WRONG', t, flush=True)
 GAME = ('WS_LEVEL=15', 'WS_DUCK=1', 'WS_TUNED=1', 'WS_GRID=1')         # "climbs into the music", as constants: what the game would have
 R.build(*GAME); every = T.every(); shots = [n for n in every if not n.startswith('charging')]
-PAUSE = dict(fire=13, cone=24, ice=13, gun=7, laser=18, wave=18, rocket=32, plasma=30, shot=22, seek=14, charge=46, mine=32, tapped=10, charging=46, now=13); pace = lambda n: 2 * PAUSE[n.rstrip('123')]
+PAUSE = dict(fire=13, cone=24, ice=13, gun=7, laser=18, wave=18, rocket=32, plasma=30, shot=22, seek=14, charge=46, mine=32, tapped=10, charging=46, now=13); PAUSE['cone0'] = 13; pace = lambda n: 2 * PAUSE[n if n in T.AGAIN else n.rstrip('123')]          # (cone0: the dragon's fire has it)
 # --- processor time: two dragons, every weapon in its own rhythm, the laser of now for comparison
 TUNES = {'stage 1': (0, 0), 'stage 3, twice as fast': (2, 128)}
 def run(names, tune, scale, mix, calls=220, skip=1900):
@@ -38,7 +38,7 @@ for mix in (0, 1):
         for d in (0, 1)[:2 - mix]:
             one = []                                    # (from three moments: the song's own drum may just lie there)
             for at in (700, 760, 823):
-              p, r = R.begun(0, mix, at), R.begun(0, mix, at); L = sum(x[1] for x in (T.SOUNDS.get(n[:-1]) or [None] * 3)[int(n[-1]) - 1][2]) if n[:-1] in T.SOUNDS else sum(x[1] for x in T.TAPPED[int(n[-1]) - 1])
+              p, r = R.begun(0, mix, at), R.begun(0, mix, at); L = sum(x[1] for x in T.AGAIN[n]) if n in T.AGAIN else sum(x[1] for x in (T.SOUNDS.get(n[:-1]) or [None] * 3)[int(n[-1]) - 1][2]) if n[:-1] in T.SOUNDS else sum(x[1] for x in T.TAPPED[int(n[-1]) - 1])
               p.shot(n, d); back = None
               for k in range(L + 40):
                 p.step(); r.step()
@@ -76,7 +76,8 @@ a, b = size(), size('WEAPON_SOUNDS', *GAME); engine = b.get('WEAPONSOUND', 0); h
 print(f'      bytes: engine {engine}, hooks in the player {hooks}, variables {v}')
 print('      each sound: ' + ', '.join(f'{n} {len(x)}' for n, x in every.items()))
 for text, o in (('without all that', ()), ('ducking', ('WS_DUCK=1',)), ('tuned', ('WS_TUNED=1',)), ('on the beat', ('WS_GRID=1',)), ('nearly all instead of 3/4', ('WS_FIRST=1',))): c = size('WEAPON_SOUNDS', *o); print(f'      {text}: {c["MUSIC"] - a["MUSIC"] + c["WEAPONSOUND"]} bytes')
-BEST = sys.argv[1].split(',') if len(sys.argv) > 1 else ['fire1', 'cone2', 'ice1', 'gun1', 'wave1', 'rocket1', 'plasma1', 'shot2', 'seek1', 'charge1', 'mine1', 'charging1', 'tapped1']   # (the laser stays as it is)
+import json; V = json.load(open('tools/sounds/valasztas.json'))['versions']; CHOSEN = [v if isinstance(v, str) else f'{w}{v}' for w, v in V.items() if v] + [f'{n}{V["charge"]}' for n in ('charging', 'tapped') if V['charge']]
+BEST = sys.argv[1].split(',') if len(sys.argv) > 1 else CHOSEN   # (a weapon with version 0 keeps the laser)
 t = sum(len(every[n]) for n in BEST); print(f'      in the game with {", ".join(BEST)}: table {t} + {len(BEST)} for its places, engine {engine}, hooks {hooks}, variables {v}, about 40 in the weapons: {t + len(BEST) + engine + hooks + v + 40} bytes; and all versions of the table together {sum(map(len, every.values()))}')
 K.MOMENTS = (0, 37); some = [n for n in BEST if not n.startswith('charging')]                    # (the chosen ones; all of them: tools/sounds/masking.py)
 R.build('WS_LIVE'); two = ('level 1', 'level 3'); ref = K.result('now', {**K.PRESETS['now'], 'share': 4}, two).mean(0)[0]; H = {n: K.result(n, K.PRESETS['climbs'], two)[:, 0] / ref for n in some}; weak = min(H, key=lambda n: H[n].mean()); low = min(H, key=lambda n: H[n].min())

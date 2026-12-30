@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The .sid files are what the game plays: every write into the SID chip is compared with those of the game itself, which runs in the browser version's
-emulator core.   python3 test/music.py   (after make all sid, and make build/core.so in webc64)"""
+emulator core. The game has the levels of music and chords from tools/sounds/valasztas.json, the .sid files those the music was composed with: here they get the game's.
+python3 test/music.py   (after make all sid, and make build/core.so in webc64)"""
 import os, sys, ctypes, glob
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [ROOT + '/webc64/test', ROOT + '/tools']
@@ -32,12 +33,16 @@ def same(name, game, sid, least, again=False):                                  
     n = min(len(game), len(sid)); d = next((i for i in range(n) if game[i] != sid[i]), n)
     if again and d < n: print(f'      {name}: {d} of {n} writes the same; once more with another beginning'); return False
     say(d == n and n >= least, f'{name}: {d} of {n} writes the same as in the game' + ('' if d == n else f': {game[d:d+4]} {sid[d:d+4]}')); return True
-def sid(song, seconds, path=ROOT + '/build/zsirsarkany.sid'):
-    s = Sid(path); s.init(song - 1); out = list(s.writes)
+def levels(s):                                                                              # five tables, and the drums' least sustain ("ora #$40" in player.s)
+    raw, there = open(ROOT + '/build/game-raw.prg', 'rb').read(), labels('zsirsarkany'); put = lambda a, b: [list.__setitem__(s.mem, a + i, v) for i, v in enumerate(b)]
+    for n in ('inst_wave', 'inst_ad', 'inst_sr', 'inst_pwspeed', 'inst_pwbase'): put(there[n], raw[AT[n] - 0x7ff:][:33])
+    drum = [a for a in range(there['borrowed'], there['borrowed'] + 90) if s.mem[a:a + 2] == [0x09, 0x40]]; assert len(drum) == 1; put(drum[0] + 1, raw[AT['drum_least'] - 0x7ff:][:1]); return s
+def sid(song, seconds, path=ROOT + '/build/zsirsarkany.sid', game=True):
+    s = Sid(path); game and levels(s); s.init(song - 1); out = list(s.writes)
     for _ in range(int(seconds * s.HZ)): out += s.play()[1]
     return tunes(out)[-1]
 def fall(seconds):
-    s = Sid(ROOT + '/build/zsirsarkany.sid'); s.init(0); out = s.call(labels('zsirsarkany')['tune_fall'])[1]
+    s = levels(Sid(ROOT + '/build/zsirsarkany.sid')); s.init(0); out = s.call(labels('zsirsarkany')['tune_fall'])[1]
     for _ in range(int(seconds * s.HZ)): out = out + s.play()[1]
     return tunes(out)[-1]
 

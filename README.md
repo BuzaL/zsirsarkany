@@ -24,7 +24,7 @@ The rest of this page is in Hungarian.
 
 **Alsó sor játék közben:** `R.1 L.3` = hányadik kör (mind az öt pálya egy kör; a 2. és a 3. kör a 2. pályával kezdődik, a 3. után meg van nyerve a játék) és hányadik pálya, mellette a zene tempója és a csúcs.
 
-A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható.
+A lövéshang alapból PREMIX (a zenébe keverve), a menüben CLASSIC-ra váltható. PREMIX-ben minden fegyvernek saját hangja van, CLASSIC-ban az eredeti lézerhang szól.
 
 Két játékosnál a menüben piros CPU felirat jelzi, ha valamelyik sárkány fegyvere a Zsírrakéta: ilyenkor a játék néha belassulhat.
 

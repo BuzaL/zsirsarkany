@@ -44,7 +44,7 @@ if __name__ == '__main__':
     parts = [t for t in tunes(g.log) if len(t) > 26]; k = 0
     for i in ORDER[1:10]:                                                                 # (the language menu does not begin with music_init)
         t = parts[k][:40000] if i == 8 else parts[k][:-25]                                  # (at its end the next one clears the chip)
-        music.same(NAMES[i], t, music.sid(i + 1, 90), 20000); k += 1
+        music.same(NAMES[i], t, music.sid(i + 1, 90, game=False), 20000); k += 1
     # --- keys of the first page
     ok = []
     for i, k in enumerate('0123456789'): g.key(k); ok.append(g.b('tune') == (i + 9) % 10 and g.b('music_bar') in (0, 40, 56, 68, 82) or g.b('tune') == 9)
