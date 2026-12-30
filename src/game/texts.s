@@ -13,10 +13,10 @@ best_text: .res 24              ; what stands over the table (directly behind it
 texts:   .res TEXT_BYTES
 
 ; The language always comes from outside: with the disk's loader, the tape's picture, the cartridge. Here is only its mark, where
-; the sprites are that are drawn while the game runs. The tape's version unpacks it behind that, over code that is in its place
-; already (behind_code).
+; the sprites are that are drawn while the game runs. The cartridge's version unpacks it behind that, where nothing is but start-up code.
 
-UNPACKED = __BEHIND2_LOAD__
+.import __BOOT3_LOAD__, __BOOT3_SIZE__
+UNPACKED = __BOOT3_LOAD__ + __BOOT3_SIZE__
 .assert UNPACKED + TEXT_BYTES <= $8000, lderror, "no room to unpack a language"
 .segment "SPRITES"
 .assert * = $4000 + SPR_LIVE * 64, error, "the reserve must lie on the live sprites"

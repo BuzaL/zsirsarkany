@@ -29,7 +29,7 @@ const blocks = (file) => { const o = {}; let cur; for (const l of fs.readFileSyn
 const ship = blocks('gfx/ship.txt'), small = blocks('gfx/small.txt');
 for (const [n, b] of Object.entries({ ...ship, ...small })) if (b.length !== 21 || b.some((r) => r.length !== 12)) throw new Error('sprite ' + n + ' is not 12 x 21');
 // The dragon's pictures live in normal memory and are copied to live sprites when needed.
-const dragons = []; const mirror = (r) => [...r].reverse(); const dragon = (name, list) => { def('DR_' + name, dragons.length); const keep = sprites.length; list.forEach(addSprite); dragons.push(...sprites.splice(keep)); };
+const mirror = (r) => [...r].reverse();
 // Three shapes, one for each mode: easy, normal, hard. Only one lies in memory unpacked; the pictures that look to the left, and the right halves of
 // those that look at us, are the same ones mirrored (copy_dragon in src/game/shapes.s; bit 7 of a picture's number).
 const SHAPE = ['TAIL2', 'TAIL0', 'TAIL1', 'HALF_L', 'HEAD', 'HEAD1', 'HALF_R', 'FRONT', 'SAD', 'SAD1', 'SAD2']; // (the order that packs best)
@@ -39,24 +39,25 @@ const shape = (dir, turn) => { const s = blocks(dir + 'ship.txt'), sad = blocks(
   return SHAPE.map((n) => { if (!o[n] || o[n].length !== 21 || o[n].some((r) => r.length !== 12)) throw new Error(`${dir}: ${n} is not 12 x 21`); return o[n]; }); };
 const shapes = [['gfx/', SHEETS + 'dragon-turn.png'], ['gfx/medium/', 'gfx/medium/dragon-turn.png'], ['gfx/hard/', 'gfx/hard/dragon-turn.png']].map((a) => shape(...a));
 SHAPE.forEach((n, i) => { if (/^(TAIL\d|HEAD|HALF_.|FRONT|SAD)$/.test(n)) def('DR_' + n, i); });
-{ // packed: column by column through the pictures as they lie in memory (64 bytes each). 1-$7f = that many plain bytes, $81-$ff = 2-128 bytes from so many addresses
-  // before (the next byte), $80 = it goes on at the address that follows, 0 = the end. The shortest way from the end
+{ // packed: column by column through the pictures as they lie in memory (64 bytes each). A token is a byte: the upper 3 bits = so many plain bytes follow, the lower 5, if
+  // not 0: then as many bytes and one more from so many addresses before (the next byte). $1f = it goes on at the address that follows, 0 = the end. The shortest way from the end
   const WAY = []; for (let p = 0; p < SHAPE.length; p++) for (let c = 0; c < 3; c++) for (let y = 0; y < 21; y++) WAY.push(p * 64 + y * 3 + c); const at = new Map(WAY.map((a, i) => [a, i])), bytesOf = (px) => { addSprite(px); return sprites.pop(); };
-  const tokens = (b) => { const f = WAY.map((a) => b[a]), n = f.length, best = new Array(n + 1).fill(Infinity), step = []; best[n] = 0;
-    for (let i = n - 1; i >= 0; i--) { const offer = (cost, len, t) => { if (cost + best[i + len] < best[i]) { best[i] = cost + best[i + len]; step[i] = [len, t]; } }; for (let r = 1; r <= Math.min(127, n - i); r++) offer(1 + r, r, 0);
-      for (let d = 1; d < 256; d++) { const j = at.get(WAY[i] - d); if (j === undefined || j >= i) continue; let l = 0; while (l < 128 && i + l < n && f[j + l] === f[i + l]) l++; for (; l >= 2; l--) offer(2, l, d); } }
-    const o = []; for (let i = 0; i < n; i += step[i][0]) { const [l, d] = step[i]; o.push(d ? [127 + l, d] : [l, ...f.slice(i, i + l)]); } return o; };
-  const SPLIT = [[360], [335], [96, 96]], names = ['A', 'C', 'B'], asm = []; // where a piece ends: no single place in memory has room for all
+  const tokens = (b) => { const f = WAY.map((a) => b[a]), n = f.length, best = new Array(n + 1).fill(Infinity), step = [], far = []; best[n] = 0;
+    for (let i = 0; i < n; i++) { far[i] = [0, 0]; for (let d = 1; d < 256; d++) { const j = at.get(WAY[i] - d); if (j === undefined || j >= i) continue; let l = 0; while (l < 32 && i + l < n && f[j + l] === f[i + l]) l++; if (l > far[i][0]) far[i] = [l, d]; } }
+    for (let i = n - 1; i >= 0; i--) for (let l = 0; l <= Math.min(7, n - i); l++) { if (l && 1 + l + best[i + l] < best[i]) { best[i] = 1 + l + best[i + l]; step[i] = [l, 0]; } if (i + l < n) for (let m = 2; m <= Math.min(l ? 32 : 31, far[i + l][0]); m++) if (2 + l + best[i + l + m] < best[i]) { best[i] = 2 + l + best[i + l + m]; step[i] = [l, m]; } }
+    const o = []; for (let i = 0; i < n;) { const [l, m] = step[i], t = [l << 5 | (m ? m - 1 : 0), ...f.slice(i, i + l)]; if (m) t.push(far[i + l][1]); o.push(t); i += l + m; } return o; };
+  const SPLIT = [[], [141, 165], [203]], names = ['A', 'C', 'B'], asm = []; // where a piece ends: no single place in memory has room for all
   shapes.forEach((s, k) => { const t = tokens(s.flatMap(bytesOf)); fs.writeFileSync(`${OUT}shape-${k}.bin`, Buffer.from([...t.flat(), 0])); const parts = [[]]; for (const x of t) { const p = parts[parts.length - 1]; if (SPLIT[k][parts.length - 1] && p.length + x.length > SPLIT[k][parts.length - 1]) parts.push([]); parts[parts.length - 1].push(...x); }
-    if (names[k] === 'B') asm.push('.ifndef TAPE\n'); parts.forEach((p, i) => { const l = `shape_${names[k].toLowerCase()}${i || ''}`, next = i + 1 < parts.length; asm.push(`.segment "SHAPE_${names[k]}${parts.length > 1 ? i + 1 : ''}"\n${l}:\n${bytes(next ? p : [...p, 0])}${next ? `        .byte $80, <shape_${names[k].toLowerCase()}${i + 1}, >shape_${names[k].toLowerCase()}${i + 1}\n` : ''}`); }); if (names[k] === 'B') asm.push('.endif\n'); console.log(`dragon ${names[k]}: ${parts.map((p) => p.length).join(' + ')} bytes packed`); });
+    parts.forEach((p, i) => { const l = `shape_${names[k].toLowerCase()}${i || ''}`, next = i + 1 < parts.length; asm.push(`.segment "SHAPE_${names[k]}${parts.length > 1 ? i + 1 : ''}"\n${l}:\n${bytes(next ? p : [...p, 0])}${next ? `        .byte $1f, <shape_${names[k].toLowerCase()}${i + 1}, >shape_${names[k].toLowerCase()}${i + 1}\n` : ''}`); }); console.log(`dragon ${names[k]}: ${parts.map((p) => p.length).join(' + ')} bytes packed`); });
   fs.writeFileSync(OUT + 'shapes.inc', '; generated by tools/gfx.js\n' + asm.join(''));
   fs.writeFileSync(OUT + 'film-dragon.bin', Buffer.from(['TAIL0', 'TAIL1', 'TAIL2', 'HEAD'].flatMap((n) => bytesOf(shapes[0][SHAPE.indexOf(n)])))); } // for the film loader (src/film)
-dragons.push(...SHAPE.map(() => new Array(64).fill(0)));           // (their place)
 { // the dragon spins and shrinks: one sprite per step
   const N = 9, pix = (x, y) => { const i = Math.floor(x / 2 + 12), j = Math.floor(y + 11); if (i < 0 || i > 23 || j < 0 || j > 20) return 0; return i < 12 ? ship.TAIL1[j][i] : ship.HEAD1[j][i - 12]; }, list = [];
   for (let f = 0; f < N; f++) { const a = f * 0.7, s = 1 / (0.62 * (1 - f / (N + 1))), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } list.push(px); }
-  dragon('SWALLOW', list); def('SWALLOW_FRAMES', N); }
-def('DRAGON_FRAMES', dragons.length); 
+  def('DR_SWALLOW', SHAPE.length); def('SWALLOW_FRAMES', N);
+  // most of it is empty: for every 8 bytes a byte that says which of them are not 0, and those. The first picture comes last, so that all begin within 256 bytes
+  const at = [], out = []; list.map((px) => { addSprite(px); return sprites.pop().slice(0, 63); }).reverse().forEach((b) => { at.unshift(out.length); for (let i = 0; i < 63; i += 8) { const p = b.slice(i, i + 8); out.push(p.reduce((v, x, k) => v | (x ? 128 >> k : 0), 0), ...p.filter((x) => x)); } });
+  if (at[0] > 255) throw new Error('the falling dragon is too long'); fs.writeFileSync(OUT + 'falling.inc', `; generated by tools/gfx.js\nfall_at: .byte ${at}\nfall_bytes:\n${bytes(out)}`); console.log(`the falling dragon: ${out.length} bytes`); }
 const fire = require('./flame.js'), flame = (left) => (X, y) => fire(X >> 8)(left ? 23 - (X & 255) : X & 255, y);
 here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); png.sprites(SHEETS + 'grease.png', 1).forEach(addSprite);
@@ -79,7 +80,6 @@ const folded = [], groups = []; globals.push('sprite_groups'); const fold = (lis
   for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) for (let y = 0; y < 21; y++) folded.push(list[first + i * step][y * 3 + c]);
   groups.push(`<(${start} + ${first * 64}), >(${start} + ${first * 64}), ${n}, ${step * 64}`); };
 const finish = (file, count) => fs.writeFileSync(OUT + file, Buffer.from(folded.splice(0).concat(new Array(count).fill(0)))); // zeros replace the unused 64th bytes
-fold(dragons, 'DRAGON_DATA', 0, dragons.length, 1); finish('dragons.bin', dragons.length);
 { const big = consts.map((c) => c.match(/^SPR_BIG = (\d+)/)).find((m) => m)[1] - SPRITE_BASE, quarters = 2 * ROCKS.BIG.frames;
   fold(sprites, 'SPRITE_DATA', 0, big, 1); fold(sprites, 'SPRITE_DATA', big, quarters, 2); fold(sprites, 'SPRITE_DATA', big + 1, quarters, 2);
   if (sprites.slice(big + 2 * quarters).flat().some((v) => v)) throw new Error('sprites after the big rocks are not stored');
@@ -142,7 +142,7 @@ const picture = (name, w, h, frames, f, colour, more = []) => { const map = [], 
 { // the planet: 72 x 40 pixels, stored in columns because it is moved by single pixels; one colour per row of characters
   const { lit, row } = png.cells(SHEETS + 'planet.png', 9, 5);
   const col = []; for (let c = 0; c < 9; c++) for (let y = 0; y < 40; y++) { let v = 0; for (let i = 0; i < 8; i++) v = v * 2 + (lit(c * 8 + i, y) ? 1 : 0); col.push(v); }
-  late.push(`.export planet_data, planet_colours\n.segment "BEHIND"\nplanet_data:\n${bytes(col)}.segment "LATE"\nplanet_colours: .byte ${[0, 1, 2, 3, 4].map(row)}\n`); globals.push('planet_data, planet_colours'); }
+  late.push(`.export planet_data, planet_colours\n.segment "BEHIND"\nplanet_data:\n${bytes(require('./lz.js').pack([col]))}.segment "LATE"\nplanet_colours: .byte ${[0, 1, 2, 3, 4].map(row)}\n`); globals.push('planet_data, planet_colours'); }
 HOLES.forEach((n, i) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4); picture('hole' + i, n, n, 4, p.lit, p.colour); });
 
 // ---- texts ----------------------------------------------------------------------
@@ -177,7 +177,7 @@ def('FIRST_TEMPO', require('./song.js').SONG.tempo); // of the first stage: from
 const wob = [5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
 low.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);
 fs.writeFileSync(OUT + 'gfx.inc', '; generated by tools/gfx.js\n' + consts.join('\n') + '\n' + globals.map((s) => '.import ' + s + '\n').join(''));
-const boot = `.segment "BOOT2"\n.import DRAGON_DATA, SPRITE_DATA\n.export sprite_groups\nsprite_groups:\n${groups.map((g) => `        .byte ${g}\n`).join('')}        .byte 0, 0\n`;
+const boot = `.segment "BOOT2"\n.import SPRITE_DATA\n.export sprite_groups\nsprite_groups:\n${groups.map((g) => `        .byte ${g}\n`).join('')}        .byte 0, 0\n`;
 console.log('packed:', packedBytes.join(', '));
 console.log(`letters and fixed characters: ${usedChars} of ${DYN}, texts: ${sizes} bytes, language files: ${fileSizes.reduce((a, n) => a + Math.ceil(n / 254), 0)} blocks`);
 fs.writeFileSync(OUT + 'pictures.s', '; generated by tools/gfx.js\n.segment "PICTURES"\n' + low.join('\n') + '.segment "LATE"\n' + late.join('\n') + '.segment "LATE2"\n' + late2.join('\n') + boot);

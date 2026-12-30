@@ -32,7 +32,12 @@ next:   stx tmp
 .segment "BEHIND2"                      ; (jsr behind first)
 .proc copy_dragon                       ; picture A (+ MIRRORED) to X + 256 * Y, where a sprite begins
         sta which
-        lsr
+        cmp #MIRRORED
+        bcs :+
+        cmp #DR_SWALLOW
+        bcc :+
+        jmp falling
+:       lsr
         lsr
         and #$1f
         clc
@@ -99,41 +104,41 @@ t2:     sta $ffff,y
         dey
         bpl m0
         rts
+falling: stx to4+1                      ; the dragon that falls: most of it is empty
+        sty to4+2
+        sbc #DR_SWALLOW                 ; (carry is set)
+        tax
+        lda fall_at,x
+        adc #<fall_bytes - 1            ; (here, too)
+        sta bits4+1
+        sta dots4+1
+        lda #>fall_bytes
+        adc #0
+        sta bits4+2
+        sta dots4+2
+        ldx #0
+        ldy #0
+bits4:  lda $ffff,x                     ; eight bits, for the next eight bytes; the 1 that comes behind them tells when they are over
+        inx
+        sec
+        rol
+        bne :++                         ; always
+:       lda which
+        asl
+        beq bits4
+:       sta which
+        lda #0
+        bcc to4
+dots4:  lda $ffff,x
+        inx
+to4:    sta $ffff,y
+        iny
+        cpy #63
+        bne :--
+        rts
 which:  .byte 0
 .endproc
 copy_dragon_end:                        ; (test/behind.py: up to here it changes itself)
-
-.ifdef WITH_PICTURE
-.proc show_dragon                       ; for the show of the high scores: both sides of it, 16 pictures as sprites. The place of the unpacked one is free then
-        .assert (CHARSET + SPR_LIVE * 64) .mod 256 = 0, error, "SPR_LIVE has to begin a page"
-        ldx #0
-:       stx shape_here
-        txa
-        ror
-        ror
-        ror
-        and #$c0
-        sta tmp
-        txa
-        lsr
-        lsr
-        clc
-        adc #>(CHARSET + SPR_LIVE * 64)
-        tay
-        lda dragon_pics,x
-        ldx tmp
-        jsr copy_dragon
-        ldx shape_here
-        inx
-        cpx #16
-        bne :-
-        stx shape_here                  ; (none)
-        rts
-dragon_pics:  .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_HEAD, DR_HEAD + 1
-              .byte DR_TAIL0 | MIRRORED, DR_TAIL1 | MIRRORED, DR_TAIL2 | MIRRORED, DR_HEAD | MIRRORED, (DR_HEAD + 1) | MIRRORED
-              .byte DR_HALF_L, DR_HALF_R, DR_FRONT, DR_FRONT | MIRRORED, DR_HALF_R | MIRRORED, DR_HALF_L | MIRRORED
-.endproc
-.endif
 
 .proc unpack_shape                      ; from lz_src; the format: tools/gfx.js
         ldy #0
@@ -143,22 +148,23 @@ dragon_pics:  .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_HEAD, DR_HEAD + 1
 token:  jsr get
         tax
         beq out
-        bmi copy
-        stx tmp
+        cmp #$1f                        ; it goes on somewhere else
+        beq away
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        beq copy
+        sta tmp                         ; plain bytes
 :       jsr get
         jsr put
         dec tmp
         bne :-
+copy:   txa
+        and #$1f
         beq token
-copy:   and #$7f
-        bne :+
-        jsr get                         ; it goes on somewhere else
-        tax
-        jsr get
-        stx lz_src
-        sta lz_src+1
-        bne token                       ; always
-:       sta tmp
+        sta tmp
         inc tmp
         jsr get
         sta tmp+1
@@ -176,13 +182,24 @@ copy:   and #$7f
         dec tmp
         bne :-
         beq token
+away:   jsr get
+        pha
+        jsr get
+        sta lz_src+1
+        pla
+        sta lz_src
+        jmp token
 get:    lda (lz_src),y
         inc lz_src
         bne out
         inc lz_src+1
 out:    rts
 put:    sta (lz_dst),y
+        stx tmp+1
         ldx #0
+        jsr step
+        ldx tmp+1
+        rts
 step:   lda lz_dst,x                    ; one row down, to the next column, to the next picture
         and #$3f
         cmp #60
@@ -261,10 +278,10 @@ side_of: .byte 1, 1, 0, 2, 2
 .segment "EXTRA"
 shape_here:   .byte $ff                 ; the one that is unpacked; more than 2: none
 .ifndef CART
-.ifdef TAPE
-shape_b = shape_c                       ; no room for the third one: hard looks like normal
-.endif
 shape_lo:     .lobytes shape_a, shape_c, shape_b
 shape_hi:     .hibytes shape_a, shape_c, shape_b
 .include "shapes.inc"
 .endif
+.segment "BEHIND2"
+.include "falling.inc"
+.segment "CODE"

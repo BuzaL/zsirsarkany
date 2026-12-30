@@ -14,17 +14,17 @@ planet_palette: .byte 4, 10, 7, 8, 10, 2, 4, 14, 3, 13, 5, 13
 
 .segment "CODE"
 .proc planet_start                      ; none yet, but its picture is ready
+        lda #<RING                      ; the picture into columns 0-8 of the ring, column 9 is empty
+        sta lz_dst
+        lda #>RING
+        sta lz_dst+1
+        lda #<planet_data
+        sta lz_src
+        lda #>planet_data
+        sta lz_src+1
         jsr behind
-        ldx #0                          ; the picture into columns 0-8 of the ring, column 9 is empty
-:       lda planet_data,x
-        sta RING,x
-        inx
-        bne :-
-:       lda planet_data+256,x
-        sta RING+256,x
-        inx
-        cpx #<360
-        bne :-
+:       jsr lz_token
+        bcc :-
         jsr front_again
         ldx #39
         lda #0

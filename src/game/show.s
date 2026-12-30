@@ -3908,6 +3908,35 @@ sprite_at:                              ; angle A of the letter: p = its place, 
 .import __SHOWB_LOAD__, __SHOWB_RUN__, __SHOWB_SIZE__, __SHOWC_LOAD__, __SHOWC_RUN__, __SHOWC_SIZE__
 .import __SHOWD2_LOAD__, __SHOWD2_RUN__, __SHOWD3_LOAD__, __SHOWD3_RUN__, __SHOWD3_SIZE__
 .segment "SHOW1"
+.proc show_dragon                       ; both sides of the dragon, 16 pictures as sprites. The place of the unpacked one is free then
+        .assert (CHARSET + SPR_LIVE * 64) .mod 256 = 0, error, "SPR_LIVE has to begin a page"
+        ldx #0
+:       stx shape_here
+        txa
+        ror
+        ror
+        ror
+        and #$c0
+        sta tmp
+        txa
+        lsr
+        lsr
+        clc
+        adc #>(CHARSET + SPR_LIVE * 64)
+        tay
+        lda dragon_pics,x
+        ldx tmp
+        jsr copy_dragon
+        ldx shape_here
+        inx
+        cpx #16
+        bne :-
+        stx shape_here                  ; (none)
+        rts
+dragon_pics:  .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_HEAD, DR_HEAD + 1
+              .byte DR_TAIL0 | MIRRORED, DR_TAIL1 | MIRRORED, DR_TAIL2 | MIRRORED, DR_HEAD | MIRRORED, (DR_HEAD + 1) | MIRRORED
+              .byte DR_HALF_L, DR_HALF_R, DR_FRONT, DR_FRONT | MIRRORED, DR_HALF_R | MIRRORED, DR_HALF_L | MIRRORED
+.endproc
 blaze:        .byte %01000101, %10110110, %01111011, %11011110, %01111101, %11110110, %10111101, %01101010
               .byte %00100010, %01010100, %10101011, %01011010, %11010110, %00111001, %01010100, %00100100
 IDLE_TIME = MENU_FRAMES                 ; 15 seconds

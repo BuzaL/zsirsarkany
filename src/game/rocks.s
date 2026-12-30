@@ -430,7 +430,7 @@ glint_now: .byte GLINT_STEPS
 dot_bit:  .byte $40, $10, $04, $01
 .endproc
 .if !(.defined(CART) || .defined(TAPE))
-.segment "LATE"
+.segment "CODE"
 .endif
 .include "glint.inc"
 .segment "CODE"

@@ -10,12 +10,12 @@
 .if .defined(CART) || (!.defined(TAPE))
 WITH_PICTURE = 1                ; from tape it comes before the game
 .endif
-.import __DRAGONS_LOAD__, __DRAGONS_RUN__, __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
+.import __BEHIND_LOAD__, __BEHIND_RUN__, __BEHIND_SIZE__
 .import __BEHIND2_LOAD__, __BEHIND2_RUN__, __BEHIND2_SIZE__, __BEHIND3_LOAD__, __BEHIND3_RUN__, __BEHIND3_SIZE__
 .import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
 .import __NEAR_RUN__, __NEAR_SIZE__
 .ifndef CART
-.import __SHAPE_A1_LOAD__, __SHAPE_A1_RUN__, __SHAPE_A1_SIZE__
+.import __SHAPE_B2_LOAD__, __SHAPE_B2_RUN__, __SHAPE_B2_SIZE__, __SHAPE_C1_LOAD__, __SHAPE_C1_RUN__, __SHAPE_C1_SIZE__, __SHAPE_C2_SIZE__
 .endif
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
@@ -68,10 +68,9 @@ turn_done:
 .segment "SPRITES"
 SPRITE_DATA:
         .incbin "sprites.bin"
-.export SPRITE_DATA, DRAGON_DATA
+.export SPRITE_DATA
 .segment "DRAGONS"
-DRAGON_DATA:
-        .incbin "dragons.bin"
+DRAGON_DATA:  .res DR_SWALLOW * 64          ; the chosen dragon, unpacked (shapes.s)
 
 .include "level.s"
 .include "irq.s"

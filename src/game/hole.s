@@ -121,7 +121,14 @@ hole_load = hole_bar::load
         lda #1                          ; from now on it moves by itself
         sta hole_wait
         jmp hole_place
-:       lda h_size,x
+:
+.if !(.defined(TAPE) || .defined(CART))
+        jmp hole_steps
+.endproc
+.segment "HOLECODE"                     ; comes with the pictures of the hole: nobody draws it before they are there
+.proc hole_steps
+.endif
+        lda h_size,x
         sta tmp
         sta tmp+1
         asl                             ; middle = 12 + 4 * column + 2 * size
@@ -188,6 +195,7 @@ wipe:   jsr row_pointers
         bne next_column
 :       rts
 .endproc
+.segment "CODE"
 
 .proc zone_there                        ; Z: the program of the red zone is in its place
 .ifdef CART
