@@ -32,7 +32,7 @@ for t in range(HIT + 20): r, w = (50 * (1 - (t / HIT) ** 2), 2.6 * (1 - t / HIT)
 row = lambda v: ', '.join(str(int(round(i)) & 255) for i in v); text = [f'; made by awards.py {C}', f'AWARD_CELLS = {len(dots)}', f'AWARD_STARS = {len(free)}', f'CELLS_A = {b}', '.define FIRST_CELLS ' + row((0, a, b, len(dots))), f'WAY_LEN = {HIT + 20}']
 for n, i in (('X', 0), ('Y', 1)): text += [f'way_{n.lower()}: .byte ' + row(p[i] for p in way)]
 # how the colours get brighter: for a moment when the award arrives, and later ...
-bright = [{8: 7, 7: 1, 9: 8}, {2: 10, 15: 1}, {15: 1, 14: 3, 8: 7, 12: 15}] if C == 1 else [{6: 14, 12: 15, 15: 1}, {2: 10, 10: 1, 15: 1}, {9: 8, 8: 7, 7: 1}]
+bright = [{8: 7, 7: 1, 9: 8}, {2: 10, 15: 1}, {15: 1, 14: 3, 8: 7, 12: 15}] if C == 1 else [{6: 14, 12: 15, 15: 1}, {6: 14, 14: 1, 2: 10}, {9: 8, 8: 7, 7: 1}]
 text += ['brighter: .byte ' + ', '.join(str(k.get(i, i)) for k in bright for i in range(16))]
 if C == 3: from badges import RIM; e = [np.array(p) * (.93, .92) + (0, -.1) for p in RIM + RIM[:1]]; rim = [e[i] + (e[i + 1] - e[i]) * t / 8 for i in range(6) for t in range(8)]; text += ['RIM_LEN = 48', 'rim_x: .byte ' + row(p[0] for p in rim), 'rim_y: .byte ' + row(p[1] for p in rim)]
 open(GEN + '/awards.inc', 'w').write('\n'.join(text) + '\n')

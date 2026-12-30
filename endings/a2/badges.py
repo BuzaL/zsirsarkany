@@ -2,10 +2,10 @@
 What the ideas in concepts/medals had as shades is an area with an edge here: that can be read on a phone, too."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/concepts/medals')
 import numpy as np
-from flat import S, X, Y, poly, heart, nd
+from flat import S, X, Y, poly, heart, strip, nd
 RIM = [(25.4 * np.sin(np.pi / 3 * i), -22.4 * np.cos(np.pi / 3 * i) - 2) for i in range(6)]      # the hexagon's corners, a little wider than high
 # rim: light, middle, dark; what is in it
-LOOK = [((15, 15, 12), 6), ((10, 10, 2), 2), ((7, 7, 8), 9)]
+LOOK = [((15, 15, 12), 6), ((14, 14, 6), 0), ((7, 7, 8), 9)]
 STAR = ['..X..', '..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.', '.XXX.', 'XX.XX', 'X...X']
 def badge(k):
     p = np.zeros(X.shape, int); y = Y + 2; (light, middle, dark), up = LOOK[k]; d = nd.gaussian_filter(poly(RIM), S * .5); gy, gx = np.gradient(nd.gaussian_filter(d, S * .3)); sun = -(gx * .5 + gy * .87) * S
@@ -17,8 +17,9 @@ def badge(k):
             a = s * .12; mx, my = X - s * 2.4, y; u, v = mx * np.cos(a) + my * np.sin(a), -mx * np.sin(a) + my * np.cos(a)
             i = np.clip(np.round((v + 24) * S).astype(int), 0, p.shape[0] - 1), np.clip(np.round((u + 52) * S).astype(int), 0, p.shape[1] - 1); b = body[i]; crack = 2.4 * (abs((v / 7 + 9.4) % 2 - 1) * 2 - 1); r = np.maximum(b, -s * (u - crack))
             put((r < 1.2) & (p == up), 0); put((abs(X) < 6) & (abs(y) < 12) & (p == up), 0); put(r < 0, 15); put((r < 0) & (u * .5 + v > 5), 12); put((r < 0) & (u * .6 + v < -5.5), 1)
-    if k == 1:                              # a heart with a red cross
-        h = heart(0, -2.2, 13.6); put(h < 1.6, 0); put(h < 0, 1); put((h < 0) & (h > -3.4) & (X * .6 + y > 3), 15); c = np.minimum(np.maximum(abs(X) - 2, abs(y + 1.4) - 6.5), np.maximum(abs(X) - 6, abs(y + 1.4) - 2)); put(c < 0, 2); put(c < 0, 10)
+    if k == 1:                              # a heart with a sticking plaster; one only: two would be a cross, and that is a protected sign
+        h = heart(0, -1.6, 16.6); put(h < 1.6, 0); put(h < 0, 10); put((h < 0) & (X * .75 + y > 7.5), 2); put(np.hypot((X + 7) * .8, y + 8.2) < 1.9, 1)
+        d, u, v = strip(0, -1.2, -.52, 10.2, 2.9); put(d < 1.0, 0); put(d < 0, 1); put((d < 0) & (abs(u) < 3.2), 15)
     if k == 2:                              # a drop of grease
         r = np.minimum(np.hypot(X, y - 3.6) - 10, poly([(0, -15.5), (3.4, -9), (9.2, .2), (0, 6), (-9.2, .2), (-3.4, -9)])); r = nd.gaussian_filter(r, S * .5)
         put(r < 1.6, 0); put(r < 0, 7); put((r < 0) & (np.hypot(X + 2.6, y - 1.2) > 10.4) & (X + y > 3), 8); put(np.hypot((X + 4.6) * 1.0, (y - 3) * .62) < 2.5, 1)
@@ -34,5 +35,5 @@ def badge(k):
         for cx in range(0, 52, 4):          # (52 double dots: cell edges are at multiples of 4 from the middle, 26 - 24 = 2)
             c = small[cy:cy + 8, max(0, cx - 2):cx + 2]; many = np.bincount(c.ravel(), minlength=16); many[0] = 0; use = np.argsort(-many)[:3]
             for o in np.nonzero(many)[0]:
-                if o not in use: near = {12: (15, 6, 11), 15: (12, 1), 1: (15, 10, 7), 8: (9, 7), 9: (8, 0), 6: (0,), 10: (2, 1), 2: (10,), 7: (8, 1)}[int(o)]; print('badge', k, 'cell', cy // 8, cx // 4, 'loses', int(o), many[o]); c[c == o] = next((n for n in near if n == 0 or n in use), int(use[0]))
+                if o not in use: near = {12: (15, 6, 11), 15: (12, 1), 1: (15, 10, 7), 8: (9, 7), 9: (8, 0), 6: (0,), 14: (6,), 10: (2, 1), 2: (10,), 7: (8, 1)}[int(o)]; print('badge', k, 'cell', cy // 8, cx // 4, 'loses', int(o), many[o]); c[c == o] = next((n for n in near if n == 0 or n in use), int(use[0]))
     return np.repeat(small, 2, 1)
