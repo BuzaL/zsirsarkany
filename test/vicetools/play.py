@@ -203,7 +203,10 @@ class Vice:
                "-raminitstartrandom", "0",
                "+autostart-delay-random", "-autostartprgmode", "1",
                "-VICIIfilter", "0", "-VICIIborders", "0", "-jamaction", "2",
-               "-controlport1device", "37", "-controlport2device", "37",
+               # 37 = the lines are held by the monitor. It also pulls down bits 5-7 of
+               # its port, which no joystick does (in port 1: RUN/STOP held for good):
+               # so port 1 has a plain joystick until a script uses it, see joy()
+               "-controlport1device", "37" if self.joyport == 1 else "1", "-controlport2device", "37",
                "-sidenginemodel", str(sid), "-residsamp", "1" if self.raw_audio else "0",
                # not "dummy": with it VICE 3.7.1 never clocks the SID. In warp
                # mode only the header of this file is written.
@@ -453,7 +456,15 @@ class Vice:
     # ---- input ---------------------------------------------------------
     def joy(self, bits, port=None):
         """Hold these lines of the joystick port until the next call."""
-        self._cmd(C_JOY, struct.pack("<HH", (port or self.joyport) - 1, 0xFF ^ joy_bits(bits)))
+        port, bits = port or self.joyport, joy_bits(bits)
+        if port == 1 and self.joyport != 1:         # simulated only while it is held
+            if bool(bits) != getattr(self, "_port1", False):
+                self._port1 = bool(bits)
+                name = b"JoyPort1Device"
+                self._cmd(C_RES_SET, struct.pack("<BB", 1, len(name)) + name + struct.pack("<BI", 4, 37 if bits else 1))
+            if not bits:
+                return
+        self._cmd(C_JOY, struct.pack("<HH", port - 1, 0xFF ^ bits))
 
     def key(self, name, down=True):
         """Hold or release one C64 key ("1", "a", "space", "return", "f1",

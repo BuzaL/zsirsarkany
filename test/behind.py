@@ -5,6 +5,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path[:0] = [ROOT + '/webc64/test']
 from native import Core
 AT = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(ROOT + '/build/game.lbl') if l.startswith('al ')}
+PIECES = ['BEHIND', 'BEHIND2', 'BEHIND3'] + sorted(n[2:-7] for n in AT if n.startswith('__SHAPE_') and n.endswith('_LOAD__'))
 raw = open(ROOT + '/build/game-raw.prg', 'rb').read(); file = lambda a: raw[2 + a - 0x801]; bad = 0
 g = Core(ROOT + '/build/zsirsarkany-web.d64'); b = lambda n: int(g.ram[AT[n]])
 def tap(j, n=6): g.L.joy_raw(2, j); g.run_frames(n); g.L.joy_raw(2, 0); g.run_frames(8)
@@ -12,7 +13,7 @@ def until(f, n=9000):
     while not f() and n: g.run_frames(1); n -= 1
 def check(when):
     global bad
-    for n in ('BEHIND', 'BEHIND2', 'BEHIND3', 'SHAPE_A1', 'SHAPE_A2', 'SHAPE_B1', 'SHAPE_B2', 'SHAPE_B3', 'SHAPE_C1', 'SHAPE_C2'):
+    for n in PIECES:
         l, r, s = (AT['__%s_%s__' % (n, k)] for k in ('LOAD', 'RUN', 'SIZE')); d = [hex(r + i) for i in range(s) if g.ram[r + i] != file(l + i) and not AT['copy_dragon'] <= r + i < AT['copy_dragon_end']]
         if d: bad += 1; print('WRONG', when, n, d[:8])
     for a in range(0x1020, AT['patterns']):       # (the player changes some of its own instructions: the same ones each time)

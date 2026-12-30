@@ -21,15 +21,19 @@ def wires(keys, rows):                       # what is connected with what
     return full, sum(1 << r for r in low)
 class V:
     def __init__(self, players, colours=None):
-        self.c = Core(ROOT + '/build/game-raw.prg'); self.held = set(); f = self.c.run_frames; b = self.byte
+        self.c = Core(ROOT + '/build/zsirsarkany-web.d64'); self.held = set(); f = self.c.run_frames; b = self.byte
         tap = lambda j: (self.hold((), j, 0, 8), self.hold((), 0, 0, 6))
+        press = lambda j: (self.c.L.joy_raw(2, j), f(6), self.c.L.joy_raw(2, 0), f(8))
+        f(400); press(FIRE)                    # the first language
         while b('state') != 4 or b('fade'): f(1)
-        f(5); tap(FIRE)
+        f(30); press(FIRE)
         while b('state') != 0 or not b('idle'): f(1)
         for _ in range(players - 1): tap(RIGHT)
         f(20)
         if colours: self.poke('set_colour', *colours)
-        tap(FIRE); f(150); assert b('state') == 1 and b('players') == players
+        press(FIRE)
+        while b('state') != 1: f(1)
+        f(150); assert b('state') == 1 and b('players') == players
     def byte(self, n, i=0): return int(self.c.ram[AT[n] + i])
     def poke(self, n, *v): self.c.ram[AT[n]:AT[n] + len(v)] = v
     def hold(self, keys=(), j2=0, j1=0, frames=3):
