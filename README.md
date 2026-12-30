@@ -153,7 +153,7 @@ Források és szerzők, a gyorstöltőé és a böngészős változaté is: [`CR
 
 Hibák és tanulságok a készítés közben: [`docs/TANULSAGOK.md`](docs/TANULSAGOK.md), angolul: [`docs/LESSONS.md`](docs/LESSONS.md).
 
-A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
+A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Zenét írnál hozzá? [`docs/ZENESZNEK.md`](docs/ZENESZNEK.md), in English: [`docs/FOR-MUSICIANS.md`](docs/FOR-MUSICIANS.md). Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
 
 ## Fordítás
 

@@ -2,6 +2,8 @@
 
 Lejátszó: `src/music/player.s` (a teljes leírás a fejlécében), hangszínek: `src/music/instruments.s`, dallamok: `tools/song/*.js`, a számok: `build/song.inc`.
 
+Zenésznek, aki új dallamot írna: [ZENESZNEK.md](ZENESZNEK.md), angolul [FOR-MUSICIANS.md](FOR-MUSICIANS.md); kiindulás trackerhez: `tools/musician/template.xm` (`python3 tools/musician/template.py` készíti).
+
 ## Mit hogyan kell indítani?
 
 Mindent `sei` ... `cli` között.
