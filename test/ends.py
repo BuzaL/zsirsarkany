@@ -306,11 +306,13 @@ def compare(what, lap, lang):
         if not shift: say(False, '%s: not one picture is the same' % name); continue
         d = shift[0][0]; same = few = 0; bad = []; cur = 0; P = lambda z: np.frombuffer(zlib.decompress(z), np.uint8).reshape(H, W) & 15
         for k, (c, z) in enumerate(own[:-1]):       # (the camp waits for the music's next half bar and lights its sparks as it likes)
+            here = 0 <= k + d + cur < len(pics)
+            if here and sums[k + d + cur] == c: same += 1; continue
+            if here: p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum())
+            if here and n <= 400: few += 1; continue        # (a piece of work that comes a picture sooner or later; the same picture may well come again soon, that is no shift)
             e = next((e for e in sorted(range(-20, 21), key=lambda e: abs(e - cur)) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c), None)
             if e is not None: same += 1; cur = e; continue
-            if not 0 <= k + d + cur < len(pics): continue
-            p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum()); few += n <= 400
-            if n > 400: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
+            if here: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
         say(same + few > .97 * len(own) or name == 'camp', '%s: from picture %d on, %d of %d are the same to the last dot, %d more but for a line or a few stars, %d others%s' % (name, d + 1, same, len(own) - 1, few, len(bad), ' (e.g. %s)' % runs([b[1] for b in bad]) if bad else ''))
         q = type('Played', (), {})(); q.name, q.n = '%s-%s' % (what, name), 0; c = [Blank(q), Flash(q, {'camp': 200, 'hole': 260}.get(name, 90))]       # and what can be found out without knowing more than the picture
         for i in range(max(0, d + 60), min(d + len(own) - 5, len(pics))): q.n = i - d + 1; q.bare = q.pix = P(pics[i]); [x.look() for x in c]
