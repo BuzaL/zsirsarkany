@@ -75,6 +75,7 @@ n_ready:      .res 1            ; <> 0: it is complete
 n_end:        .res 1
 n_top:        .res 1
 busy:         .res 1
+stale:        .res 1            ; <> 0: something has moved, the list has to be made again (that takes a third of a picture)
 n_ridge:      .res 1
 words:        .res 1
 fade:         .res 1
@@ -573,7 +574,7 @@ half_line: sty glyph_t+3        ; A = the line next to this half. A dot takes th
 :       stx row_to+1
         sty row_from+1
         .ifdef WORDS
-        lda #6
+        lda #2
         sta v_lag
         stx hidden
         .endif
@@ -989,7 +990,7 @@ look:   ldy v_next
 :       sty v_next
         lda slot_n,y
         beq :+
-        lda risen               ; every two dots or four, or if it has never been done
+        lda risen               ; with every dot or two, or if it has never been done
         sec
         sbc slot_at,y
         cmp v_lag
@@ -1353,6 +1354,7 @@ first:  stx s_t
         sei
         lda #2
         sta scene
+        sta stale
         sta iq_strict           ; a list with nothing but the frame and the music
         sta iq_end
         lda #0
@@ -1376,7 +1378,7 @@ first:  stx s_t
         ; --- the credits: always one screen ahead
         .ifdef WORDS
 credits_: jsr prepare
-wait:   lda #2
+wait:   lda #1
         sta v_lag
         jsr veil
         lda cue
@@ -1416,6 +1418,7 @@ after:  jmp planet_part
         sta planet_s+1
         lda #63
         sta e_t+E_FLD
+        sta stale
         .endif
         .ifdef WORDS
         lda #$18                ; the planet has many colours (with one, everything that is kept back would be black)
@@ -1473,6 +1476,7 @@ after:  jmp planet_part
 :       cmp pictures            ; (not in the middle of a picture)
         beq :-
         inc fld_on
+        inc stale
         lda pictures            ; until lists that know of it are on
         clc
         adc #6
@@ -1714,7 +1718,11 @@ rare:   lda #3
 often:  and frame
         bne :+
         .endif
-make:   inc busy
+make:   lda stale
+        beq :+
+        lda #0
+        sta stale
+        inc busy
         jsr mark_zones
         jsr make_list
         inc n_ready
@@ -2334,6 +2342,9 @@ zone:   lda zone_goal,x
         ror l_t
         .endrepeat
         sta l_t+1
+        ora l_t
+        beq :+                  ; it is there
+        sta stale
         lda l_t
         clc
         adc zone_pos,x
@@ -2341,7 +2352,7 @@ zone:   lda zone_goal,x
         lda l_t+1
         adc zone_pos+1,x
         sta zone_pos+1,x
-        dex
+:       dex
         dex
         bpl zone
         ; --- the stars rise slowly
@@ -2349,6 +2360,7 @@ zone:   lda zone_goal,x
         bpl twinkling
         lda #4
         sta star_wait
+        sta stale
         inc star_s
         lda star_s
         cmp #52
@@ -2412,6 +2424,7 @@ letters_only: ora #4            ; nothing is left of the logo: the colours 8-15 
         sta gap_row
         lda #$ff
 :       sta e_t_first+E_SHADE
+        inc stale
         .else
         sta v_d018
         .endif
@@ -2434,6 +2447,7 @@ still:  ; --- the planet
         .ifdef HAS_FLD
         lda rise
         beq :+
+        sta stale
         asl
         asl
         asl
@@ -2469,8 +2483,10 @@ still:  ; --- the planet
         lda #$ff
         sta e_t+E_FLD
         sta e_t_first+E_FLD
+        sta stale
 :       lda hole_on
         beq :+
+        sta stale
         inc hole_t
         bne :+
         inc hole_t+1
@@ -2642,6 +2658,7 @@ ev_dusk: lda #<NIGHT            ; the dark comes back
 ev_scroll: rts
 .else
 ev_sea: tax                     ; A = 0-5: other colours at the horizon
+        inc stale
         lda glows,x
         sta glow
         beq :+
@@ -2676,10 +2693,11 @@ ev_scroll: sta scrolling
         sta half
         rts
 .endif
-ev_dusk:                        ; the sky darkens, later it gets light again
+ev_dusk:                        ; the sky darkens, later (in the farewell) it gets light again
         cmp #1
         bcc dusk0
         beq dusk1
+        .ifdef WORDS
         cmp #3
         bcc dusk2
         beq dusk3
@@ -2691,14 +2709,16 @@ ev_dusk:                        ; the sky darkens, later it gets light again
         jsr zone_at_sea
         lda #3
         jmp ev_sea
+        .endif
+dusk2:  ldx #2
+        lda #218
+        jmp zone_goes
 dusk0:  rts
 dusk1:  ldx #4
         jsr zone_away
         lda #4
         jmp ev_sea
-dusk2:  ldx #2
-        lda #218
-        jmp zone_goes
+        .ifdef WORDS
 dusk3:  ldx #2
         jsr zone_away
         lda #5
@@ -2709,6 +2729,7 @@ dusk4:  ldx #2
         jsr zone_at_sea
         lda #4
         jmp ev_sea
+        .endif
 zone_goes:                      ; A * 64
         sta zone_goal+1,x
         lda #0
@@ -2718,13 +2739,17 @@ zone_goes:                      ; A * 64
         ror
         sta zone_goal,x
         rts
+.ifdef WORDS
 zone_at_sea:
+        inc stale
         lda #<(218 * 64)
         sta zone_pos,x
         lda #>(218 * 64)
         sta zone_pos+1,x
         rts
+.endif
 zone_away:
+        inc stale
         lda #<OUT
         sta zone_pos,x
         sta zone_goal,x
@@ -2733,8 +2758,10 @@ zone_away:
         sta zone_goal+1,x
         rts
 .endif
+.ifdef HAS_FLD
 ev_rise: sta rise
         rts
+.endif
 ev_fade: lda #60
         sta fade
         rts
@@ -2754,6 +2781,7 @@ ev_words: lda #64               ; (0 = not yet)
         sta words
         rts
 .ifndef WORDS
+ev_rise:
 ev_scroll:
 ev_glint: rts
 .else

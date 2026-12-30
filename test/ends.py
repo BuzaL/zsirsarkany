@@ -6,6 +6,7 @@
     python3 test/ends.py texts [LANGUAGE ...]   only the scrolling credits of the farewell; default: the languages of LONG below; "all": every language
     python3 test/ends.py disk | cart | browser [lap1 lap2 lap3]   the films as the game plays them, with their loader, from a true 1541 (VICE), the cartridge
                                                 (VICE) or in the browser's core: every picture must be the one the first way shows
+    MUSIC="333 1000": the camp and the farewell once more, with the loader's music at these steps (it goes on under them)
     RAW=folder: the films' programs (film-last-raw.prg ...) from another folder; SHOW=folder: pictures of what is wrong
 What must be true, whatever the film shows:
     torn    a line of the sky has one colour from edge to edge, border and all            lines   and it is the one that belongs to the sky's zones
@@ -13,13 +14,14 @@ What must be true, whatever the film shows:
             the dots of the texts and the font                                          colours a line of the roll changes its colour as a whole
     planet  it rises as it is: the same dots in every picture; the ground of the camp, too     sprites the dragons are whole, nothing is left behind
     stars   none goes out for a single picture
+    blank   no wholly black (or white) picture between two others
     flash   nothing covers a dozen cells for a few pictures and is gone again           round   the tunnel turned by half a circle is the same tunnel
     late    no interrupt that sets the sky's colours comes after its line, no picture is left out"""
 import ctypes, collections, json, os, re, shutil, subprocess, sys, tempfile, zlib
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'; RAW = (os.environ.get('RAW') or B).rstrip('/') + '/'; SHOW = os.environ.get('SHOW')
 W, H, TOP = 384, 272, 16; PAPER, BORDER = 16, 20                 # (sources of colours: webc64/core/vic.c)
-LANGS = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split(); LONG = 'hu en de fr ar he fa ja zh zh-tw ko hi bn am so vi th mt'.split()
+LANGS = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split(); MUSIC = [int(x) for x in os.environ.get('MUSIC', '333 1000 1777').split()]; LONG = 'hu en de fr ar he fa ja zh zh-tw ko hi bn am so vi th mt'.split()
 PALETTE = np.array([(0,0,0),(255,255,255),(136,57,50),(103,182,189),(139,63,150),(85,160,73),(64,49,141),(191,206,114),(139,84,41),(87,66,0),(184,105,98),(80,80,80),(120,120,120),(148,224,137),(120,105,196),(159,159,159)], np.uint8)
 FILMS = {                           # program, labels, texts and where they go, film_skip at the beginning
     'tunnel':   ('film-a1-raw.prg', 'film-a1-raw.lbl', 'endings/a1/texts', 0x3d00, 0),
@@ -47,13 +49,19 @@ def text_block(folder, lang):
     return _texts[k]
 class Film:
     """one film, without the loader: its memory as the loader leaves it"""
-    def __init__(self, name, lang='hu', skip=None):
+    def __init__(self, name, lang='hu', skip=None, music=0):
         raw, lbl, folder, where, s = FILMS[name]; self.name, self.lang, self.L = name, lang, library(); L = self.L; d = open(RAW + raw, 'rb').read(); ctypes.memmove(L.image_buffer(), d, len(d)); assert L.boot(len(d)) == 0
         view = lambda p, shape: np.ctypeslib.as_array(ctypes.cast(p, ctypes.POINTER(ctypes.c_uint8)), shape)
         self.ram, self.pix, self.bare, self.src, self.vic, self.col, self.watch, self.idle = view(L.memory(), (65536,)), view(L.index_picture(), (H, W)), view(L.bare_(), (H, W)), view(L.bare_from_(), (H, W)), view(L.vic_registers(), (64,)), view(L.colours_(), (1024,)), view(L.watch_(), (65536,)), view(L.idle_at_(), (65536,))
         self.ram[0x200:0x203] = [0x4c, 0, 2]; self.ram[0x1e0:0x1ee] = [3, 2, 7, 8, 0x50, 0x34, 0x12, 0x34, 1, 7, 0x21, 0, LANGS.index(lang), s if skip is None else skip]
         if folder: t = text_block(folder, lang); self.ram[where:where + len(t)] = list(t)
-        self.labels = Labels(RAW + lbl); self.n = 0; L.joy_raw(1, 0xe0); L.joy_raw(2, 0); L.go(0x80d); self.events_ = ctypes.cast(L.events_(), ctypes.POINTER(Event))
+        self.labels = Labels(RAW + lbl); self.n = 0; L.joy_raw(1, 0xe0); L.joy_raw(2, 0); start = 0x80d
+        if music:                   # behind another film the loader's music goes on (film_skip = 2), so many steps after its beginning
+            tune = int(re.search(r'^MUSIC_MENU *= *(\d+)', open(B + 'song.inc').read(), re.M)[1]); part, play = self.labels.at('music_part'), self.labels.at('music_play'); self.ram[0x1ed] = 2; start = 0x210
+            code = [0xa9, tune, 0x20, part & 255, part >> 8, 0x20, play & 255, play >> 8, 0xce, 0x30, 2, 0xd0, 0xf8, 0xce, 0x31, 2, 0xd0, 0xf3, 0x4c, 0x0d, 8]; self.ram[0x210:0x210 + len(code)] = code; self.ram[0x230:0x232] = [music & 255, (music >> 8) + 1]
+        L.go(start)
+        while start != 0x80d and L.cpu_pc() != 0x80d: L.step()
+        L.events_take(); L.idle_take(); self.n = 0; self.events_ = ctypes.cast(L.events_(), ctypes.POINTER(Event))
     def step(self): self.L.watched_frame(); self.n += 1; return self.L.cpu_pc() != 0x200
     def zp(self, n): return int(self.ram[self.labels.zp(n)])
     def events(self): return self.events_[:self.L.events_take()]
@@ -109,6 +117,17 @@ class Flash:
         for k in range(2, self.LONG + 2): back |= ch & (self.q[k][1] == a)
         if back.sum() >= self.least: ys, xs = np.nonzero(back); self.bad[self.q[1][0]] = int(back.sum()), (int(xs.min()) * 8, int(ys.min()) * 8 + TOP, int(xs.max()) * 8 + 7, int(ys.max()) * 8 + TOP + 7); show('flash-%s-%d' % (self.f.name, self.q[1][0]), self.q[1][2])
     def result(self): return not self.bad, 'nothing flashes up and is gone again' + (': %s, e.g. %s cells in %s' % ((runs(self.bad),) + next(iter(self.bad.values()))) if self.bad else '')
+class Blank:
+    """no picture that is wholly of one colour (up to three of them) between two others that are not of that colour: a cut must not go through the dark"""
+    def __init__(self, f): self.f, self.q, self.bad = f, collections.deque(maxlen=5), {}
+    def look(self):
+        c = np.bincount((self.f.pix & 15).ravel(), minlength=16); self.q.append((self.f.n, int(c.argmax()), c.max() / c.sum(), c / c.sum()))
+        if len(self.q) < 5: return
+        _, _, _, a = self.q[0]
+        if self.q[1][2] > .995:
+            k = self.q[1][1]; e = next((q for q in list(self.q)[2:] if q[1] != k or q[2] < .995), None)
+            if e and a[k] < .75 and e[3][k] < .75: self.bad[self.q[1][0]] = k
+    def result(self): return not self.bad, 'no empty picture between two others' + (': %s, colour %d' % (runs(self.bad), next(iter(self.bad.values()))) if self.bad else '')
 class Sprites:
     """the dragons (sprites 0-3): all their dots at their place, and no more dots anywhere than the stars and sparks have"""
     def __init__(self, f, most=150): self.f, self.bad, self.stray, self.most, self.plan = f, {}, 0, most, None
@@ -249,10 +268,10 @@ class Late:
     def result(self):
         v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
-CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Late(f)],
-          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
-def check(name, lang='hu', only=None):
-    f = Film(name, lang); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s' % (name, lang)); hashes = []
+CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Blank(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Blank(f), Late(f)],
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 160), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
+def check(name, lang='hu', only=None, music=0):
+    f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
     while f.n < 9000:
         f.L.up_to(310)
         for q in c: hasattr(q, 'before') and q.before()
@@ -311,5 +330,7 @@ if __name__ == '__main__':
         for l in langs or LONG: check('farewell', l, ['Roll'])
     else:
         for l in langs or ['hu']:
-            for n in films or FILMS: check(n, l)
+            for n in films or FILMS:
+                check(n, l)
+                for k in MUSIC if n in ('camp', 'farewell') and l == (langs or ['hu'])[0] else (): check(n, l, music=k)     # (on the disk the tune is somewhere else each time)
     print(wrong, 'wrong'); sys.exit(wrong > 0)
