@@ -316,16 +316,14 @@ next:   ldy r_kind,x
         lda r_link,x                    ; two copies must stay alike
         bne skip
         lda r_xh,x
-
-        adc #6
+        adc #6                          ; carry is clear
         sec
         sbc planet_x
         jsr positive
         cmp #PLANET_NEAR_X
         bcs skip
         lda r_cy,x
-
-        adc #10
+        adc #10                         ; carry is clear
         sec
         sbc planet_y
         ldy #$ff                        ; it has to go up

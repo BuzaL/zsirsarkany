@@ -89,8 +89,8 @@ out:    rts
         jsr stars_speed
         lda #PLANET_GONE
         sta planet_at
-        jsr choose_weapons
-
+        jsr choose_weapons              ; (leaves A = 0)
+        .assert <(CHARSET + DYN*8) = 0, error, "logo_draw wants the address in A, X"
         ldx #>(CHARSET + DYN*8)
         jsr logo_draw
         jsr more_letters                ; over the map, which is no longer needed
@@ -582,7 +582,7 @@ open_table:
         cmp #FADE_FRAMES / 2
         bne move
         jsr hud_colour_reset
-        bmi move   ; always
+        bmi move                        ; always (hud_colour_reset ends with dex, bpl)
 leaving:
         jsr anybody
         beq :+
@@ -592,7 +592,7 @@ leaving:
         and #15
         bne :+
         jsr hud_darken
-:       bne float   ; always
+:       bne float                       ; always (or hud_darken: dex, bpl)
 steady: jsr anybody
         bne :+
         jsr idle_long
@@ -600,7 +600,7 @@ steady: jsr anybody
         ldx #1                          ; nobody there: the picture again
         jsr fade_start
         jsr dragons_away                ; the dragons fly away
-        bmi float   ; always
+        bmi float                       ; always (dragons_away ends with dex, bpl)
 :       lda #t_start
         ldx #START_LINE
         jsr blinks
@@ -644,7 +644,7 @@ float:  jsr beams_update
         jmp settings_open
 :       jsr fire_hit
         beq out
-        bne new_game   ; always
+        bne new_game                    ; always
 out:    rts
 .endproc
 

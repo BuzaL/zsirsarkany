@@ -161,7 +161,7 @@ tables1: picture_tables1
         bne :-
         lda #S_PICTURE
         sta state
-        bne menu_open   ; always
+        bne menu_open                   ; always
 .endproc
 .endif
 
@@ -224,7 +224,7 @@ caption_colours: .byte 15, 12, 11
         bne out
 :       lda fade
         bne out
-        beq menu_open   ; always
+        beq menu_open                   ; always; it has faded out
 show:   jsr anybody
         bne leave
         jsr idle_long
@@ -312,7 +312,7 @@ kept:
         sta screen_mode
         sta $d011
         ldx #0
-        beq fade_start   ; always
+        beq fade_start                  ; always
 .endproc
 .ifdef CART
 .proc letters_back                      ; (cart.s wants them, too)

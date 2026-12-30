@@ -175,7 +175,7 @@ chips_again:                            ; (also src/film/kernel.s)
         sta $dc02
         sta $d015
         sta $d019
-        txa
+        lda #0                          ; (not txa: the film loader comes here with any X)
         sta $dc03
         lda #$1f
         sta $d418

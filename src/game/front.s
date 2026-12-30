@@ -45,7 +45,7 @@ front_short: .byte FRONT_SHORT
         adc front_short,y
 :       cmp front_x
         bcc same
-        bcs survived   ; always
+        bcs survived                    ; always
 same:   ldx players                     ; who is behind it?
 next:   dex
         bmi done
@@ -91,7 +91,7 @@ done:   rts
         beq :+
         lda #0
         sta front_on
-        beq front_wipe   ; always
+        beq front_wipe                  ; always
 :       rts
 .endproc
 

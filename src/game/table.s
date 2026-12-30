@@ -257,7 +257,7 @@ times_9: .byte 0, 9, 18, 27, 36
         lda table_mode
         jsr show_table
         jsr cart_hole                   ; that was its place
-        beq leave   ; always
+        beq leave                       ; always (cart_fetch ends with dec, bne)
 .elseif .not .defined(TAPE)
         lda disk_have                   ; is the show there?
         eor #FILE_TABLE

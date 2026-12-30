@@ -31,7 +31,7 @@ DIM_WAIT    = 40                ; "rows" between two steps
         lda set_go_on                   ; alone, and he has chosen to go on by himself
         bne go_on
 ask:    lda #SCENE_ASK                  ; (after a silent bar the sad tune begins by itself)
-        bcs calm_start   ; always
+        bne calm_start                  ; always
 .endproc
 
 .proc go_on                             ; once more from the beginning of the part, with half of the points
@@ -143,7 +143,7 @@ next:   ldx dim_row
         cmp #DIM_STEPS-1
         bcc :+
         jsr clear_row
-        bmi onward   ; always
+        bmi onward                      ; always (clear_row ends with dey, bpl)
 :       jsr row_pointers
         ldy #39
 cell:   lda (bk),y
@@ -212,8 +212,7 @@ over:   inc dim_row                     ; look at it for a moment
         sta SCREEN + 12*40,x
         txa
         eor #$ff
-
-        adc #40
+        adc #40                         ; carry is clear
         tay
         lda #0
         sta SCREEN + 12*40,y

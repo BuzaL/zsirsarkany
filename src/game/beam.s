@@ -702,7 +702,7 @@ mix:    tax                             ; q = the planet's character
 line:   cpx #6                          ; outside of the beam: the planet
         bcs sky
         lda beam_lines,x
-        bcc put   ; always
+        bcc put                         ; always
 sky:    lda (q),y
 put:    sta (u),y
         dex

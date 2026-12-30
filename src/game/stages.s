@@ -126,7 +126,7 @@ no:     rts
         pla
         jmp :-
 :       txa
-        bcc ready_   ; always
+        bcc ready_                      ; always
 lanes:  bit wave_flip
         bpl ready_
         ldx #BANDS                      ; upside down

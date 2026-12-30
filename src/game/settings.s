@@ -271,8 +271,7 @@ put:    jsr put_both
         sta set_line
         jsr dragons_away                ; the dragons make room
         jsr beams_clear                 ; (a shot from the menu may still be flying)
-
-        sta blast_step
+        sta blast_step                  ; (A = 0 from orbs_clear)
         jsr page_hidden
         jsr settings_draw
         lda #0
@@ -433,7 +432,7 @@ others:  jsr ships_update
         jmp new_game
 back:   jsr save_game
         jsr settings_close
-        bne move   ; always
+        bne move                        ; always (settings_close ends with lda #SLIDES + 1)
 no_fire:
         jsr menu_stick
         sta moved

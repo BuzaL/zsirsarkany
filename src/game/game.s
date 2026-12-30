@@ -397,13 +397,13 @@ fire_hit:                               ; Z clear: a button has gone down
         cmp #VORTEX
         beq :+
         jsr planet_start
-        bne :++   ; always
+        bne :++                         ; always (planet_start ends with lda #PLANET_GONE)
 :       jsr vortex_start
 :
         lda back_part
         bne :+
         jsr stage_music
-        bpl :++   ; always
+        bpl :++                         ; always (stage_music: A = 0 or 1)
 :       lda stage
         sei
         jsr music_continue
@@ -443,7 +443,7 @@ next:   dex
         lda ship_mode,x
         bne next
         jsr bomb_fire
-        bpl next   ; always
+        bpl next                        ; always (bomb_fire ends with A = 0 or 1)
 done:   rts
 .endproc
 

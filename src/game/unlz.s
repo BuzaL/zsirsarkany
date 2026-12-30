@@ -25,8 +25,7 @@ end_of_part:
         lda lz_src+1
         sta lz_from+1
         txa
-
-        adc lz_src
+        adc lz_src                      ; carry is clear
         sta lz_src
         bcc run
         inc lz_src+1

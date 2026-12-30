@@ -129,8 +129,7 @@ letter_down:                            ; column A, row bits Y: Z flag clear if 
         tay
         lda #$ff
         jsr keys_down
-
-        beq :+
+        beq :+                          ; (of keys_down) a joystick in that port looks like many keys
         ldy #0
 :       tya
         and tmp

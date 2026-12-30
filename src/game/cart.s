@@ -345,8 +345,7 @@ kept:   lda #S_TITLE                    ; (0)
         lda state
         pha
         jsr cart_dark
-
-        ldy new_line
+        ldy new_line                    ; find the country, from X = 0 on (fill_screen leaves that)
         beq found
 :       lda short_names,x
         inx
@@ -363,8 +362,7 @@ found:  stx tmp
         bcc :-
         sty tmp+1
         lda #40
-
-        sbc tmp+1
+        sbc tmp+1                       ; carry is set
         lsr
         tay
         ldx #0
@@ -399,7 +397,7 @@ found:  stx tmp
         cmp #S_PICTURE
         beq :+
         jsr menu_open
-        beq on   ; always
+        beq on                          ; always (fade_start, the end of menu_open, leaves A = 0)
 :       jsr picture_open
 on:     jmp frame_done                  ; (cart_keys does not come back)
 put:    and #$7f                        ; A to column Y; the letters have the numbers of ASCII

@@ -230,8 +230,7 @@ left:   lda blast_side
         bcc done
         sta ring_last
         lda blast_column
-
-        sbc ring_to
+        sbc ring_to                     ; carry is set
         bcs run
         lda #0
 run:    tay                             ; columns A to ring_last

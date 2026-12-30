@@ -133,7 +133,7 @@ all:    lda frame                       ; the better ones shine: one row after t
         bcs button
         tax
         jsr tally_numbers
-        bmi button   ; always
+        bmi button                      ; always (tally_numbers ends with dec, bpl)
 text:   lda frame                       ; the last line: what has happened, what the button does, a new high score
         and #$38
         bne button
@@ -198,7 +198,7 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
         tax
         dex                             ; --- what it is about ---
         bne :+
-        beq dust   ; always
+        beq dust                        ; always
 :       ldy first_slot
         lda icon_x,y
         sta tmp+1
@@ -208,7 +208,7 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
         beq medium
         dex
         bne :+
-        beq big   ; always
+        beq big                         ; always
 :
         ldx #5*SLOTS + 1                ; falls: a burst
         lda #K_GREASE

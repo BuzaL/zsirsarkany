@@ -581,7 +581,7 @@ let_go: cpx magnet                      ; out of reach
         sta r_wob,x
         rts
 two:    pha
-        bne level   ; always
+        bne level                       ; always
 .endproc
 
 ; Rock X has been hit while two bands held it: keep the better one of the two. X = the slot kept
@@ -973,8 +973,7 @@ found:  clc
         bcc :+
         lda #0                          ; from behind, slowly at first
         sta r_xh,x
-
-        sbc r_vl,x
+        sbc r_vl,x                      ; carry is set
         sta r_vl,x
         lda #0
         sbc r_vh,x
@@ -1548,7 +1547,7 @@ beside: sbc #8                          ; (4 or 12 while a row of the gun is in 
         cmp tmp
         bcc :+
         lda #i
-        bcs shot   ; always
+        bcs shot                        ; always
 :
         .endrepeat
         ldy r_kind,x
@@ -1693,7 +1692,7 @@ big:    jsr slot_pair
         jsr paint_big
         lda #SFX_CLANK
         sta sound
-        bne back_x   ; always
+        bne back_x                      ; always
 :       jsr big_break
 back_x: pla
         tax
@@ -1760,8 +1759,7 @@ none:   rts
         bcs :+
         sta r_y,x
         lda slot_top,x
-
-        adc #FIRST_Y + 3
+        adc #FIRST_Y + 3                ; carry is clear
         cmp r_y,x
         bcc :+
         lda r_y,x

@@ -138,8 +138,7 @@ filled: lda ready
         bcc old
         bne fresh
         lda spark_col,x                 ; it goes out: the haze again
-
-        sbc front_col
+        sbc front_col                   ; carry is set
         bcc gone
         tay
         lda haze_colour,y
@@ -366,7 +365,7 @@ haze_:  tya                             ; the haze: from set to set two lines hi
         cpy tmp
         bpl haze_1
         rts
-haze_1: bpl haze_   ; always
+haze_1: bpl haze_                       ; always
 sparks: lda zone_shapes,y
         .repeat 4, s
         sta CHARSET + s*$800 + ZC*8,y

@@ -451,7 +451,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         bne :++
 :       lda #TALLY_Y
 :       sec
-        bcs fall_in::home_y   ; always
+        bcs fall_in::home_y             ; always
 win_y:  .byte 90, 170
 .endproc
 .segment "CODE3"
@@ -932,8 +932,7 @@ protect:
 heal:   lda m_heal
         sta tmp
         ldy player
-
-        adc hp,y
+        adc hp,y                        ; carry is clear
         cmp #HP_MAX
         bcc :+
         lda #HP_MAX
@@ -983,8 +982,7 @@ show:   rts
         cmp hole_x
         bcc no
         lda ship_y,x                    ; only near its height
-
-        sbc #HOLE_MIDDLE - 26
+        sbc #HOLE_MIDDLE - 26           ; carry is set
         cmp #52
         bcc eat
 no:     rts

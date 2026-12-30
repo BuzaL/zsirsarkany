@@ -317,7 +317,7 @@ written: dex
         jsr disk_answers
         bcc :+
         jmp disk_lost
-:       tya
+:       tya                             ; (0, from disk_send)
         sta disk_save
         lda disk_file
         cmp #FILE_SAVED
@@ -417,7 +417,7 @@ revive: lda #REST                       ; or is it back? (The DOS does not liste
         lda #1
         sta disk_alive
         rts
-:       tya
+:       tya                             ; no: "words" for the DOS. (A = 0: disk_send leaves Y = 0)
         sta disk_place
         sta disk_next
         lda #PATIENCE
@@ -570,8 +570,7 @@ bit_:   tya                             ; CLK low and the bit ...
 nobody: lda #1
         sec
         rts
-taken:
-        rts
+taken:  rts                             ; carry is clear
 .endproc
 .segment "LATE2"
 ; the disk, please; then a piece of program that lies in the DOS's command buffer itself ($0200): it reads the block of FAST START, and if that is the
