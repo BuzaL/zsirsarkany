@@ -52,7 +52,6 @@ row_from:     .res 2
 scrolling:    .res 1
 scroll:       .res 1            ; dots, 0-7
 half:         .res 1
-paint:        .res 1            ; <> 0: the main program shall paint the rows again
 logo_ink:     .res 1
 .ifdef WORDS
 risen:        .res 1            ; dots that the credits have moved, 8 bits
@@ -73,8 +72,6 @@ v_dst:        .res 2
 v_m:          .res 8
 row_as:       .res 1            ; (in the interrupts)
 .endif
-shade1:       .res 1            ; the two common colours of the logo
-shade2:       .res 1
 star_s:       .res 1            ; how far the stars have moved, 0-51
 star_base:    .res 1            ; first band
 star_wait:    .res 1
@@ -622,26 +619,19 @@ part:   lda (row_from),y
         rts
 .endproc
 .segment "CODE2"
-.proc next_colours              ; everything is one row higher now (the main program may be painting, too)
-        lda row_to
-        pha
-        lda row_to+1
-        pha
+.proc next_colours              ; everything is one row higher now (the main program may be using row_to, too)
         ldx #0
 :       lda row_class+1,x
         sta row_class,x
         inx
         cpx #25
         bne :-
-        jsr paint_rows
-        pla
-        sta row_to+1
-        pla
-        sta row_to
-        rts
-.endproc
-.segment "CODE"
-.proc paint_rows                ; colours of the rows that need others
+.endproc                        ; falls through
+.proc paint_rows                ; colours of the rows that need others: right below the picture, then it stays ahead of the beam
+        lda row_to
+        pha
+        lda row_to+1
+        pha
         lda #<$d800
         sta row_to
         lda #>$d800
@@ -696,8 +686,13 @@ same:   lda #40
         inx
         cpx #25
         bne each
+        pla
+        sta row_to+1
+        pla
+        sta row_to
         rts
 .endproc
+.segment "CODE"
 .endif
 
 .segment "CODE3"
@@ -1225,7 +1220,7 @@ dots:                           ; 0-16 of 16 dots, four lines each; more dots ne
         sta char_page
         lda #1
         sta next_char
-        lda #12
+        lda #11
         sta gap_row
         lda #4
         sta low_slot
@@ -1251,24 +1246,26 @@ first:  stx s_t
         inx
         cpx #25
         bne first
-        lda #9
-        sta logo_ink
-        lda #1
-        sta shade1
-        sta shade2
-        ldx #0
+        ldx #0                  ; all is white: the logo with three times the same colour, the letters with one (they have no colours like the logo's)
 :       lda #9
         sta $d800,x
-        sta $d900,x
+        sta $d800 + 9 * 40 - 256,x
+        lda #1
+        sta $d800 + 9 * 40,x
         sta $da00,x
         sta $db00,x
         inx
         bne :-
+        sta $d022
+        sta $d023
         ldx #24
+:       cpx #8
+        bne :+
         lda #9
 :       sta row_ink,x
         dex
-        bpl :-
+        bpl :--
+        sta logo_ink
         .endif
         ; --- the zones wait above the picture
         ldx #ZONES * 2 - 1
@@ -1363,12 +1360,7 @@ first:  stx s_t
         .ifndef ARRIVE
         ; --- the credits: always one screen ahead
 credits_: jsr prepare
-wait:   lda paint
-        beq :+
-        lda #0
-        sta paint
-        jsr paint_rows
-:
+wait:
         .ifdef WORDS
         lda #2
         sta v_lag
@@ -1406,7 +1398,8 @@ after:  jmp planet_part
         lda #63
         sta e_t+E_FLD
         .ifdef WORDS
-        inc fld_on
+        lda #$18                ; the planet has many colours (with one, everything that is kept back would be black)
+        sta v_d016
         .endif
         lda pictures
         clc
@@ -1424,18 +1417,16 @@ after:  jmp planet_part
         sta $db00,x
         inx
         bne :-
-        .ifdef ARRIVE
+        .ifdef FAREWELL
         lda #$f0
         sta $d01b
-        lda #$1b                ; (the stars can be seen while the planet is being unpacked)
-        sta v_d011
+        lda #$1b                ; (the stars can be seen while the planet is being unpacked; and only so all five rows of text are
+        sta v_d011              ; over before the planet: else the fifth, the screen itself as dots, would be its first one)
         .endif
         .ifndef ARRIVE
         .ifdef WORDS
         lda #>CHARS
         sta char_page
-        lda #$18                ; the planet has many colours
-        sta v_d016
         .endif
         ldx #95                 ; the last lines get the characters 129 to 199, the credits' ones are free again
         lda #0
@@ -1457,7 +1448,8 @@ after:  jmp planet_part
 :       lda zone_pos+1          ; as long as the sky's edge passes there is no time to keep the planet back
         cmp #17                 ; (line 68)
         bcs :-
-        lda pictures
+        .endif
+        lda pictures            ; (until now the screen is one with letters, all of them empty: the planet's dots cannot be seen)
 :       cmp pictures            ; (not in the middle of a picture)
         beq :-
         inc fld_on
@@ -1466,7 +1458,6 @@ after:  jmp planet_part
         adc #6
 :       cmp pictures
         bne :-
-        .endif
         ldx #0                  ; the planet's colours, 680 bytes each
 :
         lda PARTS + LOGO_CHARS * 8 + 0,x
@@ -1515,10 +1506,12 @@ after:  jmp planet_part
         jsr small_text
         .endif
         .endif
+        .ifndef FAREWELL
         lda #$f0
         sta $d01b
         lda #$1b
         sta v_d011
+        .endif
         .ifdef ARRIVE
         jmp darken
         .endif
@@ -1626,10 +1619,6 @@ drag_p: sta $6bf8,x
         lda v_d018
         ora #4
         sta v_d018b
-        lda shade1
-        sta $d022
-        lda shade2
-        sta $d023
         .endif
         inc pictures
         lda planet_s+1
@@ -1686,8 +1675,14 @@ drag_p: sta $6bf8,x
         ora half
         .endif                  ; while the text moves they are made when it has moved, that is every second picture
         bne :+
-        lda fld_on              ; with the planet every second picture, too, and less often when it has risen
+        .ifdef WORDS
+        lda show                ; with the planet every second picture, too, and less often while it is being unpacked and when it has risen
+        cmp #SHOW_P
+        bne make
+        .else
+        lda fld_on
         beq make
+        .endif
         lda rise
         beq rare
         lda #1
@@ -1716,11 +1711,6 @@ do_shade:
         sta D018
         jmp iq_hard
         .endif
-        lda shade1
-        sta $d022
-        lda shade2
-        sta $d023
-        jmp iq_hard
 .endif
 do_fld: jmp iq_hard             ; (arming the next one does it, see iq_arm)
 .ifdef ARRIVE
@@ -1787,11 +1777,11 @@ first_row: lda #$ef             ; many colours, in front of the planet
 
 do_star:                        ; X = 0-5: the next three groups of stars
         lda star_y,x
-        cmp #165                ; no lower stars before they twinkle: they would be white on white, and with the small
-        bcc :+                  ; dragons down there too much time would be gone for the colours
+        cmp #140                ; no lower stars before they twinkle: they would be white on white, and with the
+        bcc :+                  ; dragons down there too much time would be gone for the colours (no line fetches letters, sprites and is in time)
         ldy star_ink
         bne :+
-        lda #150                ; (this line is over)
+        lda #100                ; (this line is over)
 :
         .ifdef ARRIVE
         ldy #$0f                ; (after the hole)
@@ -1853,13 +1843,13 @@ plain:  .repeat 3, i
         lda LINE
         cmp #86
         bcc out                 ; the rows of text above
-        cmp #91
-        bcc text
         cmp #248
         bcs out
-        cmp fld_q
+        cmp fld_q               ; (first of all: a planet that begins shortly below the text gets no other step)
         bcs here
-        sbc #0                  ; (carry clear: one less)
+        cmp #91
+        bcc text
+        sbc #1
         and #7
         ora #$38
         bne set
@@ -2096,10 +2086,9 @@ zone:   lda e_t+E_ZONE,x
         cmp #$ff
         beq other
         sec
-        sbc e_t,y               ; zone - entry: 4 or more is before it, -11 or less behind it
-        cmp #4
-        beq other
-        bcs :+                  ; 0 to 3
+        sbc e_t,y               ; zone - entry: 4 or more is before it (the music: 5), -11 or less behind it
+        cmp #5
+        bcs :+                  ; 0 to 4
         cpx #3                  ; (behind the last one there is always time enough, before it is the horizon)
         bne front
         beq behind
@@ -2117,6 +2106,9 @@ behind:        lda e_t+E_ZONE,x        ; behind it
 front:  lda e_t+E_ZONE,x
         sec
         sbc #4
+        cpy #E_STAR             ; the music goes there before a star does: both in one place would make the zone late, and it would leave out lines
+        bcs to
+        sbc #1                  ; (carry clear: two)
 to:     sta e_t,y
 other:  dex
         bpl zone
@@ -2270,9 +2262,9 @@ rows_of: .byte 0, 21, 42
 .endproc
 e_t_first:   .byte 0, 26, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .elseif .defined(WORDS)
-e_t_first:   .byte 0, 30, 108, 143, 13, 95, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (95: between the logo and the letters, gap_row = 12)
+e_t_first:   .byte 0, 30, 108, 143, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
 .else
-e_t_first:   .byte 0, 30, 108, 143, 13, 51, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+e_t_first:   .byte 0, 30, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
 e_do_first:  .byte IQ_SKY, IQ_MUSIC, IQ_MUSIC, IQ_OPEN, IQ_TOP, IQ_SHADE, IQ_FLD, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_HOLE, IQ_HOLE, IQ_HOLE
 e_arg_first: .byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2
@@ -2570,16 +2562,15 @@ ev_logo: lda #1                 ; the hole comes
 ev_logo:                        ; the white letters cool down
         tax
         lda logo_1,x
-        sta shade1
+        sta $d022
         lda logo_2,x
-        sta shade2
+        sta $d023
         lda logo_c,x
         sta logo_ink
-        inc paint
-        lda star_ink
+        cpx #3                  ; (they twinkle)
         bne :+
         inc star_ink
-:       rts
+:       jmp paint_rows
 logo_1: .byte 1, 13, 13, 13, 13
 logo_2: .byte 1, 15, 12, 11, 0
 logo_c: .byte 15, 15, 13, 13, 13

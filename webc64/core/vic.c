@@ -154,11 +154,22 @@ static inline void border_unit(int cyc, u32 *cell) {
   if (before) { cell[0] = REP(C_BORDER); cell[1] = (cell[1] & 0xff000000u) | (C_BORDER * 0x010101u); }
   if (wide ? before : v.border) cell[1] = (cell[1] & 0xffffff) | (u32)C_BORDER << 24;   /* 38 columns: one pixel earlier */
 }
+#ifdef CORE_TEST                                 /* for test/ends.py: the picture without its sprites, colours and where they come from (C_...) */
+static u8 bare[W * H], bare_from[W * H];
+#endif
 static inline void render(int cyc) {
   int n = cyc > 2 ? cyc - 2 : cyc + 61, x = (n - 13) * 8; if (x < 0) x += 504;
   u32 cell[2], fg[2]; draw_graphics(cell, fg);
   if (v.vborder) { cell[0] = cell[1] = REP(C_BG0); fg[0] = fg[1] = 0; }
+#ifdef CORE_TEST
+  u32 plain[2] = {cell[0], cell[1]};
+#endif
   if (v.spr_armed | v.spr_run) draw_sprites(x, cell, fg);
+#ifdef CORE_TEST
+  { u8 b = v.border; border_unit(cyc, plain); v.border = b;
+    if (out_row && n >= FIRST_CELL && n < FIRST_CELL + W / 8) { int o = (int)(out_row - pixels) + (n - FIRST_CELL) * 8; const u8 *s = (const u8 *)plain;
+      for (int i = 0; i < 8; i++) { bare_from[o + i] = s[i]; bare[o + i] = i ? src_col[s[i]] : old_col[s[0]]; } } }
+#endif
   border_unit(cyc, cell);
   if (out_row && n >= FIRST_CELL && n < FIRST_CELL + W / 8) {   /* colour registers: from the second pixel on */
     u8 *to = out_row + (n - FIRST_CELL) * 8; const u8 *s = (const u8 *)cell;

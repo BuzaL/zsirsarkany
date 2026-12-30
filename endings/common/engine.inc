@@ -83,6 +83,8 @@ zone_lo:      .res ZONES * 2    ; first line of the zone; two sets here, too
 
 ; ---------------------------------------------------------------------------
 .segment "CODE"
+LOOP_AT = ZONE_AT - 1           ; the same for a loop that waits: its first possible moment. With ZONE_AT the last 7 dots of the line had the new colour now and then
+GLOW_AT = ZONE_AT + 10          ; (see do_open)
 .macro SOFT                     ; from here on this interrupt may be interrupted
         jsr iq_next
         cli
@@ -182,7 +184,12 @@ nmi:    rti
         bcc plain
         cmp #247
         bcs plain
-        jsr fld_step            ; (keeps X)
+        cmp fld_s
+        bcc :+
+        sbc fld_s
+        cmp #8
+        bcs plain               ; the picture has begun, more than a row ago: nothing to be kept back or to be switched on
+:       jsr fld_step            ; (keeps X)
         lda LINE
         cmp fld_s
         bcs plain               ; the picture has begun
@@ -462,14 +469,18 @@ open_chars = * + 1
         lda #0
         sta D018
 next_:  ldy glow_lines,x        ; the colours change to the horizon's light, line by line
-        beq :+++
-        lda #ZONE_AT + 8
+        beq :++++
+        lda #GLOW_AT + 8
 :       cmp $dd04
         bcs :-
-        lda #ZONE_AT
-:       cmp $dd04
+        lda #GLOW_AT
+:       cmp $dd04               ; this loop comes out within 7 cycles, but only 6 fit between the line's last dots and the stars' bytes:
         bcc :-
-        sty $d020
+        lda #GLOW_AT - 11       ; whoever is early waits for 3 more
+        cmp $dd04
+        bcs :+
+        bit $dd04
+:       sty $d020
         sty $d021
         inx
         bne next_
@@ -518,7 +529,7 @@ zone_slide:
         .byte $c5, $ea
 zone_now: sty $d020
         sty $d021
-        ldy #ZONE_AT
+        ldy #LOOP_AT
 :       cpy $dd04
         bcc :-
 zone_then: sta $d020

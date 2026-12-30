@@ -639,7 +639,10 @@ next:   dex
         cmp #2
         bne wait
 :       inc flash_t
-wait:   lda flash_colour-1,x
+wait:   lda LINE                ; the lower border can still be seen
+        cmp #<288
+        bcc wait
+        lda flash_colour-1,x
         cpx #12
         bcs sky
         sta $d020
@@ -649,6 +652,7 @@ sky:    sta $d021
         sta $d020
         lda #$1b
         sta v_d011
+        sta D011                ; (with the black border, not one picture later)
         cpx #FLASH_LEN
         bne out
         lda #0
@@ -1031,14 +1035,17 @@ ev_still: lda #115              ; it is there: no more script
         sta iq_do+2
         lda #$1b
         sta v_d011
+        sta D011                ; (at once: the coming picture has no script any more. We are below the last one)
         inc still
         rts
-ev_flare: lda #$0b
+ev_flare: lda #$0b               ; (we are below the picture: all of it at once, or the old picture is seen once more with half of the new registers)
         sta v_d011
+        sta D011
         lda #1
         sta cue
         sta flash_t
         lda #0
+        sta $d015
         sta s_en
         sta s_msb
         lda #$e0                ; sparks are fine, medals have three colours
