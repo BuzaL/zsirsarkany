@@ -310,11 +310,17 @@ written: dex
 :       lda disk_missing                ; or it has not found the place
         beq :+
         jmp failed
-:       sta disk_save
+:       lda #REST                       ; or is CLK free because the drive has been reset? Then it is written once more
+        jsr disk_send
+        jsr disk_answers
+        bcc :+
+        jmp disk_lost
+:       lda #0
+        sta disk_save
         lda disk_file
         cmp #FILE_SAVED
         bne :+
-        jmp finish
+        jmp rests
 :       lda #1                          ; go on with the pictures
         sta disk_state
         rts

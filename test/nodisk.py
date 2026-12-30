@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The disk is taken out while the game goes on, and put back: in VICE with a true 1541 (test/drive). The drive is left alone, reset or switched off meanwhile.
-    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other] [plain | reset | off]       default: all of them, all three ways
+    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments] [plain | reset | off]       default: all of them, all three ways
 hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: show and picture;
 save: a new high score while there is no disk; other: another disk is put in: nothing may be loaded from it or written to it.
+moments: out for a second or for eight, another disk, or a reset, just while something is loaded or written; then a round with its hole and a new score ("at=save 5": only that).
 PICTURES=DIR: photographs of what the player sees"""
 import os, shutil, socket, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build'); sys.path[:0] = [HERE + '/drive', HERE]
@@ -10,7 +11,7 @@ import drive
 drive.BUILD = BUILD; drive.DISK = BUILD + '/zsirsarkany.d64'
 from drive import *
 import robot
-PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
+PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other', 'moments'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
 L_A = int(__import__('re').search(r'^CH_0 = (\d+)', open(BUILD + '/gfx.inc').read(), 8)[1]) - 26
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
@@ -109,6 +110,27 @@ def other(way):
     for name, disk in (('side 2', side2), ('an empty disk', empty), ('other files', same)):
         before = open(disk, 'rb').read(); m = Machine(); v = m.v; m.to_menu(); m.begin(1); v.run_frames(50); m.out(way); new_score(m, 'WEG'); leave(m); m.back(way, disk); v.run_frames(2500); m.m.do('detach 8'); say(open(disk, 'rb').read() == before, f'other: {name}: nothing is written to it')
         v.run_frames(100); t = v.clock(); m.back(way); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      then our disk: written after {(v.clock() - t) / CPU_HZ:.1f} s'); m.close()
+def moments(way):
+    if way != 'plain': return
+    side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)
+    for where, what in (('menu', 'out 1'), ('menu', 'out 8'), ('menu', 'reset'), ('rest', 'side 2'), ('round', 'out 8'), ('round', 'reset'), ('ask', 'reset'), ('save 4', 'reset'), ('save 5', 'reset'), ('save 5', 'out 8')):
+        if any(a.startswith('at=') for a in sys.argv) and 'at=' + where not in sys.argv: continue
+        m = Machine(); v = m.v; m.to_menu(); busy = lambda: m.b('disk_state') == 3; ok = True
+        if where == 'rest': m.until(lambda: False, 400)
+        elif where == 'menu': ok = m.until(busy, 3000) < 3000; v.run_frames(20)
+        elif where == 'ask': ok = m.until(lambda: m.b('disk_state') == 2, 3000) < 3000
+        elif where == 'round': m.begin(1); ok = m.until(lambda: busy() and m.b('disk_file') == 1, 300, m.play) < 300; v.run_frames(20)
+        else: m.begin(1); m.until(lambda: m.b('disk_have') == 1, 1500, m.play); new_score(m, 'WEG'); leave(m); ok = m.until(lambda: m.b('disk_state') == int(where[-1]), 3000) < 3000
+        say(ok, f'moments: {where}, {what}'); last = [m.b('frame'), 0, 0]
+        def still():                            # the longest time in which nothing moves
+            f = m.b('frame'); last[2] = 0 if f != last[0] else last[2] + 1; last[0] = f; last[1] = max(last[1], last[2])
+        play = lambda: (still(), m.b('state') == 1 and m.play())
+        if what == 'reset': m.m.do('reset 8')
+        else: m.m.do('detach 8'); what == 'side 2' and m.m.do('attach "%s" 8' % side2); m.until(lambda: False, 50 if what == 'out 1' else 400, play); m.back('plain')
+        if where.startswith('save'): n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      the score is on the disk after {n / 50:.0f} s'); m.back('plain')
+        if m.b('state') != 1: m.until(lambda: m.b('state') == 0 or not m.b('fade'), 300); m.b('state') and (m.fire(), m.until(m.menu, 600)); m.begin(1)
+        n = m.until(lambda: m.b('state') == 1 and m.b('disk_have') == 1, 3000, play); say(n < 3000 and m.there('BLACK HOLE'), f'      the hole is there after {n / 50:.0f} s, in bar {m.b("music_bar")}')
+        new_score(m, 'NEU'); leave(m); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'NEU') and [n for n in files(m.disk) if files(m.disk)[n] != F[n]] == ['SAVED'], f'      a new score is on the disk after {n / 50:.0f} s, nothing else has changed; the longest stop {last[1]} frames'); m.close()
 if __name__ == '__main__':
     for p in [p for p in PARTS if p in sys.argv] or PARTS:
         for w in [w for w in WAYS if w in sys.argv] or WAYS: globals()[p](w)
