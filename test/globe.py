@@ -17,6 +17,19 @@ def saved(image, number):                       # a disk on which a language has
         for i in range(n - 1, -1, -1): a ^= b[i]; c, a = a >> 7, (a << 1 | c) & 255
         b[n] = a
     d[o:o + 65] = b; out = drive.WORK + '/saved.d64'; open(out, 'wb').write(d); return out
+def pushes(n=60):                               # a short push of the joystick or of a key moves one line, whenever it comes. (Port 1 shares its wires with the
+                                                # keyboard: one of three hundred that begins while the keys are being read may get lost)
+    from native import Core
+    g = Core(ROOT + '/build/zsirsarkany-web.d64'); ram, L = g.ram, g.L; L.joy_raw(1, 0); L.joy_raw(2, 0)
+    while ram[M['frame']] < 60: g.run_frames(1)
+    g.run_frames(100); wrong = []
+    for k in range(n):
+        for name, on in (('joystick 2', lambda d: L.joy_raw(2, 2 * d)), ('joystick 1', lambda d: L.joy_raw(1, 2 * d)), ('cursor down', lambda d: L.set_key(0, 7, d))):
+            was = int(ram[M['item']])
+            for _ in range(k * 83 % 5000): L.step()
+            on(1); g.run_frames(3 + k % 4); on(0); g.run_frames(20)
+            if (int(ram[M['item']]) - was) % int(ram[M['number']]) != 1: wrong.append(f'{name}, push {k}: {(int(ram[M["item"]]) - was) % int(ram[M["number"]])} lines')
+    say(len(wrong) <= n / 60 and all('joystick 1' in w for w in wrong), f'{3 * n} short pushes: one line each; {"wrong: " + "; ".join(wrong[:5]) if wrong else "all right"}')
 def core(seconds, seed):
     from native import Core
     r = random.Random(seed); g = Core(ROOT + '/build/zsirsarkany-web.d64'); ram, L = g.ram, g.L; L.joy_raw(1, 0); L.joy_raw(2, 0)
@@ -80,7 +93,7 @@ def machine(kind, seconds, seed):
     PORTS or v.joy(16, 2); PORTS and v.key('return', True); v.run_frames(4); PORTS or v.joy(0, 2); PORTS and v.key('return', False); v.run_frames(6); say(get('leaving') > 0, '      then fire or return does'); l.close()
 if __name__ == '__main__':
     kinds = [a for a in sys.argv[1:] if a in ('core', '1541', '1571', 'kernal')] or ['core', '1541', '1571', 'kernal']; numbers = [int(a) for a in sys.argv[1:] if a.isdigit() and a not in kinds]
-    if 'core' in kinds: ghosts()
+    if 'core' in kinds: ghosts(); pushes()
     for k in kinds:
         for seed in ([numbers[1]] if len(numbers) > 1 else range(1, 11) if k == 'core' else (1, 2)): core(numbers[0] if numbers else 300, seed) if k == 'core' else machine(k, numbers[0] if numbers else 60, seed)
     print(bad, 'wrong'); sys.exit(bad > 0)

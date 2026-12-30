@@ -2649,6 +2649,7 @@ keys:   lda #$ff
         bne @joystick                   ; always
 @now:   jsr sticks
         sta joy_last                    ; seen: the interrupt must not note the same press again
+        sta joy_was                     ; (nor take it for let go, because it has not seen it twice yet: one push went two lines)
         sta tmp
         bne @joystick
         ldx $dc01
