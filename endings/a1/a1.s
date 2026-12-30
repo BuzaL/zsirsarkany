@@ -10,8 +10,9 @@
 .endif
 SPLIT_AT = 53                   ; when the time slides go on (the timer then says 39 less, see SLIDE)
 ZONE_AT  = 12                   ; the timer when the last visible dots of a line are being shown
-HAS_FLD = 1
+
 .ifdef FAREWELL
+HAS_FLD = 1                     ; (the planet)
 NO_SPLIT = 1
 .endif
 HAS_LEAVE = 1

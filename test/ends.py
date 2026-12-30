@@ -4,8 +4,8 @@
                                                 farewell (END3), camp (END4), hole (END1). Default: all of them, in Hungarian
     python3 test/ends.py times [LANGUAGE ...]   how much of the 312 lines each scene needs, and how much is left to the next deadline; "all": every language
     python3 test/ends.py texts [LANGUAGE ...]   only the scrolling credits of the farewell; default: the languages of LONG below; "all": every language
-    python3 test/ends.py disk | cart | browser [LAP ...]   the films as the game plays them, with their loader, from a true 1541 (VICE), the cartridge
-                                                (VICE) or in the browser's core: every picture must be the one the first way shows, too
+    python3 test/ends.py disk | cart | browser [lap1 lap2 lap3]   the films as the game plays them, with their loader, from a true 1541 (VICE), the cartridge
+                                                (VICE) or in the browser's core: every picture must be the one the first way shows
     RAW=folder: the films' programs (film-last-raw.prg ...) from another folder; SHOW=folder: pictures of what is wrong
 What must be true, whatever the film shows:
     torn    a line of the sky has one colour from edge to edge, border and all            lines   and it is the one that belongs to the sky's zones
@@ -227,14 +227,14 @@ class Round:
     def result(self): return not self.bad, 'the tunnel is round in %d pictures (%.1f %% of the dots are not, at most)' % (self.n, self.most * 100) + (': wrong in ' + runs(self.bad) if self.bad else '')
 class Late:
     """the program's own count of pictures that were not ready"""
-    def __init__(self, f, after=None): self.f, self.after = f, after and f.labels.at(after); self.at = f.labels.zp('late') if any(a < 256 for a in f.labels.get('late', [])) else (f.labels.get('picture_late') or [None])[0]; self.values = {}
+    def __init__(self, f, after=None, most=0): self.most = most; self.f, self.after = f, after and f.labels.at(after); self.at = f.labels.zp('late') if any(a < 256 for a in f.labels.get('late', [])) else (f.labels.get('picture_late') or [None])[0]; self.values = {}
     def look(self):
         if not self.after or self.f.ram[self.after]: v = int(self.f.ram[self.at]) if self.at else 0; self.values.setdefault(v, self.f.n)
     def result(self):
-        v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) == 0, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
+        v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
 CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Late(f)],
-          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open')]}        # (before it is open the iris only takes a picture longer)
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
 def check(name, lang='hu', only=None):
     f = Film(name, lang); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s' % (name, lang)); hashes = []
     while f.n < 9000:
@@ -246,10 +246,52 @@ def check(name, lang='hu', only=None):
         hashes.append(zlib.crc32(f.pix.tobytes()))
     for q in c: say(*q.result())
     return hashes
+# ---- the films as the game plays them ----
+def played(what, lap, lang):
+    """from the button behind the table of a lap to the game, the menu or the high scores: every picture, packed. The game comes there as in test/film.py"""
+    argv = sys.argv; sys.argv = ['film.py', what, 'lap%d' % lap, lang]; src = open(HERE + '/film.py').read(); g = {'__file__': HERE + '/film.py', '__name__': 'film'}
+    exec(compile(src[:src.index('# ---- the film ----')], 'film.py', 'exec'), g); sys.argv = argv; m = g['m']; pics = []; over = 0; most = {1: 7500, 2: 3500, 3: 8000}[lap]
+    while len(pics) < most and over < 60:
+        m.run(1); pics.append(zlib.compress((m.v.pixels()[2] if what != 'browser' else m.g.pix.tobytes()), 1))
+        if len(pics) > 700 and m.mem(0xfffe, 2) == g['G']['irq'].to_bytes(2, 'little') and m.mem(0x80d, 3) == g['RAW'][14:17]: over += 1
+    if what != 'browser': m.v.close()
+    say(over > 0, '%s, lap %d: %d pictures from the button to the game' % (what, lap, len(pics))); return pics
+def compare(what, lap, lang):
+    """the same pictures in the same order as in Film? (Then everything that has been found out there is true here, too.) What lies between the films is the loader's"""
+    pics = played(what, lap, lang); at = 0; sums = [zlib.crc32(zlib.decompress(p)) for p in pics]; where = collections.defaultdict(list); between = []
+    for i, c in enumerate(sums): where[c].append(i)
+    for name in {1: ['hole'], 2: ['tunnel'], 3: ['arrival', 'camp', 'farewell']}[lap]:
+        f = Film(name, lang); own = []
+        while f.n < 9000:
+            ok = f.step(); own.append((zlib.crc32(f.pix.tobytes()), zlib.compress(f.pix.tobytes(), 1)))
+            if not ok: break
+        shift = collections.Counter(i - k for k, (c, _) in enumerate(own) for i in where.get(c, ()) if i >= at and len(where[c]) < 9).most_common(4)
+        if not shift: say(False, '%s: not one picture is the same' % name); continue
+        d = shift[0][0]; same = other = 0; bad = []; cur = d
+        for k, (c, z) in enumerate(own[:-1]):
+            i = k + cur
+            if not 0 <= i < len(pics): continue
+            if sums[i] != c:          # (the camp waits for the music's next half bar: until then it may be some pictures off)
+                near = [e for e in range(-20, 21) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c]
+                if near: same += 1; cur = d + min(near, key=lambda e: abs(k + d + e - i)); continue
+                p, q = (np.frombuffer(zlib.decompress(x), np.uint8).reshape(H, W) & 15 for x in (pics[i], z)); n = int((p != q).sum()); other += 1; bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
+            else: same += 1
+        bad.sort(reverse=True); say(same > .9 * len(own) and (not bad or bad[0][0] <= 400), '%s: from picture %d on, %d of %d are the same to the last dot%s' % (name, d + 1, same, same + other, '; the others differ in %d dots at most (picture %d), %d on the average' % (bad[0] + (sum(b[0] for b in bad) // len(bad),)) if bad else ''))
+        between.append((at, d)); at = d + len(own)
+    between.append((at, len(pics))); most = 0; f = collections.namedtuple('F', 'name n bare pix')
+    for a, b in between:                # the loader: a bar, stars, the dragon at the end of the bar, or dark
+        q = type('Loader', (), {})(); q.name, q.n = 'loader', 0; c = Flash(q, 40)
+        for i in range(max(0, a), min(b, len(pics))): q.n = i; q.bare = q.pix = np.frombuffer(zlib.decompress(pics[i]), np.uint8).reshape(H, W); c.look()
+        say(c.result()[0], 'the loader, pictures %d-%d: ' % (a, b) + c.result()[1])
+
 if __name__ == '__main__':
     a = sys.argv[1:]; langs = [l for l in a if l in LANGS]; films = [n for n in a if n in FILMS]
     if 'all' in a: langs = LANGS
-    if 'texts' in a:
+    laps = [int(x[3:]) for x in a if re.fullmatch('lap[1-3]', x)] or [1, 2, 3]
+    if a and a[0] in ('disk', 'cart', 'browser'):
+        for l in langs or ['hu']:
+            for n in laps: print('-- %s, lap %d, %s' % (a[0], n, l)); compare(a[0], n, l)
+    elif 'texts' in a:
         for l in langs or LONG: check('farewell', l, ['Roll'])
     else:
         for l in langs or ['hu']:

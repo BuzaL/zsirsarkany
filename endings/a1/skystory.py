@@ -52,7 +52,7 @@ for d, (keys, rise, land) in enumerate(((A, 52, LAND + 128), (B, 72, LAND + 142)
         elif not LOOK and t >= GONE - 8 and w[i] in (num['T1'], num['T2'], num['T3']): w[i] = wing(i, d, 'L' if p[min(len(p) - 1, t + 24), 0] < p[t, 0] else 'R')   # only a few pictures stay when the planet comes
     places.append(p); names.append(w)
 vis = [(places[d][i * E], POSES[names[d][i]]) for d in (0, 1) for i in range(n) if names[d][i]]; print('x', min(q[0][0] for q in vis), max(q[0][0] for q in vis), 'y', min(q[0][1] for q in vis), max(q[0][1] for q in vis))
-data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); sky.strong(NAME + '-2', b''.join(new) * LOOK + data); LOOK or sky.strong('sky-sprites', b''.join(new))
+data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); (out('look-sprites.bin', b''.join(new)), out('look-flight.bin', data)) if LOOK else (sky.strong('sky-2', data), sky.strong('sky-sprites', b''.join(new)))        # (the look back is packed with its film, once is enough)
 # ---- the light sinks behind the horizon ----
 GREY = {13: 1}
 ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]

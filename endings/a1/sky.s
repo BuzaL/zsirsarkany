@@ -24,7 +24,9 @@ PARTS    = $8000                ; the logo's characters, the planet's colours: 2
 .ifndef ARRIVE
 STEP     = 8                    ; a step of the flight, pictures
 .endif
+.ifdef FAREWELL
 FLIGHT   = $4000 + (NEW_SPRITES + NEW_COUNT) * 64
+.endif
 SHOW_A   = $a8
 SHOW_B   = $b8
 SHOW_P   = $88
@@ -151,9 +153,11 @@ BASE = 6
 .include "gen/logo.inc"
 .endif
 .segment "CODE"
+.ifdef FAREWELL
 lz_to:  sta lz_dst
         stx lz_dst+1
         rts
+.endif
 down:   clc                     ; row_to moves on
         adc row_to
         sta row_to
@@ -202,6 +206,7 @@ BASE = 4
 credit_rows: .byte $ff          ; no credits here
 LOGO_CHARS = 126
 .endif
+.ifdef WORDS
 .proc next_row                  ; makes a row of the credits at row_to; A = its colour
         jsr empty_row
         ldx rows
@@ -274,6 +279,7 @@ skip:   clc
 :       rts
 .endif
 .endproc
+.endif
 
 .proc find_text                 ; A = line -> text_at, Y = its length
         tax
@@ -358,6 +364,7 @@ out:    rts
         rts
 .endproc
 
+.ifdef WORDS
 .proc small_text                ; A = line
         jsr find_text
         jsr middle
@@ -392,6 +399,7 @@ out:    rts
 free_char: lda next_char
         inc next_char
         rts
+.endif
 
 .proc big_text                  ; X = line, A = 0 upper, $80 lower half
         sta glyph_n+1
@@ -539,9 +547,7 @@ half_line: sty glyph_t+3        ; A = the line next to this half. A dot takes th
 .endproc
 .endif
 .segment "CODE"
-.ifdef ARRIVE
-next_colours: rts
-.else
+.ifdef WORDS
 .proc prepare                   ; the other screen: everything one row higher, a new row below
         ldx #>SCREEN_B
         ldy #>SCREEN_A
@@ -1184,24 +1190,39 @@ dots:                           ; 0-16 of 16 dots, four lines each; more dots ne
         sta next_char
         .endif
         .endif
+        .ifdef FAREWELL
         lda #<($4000 + NEW_SPRITES * 64)
         ldx #>($4000 + NEW_SPRITES * 64)
         jsr lz_to
-        .ifdef FAREWELL
         lda #<pack_sprites
         ldy #>pack_sprites
         jsr unpack
-        .endif
-        lda #<pack_2            ; more sprites, and the flight
+        lda #<pack_2            ; and the flight
         ldy #>pack_2
         jsr unpack
+        .else
+        ldx #0
+:       .repeat (::NEW_COUNT * 64 + 255) / 256, i
+        lda look_sprites + i * 256,x
+        sta $4000 + NEW_SPRITES * 64 + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        .endif
         lda #0
         sta $7fff
         .ifndef ARRIVE
         ; --- the first screen
-        .ifdef WORDS
+        .ifndef WORDS
+        ldx #0                  ; nothing on it
+        lda #BLANK
+:       .repeat 4, i
+        sta SCREEN_A + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        .else
         jsr start_fades
-        .endif
         lda #0
         sta rows
         .ifdef FAREWELL
@@ -1266,6 +1287,7 @@ first:  stx s_t
         dex
         bpl :--
         sta logo_ink
+        .endif
         .endif
         ; --- the zones wait above the picture
         ldx #ZONES * 2 - 1
@@ -1359,13 +1381,11 @@ first:  stx s_t
 
         .ifndef ARRIVE
         ; --- the credits: always one screen ahead
-credits_: jsr prepare
-wait:
         .ifdef WORDS
-        lda #2
+credits_: jsr prepare
+wait:   lda #2
         sta v_lag
         jsr veil
-        .endif
         lda cue
         cmp #2
         bcs after
@@ -1374,6 +1394,11 @@ wait:
 :       lda repaint             ; taken: with the next picture it will be on and have its colours
         bne :-
         jmp credits_
+        .else
+wait:   lda cue
+        cmp #2
+        bcc wait
+        .endif
         .endif
 after:  jmp planet_part
 .endproc
@@ -1393,10 +1418,12 @@ after:  jmp planet_part
         sta SCREEN_P + $300,x
 :       inx
         bne :--
+        .ifdef HAS_FLD
         lda #255                ; nothing of it yet
         sta planet_s+1
         lda #63
         sta e_t+E_FLD
+        .endif
         .ifdef WORDS
         lda #$18                ; the planet has many colours (with one, everything that is kept back would be black)
         sta v_d016
@@ -1621,6 +1648,7 @@ drag_p: sta $6bf8,x
         sta v_d018b
         .endif
         inc pictures
+        .ifdef HAS_FLD
         lda planet_s+1
         sta fld_s
         tay
@@ -1631,6 +1659,7 @@ drag_p: sta $6bf8,x
         sec
         sbc #7
         sta fld_q
+        .endif
         lda n_ready             ; the next list; without one the old one goes round again
         beq :+
         dec n_ready
@@ -1675,6 +1704,7 @@ drag_p: sta $6bf8,x
         ora half
         .endif                  ; while the text moves they are made when it has moved, that is every second picture
         bne :+
+        .ifdef HAS_FLD
         .ifdef WORDS
         lda show                ; with the planet every second picture, too, and less often while it is being unpacked and when it has risen
         cmp #SHOW_P
@@ -1690,6 +1720,7 @@ drag_p: sta $6bf8,x
 rare:   lda #3
 often:  and frame
         bne :+
+        .endif
 make:   inc busy
         jsr mark_zones
         jsr make_list
@@ -1808,13 +1839,16 @@ star_p: .repeat 3, i
         and #$1f
         eor z_t
         sta $d010
+        .ifdef HAS_FLD
         lda fld_on              ; (this takes too long for one step)
         beq :+
         lda LINE                ; (but not when the planet has begun)
         cmp fld_s
         bcs :+
         jsr fld_step
-:       lda star_ink
+:
+        .endif
+        lda star_ink
         bne :+
         ldy #48                 ; all white
         bne plain
@@ -1832,6 +1866,7 @@ plain:  .repeat 3, i
 
 ; Keeps the chip from fetching the planet too early: vertical scrolling is always set so that the next line of fetching
 ; is seven lines away, until the planet's first line comes.
+.ifdef HAS_FLD
 .proc fld_step
         lda D011
         bmi out
@@ -1857,6 +1892,7 @@ set:
 fld_write: sta D011
 out:    rts
 .endproc
+.endif
 
 ; --- the list of a picture's interrupts, sorted by time ----------------------------------
 .macro LINE_TIME                ; b_t, b_t+1 = line -> A = pairs of lines since SKY_LINE
@@ -2046,7 +2082,9 @@ move:   lda movable,y
         bcs :+
         lda e_t_first,y
         sta e_t,y
-:       lda fld_on              ; nor in the lines before the planet begins
+:
+        .ifdef HAS_FLD
+        lda fld_on              ; nor in the lines before the planet begins
         beq :+
         lda planet_s+1
         lsr
@@ -2069,7 +2107,9 @@ move:   lda movable,y
         bcs :+
         lda #65
         sta e_t,y
-:       lda e_t,y               ; nor shortly before the border has to be kept open
+:
+        .endif
+        lda e_t,y               ; nor shortly before the border has to be kept open
         cmp #138
         bcc :+
         cmp #144
@@ -2337,6 +2377,7 @@ twinkling:
 :
         .ifndef ARRIVE
         ; --- the credits
+        .ifdef WORDS
         lda scrolling
         beq still
         lda half
@@ -2391,7 +2432,9 @@ line:   sta scroll
         sbc scroll
         sta v_d011
         .endif
+        .endif
 still:  ; --- the planet
+        .ifdef HAS_FLD
         lda rise
         beq :+
         asl
@@ -2436,16 +2479,20 @@ still:  ; --- the planet
         inc hole_t+1
 :
         .endif
+        .endif
         lda fly_on
         beq :+
         jsr do_flight
         jsr show_dragons
 :
         .ifndef ARRIVE
+        .ifdef WORDS
         lda glints
         beq :+
         jsr glint
-:       lda words
+:
+        .endif
+        lda words
         beq :+
         lda frame
         lsr
@@ -2479,6 +2526,7 @@ other:  dey
 out:    rts
 .endproc
 
+.ifdef WORDS
 .proc glint                     ; two sparks on the ring, one after the other (more would take the cycles do_zone needs)
         ldx #1
 each:   lda glint_t,x
@@ -2538,6 +2586,7 @@ glint_pic: .byte GLINT, GLINT + 1, GLINT, 0, 0, 0, 0, 0, 0, 0
 ; places on the ring and on the ball (halves of a dot; lines)
 glint_x: .incbin "gen/glints.bin", 0, 16
 glint_y: .incbin "gen/glints.bin", 16, 16
+.endif
 .endif
 
 ev_reveal:
@@ -2624,10 +2673,12 @@ glows:  .byte 0, 1, 1, 1, 3, 3
 .else
 glows:  .res 6, 0
 .endif
+.ifdef WORDS
 ev_scroll: sta scrolling
         lda #0
         sta half
         rts
+.endif
 ev_dusk:                        ; the sky darkens, later it gets light again
         cmp #1
         bcc dusk0
@@ -2705,6 +2756,10 @@ ev_glint: rts
 ev_words: lda #64               ; (0 = not yet)
         sta words
         rts
+.ifndef WORDS
+ev_scroll:
+ev_glint: rts
+.else
 ev_glint: sta glints            ; 0: the dragons have landed, 1: sparks
         lda #0
         sta fly_on
@@ -2724,6 +2779,7 @@ ev_glint: sta glints            ; 0: the dragons have landed, 1: sparks
         dex
         bpl :-
         rts
+.endif
 .endif
 
 .segment "CODE"
@@ -2758,9 +2814,6 @@ movable:     .byte 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 14, 15, 15, 1, 1, 14, 12, 14, 15, 1, 3, 1, 15, 14
          .byte 14, 1, 15, 1, 12, 14, 1, 1, 15, 14, 14, 1, 3, 14, 15, 1
          .res 11, 1              ; (all white)
-.ifndef FAREWELL
-row_fade: .byte BASE, BASE, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
-.endif
 .segment "STORE3"
         .byte $ff               ; (see the end of a1.s)
 .ifdef WORDS
@@ -2773,12 +2826,15 @@ pack_2: .incbin "gen/arrive-2.pak"
 .elseif .defined(FAREWELL)
 pack_2: .incbin "gen/sky-2.pak"
 .else
-pack_2: .incbin "gen/look-2.pak"
+look_sprites: .incbin "gen/look-sprites.bin"
+FLIGHT: .incbin "gen/look-flight.bin"
 .endif
 .ifndef ARRIVE
 gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
 .endif
 
+
+.ifdef FAREWELL
 ; --- unpacking what tools/pack.js has packed (endings/common/strong.js) -------------------------------------
 LONG_BITS  = 3
 SHORT_BITS = 3
@@ -2822,3 +2878,4 @@ getbyte: lda (src),y
         inc src+1
 :       rts
 .endproc
+.endif
