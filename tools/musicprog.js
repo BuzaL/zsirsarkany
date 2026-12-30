@@ -21,7 +21,7 @@ const words = { // Hungarian, English
   kind_language: ['ÚTLEVÉL', 'PASSPORT'], muted: ['CSAK A HANGOK', 'SOUNDS ONLY'], paused: ['SZÜNET', 'PAUSE'],
   voice0: ['DALLAM', 'MELODY'], voice1: ['AKKORD', 'CHORDS'], voice2: ['BASSZUS', 'BASS'],
   help1: ['[SZÓKÖZ] ELÖLRŐL  [+ -] LÉPTET  [P] SZÜNET', '[SPACE] FROM START  [+ -] STEP  [P] PAUSE'], help2: ['[F1 F3 F5] 3. PÁLYA [M] CSEND [L] ENGLISH', '[F1 F3 F5] LEVEL 3 [M] MUTE [L] MAGYAR'],
-  help3: ['[SZÓKÖZ RETURN] LŐ AZ 1., A 2. SÁRKÁNY', '[SPACE RETURN] DRAGON 1, 2 FIRES'], help4: ['[CRSR] FEGYVER [M] ZENE NÉLKÜL [L] ENGLISH', '[CRSR] WEAPON [M] NO MUSIC [L] MAGYAR'],
+  help3: ['[SZÓKÖZ RETURN] 1. ÉS 2. SÁRKÁNY LŐ', '[SPACE RETURN] DRAGONS 1 AND 2 FIRE'], help4: ['[CRSR] FEGYVER [M] ZENE NÉLKÜL [L] ENGLISH', '[CRSR] WEAPON [M] NO MUSIC [L] MAGYAR'],
   weapons: ['FEGYVEREK', 'WEAPONS'], ...Object.fromEntries(Array.from({ length: 12 }, (_, n) => ['weapon' + n, [T('hu')['weapon' + n], T('en')['weapon' + n]]])),
   mix_key: ['[C]', '[C]'], mix0: ['CLASSIC', 'CLASSIC'], mix1: ['PREMIX', 'PREMIX'],
   fx_small: ['[Q] KIS KŐ', '[Q] SMALL ROCK'], fx_medium: ['[W] KÖZEPES KŐ', '[W] MEDIUM ROCK'], fx_big: ['[E] NAGY KŐ', '[E] BIG ROCK'], fx_bomb: ['[B] VÁKUUMBOMBA', '[B] VACUUM BOMB'],
