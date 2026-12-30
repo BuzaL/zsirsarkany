@@ -18,7 +18,8 @@
 ; (Loudness can only go down within a piece, or go up with a strike: the chip knows nothing else.)
 ;
 ; How shot and music get along. With -D WS_LIVE these are variables that a program may change while it plays (the demo), otherwise constants:
-;   WS_UP, WS_DOWN   added to the loudness and taken from it, $10 = one level; past 15 it stays at 15, so the sound holds longer
+;   WS_LEVEL    1-15 how loud the sounds are: sustain = (loudness + 4, but not more than 15) * WS_LEVEL / 15, rounded up; below 8 the strike is as
+;                    short as the chip can. (WS_LIVE: ws_map holds the 16 results)
 ;   WS_FIRST    1    PREMIX: the arpeggio is only heard for the first two calls of its notes, instead of premix_mask
 ;   WS_DUCK     1    while a sound lasts the bass goes back: half the cutoff, and half its loudness until its next note
 ;   WS_TUNED    1    what is no noise begins on the note that the arpeggio plays, in the octave that is nearest to the table's pitch;
@@ -27,7 +28,7 @@
 ; ---------------------------------------------------------------------------
 .export weapon_shot, ws_left
 .ifdef WS_LIVE
-.export ws_up, ws_down, ws_first, ws_duck, ws_tuned, ws_grid, ws_old, ws_wave
+.export ws_map, ws_most, ws_ad, ws_on, ws_drum, ws_first, ws_duck, ws_tuned, ws_grid, ws_old, ws_wave
 .endif
 
 .segment "MUSICVAR"
@@ -51,8 +52,11 @@ ws_wait:    .res 1
 ws_go:      .res 1              ; a step of the notes has gone by
 ws_note:    .res 1              ; calls that still belong to a new note of the arpeggio
 .ifdef WS_LIVE
-ws_up:      .res 1
-ws_down:    .res 1
+ws_map:     .res 16             ; loudness -> sustain
+ws_most:    .res 1              ; the highest sustain that is held for the arpeggio
+ws_ad:      .res 1              ; attack and decay of a strike
+ws_on:      .res 3              ; for each voice of the music: $ff, or 0 = silent
+ws_drum:    .res 1              ; the least sustain of the song's drums
 ws_first:   .res 1
 ws_duck:    .res 1
 ws_tuned:   .res 1
@@ -127,33 +131,52 @@ ours:   jsr ws_move
         bcc out                         ; it is over
         ldx ws_wave
         beq later
+        .ifdef WS_LIVE
+        lda #3
+        sta PART2
+        .endif
         lda ws_loud
-        .if .defined(WS_LIVE) .or ::WS_UP
+        .if .defined(WS_LIVE) .or (::WS_LEVEL < 15)
+        lsr
+        lsr
+        lsr
+        lsr
+        tax
+        lda ws_map,x
+        .else
         clc
-        setting adc, ws_up, ::WS_UP
+        adc #$40
         bcc :+
         lda #$f0
-:
-        .endif
-        .if .defined(WS_LIVE) .or ::WS_DOWN
-        sec
-        setting sbc, ws_down, ::WS_DOWN
-        bcs :+
-        lda #0
 :
         .endif
         ldx shot_mix
         beq :+
         ldy ins+1                       ; never softer than the arpeggio, which is heard through the same envelope
+        .ifdef WS_LIVE
+        ldx inst_sr,y                   ; (but that no louder than the shot's level)
+        cpx ws_most
+        bcc *+5
+        ldx ws_most
+        stx tmp
+        cmp tmp
+        bcs :+
+        txa
+        .else
         cmp inst_sr,y
         bcs :+
         lda inst_sr,y
+        .endif
 :       ora #1
         sta SID+7+6
         ldx ws_wave
         lsr ws_strike
         bcc :+
-        lda #$11
+        .ifdef WS_LIVE
+        lda ws_ad
+        .else
+        lda #(::WS_LEVEL >= 8) * $11
+        .endif
         sta SID+7+5
         dex                             ; gate off, and on again
         stx SID+7+4
@@ -183,6 +206,15 @@ later:  clc
 out:    rts
 .endproc
 
+.if (.not .defined(WS_LIVE)) .and (WS_LEVEL < 15)
+ws_map: .repeat 16, i
+        .if i < 11
+        .byte ((i + 4) * WS_LEVEL + 14) / 15 * $10
+        .else
+        .byte WS_LEVEL * $10
+        .endif
+        .endrepeat
+.endif
 .proc ws_move                           ; one call further; carry clear: it is over, or nobody asks
         dec ws_left
         beq piece

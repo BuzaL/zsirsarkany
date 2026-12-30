@@ -24,7 +24,7 @@ for i, w in enumerate(D['order']):
         go(20)
 mp3(np.concatenate(out), 'hangok.mp3', 'Fegyverhangok zenével'); print(f'over the music: {clock(k)}')
 # --- all versions, nothing underneath
-def plain(p): K.settings(p, 4, 15, 15, 11, 0, 0, 0)
+def plain(p): K.settings(p, 4, 15, 10, 15, 0, 0, 0)
 events, lines, at = {}, [], 60
 for i, w in enumerate(D['order']):                                             # in the order of the menu
     key = T.WEAPONS[w]
@@ -48,7 +48,7 @@ open(R.ROOT + '/build/hangok.txt', 'w').write('Zsírsárkány, a fegyverek hangj
   + '\n\nhangok-csupasz.mp3: minden változat zene nélkül, a fegyver ütemében. A töltöttnél előbb a töltés és a nagy lövés, utána a rövid koppintás. 0 = ami most a játékban van\n\n' + '\n'.join(lines) + '\n'); print(f'without music: {clock(at)}')
 # what each one costs: bytes in the table; processor time while it sounds, in raster lines for one call (there are two in a picture), on top of the music
 def lines_of(n, mix):
-    a, b = R.begun(0, mix, 760), R.begun(0, mix, 760); K.settings(a, **{**K.PRESETS['climbs'], 'music': 15, 'chords': 15, 'share': 2 if mix else 4}); c = [a.shot(n)]; m = [0]
+    a, b = R.begun(0, mix, 760), R.begun(0, mix, 760); K.settings(a, **{**K.PRESETS['climbs'], 'music': 15, 'chords': 10, 'share': 2 if mix else 4}); c = [a.shot(n)]; m = [0]
     for _ in range(40):
         a.step(); b.step(); c.append(a.cycles[-1]); m.append(b.cycles[-1])
         if n not in ('now', 'boom') and not a.var('ws_left') or n == 'now' and not a.var('prog', 1): break

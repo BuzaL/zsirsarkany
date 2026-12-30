@@ -9,8 +9,8 @@
 .include "game/settings.inc"
 .include "soundnames.inc"
 .import music_init, music_play, music_shot, music_boom, sfx_play, shot_mode, weapon_shot
-.import music_section, rate, inst_sr, premix_mask
-.import ws_up, ws_down, ws_first, ws_duck, ws_tuned, ws_grid, ws_old
+.import music_section, rate, loop_end, inst_wave, inst_ad, inst_sr, inst_pwspeed, inst_pwbase, premix_mask
+.import ws_map, ws_most, ws_ad, ws_on, ws_drum, ws_first, ws_duck, ws_tuned, ws_grid, ws_old
 .import tune_start, tune_after, tune_level
 .import __BSS_RUN__, __BSS_SIZE__
 .importzp TUNE_MENU
@@ -68,6 +68,8 @@ hot:        .res 2
 cooling:    .res 1
 all_on:     .res 1              ; 0, or version + 1
 all_left:   .res 1
+looping:    .res 1              ; 1: two seconds of shots, two seconds without, for ever
+loop_at:    .res 1              ; its frame
 held:       .res KEYS
 sh_on:      .res SHOTS          ; steps left
 sh_kind:    .res SHOTS
@@ -136,9 +138,19 @@ start:  sei
         sta $dc03
         lda #2
         sta tune_level
+        lda #1
+        sta song                        ; the first level's song: the menu's has next to no chords
         ldx #32
-:       lda inst_sr,x
+:       lda inst_wave,x
+        sta wave_kept,x
+        lda inst_ad,x
+        sta ad_kept,x
+        lda inst_sr,x
         sta sr_kept,x
+        lda inst_pwspeed,x
+        sta speed_kept,x
+        lda inst_pwbase,x
+        sta base_kept,x
         dex
         bpl :-
         jsr do_reset
@@ -243,6 +255,8 @@ nmi:    rti
         lda #0
         sta want,x
 :       ldx #1
+        lda heard + M_SHOT
+        beq quiet
 next:   ldy want,x
         beq :+
         lda ws_table_hi-1,y
@@ -258,10 +272,14 @@ sound_low = * - 1
 :       dex
         stx tmp_x
         bpl next
-        lda #0
+quiet:  lda #0
         sta want
         sta want+1
-        jsr mix
+        lda heard + M_SHOT              ; level 0: none
+        bne :+
+        sta shots
+        sta booms
+:       jsr mix
         lda muted
         bne out
         jsr tune_after
@@ -277,7 +295,14 @@ tmp_x:  .byte 0
 .proc play_song                         ; the chosen one from its beginning, with the interrupt off
         ldx song
         lda songs,x
-        jmp tune_start
+        jsr tune_start
+        lda song                        ; the levels' songs without their lead-ins, which have no chords
+        beq :+
+        cmp #3
+        beq :+
+        lda #0
+        sta loop_end
+:       rts
 .endproc
 songs:  .byte TUNE_MENU, MUSIC_STAGE1, MUSIC_STAGE3, MUSIC_VORTEX
 
@@ -371,6 +396,11 @@ back:   lda #255
 .proc do_version
         ldx #0
         stx all_on
+        ldx compare                     ; (who chooses wants to hear it)
+        beq set_version
+        pha
+        jsr do_compare
+        pla
 ::set_version:
         ldx line
         sta version,x
@@ -420,6 +450,22 @@ back:   lda #255
         cli
         jmp draw_status
 .endproc
+.proc do_loop
+        lda looping
+        eor #1
+        sta looping
+        lda #0
+        sta loop_at
+        rts
+.endproc
+.proc now_or                            ; the version of line Y that is heard; keeps X, Y
+        lda compare
+        bne :+
+        lda version,y
+        rts
+:       lda #0
+        rts
+.endproc
 .proc do_mute
         sei
         lda muted
@@ -461,7 +507,30 @@ back:   lda #255
 :       sta fire,x
         dex
         bpl :--
-        rts
+        lda looping
+        beq out
+        lda #0                          ; it never gets too hot meanwhile
+        sta heat
+        sta hot
+        ldx loop_at
+        inx
+        cpx #200
+        bcc :+
+        ldx #0
+:       stx loop_at
+        cpx #100
+        bcs out
+        ldy line
+        lda weapon_at,y
+        cmp #W_CHARGE                   ; twice charged and let go
+        bne on
+        cpx #48
+        bcc on
+        cpx #52
+        bcc out
+on:     lda #1
+        sta fire
+out:    rts
 .endproc
 .proc all_step                          ; all versions one after the other: a while of fire, a little rest
         ldy all_on
@@ -539,12 +608,12 @@ next:   lda pause,x
         lda charge,x                    ; it charges
         bne :+
         ldy line
-        lda version,y
+        jsr now_or
         beq :+
         lda pause,x
         ora hot,x
         bne :+
-        lda version,y
+        jsr now_or
         clc
         adc #WS_CHARGING
         sta want,x
@@ -573,7 +642,7 @@ shot:   stx tmp
         ldy line
         lda weapon_at,y
         sta tmp+1
-        lda version,y
+        jsr now_or
         bne new
         lda tmp+1                       ; as the game has it now
         cmp #W_CONE
@@ -1060,9 +1129,10 @@ number: stx tmp
         ldx #NAME_ROW
         lda #2
         jsr place
+        ldy line
         ldx line
+        jsr now_or
         ldy #0
-        lda version,x
         clc
         adc #CH_0
         sta (q),y
@@ -1075,8 +1145,9 @@ number: stx tmp
         sta ink
         lda #30
         sta width
+        ldy line
         ldx line
-        lda version,x
+        jsr now_or
         jsr text_of
         jsr print
         ldx line                        ; and its dragon
@@ -1111,7 +1182,7 @@ number: stx tmp
         sta ink
         lda #12
         sta width
-        lda mixer + M_SHARE
+        lda heard + M_SHARE
         clc
         adc #t_share0
         jsr print
@@ -1151,6 +1222,7 @@ lamp_ink: .byte 5, 5, 5, 13, 7, 7, 8, 8, 10, 2
 .segment "RODATA"
 .include "sounddemo.inc"
 .include "weaponsounds.inc"
+.include "levels.inc"
 row_lo:     .repeat 25, i
             .byte <(SCREEN + i*40)
             .endrepeat

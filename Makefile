@@ -358,7 +358,9 @@ build/sounddemo.inc: tools/sounds/demo.js tools/sounds/dragon.json build/weapons
 	node tools/sounds/demo.js
 build/player-weapons.o: src/music/player.s src/music/weapon-sounds.s src/config.inc build/song.inc
 	ca65 -g -D WEAPON_SOUNDS -D WS_LIVE -I src -I build -o $@ $<
-build/sounds.o: src/sounds.s src/sounds-mixer.s build/sounddemo.inc src/game/sounds.s src/game/stars.s src/game/settings.inc
+build/levels.inc: tools/sounds/levels.py
+	python3 $<
+build/sounds.o: src/sounds.s src/sounds-mixer.s build/sounddemo.inc build/levels.inc src/game/sounds.s src/game/stars.s src/game/settings.inc
 	ca65 -g -I src -I build --bin-include-dir build -o $@ $<
 build/sounds-raw.prg: build/sounds.o build/player-weapons.o build/instruments.o build/data.o build/tour.o cfg/sounds.cfg
 	ld65 -C cfg/sounds.cfg -o $@ -m build/sounds.map -Ln build/sounds.lbl build/sounds.o build/player-weapons.o build/instruments.o build/data.o build/tour.o
@@ -370,6 +372,15 @@ build/hangok.html: build/sounds.prg $(wildcard tools/sounds/page*) webc64/web/pl
 	node tools/sounds/page.js $< $@
 build/hangok.mp3: build/sounds.prg $(wildcard tools/sounds/*.py)
 	python3 tools/sounds/recording.py
+# the emulator core with a measure and a switch for each part of the sound (webc64/core/sid.c, SID_PARTS), only for this page and its tests
+PARTS = -DSID_PARTS -ffast-math -Wall -Wno-dangling-else
+build/parts.so: $(wildcard webc64/core/*.c)
+	clang -O3 -march=native $(PARTS) -shared -fPIC -fvisibility=hidden -o $@ webc64/core/core.c
+build/parts.wasm: $(wildcard webc64/core/*.c)
+	clang --target=wasm32 -O3 $(PARTS) $(WASM) -o $@ webc64/core/core.c
+build/parts.js: $(wildcard webc64/core/*.c)
+	clang --target=wasm32 -Os -DCORE_JS $(PARTS) $(WASM) -o build/parts-js.wasm webc64/core/core.c && wasm2js -O3 build/parts-js.wasm -o $@
+WASM = -nostdlib -fno-builtin-memset -fno-builtin-memcpy -mno-bulk-memory -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=65536
 sounds: build/hangok.d64 build/hangok.html build/hangok.mp3
 .PHONY: sounds
 test: all build/player.sid

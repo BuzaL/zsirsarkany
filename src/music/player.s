@@ -55,20 +55,20 @@
 .import PREMIX_LEN
 
 SID = $d400
+.ifdef WS_LIVE                  ; registers that the chip does not have: they tell the demo's emulator whose sound voice 2 and 3 play (webc64/core/sid.c, SID_PARTS)
+PART2 = $d41d
+PART3 = $d41e
+.endif
 .ifdef WEAPON_SOUNDS            ; how shots and music get along, see weapon-sounds.s
 .ifdef WS_LIVE                  ; everything can be switched on and off
-WS_UP = 0
-WS_DOWN = 0
+WS_LEVEL = 15
 WS_FIRST = 1
 WS_DUCK = 1
 WS_TUNED = 1
 WS_GRID = 1
 .endif
-.ifndef WS_UP                   ; as it was at first
-WS_UP = 0
-.endif
-.ifndef WS_DOWN
-WS_DOWN = $60
+.ifndef WS_LEVEL                ; what they mean: weapon-sounds.s
+WS_LEVEL = 15
 .endif
 .ifndef WS_FIRST
 WS_FIRST = 0
@@ -293,6 +293,12 @@ own:
         ora fx_pos+1
         beq :+
         jsr explosions
+        .ifdef WS_LIVE
+        lda #3                  ; for the demo's meters: the shot's part
+        bcs *+4
+        lda #0
+        sta PART3
+        .endif
         bcc :+                  ; the music's turn
         jmp done
 :
@@ -331,7 +337,12 @@ mine:
         bcc :+
         jmp done
 :
-tone:   lda slide + v
+tone:
+        .if v = 1 .and .defined(WS_LIVE)
+        lda #0
+        sta PART2
+        .endif
+        lda slide + v
         beq :+
         ldx #v
         jsr sliding
@@ -403,6 +414,9 @@ open:
         lda inst_wave,y
         ora gate + v
 control:
+        .ifdef WS_LIVE
+        and ws_on + v           ; level 0: no gate, no waveform
+        .endif
         sta SID + 7*v + 4
 
         .if v = 2
@@ -883,7 +897,11 @@ running:
         lda inst_ad,x
         sta SID+5,y
         lda inst_sr,x
+        .ifdef WS_LIVE
+        ora ws_drum
+        .else
         ora #$40                ; audible even where the voice itself is silent
+        .endif
         ldx tmp+1
         pha
         lda prog,x
@@ -913,6 +931,9 @@ pitch:  pla
         sta SID+3,y
         lda prog_wave,x
         ora #1
+        .ifdef WS_LIVE
+        jsr whose
+        .endif
         sta SID+4,y
         cpx #2
         bne :+
@@ -931,6 +952,23 @@ pitch:  pla
 no_skip:
         sec
         rts
+        .ifdef WS_LIVE
+whose:  pha                     ; the song's drums belong to the bass's part, everything else to the shot
+        lda prog,x
+        cmp #P_HURT+1
+        bcs :++
+        cpx #1
+        bne :+
+        lda #2
+        sta PART2
+:       pla
+        and ws_on+2
+        rts
+:       lda #3
+        sta PART2
+        pla
+        rts
+        .endif
 .endproc
 
 .proc unheard                   ; the effect of voice X goes on, but this line of it is not played

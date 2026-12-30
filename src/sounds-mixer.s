@@ -1,8 +1,9 @@
 ; ---------------------------------------------------------------------------
 ; The demo's mixer: how loud music and shot are and how they share the voice, to be set while everything plays (part of sounds.s).
 ; What the values do is nothing that the game could not have as other numbers in its tables:
-;   music, chords   the sustain of the instruments: level * value / 15 (heard from the next note on)
-;   shot            what is added to the sound's own loudness, or taken from it; the laser of now: its loudness in PREMIX
+;   music, chords   level 0-15 of the three voices, and of the arpeggio on top of that: attack, decay, sustain, pulse width of the instruments, see
+;                   tools/sounds/levels.py. 0 = no gate, no waveform. Chords: 10 = as in the game
+;   shot            WS_LEVEL 0-15, see music/weapon-sounds.s; the laser of now: its loudness in PREMIX, 9 = as in the game
 ;   share           premix_mask: how many of four calls (40 ms) belong to the shot; 3 = all but the first two calls of a note, 4 = CLASSIC
 ;   duck, tuned, grid   see music/weapon-sounds.s
 ; ---------------------------------------------------------------------------
@@ -16,7 +17,6 @@ M_DUCK = 4
 M_TUNED = 5
 M_GRID = 6
 M_OWN = 7
-NO_CHANGE = 11                  ; the shot's loudness as it stands in the table
 .segment "BSS"
 mixer:      .res 7              ; music, chords, shot: 0 to 15; share: 0 to 4; duck, tuned, grid: 0, 1
 own_level:        .res 12             ; for each line of weapons: how much louder, 8 = not
@@ -24,7 +24,15 @@ preset:     .res 1              ; the one that is on, or 3
 last_share: .res 1
 mix_line:   .res 1
 sideways:   .res 1
-sr_kept:    .res 33             ; the instruments' loudness as it was
+compare:    .res 1              ; 1 = everything as the game has it now, whatever is set
+heard:      .res 7              ; the mixer's values that count: its own, or those of now
+at_level:   .res 3              ; voice * 16 + level
+.segment "KEPT"                 ; the instruments as they were (not cleared: filled at the start)
+wave_kept:  .res 33
+ad_kept:    .res 33
+sr_kept:    .res 33
+speed_kept: .res 33
+base_kept:  .res 33
 
 .segment "CODEMORE"
 .proc do_mix                            ; CLASSIC, and back
@@ -36,7 +44,16 @@ sr_kept:    .res 33             ; the instruments' loudness as it was
 :       sta mixer + M_SHARE
         jmp mix_changed
 .endproc
+.proc do_compare                       ; now the game's own sound, now what is set here; everything goes on meanwhile
+        lda compare
+        eor #1
+        sta compare
+        jsr mix_drawn
+        jmp chosen
+.endproc
 .proc do_preset
+        ldx #0
+        stx compare
         sta preset
         sta tmp
         asl                             ; * 7
@@ -54,9 +71,9 @@ sr_kept:    .res 33             ; the instruments' loudness as it was
         bne :-
         jmp mix_set
 .endproc
-presets:    .byte 15, 15, 5, 2, 0, 0, 0         ; as the game has it now (the shot six levels softer than in CLASSIC)
-            .byte 12, 15, 15, 2, 0, 0, 0        ; louder shot
-            .byte 12, 13, 15, 2, 1, 1, 1        ; climbs into the music
+presets:    .byte 15, 10, 9, 2, 0, 0, 0         ; as the game has it now
+            .byte 12, 10, 15, 2, 0, 0, 0        ; louder shot
+            .byte 12, 9, 15, 2, 1, 1, 1        ; climbs into the music
 .proc do_reset                          ; everything but the marks
         ldx #11
         lda #8
@@ -87,6 +104,8 @@ presets:    .byte 15, 15, 5, 2, 0, 0, 0         ; as the game has it now (the sh
 .proc set_value                         ; line X of the mixer = A, if that is possible
         cmp most,x                      ; (one more than the highest)
         bcs out
+        ldy #0
+        sty compare
         cpx #M_OWN
         beq mine
         sta mixer,x
@@ -106,10 +125,7 @@ mix_set:
         beq mix_drawn
         stx last_share
 mix_drawn:
-        php
-        sei
-        jsr apply_mix
-        plp
+        jsr apply_mix                   ; (the music goes on: every number for itself may change at any time)
         lda page
         cmp #1
         bne :+
@@ -117,91 +133,182 @@ mix_drawn:
 :       jmp draw_status
 
 .proc apply_mix
+        ldx #0                          ; what counts
+        ldy #6
+:       lda mixer,y
+        ldx compare
+        beq :+
+        lda presets,y
+:       sta heard,y
+        dey
+        bpl :--
+        lda heard + M_MUSIC
+        sta at_level
+        ora #32
+        sta at_level+2
+        lda heard + M_MUSIC
+        ldy heard + M_CHORDS
+        clc
+        jsr times                       ; rounded up: 0 only if one of them is
+        ora #16
+        sta at_level+1
+        ldx #2                          ; which voices are on
+:       lda at_level,x
+        and #15
+        beq :+
+        lda #$ff
+:       sta ws_on,x
+        dex
+        bpl :--
         ldx #32
-sustain:
-        lda sr_kept,x
-        lsr
-        lsr
-        lsr
-        lsr
-        beq silent                      ; (the silent bar)
-        ldy mixer + M_MUSIC
-        jsr times
+sound:  ldy at_level                    ; every instrument, from what it was
         cpx #11
         bcc :+
+        ldy at_level+1
         cpx #22
-        bcs :+
-        ldy mixer + M_CHORDS
-        jsr times
-:       cmp #1
-        bcs :+
-        lda #1
-:       asl
-        asl
-        asl
-        asl
-silent: sta tmp
-        lda sr_kept,x
+        bcc :+
+        ldy at_level+2
+:       lda ad_kept,x
         and #$0f
-        ora tmp
-        sta inst_sr,x
-        dex
-        bpl sustain
-        inx
-        stx ws_up
-        stx ws_down
-        ldx line
-        lda own_level,x
-        clc
-        adc mixer + M_SHOT
+        cmp lv_digit,y
+        bcc :+
+        lda lv_digit,y
+:       sta digit
+        asl
+        asl
+        asl
+        asl
+        ora digit
+        sta inst_ad,x
+        lda sr_kept,x                   ; (its release is the same digit)
+        lsr
+        lsr
+        lsr
+        lsr
+        sty from
+        sta factor
+        lda lv_factor,y
+        cmp #16
+        bcs :+
+        tay
+        lda factor
         sec
-        sbc #8 + NO_CHANGE              ; -19 to + 12
-        bcc softer
+        jsr times
+        jmp :+++
+:       ldy factor                      ; louder than it was (but the silent bar stays silent)
+        beq :+
+        adc factor
+        sbc #16
+        cmp #16
+        bcc :++
+        lda #15
+        bne :++
+:       lda #0
+:
         asl
         asl
         asl
         asl
-        sta ws_up
-        lda #$f0
-        bne old                         ; always
-softer: eor #$ff
-        adc #1                          ; (carry is clear)
+        ora digit
+        sta inst_sr,x
+        ldy from                        ; its pulse
+        lda wave_kept,x
+        sta inst_wave,x
+        lda lv_pulse,y
+        bne :+
+        lda base_kept,x
+        sta inst_pwbase,x
+        lda speed_kept,x
+        bpl :+++                        ; always
+:       cmp #16
+        bcc :+
+        sta inst_wave,x                 ; $10, triangle
+:       sta inst_pwbase,x
+        lda #0
+:       sta inst_pwspeed,x
+        dex
+        bmi :+
+        jmp sound
+:
+        ldy at_level+2                  ; the drums
+        lda lv_factor,y
+        tay
+        lda #4
+        sec
+        jsr times
+        asl
+        asl
+        asl
+        asl
+        sta ws_drum
+        lda heard + M_SHOT              ; the shot: with what belongs to this weapon alone
+        beq :+++
+        ldx line
+        ldy compare
+        bne :+++
+        clc
+        adc own_level,x
+        sec
+        sbc #8
+        beq :+
+        bcs :++
+:       lda #1
+:       cmp #16
+        bcc :+
+        lda #15
+:       sta level
+        ldx #$11
+        cmp #8
+        bcs :+
+        ldx #0
+:       stx ws_ad
+        asl
+        asl
+        asl
+        asl
+        sta ws_old
+        ora #$0f
+        sta ws_most
+        ldx #15
+loud:   txa
+        clc
+        adc #4
         cmp #16
         bcc :+
         lda #15
-:       sta tmp
+:       ldy level
+        clc
+        jsr times
         asl
         asl
         asl
         asl
-        sta ws_down
-        lda #15                         ; the old laser in PREMIX: 15 is as loud as it can be
-        sec
-        sbc tmp
-        asl
-        asl
-        asl
-        asl
-old:    sta ws_old
-        lda mixer + M_DUCK
+        sta ws_map,x
+        dex
+        bpl loud
+        lda heard + M_DUCK
         sta ws_duck
-        lda mixer + M_TUNED
+        lda heard + M_TUNED
         sta ws_tuned
-        lda mixer + M_GRID
+        lda heard + M_GRID
         sta ws_grid
         ldy #0
-        ldx mixer + M_SHARE
+        ldx heard + M_SHARE
         cpx #3
         bne :+
         iny
 :       sty ws_first
         ldy #SHOT_PREMIX
+        lda ws_on+1                     ; no chords, no turns
+        beq :+
+        cpx #4
+        bne :++
+:       ldy #SHOT_CLASSIC
+:       sty shot_mode
         cpx #4
         bne :+
-        ldy #SHOT_CLASSIC
         dex
-:       sty shot_mode
-        txa
+:       txa
         asl
         asl
         tax
@@ -213,12 +320,14 @@ old:    sta ws_old
         cpy #4
         bne :-
         rts
-times:  sta tmp                         ; A * Y / 15, rounded; keeps X
+times:  sta factor                      ; A * Y / 15, carry set: rounded, clear: rounded up; keeps X
+        lda #14
+        bcc :+
         lda #7
-        cpy #0
+:       cpy #0
         beq :++
         clc
-:       adc tmp                         ; (never more than 232)
+:       adc factor                      ; (never more than 239)
         dey
         bne :-
 :       ldy #255
@@ -229,6 +338,10 @@ times:  sta tmp                         ; A * Y / 15, rounded; keeps X
         tya
         rts
 .endproc
+level:      .byte 0
+digit:      .byte 0
+from:       .byte 0
+factor:     .byte 0
 masks:      .byte 1,0,0,0, 1,0,1,0, 1,1,1,0, 1,1,1,0
 
 .proc do_side                           ; the other cursor key: a value of the mixer; elsewhere like the first one

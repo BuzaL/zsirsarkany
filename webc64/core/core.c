@@ -67,6 +67,12 @@ API(kept_restore) void kept_restore(int size) { static const u8 n[] = "SAVED"; f
 API(audio_buffer) f32 *audio_buffer(void) { return sid_out; }
 API(audio_take) int audio_take(void) { int n = sid_out_n; sid_out_n = 0; return n; }
 API(audio_rate) void audio_rate(f32 hz) { sid_set_rate(hz); }
+#ifdef SID_PARTS
+API(parts) f32 *parts(void) {                    /* how loud each part has been since the last call */
+  for (int i = 0; i < 4; i++) { float n = part_n ? part_n : 1, m = part_sum[i] / n, v = part_square[i] / n - m * m; part_rms[i] = v > 0 ? __builtin_sqrtf(v) : 0; part_sum[i] = part_square[i] = 0; }
+  part_n = 0; return part_rms; }
+API(part_heard) void part_heard(int i, f32 g) { part_gain[i & 3] = g; }
+#endif
 API(peek) int peek(int a) { return ram[a & 65535]; }
 API(poke) void poke(int a, int v) { ram[a & 65535] = v; }
 API(cpu_pc) int cpu_pc(void) { return pc; }

@@ -6,7 +6,7 @@ _n = 0
 def library():
     """A fresh copy each time: the core keeps its state in static variables."""
     import shutil, tempfile
-    f = tempfile.NamedTemporaryFile(suffix='.so', delete=False); f.close(); shutil.copy(ROOT + '/build/core.so', f.name)
+    f = tempfile.NamedTemporaryFile(suffix='.so', delete=False); f.close(); shutil.copy(os.environ.get('CORE_SO', ROOT + '/build/core.so'), f.name)
     L = ctypes.CDLL(f.name); os.unlink(f.name)
     for n in ('image_buffer', 'index_picture', 'memory', 'audio_buffer', 'sid_param', 'picture', 'sid_log_'): getattr(L, n).restype = ctypes.c_void_p
     L.clock_.restype = ctypes.c_uint64; L.audio_rate.argtypes = [ctypes.c_float]; L.sid_log_.argtypes = [ctypes.c_void_p]; L.sid_raw.argtypes = [ctypes.c_void_p]

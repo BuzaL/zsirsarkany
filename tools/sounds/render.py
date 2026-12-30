@@ -6,7 +6,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path[:0] = [HERE, ROOT + '/webc64/test', ROOT + '/tools']
 from py65.devices.mpu6502 import MPU
 from sidrun import Memory
-import native, table
+import native, table, levels
 W = ROOT + '/build/sounds'; RATE = 985248 / 9828; SR = 44100
 STUB = """.import music_init, music_play, music_part, music_shot, music_boom, weapon_shot
 .segment "MUSICENTRY"
@@ -47,10 +47,14 @@ class Chip:                                                                    #
     def step(self, writes):
         for r, v in writes: self.L.sid_direct(r, v); self.L.sid_run(8)
         self.L.sid_run(9828 - 8 * len(writes)); return self.take()
-def patch(p, share=2, music=15, chords=15, kept={}):                             # what the demo's sliders do to the tables: share 0 to 4, see src/sounds.s
-    a, b = p.lab['inst_sr'], p.lab['premix_mask']; old = kept.setdefault('sr', list(p.mem[a:a + 33]))
-    for i, v in enumerate(old): n = v >> 4; k = music * (chords if 11 <= i < 22 else 15); list.__setitem__(p.mem, a + i, max(1 if n else 0, (n * k * 2 + 225) // 450) << 4 | v & 15)
-    list.__setitem__(p.mem, slice(b, b + 4), [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][share])
+TABLES = ['inst_wave', 'inst_ad', 'inst_sr', 'inst_pwspeed', 'inst_pwbase']
+def patch(p, share=2, music=15, chords=10, shot=15, duck=0, tuned=0, grid=0, kept={}):          # what the demo's mixer does (apply_mix in src/sounds-mixer.s), only with WS_LIVE
+    put = lambda n, v: list.__setitem__(p.mem, slice(p.lab[n], p.lab[n] + len(v)), v)
+    old = kept.setdefault('all', [list(p.mem[p.lab[n]:p.lab[n] + 33]) for n in TABLES])
+    for n, t in zip(TABLES, levels.instruments(*old, music, chords)): put(n, t)
+    both = -(-music * chords // 15); put('ws_on', [255 * (music > 0), 255 * (both > 0), 255 * (music > 0)]); put('ws_drum', [levels.drum(music)])
+    put('ws_map', levels.shot(shot)); put('ws_most', [shot << 4 | 15]); put('ws_ad', [17 * (shot >= 8)]); put('ws_old', [shot << 4]); put('ws_first', [int(share == 3)]); put('ws_duck', [duck]); put('ws_tuned', [tuned]); put('ws_grid', [grid])
+    put('premix_mask', [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][share]); put('shot_mode', [int(share < 4 and both > 0)])
 KEPT = {}
 def begun(tune, mix, skip, scale=0):                                            # a player that has already gone so far (kept: the way there takes time)
     k = tune, mix, skip, scale; p = Player()
