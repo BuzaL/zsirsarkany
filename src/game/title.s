@@ -47,16 +47,19 @@ weapon_arrow: .byte ARROWS 2,2,0                ; fire
 
 .segment "CODE"
 .ifndef TAPE
-SWAPS = 8                       ; so many times nobody has touched the menu: from then on the drive has its rest (a power of 2)
+SWAPS = 2                       ; so many times nobody has touched the menu: the show and the picture have been loaded and seen once. From then on the
+                                ; drive has its rest: the picture stays in memory and takes turns with the plain table (a power of 2)
 .segment "CODE2"
 .segment "EXTRA"
 .proc wish                              ; what will be there next if nobody touches the menu, show or picture? It takes its time
         lda disk_want                   ; the show was wanted and nobody has seen it yet: what has come of it is not thrown away
         cmp #FILE_TABLE
         beq out
-        ldx #FILE_LOGO
+        ldx #0
+        stx disk_pause                  ; the disk may be there again
+        .assert FILE_LOGO = 0, error, "FILE_LOGO"
         lda shows
-        and #<~(SWAPS - 2)              ; even and less than that?
+        .assert SWAPS = 2, error, "SWAPS"
         bne :+
         ldx #FILE_TABLE
 :       stx disk_want
@@ -557,6 +560,7 @@ show_something:                         ; in turns: the table and the picture
         ora disk_save
         .assert FILE_LOGO = 0, error, "FILE_LOGO"
         bne @later
+        sta disk_want                   ; (A = 0: if the show has been wanted in vain, nothing may begin to come now)
         jsr picture_open
         jmp frame_done
 @later: dec shows

@@ -39,6 +39,7 @@ def languages():
         src = SOURCES.get(n) or n.lower()
         want = open('%s/%s.prg' % (BUILD, src), 'rb').read()
         if n in ('BLACK HOLE', 'STAGE-5'): want = want[:2] + data[2:4] + want[4:]      # (where the next file begins: tools/zoneat.js)
+        if n == 'FAST START': i = want.index(b'BLOCKS2-'); k = want.index(b'\xc9\0\xd0\3\x4c\0\2') + 1; want = want[:i] + data[i:i + 8] + want[i + 8:k] + data[k:k + 1] + want[k + 1:]
         if want != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 

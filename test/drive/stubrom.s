@@ -6,10 +6,12 @@
 ;
 ; (NAME,S opens a SEQ file, as with the real one.)
 ; It knows:  LISTEN, TALK, UNLISTEN, UNTALK, OPEN and reading channel 0 (a PRG by its name,
-; "*" = the first), the command channel with M-R, M-W, M-E and UJ, the status "00, OK".
+; "*" = the first), the command channel with M-R, M-W, M-E, I and UJ, the status "00, OK". While a program that came by M-E runs,
+; the job queue of the disk controller works: $80 in $00-$04 reads a block, track and sector from $06-$0f, to $0300, $0400 ...; the timer's
+; interrupt looks at it, as in the real one. After a reset it refuses ($0b, another disk) until "I" has read the disk's ID ($12, $13).
 ; Like the real one it needs about a second after a reset, keeps the head's track in $22,
-; and leaves $1A in $1802 and $6F in $1C02. All else is missing: no jobs, no error texts,
-; no writing, no interrupts. What our loader does with a real DOS is not proven by it.
+; and leaves $1A in $1802 and $6F in $1C02. All else is missing: no other jobs, no error texts,
+; no writing. What our loader does with a real DOS is not proven by it.
 ; ---------------------------------------------------------------------------
 BUS   = $1800
 HEAD  = $1c00
@@ -37,6 +39,10 @@ answer_n: .res 1
 sum:    .res 1
 fail:   .res 1
 hi:     .res 1
+jx:     .res 1                          ; the job
+jp:     .res 2
+jn:     .res 1
+wrap:   .res 1                          ; <> 0: the raw bytes go on at $01bb behind the end of the page
 .bss
 cmd:    .res 48                         ; $0200
 name:   .res 20
@@ -48,10 +54,15 @@ DATA    = $0500                         ; 260 bytes
 .code
 reset:  sei
         cld
-        ldx #$ff
+        ldx #$45
         txs
         lda #0
+        sta $12
+        sta $13
+        sta wrap
         sta BUS
+        lda #$7f
+        sta $1c0e
         lda #$1a
         sta $1802
         lda #$0c
@@ -279,10 +290,37 @@ execute:
         lda cmd
         cmp #'M'
         beq @memory
+        cmp #'I'
+        beq @init
         cmp #'U'
         bne @done
         jmp ($fffc)
 @done:  rts
+@init:  lda HEAD                        ; "I0": is there a disk, and which one?
+        ora #$0c
+        sta HEAD
+        ldy #0                          ; (the motor needs 0.3 s)
+        ldx #0
+:       pha
+        pla
+        dex
+        bne :-
+        dey
+        bne :-
+        lda #18
+        sta t
+        lda #0
+        sta s
+        jsr sector
+        bcs :+
+        lda DATA+1+$a2
+        sta $12
+        lda DATA+1+$a3
+        sta $13
+:       lda HEAD
+        and #$f3
+        sta HEAD
+        rts
 @open:  ldx #$82                        ; a program, if the name does not end with ",S"
         stx type
         ldx #0
@@ -315,7 +353,25 @@ execute:
         beq @write
         cmp #'E'
         bne @done
-        jmp (answer)
+        lda #$40                        ; the timer runs, 8 ms
+        sta $1c0b
+        lda #0
+        sta $1c04
+        lda #$20
+        sta $1c05
+        lda #$c0
+        sta $1c0e
+        lda $1c04
+        cli
+        jsr :+
+        sei
+        lda #$7f
+        sta $1c0e
+        lda HEAD
+        and #$f3
+        sta HEAD
+        rts
+:       jmp (answer)
 @read:  ldx len
         lda #1
         cpx #6
@@ -652,6 +708,14 @@ nyb:    lda #0
         inc raw
         bne :+
         inc raw+1
+        lda wrap
+        beq :+
+        lda #$bb
+        sta raw
+        lda #$01
+        sta raw+1
+        lda #0
+        sta wrap
 :       pla
         tay
         lda #7
@@ -794,6 +858,211 @@ codes:  .repeat 32, i                   ; GCR
         .byte 0
         .endif
         .endrepeat
-irq:    rti
+; --- the disk controller ---
+irq:    pha
+        txa
+        pha
+        tya
+        pha
+        lda $1c04                       ; (that is the acknowledgement)
+        ldx #4
+@job:   lda $00,x
+        bpl @next
+        stx jx
+        jsr job
+        ldx jx
+        sta $00,x
+@next:  dex
+        bpl @job
+        pla
+        tay
+        pla
+        tax
+        pla
+        rti
+JHEAD   = $0150
+JOUT    = $0160
+job:    cmp #$80
+        beq :+
+        lda #$0f
+        rts
+:       lda HEAD
+        ora #$0c
+        sta HEAD
+        txa
+        asl
+        tax
+        lda $06,x
+        sta t
+        lda $07,x
+        sta s
+        cld
+        lda #250
+        sta fail
+@again: dec fail
+        bne :+
+        lda #$02                        ; no header
+        rts
+:       jsr seek
+        lda #<JHEAD
+        sta jp
+        lda #>JHEAD
+        sta jp+1
+        lda #10
+        jsr jraw                        ; its data at once, look later: decoding is slow here
+        bcs @again
+        lda #0
+        sta jp
+        lda jx
+        clc
+        adc #3
+        sta jp+1
+        lda #0
+        jsr jraw
+        bcs @again
+        lda fail                        ; a pause that varies, see "sector"
+        and #15
+        tax
+        ldy #100
+:       dey
+        bne :-
+        dex
+        bpl :-
+        lda #<JHEAD
+        sta raw
+        lda #>JHEAD
+        sta raw+1
+        lda #<JOUT
+        sta jp
+        lda #>JOUT
+        sta jp+1
+        lda #8
+        jsr jdec
+        lda JOUT
+        cmp #8
+        bne @again
+        lda JOUT+3
+        cmp t
+        beq :+
+        sta cur
+        jmp @again
+:       lda JOUT+2
+        cmp s
+        bne @again
+        lda JOUT+5
+        cmp $12
+        bne @other
+        lda JOUT+4
+        cmp $13
+        beq :+
+@other: lda #$0b
+        rts
+@retry: jmp @again
+:       lda jx
+        clc
+        adc #3
+        sta raw+1
+        sta jp+1
+        lda #0
+        sta raw
+        lda #$ff                        ; the 7 in front of the data
+        sta jp
+        dec jp+1
+        ldy #0
+        lda (jp),y
+        pha
+        sta wrap
+        inc wrap
+        lda #1
+        sta wrap
+        lda #0
+        sta nbits
+        lda #1
+        jsr jdec1
+        ldy #0
+        lda (jp),y
+        sta tmp
+        pla
+        sta (jp),y
+        lda tmp
+        cmp #7
+        bne @retry
+        lda #0
+        sta jp
+        inc jp+1
+        lda #0
+        jsr jdec1
+        lda #0
+        tay
+:       eor (jp),y
+        iny
+        bne :-
+        sta tmp
+        lda #<JOUT
+        sta jp
+        lda #>JOUT
+        sta jp+1
+        lda #1
+        jsr jdec1
+        lda JOUT
+        cmp tmp
+        bne @retry
+        lda #1
+        rts
+jsync:  ldx #0
+        ldy #0
+:       bit HEAD
+        bpl :+
+        inx
+        bne :-
+        iny
+        cpy #20
+        bne :-
+        sec
+        rts
+:       clc
+        rts
+jraw:   sta jn                          ; A bytes behind the next sync mark to (jp), 0 = 325, the last 69 of them to $01bb
+        jsr jsync
+        bcs @no
+        lda $1c01
+        clv
+        ldy #0
+:       bvc *
+        clv
+        lda $1c01
+        sta (jp),y
+        iny
+        cpy jn
+        bne :-
+        lda jn
+        bne @ok
+        ldx #0
+:       bvc *
+        clv
+        lda $1c01
+        sta $01bb,x
+        inx
+        cpx #69
+        bne :-
+@ok:    clc
+@no:    rts
+jdec:   ldx #0
+        stx nbits
+jdec1:  sta jn                          ; A bytes from (raw) to (jp), 0 = 256
+        ldy #0
+@byte:  jsr nyb
+        asl
+        asl
+        asl
+        asl
+        sta hi
+        jsr nyb
+        ora hi
+        sta (jp),y
+        iny
+        cpy jn
+        bne @byte
+        rts
 .segment "VECTORS"
-        .word irq, reset, irq
+        .word reset, reset, irq

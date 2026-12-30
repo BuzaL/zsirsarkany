@@ -192,13 +192,16 @@ chips_again:                            ; (also src/film/kernel.s)
         lda unsaved
         bne :+
 out:    rts
-:       lda #0
-        sta unsaved
-        lda save_device
+:       lda save_device
         cmp #8
         bcc out
-@wait:  lda disk_save                   ; the last one is still on its way: it needs the same place
-        bne @wait
+@wait:  lda disk_state                  ; the last one is still on its way: it needs the same place
+        and #4
+        beq :+
+        lda disk_missing
+        beq @wait
+        rts                             ; nothing goes on there: another time
+:       sta unsaved
         ldx #2                          ; the file
 :       lda save_magic,x
         sta SAVE_OUT,x

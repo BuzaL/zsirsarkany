@@ -105,6 +105,7 @@ fired:  .res 1
 scanning: .res 1               ; the keyboard is being read: $dc00 belongs to it
 joy_last: .res 1
 joy_new: .res 1
+joy_was: .res 1
 idle:   .res 1                  ; pictures since the last key, up to 255
 ; globe
 shown_view: .res 1
@@ -426,6 +427,9 @@ irq:    pha
         and $dc01
         eor #$ff
         and #$1f
+        tax
+        and joy_was                     ; (what has been there for two pictures)
+        stx joy_was
         tax
         eor joy_last
         stx joy_last
@@ -2610,7 +2614,13 @@ keys:   lda #$ff
         beq :+
         stx held
 :       lda tmp
-        bne @joystick
+        and #FIRE
+        beq @joystick
+        lda fired
+        beq @joystick
+        lda #1                          ; (the interrupt has seen it twice)
+        sta fired
+        bne @joystick                   ; always
 @now:   lda $dc00                       ; joystick 2
         and $dc01                       ; and 1
         eor #$ff
@@ -2675,15 +2685,17 @@ keys:   lda #$ff
         sta scanning
         lda leaving
         bne @out
-        lda tmp
-        and #FIRE
+        lda tmp                         ; fire, return, space count when they have been up and are down in two pictures: a joystick in port 1 that
+        and #FIRE                       ; begins to move while the keyboard is being read looks like a key
         beq :+
         lda fired
+        beq :++                         ; (it was down before the menu came)
+        dec fired
         bne :++
-        inc fired
         inc leaving                     ; the choice has been made
         rts
-:       sta fired
+:       lda #2
+        sta fired
 :       lda tmp
         and #15
         bne @moved
@@ -3150,6 +3162,10 @@ slow_later:
         ldx cont
         lda state,x
         bne @out
+.ifndef CART
+        lda as_last                     ; nobody has touched anything, and the menu will go on by itself: no pause in which it does not see that somebody does
+        bne @out
+.endif
         lda way                         ; when all has come to rest
         ora wheel
         bne @out

@@ -87,16 +87,17 @@ out:    rts
         lda disk_have
         cmp #FILE_FILM
         beq go
+        lda disk_missing                ; no disk: no film
+        bne no_film
         lda disk_state                  ; it is still coming
         bne out
-        jmp quiet_start
+no_film: jmp quiet_start
 go:     lda #$4c                        ; it begins with two jumps, else it is another file (somebody has copied the files to
         cmp FILM_KERNEL                 ; another disk, and next_file is wrong there)
         bne no_film
         cmp FILM_KERNEL + 3
         bne no_film
         jmp FILM_KERNEL                 ; (which goes on with quiet_start if there is no film)
-no_film: jmp quiet_start
 out:    rts
 .endproc
 

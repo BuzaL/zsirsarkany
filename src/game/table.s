@@ -275,6 +275,8 @@ times_9: .byte 0, 9, 18, 27, 36
 :       ldx #2                          ; on its way: three dots below
 :       lda disk_state
         beq :+
+        lda disk_missing
+        bne :+
         lda #CH_DOT
         sta SCREEN + DOTS_ROW*40 + 18,x
         lda #14

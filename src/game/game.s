@@ -325,11 +325,9 @@ clear:  sta $7a00,x
         lda #S_PLAY
         sta state
 .ifndef TAPE
-:       lda disk_file                   ; one block of the show may still be on its way into the character sets
-        cmp #FILE_TABLE + 1
-        bne :+
-        lda disk_state
-        bne :-
+:       lda disk_state                  ; one block of the show may still be on its way into the character sets
+        cmp #3
+        beq :-
 :       ldx #0                          ; it lies where the sets are, also when its other half came or began to come after it
         stx table_half
         jsr copy_sets
@@ -772,7 +770,11 @@ off:    lda STILL_COLOURS + 24*40 + 16  ; only if it is there: else the row belo
         cmp #HOLE_BAR
         bne :+
         jsr planet_stop
-:       lda stage
+:
+.ifndef TAPE
+        jsr hole_due
+.endif
+        lda stage
         cmp #3
         bne :+
         jsr hole_enters

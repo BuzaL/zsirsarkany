@@ -128,20 +128,23 @@ vx_pull:      .byte $94, $80, $6c, $5a, $4c, $40, $36, $2e, $28, $22, $1e, $1a  
 ; On the disk nearly all of this is a file of its own, VORTEX: its program and the one size of the hole that it needs, in the place where HOLE is
 ; in the other rounds (tools/vortex.js puts it together). It is wished for when the round before is won, or when a game
 ; begins here (not in the menu: there the show of the high scores and the opening picture take turns). If the disk is not ready with it, the round waits: the dragon flies in front of a bar, as between a film and the game
-; (src/film/kernel.s), and the music goes on. RUN/STOP, or if the disk fails: back to the menu.
+; (src/film/kernel.s), and the music goes on. When nothing comes, a disk blinks on the screen until it is there again; then the round begins by itself.
+; The other rounds do the same if HOLE is not there and the disk is missing, at their beginning or when the hole is due (hole_due). RUN/STOP: the menu.
 .segment "EXTRA"
 .ifndef TAPE
 WAIT_ROW  = 13
 WAIT_Y    = 143                 ; the dragon at its height
 WAIT_LEFT = SHIP_MIN_X / 4 - 2  ; the bar begins in column 2, where the dragon's tail is
 .proc hole_wanted                       ; called by play_on; if the hole is not there it does not return
-        lda stage
-        cmp #VORTEX
-        bne out
-        lda disk_have
-        cmp #FILE_VORTEX
+        ldx disk_have
+        cpx disk_want
         beq out
-        pla
+        lda stage                       ; there is time until it is due, but not if there is no disk
+        eor #VORTEX
+        beq :+
+        lda disk_missing
+        beq out
+:       pla
         pla
         jsr hide_all
         lda #WAIT_Y
@@ -155,22 +158,40 @@ out:    rts
 .proc load_frame
         lda stop_key
         bne menu
-        lda disk_alive
-        beq menu
         lda disk_have
         cmp disk_want
         beq go
-        lda frame                       ; a block takes half a second, and the dragon two pixels every other frame
+        lda disk_alive
+        bne :+
+        lda disk_missing                ; a drive that cannot run our program, or none at all
+        beq menu
+        lda frame                       ; every five seconds: is it there now?
+        bne :+
+        lda disk_want
+        jsr disk_fetch
+:       jsr disk_sign
+        lda disk_missing                ; the disk answers: the first stages have time until the hole is due
+        ora back_part
+        bne :+
+        lda stage
+        cmp #VORTEX
+        bne go
+:       lda frame                       ; a block takes half a second, and the dragon two pixels every other frame
         and #1
         bne still
         lda disk_file
         cmp disk_want
         bne still
-        lda disk_to+1                   ; from $DF on 8 pages to come: eight steps each (carry: bit 5 is not set)
+        lda disk_to+1                   ; from $DF on 8 pages to come: eight steps each; HOLE has 19: four each
+        sec
+        sbc #>(__PACKED_RUN__ - 2)
+        ldx stage
+        cpx #VORTEX
+        bcc :+
         asl
+:       asl
         asl
-        asl
-        adc #<(SHIP_MIN_X - 1 - 8 * >(__PACKED_RUN__ - 2))
+        adc #SHIP_MIN_X - 1
         cmp ship_xh
         bcc still
         inc ship_xh
@@ -190,7 +211,87 @@ go:     jsr play_on
         jmp frame_done
 menu:   jmp to_menu
 .endproc
-.segment "LATE"
+.segment "CODE"
+.proc hole_due                          ; a new bar: the hole should be there now, but there is no disk. Wait, then this part of the song from its beginning
+        lda bar
+        cmp #HOLE_BAR
+        bcc out
+        lda disk_missing
+        beq out
+        lda hole_shown
+        bpl out
+        lda disk_have
+        cmp #FILE_HOLE
+        beq out
+        cmp #FILE_VORTEX
+        beq out
+        cmp #FILE_ZONE                  ; (the last hole is still there)
+        beq out
+        pla
+        pla
+        lda #1
+        sta back_part
+        jsr menu_music
+        jmp play_on
+out:    rts
+.endproc
+; a disk, made of whole characters, blinks as long as it is missing
+SIGN_ROW = 4
+SIGN_W   = 9
+SIGN_H   = 8
+.proc disk_sign
+        lda #SIGN_H - 1
+        sta tmp
+row_:   lda tmp
+        clc
+        adc #SIGN_ROW
+        tax
+        jsr row_pointers
+        lda tmp
+        asl
+        tax
+        lda sign,x                      ; nine bits: the sleeve
+        sta tmp+1
+        lda sign+1,x
+        sta tmp+2
+        ldy #(40 - SIGN_W) / 2
+cell:   lda #0
+        asl tmp+2
+        rol tmp+1
+        bcc put
+        lda disk_missing
+        beq put
+        lda frame
+        and #$20
+        beq put
+        lda #CH_BLOCK
+put:    sta (p),y
+        lda tmp                         ; the label on top
+        cmp #3
+        lda #12
+        bcs :+
+        cpy #(40 - SIGN_W) / 2 + 1
+        bcc :+
+        cpy #(40 - SIGN_W) / 2 + 7
+        bcs :+
+        lda #1
+:       sta (r),y
+        iny
+        cpy #(40 - SIGN_W) / 2 + SIGN_W
+        bne cell
+        dec tmp
+        bpl row_
+        rts
+.endproc
+sign:   .byte %11111111, %10000000
+        .byte %11111111, %00000000              ; (the notch)
+        .byte %11111111, %10000000
+        .byte %11111111, %10000000
+        .byte %11101011, %10000000              ; the hole in the middle
+        .byte %11110111, %10000000
+        .byte %11110111, %10000000              ; where the head reads
+        .byte %11110111, %10000000
+.segment "RODATA"
 bar_ink:      .byte 9, 2, 8, 10, 7, 7
 .endif
 

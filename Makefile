@@ -31,7 +31,7 @@ build/pictures.o: build/gfx.inc
 	ca65 -o $@ build/pictures.s
 build/show.inc: tools/show.js
 	node tools/show.js
-build/game.o: build/gfx.inc $(GAME) build/title.bin build/show.inc
+build/game.o: build/gfx.inc $(GAME) build/title.bin build/show.inc src/start.inc
 	ca65 -g -I src -I src/game -I build --bin-include-dir build -o $@ src/game/game.s
 build/game-raw.prg: build/game.o build/pictures.o $(MUSIC) cfg/game.cfg
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(MUSIC)
@@ -211,6 +211,7 @@ ORDER = "zsirsarkany" "fast start" "menu" $(CONTINENTS:%="flags-%") "languages" 
   "high scores-1" "high scores-2" "film loader" "film-1" "film-2" "film-3" "film-4" "saved"
 build/zsirsarkany.d64: $(DISK_FILES)
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
+	$(D64) "fast start,p" build/start.prg 18
 	$(D64) intro build/intro.prg 6 10
 	$(D64) game build/game.prg 8 pace
 	$(D64) logo build/logo.prg =game
@@ -218,7 +219,7 @@ build/zsirsarkany.d64: $(DISK_FILES)
 	set -e; for n in $(FILMS); do $(D64) film-$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
 	$(D64) "disk side" build/side.prg 5 10 round
 	$(D64) languages build/languages.prg 18 6
-	c1541 -attach $@ -write build/start.prg "fast start" -write build/language-last.prg "language-last,s" -write build/menu.prg "menu,s" -write build/mentes.prg "saved,s" -write build/hole.prg "black hole,s" -write build/zone.prg "red zone,s" -write build/vort.prg "stage-5,s" -write build/top1.prg "high scores-1,s" -write build/top2.prg "high scores-2,s" \
+	c1541 -attach $@  -write build/language-last.prg "language-last,s" -write build/menu.prg "menu,s" -write build/mentes.prg "saved,s" -write build/hole.prg "black hole,s" -write build/zone.prg "red zone,s" -write build/vort.prg "stage-5,s" -write build/top1.prg "high scores-1,s" -write build/top2.prg "high scores-2,s" \
 	  $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flags-$(word $(n),$(CONTINENTS)),s")
 	node tools/zoneat.js $@
 	$(D64) --order $(ORDER)

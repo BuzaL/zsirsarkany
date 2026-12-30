@@ -19,8 +19,12 @@
 ; disk_save  1 = the saved file is to be written: disk_store has put it into DISK_OUT, the way it comes onto the disk (GCR). It
 ;            is always one block at the same place, so nothing else on the disk changes and nobody has to wait: 5 bytes
 ;            of the 330 go out in each frame, then the drive writes.
-; When the disk cannot be read or that file is not there, disk_quit gives the drive back to its DOS; from then on the KERNAL
-; loads and saves, as with any other drive.
+;            Before that the file's block is read: is it our disk, and is the file still there?
+; What if there is no disk, or another one? Nobody waits (but see vortex.s, load_frame): it is tried again after a pause, which gets longer each time.
+;            disk_missing is not 0 then. The drive keeps our program; its search ends by itself after 8 or 9 s.
+; What if the drive has been reset, or switched off and on? Our program does not answer any more (disk_alive = LOST). As soon as something is wanted
+;            the DOS gets a small piece of program that fetches ours again from the disk (src/start.s), one byte in each frame (revive).
+; When SAVED is not on the disk, disk_quit gives the drive back to its DOS and the KERNAL saves it.
 ; Drives that cannot run our program: disk_fetch loads the hole with the KERNAL in front of the first round, and the picture
 ; comes back only where the KERNAL has shown that it needs no time (an emulator that answers its calls itself).
 ; ---------------------------------------------------------------------------
@@ -31,13 +35,17 @@ FILE_VORTEX = 4                 ; the last stage, see vortex.s
 FILE_COUNT = 5
 FILE_ZONE = 5                   ; the red zone (zone.s): the loader does not know it, HOLE says where it begins (next_file),
 FILE_FILM = 6                   ; and the film loader (film.s): VORTEX does
+FILE_SAVED = 7                  ; only read to see that it is there, before it is written
 NOTHING   = $ff
 HANDOVER  = $0324               ; what the loader knows: tracks and sectors where the files begin, the disk, "BG"
-AGAIN     = 150                 ; frames from a failure to the next try
+AGAIN     = 38                  ; from a failure to the next try, in steps of 4 frames: 3 s. Then twice as long each time, up to 20 s
+AGAIN_SOON = 8                  ; the same while a round waits for the disk
 DISK_LINE = 280
 BURSTS    = 2                   ; for each frame; 3 would be over in time as well
 TRIES     = 10                  ; damaged blocks until we give up
-PATIENCE  = 200                 ; frames until a block must be there: motor start, the whole way of the head
+PATIENCE  = 200                 ; frames until a block must be there: motor start, the whole way of the head. Then the disk counts as missing
+HANGS     = 4                   ; so many times that: the drive will never come back by itself (another format, for example)
+LOST      = $80                 ; disk_alive: a 1541, but our program is gone
 BUS       = $dd00
 BANK      = 2                   ; the VIC looks at $4000-$7fff
 CLK_LO    = $10
@@ -56,8 +64,10 @@ disk_want:  .res 1
 disk_have:  .res 1
 disk_fast:  .res 1              ; <> 0: the KERNAL loads in no time
 disk_file:  .res 1              ; the one that is being loaded
-disk_alive: .res 1              ; <> 0: our program is in the drive
-disk_pause: .res 1              ; frames until the next try
+disk_alive: .res 1              ; 1: our program is in the drive, LOST: it has been there, 0: this drive cannot run it
+disk_pause: .res 1              ; until the next try, in steps of 4 frames
+disk_rest:  .res 1              ; and how long it was the last time
+disk_missing: .res 1            ; <> 0: nothing comes any more, or not from our disk
 table_half: .res 1              ; 1 = the second part of FILE_TABLE is there
 disk_known: .res FILE_COUNT * 2 + 1 ; from HANDOVER
 disk_file_t: .res 1             ; the place of the saved file
@@ -80,35 +90,46 @@ disk_byte:  .res 1
 .segment "CODE2"
 .proc disk_frame                        ; called by the interrupt at DISK_LINE; may use A, X and Y
         ldx disk_state
-        bne busy
-        lda disk_dying
+        beq :+
+        jmp busy
+:       lda disk_dying
         beq :+
         dec disk_dying
         bne out
         lda #BANK
         sta BUS
-:       lda disk_alive                  ; is what we have what we want?
+:       lda disk_alive
         beq out
-        bit BUS                         ; CLK is low: it still looks for something that somebody else has asked for
-        bvc out
-        lda disk_save
-        beq :+
-        jmp store
-:
         lda disk_pause
         beq :+
+        lda frame
+        and #3
+        bne out
         dec disk_pause
-        rts
-:       ldx disk_want
+out:    rts
+:       ldx disk_want                   ; is what we have what we want?
         cpx disk_have
+        bne :+
+        lda disk_save
         beq out
-        cpx #FILE_TABLE
+:       bit BUS                         ; CLK is low: it still looks for something that somebody else has asked for
+        bvs :+
+        jmp patience
+:       lda disk_alive
+        bpl :+
+        jmp revive
+:       lda disk_save
+        beq :+
+        ldx #FILE_SAVED
+        lda disk_file_t
+        ldy disk_file_s
+        jmp begin
+:       cpx #FILE_TABLE                 ; (X = disk_want, and that is not disk_have)
         bne :+
         lda table_half
         bne :+
         inx
-:       stx disk_file
-        ldy disk_known + FILE_COUNT,x
+:       ldy disk_known + FILE_COUNT,x
         lda disk_known,x
         cpx #FILE_ZONE
         bcc :+
@@ -116,10 +137,9 @@ disk_byte:  .res 1
         lda next_file
 :       cmp #0
         beq out
+begin:  stx disk_file
         sta disk_track
         sty disk_sector
-        lda #NOTHING
-        sta disk_have
         lda #<PLACE
         sta disk_to
         .assert <PLACE = <(SHOW_REST - 2), error, "SHOW_REST must be the beginning of a page"
@@ -134,7 +154,7 @@ disk_byte:  .res 1
         stx disk_bad
         inx
         stx disk_state
-out:    rts
+        rts
 PLACE   = __PACKED_RUN__ - 2      ; the file begins with its address
 
 busy:   dex
@@ -160,19 +180,17 @@ ask:    lda disk_track
         ora disk_bad
         ora #$20                        ; this one and no other
         jsr disk_send
-        lda #BANK
-        sta BUS
+        jsr disk_answers
+        bcs gone
         lda #PATIENCE
         sta disk_wait
-        inc disk_state                  ; it answers "busy" long before the next frame
+        inc disk_state
         rts
+gone:   jmp disk_lost
 
 waiting: bit BUS
         bvs :+                          ; CLK is free: the block lies in the drive's memory
-        dec disk_wait
-        bne later
-        jmp disk_leave                  ; no disk, or not ours
-later:  rts
+        jmp patience
 :       lda #33
         sta disk_part
         lda #0
@@ -185,8 +203,16 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         bne damaged
         lda #0
         sta disk_bad
+        sta disk_missing
+        sta disk_rest
+        ldx disk_file
+        cpx #FILE_SAVED
+        beq store
+        jsr right_file
+        bne rests                       ; no: the other one from the next frame on
         lda disk_to
-        adc #253                        ; + 254: carry is set by the comparison
+        clc
+        adc #254
         sta disk_to
         bcc :+
         inc disk_to+1
@@ -199,45 +225,27 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda disk_to+1                   ; ZONE and FILM do not go on in the last page of the hole's place: this is another file
         cmp #>(__PACKED_RUN__ + $1200)  ; (somebody has copied the files to another disk, and next_file is wrong there)
         bcc :+
-        lda disk_file
-        cmp #FILE_ZONE
+        cpx #FILE_ZONE
         bcs failed
-:       jsr right_file
-        beq still
-        lda #0                          ; no: the other one from the next frame on
-        sta disk_state
-still:  lda disk_save                   ; in between, the saved file may go out
-        beq :+
-        jmp store
-:       rts
-done:   lda disk_file
-        cmp #FILE_TABLE + 1
+:       lda disk_save                   ; in between, the saved file may go out
+        bne store
+        rts
+done:   cpx #FILE_TABLE + 1
         bne :+
         inc table_half                  ; that was the first half of the show, the other one follows
         bne rests                       ; always
-:       sta disk_have
+:       stx disk_have
         jmp finish
-right_file:                             ; is it still what is wanted?
-        lda disk_file
-        cmp #FILE_TABLE + 1
-        bne :+
-        lda #FILE_TABLE
-:       cmp disk_want
-        rts
-damaged: lda #$80
+damaged: lda disk_missing               ; it has not found anything at all
+        bne failed
+        lda #$80
         sta disk_bad
         lda #1
         sta disk_state
         dec disk_tries
         beq failed
         rts
-failed: lda #AGAIN
-        sta disk_pause
-        lda disk_file                   ; for these there is no second time: next_file is gone
-        cmp #FILE_ZONE
-        bcc finish
-        lda #NOTHING
-        sta disk_want
+failed: jsr disk_failed
 finish: lda #REST
         jsr disk_send
         lda #BANK
@@ -287,25 +295,303 @@ more:   dex
         inc disk_state
         lda #PATIENCE
         sta disk_wait
+        jsr disk_answers
+        bcc :+
+        jmp disk_lost
 freed:  lda #BANK
         sta BUS
-        rts
-written: bit BUS                        ; CLK is free: done
+:       rts
+written: dex
+        beq :+
+        jmp revive_step
+:       bit BUS                         ; CLK is free: done
         bvs :+
-        dec disk_wait
-        bne freed                       ; (BUS is as it was)
-        jmp disk_leave
-:       lda #0
-        sta disk_save
-        lda #1                          ; go on with the pictures?
-        sta disk_state
-        lda disk_have
-        cmp #NOTHING
+        jmp patience
+:       lda disk_missing                ; or it has not found the place
+        beq :+
+        jmp failed
+:       sta disk_save
+        lda disk_file
+        cmp #FILE_SAVED
         bne :+
-        jsr right_file
-        beq freed
-:       jmp finish
+        jmp finish
+:       lda #1                          ; go on with the pictures
+        sta disk_state
+        rts
+.endproc
 
+right_file:                             ; Z: disk_file is still what is wanted
+        lda disk_file
+        cmp #FILE_TABLE + 1
+        bne :+
+        lda #FILE_TABLE
+:       cmp disk_want
+        rts
+patience:                               ; CLK is low: the drive is busy, but not for ever
+        dec disk_wait
+        bne :+
+        lda #PATIENCE
+        sta disk_wait
+        inc disk_missing
+        lda disk_missing
+        cmp #HANGS
+        bne :+
+        jmp disk_leave
+:       rts
+.segment "LATE"
+.proc disk_leave                        ; the drive's program goes when it sees ATN; here: while the game goes on
+        lda #ATN_LO | DATA_LO | BANK
+        sta BUS
+        lda #50
+        sta disk_dying
+.endproc                                ; falls through
+.proc disk_lost
+        ldx #LOST
+        stx disk_alive
+        ldx #1
+        stx disk_missing
+        dex
+        stx disk_state
+        ldx #AGAIN_SOON
+        stx disk_pause
+        rts
+.endproc
+.proc disk_failed                       ; not this time. When once more?
+        lda disk_file
+        cmp #FILE_SAVED
+        bne :+
+        lda disk_missing                ; the disk is there, but that block is not what it should be: enough
+        bne later
+        sta disk_save
+        inc unsaved
+        rts
+:       cmp #FILE_ZONE                  ; these two are not that important: be content with what is there
+        bcc later
+        cmp disk_want
+        bne later
+        lda disk_have
+        sta disk_want
+later:  lda #1
+        sta disk_missing
+        lda state
+        cmp #S_LOAD
+        lda #AGAIN_SOON
+        bcs :++                         ; somebody waits for it
+        lda disk_rest
+        asl
+        bcs :+
+        adc #AGAIN
+        bcc :++
+:       lda #$ff
+:       sta disk_rest
+        sta disk_pause
+        rts
+.endproc
+.proc disk_answers                      ; does our program say "busy"? Carry clear: yes
+        lda #BANK
+        sta BUS
+        ldx #50
+:       bit BUS
+        bvc :+
+        dex
+        bne :-
+        sec
+        rts
+:       clc
+        rts
+.endproc
+
+; --- our program has gone, and something is wanted ---
+revive: lda #REST                       ; or is it back? (The DOS does not listen to this)
+        jsr disk_send
+        jsr disk_answers
+        bcs :+
+        lda #1
+        sta disk_alive
+        rts
+:       lda #0                          ; no: "words" for the DOS
+        sta disk_place
+        sta disk_next
+        lda #PATIENCE
+        sta disk_wait
+        lda #6
+        sta disk_state
+        rts
+; State 6: the commands in "words" for the DOS, one thing in each frame. disk_next counts them, for a command of n bytes: 0 the line ATN,
+; 1 "listen", 2 the command channel, then the n bytes, n + 3 ATN again, n + 4 "unlisten": now it does what it has been told
+.proc revive_step
+        ldy disk_place
+        ldx words,y
+        beq over
+        stx disk_part
+        ldx #ATN_LO | BANK
+        ldy disk_next
+        beq edge
+        lda save_device
+        ora #$20
+        dey
+        beq send
+        lda #$6f
+        dey
+        beq send
+        cpy disk_part
+        beq :+
+        bcc :+
+        dey
+        cpy disk_part
+        beq edge
+        lda #$3f
+send:   clc
+        bcc say                         ; always
+:       ldx #BANK                       ; one of its bytes. Carry: the last one
+        php
+        tya
+        clc
+        adc disk_place
+        tay
+        lda words,y
+        plp
+say:    jsr disk_dos
+        bcs not_yet
+        lda #PATIENCE
+        sta disk_wait
+        inc disk_next
+        lda disk_next
+        sec
+        sbc disk_part
+        cmp #5
+        bne out
+        lda #BANK
+        sta BUS
+        lda #0
+        sta disk_next
+        lda disk_place
+        sec
+        adc disk_part
+        sta disk_place
+out:    rts
+edge:   txa
+        ora #CLK_LO
+        sta BUS
+        inc disk_next
+        rts
+over:   lda #AGAIN_SOON                 ; the drive is busy now, and then our program should answer
+        sta disk_pause
+        lda #0
+        sta disk_state
+        rts
+not_yet: bne nobody
+        dec disk_wait
+        bne out
+nobody: lda #BANK                       ; there is no drive
+        sta BUS
+        lda #0
+        sta disk_state
+        jmp disk_failed::later
+.endproc
+.segment "CODE2"
+; --- a byte for the DOS, as the KERNAL does it: A, X = the lines that stay as they are, carry = the last one. CLK is low when this begins and
+; ends. Carry clear: it has been taken; else A = 0: the drive is busy, A <> 0: nobody is there. 1100 to 1700 cycles ---
+.proc disk_dos
+        sta disk_byte
+        stx disk_size
+        ror disk_sum                    ; bit 7: the last one
+        txa
+        ora #CLK_LO
+        sta BUS
+        tay                             ; Y = with CLK low
+        nop
+        nop
+        nop
+        bit BUS                         ; DATA is held by whoever listens
+        bmi nobody
+        stx BUS                         ; ready to send
+        lda #0
+        ldx #60
+:       bit BUS                         ; and he is ready?
+        bmi ready
+        dex
+        bne :-
+        sty BUS                         ; no. But perhaps just now?
+        ldx #30
+:       dex
+        bne :-
+        bit BUS
+        bmi bits
+        sec                             ; (A = 0)
+        rts
+ready:  bit disk_sum
+        bpl bits
+        ldx #80                         ; the last one: we wait until he shows that he has noticed
+:       bit BUS
+        bpl :+
+        dex
+        bne :-
+        beq nobody
+:       ldx #80
+:       bit BUS
+        bmi bits
+        dex
+        bne :-
+        beq nobody
+bits:   ldx #8
+bit_:   tya                             ; CLK low and the bit ...
+        lsr disk_byte
+        bcs :+
+        ora #DATA_LO
+:       sta BUS
+        lda #12
+:       sbc #1                          ; (about 60 cycles)
+        bcs :-
+        lda BUS                         ; (what we have written there)
+        and #$3f & <~CLK_LO
+        sta BUS                         ; ... and CLK high: it counts
+        lda #6
+:       sbc #1
+        bcs :-
+        dex
+        bne bit_
+        sty BUS
+        ldx #120                        ; he has got it
+        nop
+        nop
+:       bit BUS
+        bpl taken
+        dex
+        bne :-
+nobody: lda #1
+        sec
+        rts
+taken:  clc
+        rts
+.endproc
+.segment "LATE2"
+; the disk, please; then a piece of program that lies in the DOS's command buffer itself ($0200): it reads the block of FAST START, and if that is the
+; right one it goes on in there (src/start.s)
+.include "../start.inc"
+words:  .byte 2, "I0"
+        .byte word_end - word, "M-E", $05, $02
+word    = * - 5
+.org $0205
+        lda #START_TRACK
+        sta $06
+        lda #START_SECTOR
+        sta $07
+        lda #$80
+        sta $00
+:       lda $00
+        bmi :-
+        ldx $0300 + START_BLOCK
+        cpx #<START_MAGIC
+        bne :+
+        ldx $0301 + START_BLOCK
+        cpx #>START_MAGIC
+        beq :++
+:       rts
+:       jmp $0302 + START_BLOCK
+        .assert * <= $022a, error, "the DOS's command buffer is not that long"
+.reloc
+word_end: .byte 0
 .segment "BURST"                        ; (at the beginning of a page, because of the loop)
 ; --- 8 bytes ---
 burst:  ldx #DATA_LO | BANK
@@ -350,32 +636,51 @@ burst:  ldx #DATA_LO | BANK
         sta eight,x
         dex
         bpl :-
-        inx
+        inx                             ; (0)
+        jmp burst_there
+        .segment "LATE"
+burst_there:
         ldy disk_place
         lda disk_part
         cmp #33
         bne @data
+        lda eight+5                     ; the next block
+        sta disk_next
+        lda eight+6
+        sta disk_next+1
         lda eight+3                     ; the first burst: the block's header, is it the right one?
         cmp disk_track
+        bne @other
+        eor eight                       ; the four of them give the disk's ID
+        eor eight+1
+        eor eight+2
+        cmp disk_known + FILE_COUNT * 2
         bne @other
         lda eight+2
         cmp disk_sector
         bne @other
-        eor eight                       ; the four of them give the disk's ID
-        eor eight+1
-        eor eight+3
-        cmp disk_known + FILE_COUNT * 2
-        beq :+
+        ldy disk_file
+        cpy #FILE_SAVED
+        bne @ours
+        lda eight+7                     ; only a look: does it begin as our file does?
+        eor #<SAVED
+        eor eight+6
+        eor #SAVE_SIZE + 3
+        ora eight+5
+        beq @nothing
 @other: inc disk_sum
-:       lda eight+5                     ; the next block
-        sta disk_next
-        lda eight+6
-        sta disk_next+1
+@nothing: ldy #0                        ; nothing of it is kept
+        beq :++                         ; always
+@ours:  jsr right_file
+        bne @nothing
+        lda #NOTHING                    ; from here on something else is there
+        sta disk_have
         ldy #254
         ldx eight+5
         bne :+
-        tay                             ; the last block: index of the last byte in use, counted from the
+        ldy eight+6                     ; the last block: index of the last byte in use, counted from the
         dey                             ; two bytes in front
+:
 :       sty disk_size
         ldy #0
         ldx #4                          ; from the 7 on, everything counts for the check byte
@@ -406,7 +711,6 @@ burst:  ldx #DATA_LO | BANK
         sty disk_place
         rts
 .segment "CODE2"
-.endproc
 
 .segment "BOOT2"
 .proc disk_setup                        ; at the start; the opening picture is there already
@@ -416,6 +720,8 @@ burst:  ldx #DATA_LO | BANK
         sta disk_want                   ; FILE_LOGO
         sta disk_have
         sta disk_pause
+        sta disk_rest
+        sta disk_missing
         sta disk_alive
         sta disk_fast
         sta disk_save
@@ -453,25 +759,10 @@ K_UNLSN  = $ffae
 K_LISTEN = $ffb1
 ATN_LO   = $08
 
-.proc disk_leave                        ; the drive's program goes when it sees ATN; here: while the game goes on
-        lda #ATN_LO | DATA_LO | BANK
-        sta BUS
-        lda #50
-        sta disk_dying
-        lda #0
-        sta disk_state
-        sta disk_alive                  ; (what is half loaded: disk_have is NOTHING)
-        lda disk_save                   ; not saved: the next time, by the KERNAL
-        beq :+
-        sta unsaved
-        lda #0
-        sta disk_save
-:       rts
-.endproc
-
 .proc disk_quit                         ; the same for save.s, which waits for it: disk_wait_dos is next
         lda disk_alive
-        beq out
+        lsr                             ; (not if it is LOST)
+        bcc out
         jsr disk_leave
         ldx #50
         jsr disk_delay
@@ -588,19 +879,22 @@ file_at: .repeat 8, i
         jsr K_SETNAM
         lda #NOTHING
         sta disk_have
+        ldx #0
+        stx disk_missing
         sta $dd04                       ; a timer that needs 65 ms
         sta $dd05
         lda #$19
         sta $dd0e
         lda #0
         jsr K_LOAD
-        bcs :+                          ; not there: the next round tries again
+        bcs :+                          ; not there: it is tried again
         lda disk_want
         sta disk_have
         lda $dd0e
         and #1                          ; still running?
         sta disk_fast
-:       jmp kernal_end
+:       rol disk_missing
+        jmp kernal_end
 out:    rts
 .endproc
 
