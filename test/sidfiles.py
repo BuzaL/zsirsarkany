@@ -10,7 +10,7 @@ bad = 0
 def say(ok, text): global bad; bad += not ok; print('ok   ' if ok else 'WRONG', text, flush=True)
 def secs(t): m, s = t.split(':'); return int(m) * 60 + float(s)
 db = {}; name = None
-for l in open(R.OUT + '/Songlengths.md5').read().split('\n')[1:]:
+for l in open(R.OUT + '/DOCUMENTS/Songlengths.md5').read().split('\n')[1:]:
     if l[:2] == '; ': name = l[3:]
     elif l: h, t = l.split('='); assert re.fullmatch(r'[0-9a-f]{32}', h); db[name] = h, [secs(x) for x in t.split(' ')]
 files = sorted(glob.glob(R.OUT + '/*.sid')); say(sorted(db) == [os.path.basename(f) for f in files], f'{len(files)} files, all in Songlengths.md5')

@@ -53,7 +53,7 @@ def build():
     db = '[Database]\n'
     for p, times in files:
         n = os.path.basename(p); db += f'; /{n}\n{hashlib.md5(open(p, "rb").read()).hexdigest()}={" ".join(clock(t) for t in times)}\n'; open(f'{OUT}/SONGLENGTHS/{n[:-4]}.ssl', 'wb').write(ssl(times))
-    open(f'{OUT}/Songlengths.md5', 'w', newline='\r\n').write(db); return big, files
+    os.makedirs(f'{OUT}/DOCUMENTS', exist_ok=True); open(f'{OUT}/DOCUMENTS/Songlengths.md5', 'w', newline='\r\n').write(db); return big, files
 def readme(big, files):
     table = lambda lang: ''.join(f'  {i + 1:2}   {clock(big[i], False):>5}  {clock(files[i + 1][1][0], False):>5}  {os.path.basename(files[i + 1][0]):22} {t[2 if lang == "hu" else 3]}{("  [körbe]" if lang == "hu" else "  [goes round]") if t[4] else ""}\n' for i, t in enumerate(TUNES))
     open(f'{OUT}/README.txt', 'w').write(f"""ZSÍRSÁRKÁNY: a játék zenéje / the music of the game
@@ -70,7 +70,8 @@ MAGYARUL
   zuhanás, egy ütem csend, vége.
 
   Honnan tudja a lejátszó, hol a vége?
-  - Songlengths.md5: a HVSC gyűjtemény formátuma (a teljes fájl MD5-je). Ha a lejátszó ismeri, ezt kell neki megadni.
+  - DOCUMENTS/Songlengths.md5: a HVSC gyűjtemény formátuma (a teljes fájl MD5-je). A lejátszók (sidplayfp, a VICE lejátszója) ott
+    keresik: HVSC-mappának ezt a mappát kell megadni nekik.
   - SONGLENGTHS/*.ssl: ugyanaz a 1541 Ultimate-nek, a .sid fájlok melletti mappában.
   - Ha a lejátszó egyiket sem ismeri: az egyenkénti fájlok a végük után teljesen csendben maradnak, így csendfigyeléssel vagy füllel is
     megvan a vége. Telefonon ezért ezek a kényelmesebbek.
@@ -86,7 +87,8 @@ IN ENGLISH
   everything falls, a silent bar, the end.
 
   How does a player know where a tune ends?
-  - Songlengths.md5: the format of the High Voltage SID Collection (MD5 of the whole file). Give it to the player if it knows it.
+  - DOCUMENTS/Songlengths.md5: the format of the High Voltage SID Collection (MD5 of the whole file). Players (sidplayfp, the one of
+    VICE) look for it there: give them this folder as the HVSC folder.
   - SONGLENGTHS/*.ssl: the same for the 1541 Ultimate, in a folder beside the .sid files.
   - If it knows neither: behind their end the single files stay completely silent, so silence detection finds it. That makes them the
     better choice on a phone.
@@ -119,6 +121,6 @@ def mp3(files):
     zipped('zsirsarkany-mp3.zip', out)
 
 if __name__ == '__main__':
-    big, files = build(); readme(big, files); print(open(f'{OUT}/Songlengths.md5').read())
-    zipped('zsirsarkany-sid.zip', [p for p, _ in files] + [f'{OUT}/Songlengths.md5', f'{OUT}/README.txt'] + [f'{OUT}/SONGLENGTHS/{os.path.basename(p)[:-4]}.ssl' for p, _ in files])
+    big, files = build(); readme(big, files); print(open(f'{OUT}/DOCUMENTS/Songlengths.md5').read())
+    zipped('zsirsarkany-sid.zip', [p for p, _ in files] + [f'{OUT}/DOCUMENTS/Songlengths.md5', f'{OUT}/README.txt'] + [f'{OUT}/SONGLENGTHS/{os.path.basename(p)[:-4]}.ssl' for p, _ in files])
     if 'mp3' in sys.argv: mp3(files)

@@ -86,7 +86,7 @@ A szomorú, a győzelmi és a menüzene magától soha nem ér véget, a játék
 |---|---|
 | `zsirsarkany.sid` | minden dal. 1-5 = a pályák (a 3. normál módban), 6 = fekete lyuk, 7 = szomorú, 8 = győzelem, 9 = menü, 10 = nyelvválasztó, 11, 12 = a 3. pálya könnyű és nehéz módban. Ugyanezek a számok a zeneprogram gombjai |
 | `01-palya-1.sid` ... `12-palya-3-nehez.sid` | ugyanazok egyenként. Ami a játékban körbejár, két kör után 4 s alatt elhalkul |
-| `Songlengths.md5` | a hosszak a HVSC formátumában (a teljes fájl MD5-je, ezredmásodpercek) |
+| `DOCUMENTS/Songlengths.md5` | a hosszak a HVSC formátumában (a teljes fájl MD5-je, ezredmásodpercek) |
 | `SONGLENGTHS/*.ssl` | a hosszak a 1541 Ultimate-nek: dalonként perc és másodperc BCD-ben. Ezt nem tudtuk igazi gépen kipróbálni |
 | `README.txt` | lista hosszakkal, magyarul és angolul |
 
