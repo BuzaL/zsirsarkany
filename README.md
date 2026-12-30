@@ -14,7 +14,9 @@ The rest of this page is in Hungarian.
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
 
-**Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü.
+**Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü. A kurzorgombok is jók.
+
+**Gombok mindenhol:** tűz vagy RETURN = tovább, indítás, rendben. RUN/STOP = vissza, játékot sosem indít. F7 = toplista a menüből és a nyitóképről; onnan a tűz, a RETURN, a szóköz, a RUN/STOP és az F7 is a menübe visz. Ami magától jött elő (nyitókép, toplista), azt bármelyik ilyen gomb vagy a botkormány elküldi. Egy lenyomás csak egy képernyőn számít, és a menü mindig a teljes 15 másodperccel indul.
 
 **Kiszállás:** játék közben a RUN/STOP (böngészőben Esc vagy a Menü gomb) befejezi a játékot: jön a pálya statisztikája, és ha belefér, a név a toplistára. Még egy RUN/STOP rögtön a menübe visz. Az ÖRÖK LÁNG módból is így lehet kilépni.
 
@@ -28,7 +30,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Beállítások:** a menüben a szóköz becsúsztatja a beállítások lapját, annak a módnak az értékeivel, amelyik a NEHÉZSÉG soron áll. Amint bármit átállítasz, a mód EGYÉNI lesz. A szóköz (vagy RUN/STOP) visszavisz a menübe, közben mentés; a tűzgomb rögtön indít.
 
-**Toplista:** az öt legjobb pont, hatbetűs névvel; az elején öt kezdő név áll benne, őket kell legyőzni. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név). A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
+**Toplista:** az öt legjobb pont, hatbetűs névvel; az elején öt kezdő név áll benne, őket kell legyőzni. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név), a RUN/STOP szintén, és rögtön a menübe visz. A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
 
 **Mentés:** a toplista és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
@@ -40,7 +42,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 - **VICE:** ha a lemez forog, a 8-as meghajtóba a másik lemezképet kell csatolni.
 - Az 1. oldalon ne futtass `VALIDATE`-et: a `LOGO` és a `GAME` közös blokkokat használ.
 
-**Bevezető:** a játék előtt négy lap: a történet, az irányítás, a fegyverek és a tárgyak. Közben tölt a játék. Balra-jobbra (vagy a kurzorgombokkal) oda-vissza lapozhatsz, a RETURN vagy a RUN/STOP indít.
+**Bevezető:** a játék előtt négy lap: a történet, az irányítás, a fegyverek és a tárgyak. Közben tölt a játék. Balra-jobbra (vagy a kurzorgombokkal) oda-vissza lapozhatsz, a szóköz előre, a RUN/STOP vissza; az első és az utolsó lapon az a nyíl sötét, amerre nincs több. A tűzgomb is lapoz, az utolsó lapon indít; a RETURN bármelyik lapról rögtön indít.
 
 **Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig a nyelv, a bevezető és alatta a játék. A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
@@ -166,6 +168,8 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/ends.py             # a filmek minden képkockája: szemét, villanás, elszakadt sor, hibás betű (disk, cart, browser: VICE-szal összevetve)
     python3 test/behind.py           # öt pálya után is bájtra ugyanaz-e a program a memóriában
     python3 test/table.py            # a toplista-műsor: magától, F7, játék után, sokszor egymás után
+    python3 test/monkey.py           # véletlen gombok véletlen pillanatokban: mindig a jó képernyő jön-e; vice, cart: VICE-ban, tape
+    python3 test/tape.py             # a kazetta bevezetője VICE-ban
     python3 test/cart.py             # a cartridge: egy kör, F1/F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett

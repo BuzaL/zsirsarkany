@@ -349,3 +349,33 @@ Javítás: Két sorral előbb jön.
 **81. A cartridge-ben régi filmek maradtak.** *(automata teszt, v33)*  
 Ok: A Makefile-ban a filmek listája lejjebb állt, mint a szabály, amelyik használta, így a make szerint a cartridge nem függött tőlük.  
 Javítás: A lista az elejére került.
+
+## 2026-12-30: mindenhol ugyanazok a gombok
+
+**82. A beállítások után a menü hamar magától elment a nyitóképre vagy a toplistára.** *(a játékos, v33)*  
+Ok: A beállítások lapja nem nyúlt a 15 másodperces órához. Aki 13 másodpercig nézte a menüt, aztán megnyitotta és becsukta őket, annak két másodperce maradt.  
+Javítás: Visszatéréskor elölről indul az idő.
+
+**83. A menü közben olyan volt, mintha a gép újraindult volna, és látszott a kicsomagolás.** *(a játékos, v33)*  
+Ok: Tényleg kicsomagolt: a nyitóképet, valahányszor visszajött, 1,2 másodpercig, színes csíkokkal a keretben, pont mint betöltés után.  
+Javítás: Csíkok csak induláskor; később egyszerűen sötét a kép.
+
+**84. A joystick jobbra bezárta a toplistát, fel, le és balra nem.** *(automata teszt, v33)*  
+Ok: Egyetlen „and” két dologra: az F7 bitje ugyanaz, mint a „jobbra”.  
+Javítás: Két külön kérdés.
+
+**85. Az ötödik pálya után a lap örökre megállhatott, csak a RUN/STOP vitt el onnan.** *(automata teszt, v33)*  
+Ok: Arra várt, hogy a lyuk teljesen ki legyen rajzolva, a rajzolás viszont olyan jelre várt, ami csak játék közben jön. Ehhez a körnek épp egy lépés közepén kellett véget érnie, ami ritka.  
+Javítás: A lap a kérdés mögött hívja a rajzolást.
+
+**86. Egy új változó, és lefagyott a mentés.** *(automata teszt, v33)*  
+Ok: A cfg/game.cfg egyik területe 4 bájttal hosszabb volt, mint a hely a következőig. A linker nem szól, ha két terület átfedi egymást.  
+Javítás: A valódi hossz; innentől szól.
+
+**87. A weben a „Menü” és a „Toplista” gomb néha nem csinált semmit.** *(a játékos, v33)*  
+Ok: A gomb 0,15 másodpercig volt lenyomva, de amíg egy kép kicsomagolódik, a játék akár 1,2 másodpercig nem néz a billentyűzetre. És van, ahol a gomb nem jelent semmit.  
+Javítás: Az emulátor megmondja, melyik billentyűt nézték már meg, addig lenyomva marad. Ami egy képernyőn nem jelent semmit, az szürke.
+
+**88. Egy teszt azért bukott el, mert a sárkány túlélte.** *(automata teszt, v33)*  
+Ok: A teszt elvette az utolsó erejét és várt, de a sárkánynak pajzsa volt. Egy másik akkor olvasta a nulláslapot, amikor a KERNAL használta, és olyan menüt látott, ami nem volt ott.  
+Javítás: A teszt a pajzsot is elveszi, és csak lehetséges állapotnak hisz.

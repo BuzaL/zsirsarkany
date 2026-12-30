@@ -349,3 +349,33 @@ Fix: It comes two lines earlier.
 **81. The cartridge kept old films.** *(automatic test, v33)*  
 Cause: In the Makefile the list of films stood below the rule that needed it, so for make the cartridge did not depend on them.  
 Fix: The list stands at the top.
+
+## 30 December 2026: the same keys everywhere
+
+**82. Soon after the settings the menu went away by itself, to the picture or the high scores.** *(the player, v33)*  
+Cause: The settings did not touch the clock for the 15 seconds. Who had read the menu for 13 seconds, opened them and came back had two seconds left.  
+Fix: Coming back begins the time anew.
+
+**83. In the middle of the menu it looked as if the machine had reset and was unpacking.** *(the player, v33)*  
+Cause: It really unpacked: the opening picture, each time it came back, 1.2 seconds with coloured stripes in the border, just as after loading.  
+Fix: Stripes only at the start; later the screen is simply dark.
+
+**84. The joystick to the right closed the high scores, up, down and left did not.** *(automatic test, v33)*  
+Cause: One "and" for two things: F7 has the same bit as "right".  
+Fix: Two questions.
+
+**85. After the fifth stage the page could stand still for ever, only RUN/STOP led away.** *(automatic test, v33)*  
+Cause: It waited until the hole was drawn completely, but the drawing waits for a sign that only comes while a round is played. It took a round that ended in the middle of a step, which hardly ever happens.  
+Fix: The page calls the drawing behind that question.
+
+**86. One new variable, and saving hung.** *(automatic test, v33)*  
+Cause: An area in cfg/game.cfg was 4 bytes longer than the room up to the next one. The linker does not mind areas that overlap.  
+Fix: The right length; now it says so.
+
+**87. On the web page a tap on "menu" or "high scores" sometimes did nothing.** *(the player, v33)*  
+Cause: The key was down for 0.15 seconds, but while a picture is unpacked the game does not look at the keyboard for up to 1.2. And on some screens the key means nothing.  
+Fix: The emulator says which keys have been looked at; until then the key stays down. What means nothing on a screen is grey.
+
+**88. A test failed because the dragon had survived.** *(automatic test, v33)*  
+Cause: The test took its last health away and waited, but it had picked up a shield. Another one read the zero page while the KERNAL was using it, and saw a menu that was not there.  
+Fix: The test takes the shield, too, and only believes a state that can be.

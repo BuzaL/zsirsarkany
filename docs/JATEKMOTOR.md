@@ -121,7 +121,7 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$C000` | mutatók a szövegekhez |
 | `$C0E1` | változók (`NEAR`), a `$CBE8`-nál is van pár (`GAP2`) |
 | `$C100` | a zene változói, `$C160`-tól a játéké |
-| `$C43E` | program (`EXTRA`) `$C7FF`-ig, kb. 330 bájt szabad |
+| `$C43E` | program (`EXTRA`) `$C7FF`-ig, kb. 230 bájt szabad (kazettán és cartridge-ben kb. 90 és 50) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
 | `$D000` | a hardver mögötti RAM, csak képeknek és tábláknak: a sárkány 32 képe, felirat, bolygó, ritkán kellő táblák (`BEHIND`). Kb. 1 KB szabad |
 | `$E000` | a nyitókép, a lyuk négy képe (rajtuk később a vörös zóna programja), az 5. pálya a maga képével **vagy** a műsor: mindig csak az egyik, lásd `HATTERTOLTES.md` |
@@ -165,7 +165,7 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 
 `table.s`. Névbeíráskor (`naming`) a `read_input` nem irányt, hanem betűt olvas (`type_key`). A nyelvi fájl harmadik részében a felirat mögött a toplista fejléce jön (`best_text`). A koreai és a kínai szövegek néhány latin betű rajzát lecserélik; ezek eredetije a nyelvi fájlban a cserebetűk mögött van, és a `latin_letters` teszi vissza a toplista idejére. Ezért ott a `best` és a `saving` szöveg nem használhat cserebetűt, ezt a `tools/checktexts.js` ellenőrzi.
 
-**A toplista-műsor** (`show.s`, sárkányos írás, kövek, lángoló sorok) két külön darab: `$E000` (4835 bájt) és `$4F00` (4352 bájt). Ez utóbbi a karakterkészletek és a kör változóinak helyére költözik, ezért a végén a `wipe` és a `copy_sets` állít helyre mindent. Saját megszakítása van (`show_irq`, legfeljebb 22 mozgó kép). Amíg nincs a memóriában, a `table.s` egyszerű lapja látszik; kazettáról mindig az. Magától (15 s) sárkány nélkül jön, F7-re és játék után sárkánnyal; F7-re gombnyomásig marad, játék után 40 s-ig. A legutóbbi beírás sora (`last_entry`, csak a memóriában) repül. Próba: `python3 test/table.py`, minden nyelv képe: `python3 test/table.py pictures MAPPA`.
+**A toplista-műsor** (`show.s`, sárkányos írás, kövek, lángoló sorok) két külön darab: `$E000` (4835 bájt) és `$4F00` (4352 bájt). Ez utóbbi a karakterkészletek és a kör változóinak helyére költözik, ezért a végén a `wipe` és a `copy_sets` állít helyre mindent. Saját megszakítása van (`show_irq`, legfeljebb 22 mozgó kép). Amíg nincs a memóriában, a `table.s` egyszerű lapja látszik; kazettáról mindig az. Magától (15 s) sárkány nélkül jön, F7-re és játék után sárkánnyal; F7-re gombnyomásig marad, játék után 40 s-ig. Aki így megnézte, annak a menü után a nyitókép jön, nem megint a toplista (`shows`). A legutóbbi beírás sora (`last_entry`, csak a memóriában) repül. Próba: `python3 test/table.py`, minden nyelv képe: `python3 test/table.py pictures MAPPA`.
 
 ## Bolygók
 
@@ -175,13 +175,36 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 
 `src/game/input.s`. A billentyűzet mátrixában nincs dióda: három lenyomott gomb egy téglalap sarkain negyediknek is látszik. Z + bal Shift + szóköz például RUN/STOP-nak, ezért a RUN/STOP csak felengedett szóköznél számít. Az 1-es joystick a 0–4. sorok, a 2-es a 0–4. oszlopok gombjainak látszik, ezért két játékosnál a bomba és a megfordulás gombjai az 5–7. sorban vannak úgy, hogy egymást se zavarják. `test/keys.py` mindezt végigpróbálja. A `bomb_hit` és a mögötte lévő `turn_hit` egy képkockáig él, a lenyomás pillanatában.
 
+**Melyik képernyőn mi mit csinál** (`test/monkey.py` WANT táblája ugyanez, és véletlen gombokkal próbálja):
+
+| Képernyő | tűz, RETURN | szóköz | RUN/STOP | F7 | irányok, kurzorgombok |
+|---|---|---|---|---|---|
+| nyelvválasztó | indít | indít | – | – | földrész, nyelv |
+| lemezfordítás | – | – | vissza a nyelvekhez | – | – |
+| bevezető | tűz: tovább, a 4. lapon indít; RETURN: indít | tovább (a 4. lapon –) | vissza (az 1. lapon –) | – | balra-jobbra lapoz |
+| menü | indít | beállítások | – | toplista | sor, érték |
+| beállítások | indít | vissza | vissza | – | sor, érték |
+| nyitókép | menü | menü | menü | menü, aztán toplista | menü |
+| toplista magától | menü | menü | menü | menü | menü |
+| toplista F7-re, játék után | menü | menü | menü | menü | – |
+| névbeírás | kész | szóköz a névbe | kész, menü | – | – |
+| játék | tűz (RETURN: –) | tűz, joystick mellett bomba | statisztika | – | repülés (kurzorgombok: –) |
+| „Folytatod?” | a választott | a választott | menü | – | választ; Y, N dönt |
+| statisztika | tovább | tovább | menü | – | – |
+| film | tűz: vége (RETURN: –) | vége | vége | – | – |
+
+- Az `anybody` mondja meg, nyúlt-e valaki bármihez (botkormány, szóköz, RUN/STOP, F7); ettől indul elölről a 15 másodperc, a `menu_open` és a `settings_close` is nulláról indítja.
+- Az F7 nem vész el, amíg valami áttűnik: az `f7_wish` megőrzi, amíg a menü meg nem áll.
+- Ami még le van nyomva, amikor a menü jön, az a menüben nem számít (`stick_line` = `STICK_WAITS`, `space_down`, `old_input`).
+- A filmek ciklusra kimértek, ezért ott a RETURN figyelésére nem jut idő; a böngészőben az Enter tűzgombként így is átugorja.
+
 ## Bevezető
 
-Négy lap a játék előtt: a történet, az irányítás, a fegyverek, a tárgyak. `tools/intro.js` rajzolja és tömöríti, `src/intro.s` mutatja; szövegei: `src/texts/intro-xx.txt`, a fegyverek neve és nyila a játékból jön. A program egy része a játék fölött marad (`$E500`-`$FFF9`, `src/introdef.inc`), ezért lapozni töltés és kicsomagolás közben is lehet. Balra-jobbra vagy a kurzorgombok lapoznak, tűz és szóköz előre, RETURN vagy RUN/STOP indít. Magától nem indul el semmi: ha minden bejött, a sárkány zöld lesz, és villog a RETURN jele. Kép az összes lapról: `node tools/intro.js --show MAPPA hu,en`.
+Négy lap a játék előtt: a történet, az irányítás, a fegyverek, a tárgyak. `tools/intro.js` rajzolja és tömöríti, `src/intro.s` mutatja; szövegei: `src/texts/intro-xx.txt`, a fegyverek neve és nyila a játékból jön. A program egy része a játék fölött marad (`$E500`-`$FFF9`, `src/introdef.inc`), ezért lapozni töltés és kicsomagolás közben is lehet. Balra-jobbra vagy a kurzorgombok lapoznak, tűz és szóköz előre, RUN/STOP vissza; játékot csak a RETURN indít és az utolsó lapon a tűz. Ahol nincs több lap, az a nyíl sötét (`arrow_inks`). Magától nem indul el semmi: ha minden bejött, a sárkány zöld lesz, és villog a RETURN jele. Kép az összes lapról: `node tools/intro.js --show MAPPA hu,en`.
 
 Ahol a nyelv sok saját jelet kér (koreai, kínai, japán), a betűk egy része minden lapozáskor újra bekerül a karakterkészletbe.
 
-**Színes keret:** ahol a gép fekete képernyővel bont ki valamit, a keret az épp olvasott bájtok színét mutatja. Lemezről a nyelvválasztó előtt (kb. 1,5 s) és a bevezető után, a nyitókép előtt (kb. 1,2 s); szalagról a nyitókép előtt (1 s). Cartridge-ben nincs ilyen várakozás.
+**Színes keret:** ahol a gép fekete képernyővel bont ki valamit, a keret az épp olvasott bájtok színét mutatja. Lemezről a nyelvválasztó előtt (kb. 1,5 s) és a bevezető után, a nyitókép előtt (kb. 1,2 s; amikor a nyitókép később, a menüből jön vissza, ugyanennyi ideig csak sötét a kép, mert a színes csíkok újraindulásnak látszottak: `stripes`); szalagról a nyitókép előtt (1 s). Cartridge-ben nincs ilyen várakozás.
 
 ## Felirat a nyitóképen
 

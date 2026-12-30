@@ -26,7 +26,9 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
 ## Vezérlés
 
 - Telefon: a bal félen bárhol húzható botkormány, a jobb félen bárhol tűz. Lila gomb: bomba, kék: megfordulás (ez a C64 bal Shift gombja).
-- A „Billentyűk” gomb a C64 billentyűit teszi ki a gépen megszokott helyükön (csak a játékhoz kellőket). Ezek valódi C64-gombok a mátrixban. Az ujj át is csúszhat egyikről a másikra; a SPACE dupla koppintásra beragad.
+- A „Billentyűk” gomb a C64 billentyűit teszi ki, nagyjából a gépen megszokott helyükön (csak a játékhoz kellőket: RETURN, SPACE, RUN/STOP, F7, SHIFT, Q, B, Z X : ; /, kurzorgombok). Ezek valódi C64-gombok a mátrixban, alattuk az áll, mit csinálnak az éppen látható képernyőn. Az ujj át is csúszhat egyikről a másikra; a SPACE játék közben dupla koppintásra beragad. F1, F3, F5 nincs, mert csak a cartridge használja.
+- Ami az adott képernyőn nem csinál semmit, az szürke (`disabled`, `aria-disabled`): a Menü (RUN/STOP) és a Toplista (F7) gomb, a bomba, a megfordulás, a billentyűk. Hogy melyik képernyő látszik, azt a `where` olvassa ki a programok memóriájából; a címeket a `build.js` veszi a `.lbl` fájlokból.
+- Egy koppintás addig marad lenyomva, amíg a program kétszer meg nem nézte azt a billentyűt (`keys_scanned` a magban), és amíg a menü be nem úszott; így kicsomagolás közben sem vész el.
 - Névbeíráskor telefonon betűk jönnek a joystick helyére, gépen a rendes billentyűzet ír (Backspace, Enter).
 - Fekvő telefonon a kép kitölti a képernyőt, a gombok félig átlátszóan rajta vannak, a menüsor a bal felső gombbal nyílik. Ahol a böngésző engedi, az első érintés teljes képernyőre vált.
 - Gép, egyedül: nyilak, W A S D vagy a C64-kiosztás (Z X, é/á helyén ; és mellette /), tűz: szóköz vagy Enter, megfordulás: Shift vagy E, bomba: B vagy Q.
@@ -48,6 +50,7 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
     node test/engines.js JATEK.prg                                # WebAssembly és JavaScript egyforma-e
     python3 test/kernal.py LEMEZ.d64                              # betöltő: test/loader.s
     python3 test/page.py out/zsirsarkany.html kepek [csp] [x4]    # az oldal Chromiumban; x4 = négyszer lassabb gép
+    python3 test/buttons.py out/zsirsarkany.html kepek [monkey 150 1]   # minden képernyőn mi szürke és mi működik, telefon állva és fektetve; monkey: véletlen koppintások
     python3 test/life.py out/zsirsarkany.html                     # szünet, háttér, elvett hang, némítás, újraindítás
     python3 test/webkit.py out/zsirsarkany.html kep.png [csp]     # WebKitGTK
 
