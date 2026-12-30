@@ -12,7 +12,7 @@ A pálya 6 vízszintes sáv, sávonként 5 sprite jut a szikláknak, a 0-2. spri
 
 ## Három alak
 
-A három nehézségnek három sárkánya van: könnyű `gfx/`, normál `gfx/medium/`, nehéz `gfx/hard/` (mindegyikben `ship.txt`, `sad.txt`, `dragon-turn.png`; a könnyűé a `gfx/sheets` mappában). A saját beállítás annak az alakját tartja, amelyikből készült: ami a tizenkét beállítás több mint felénél még áll. A `tools/gfx.js` csomagolja őket (kb. 400 bájt egy), darabokban, ahol hely van (`SHAPE_...` a `cfg/game.cfg`-ben); a menüben a `take_shape` (`shapes.s`) bontja ki a választottat, ez kb. 5 képkocka. Csak a jobbra néző képek vannak meg, a többit a `copy_dragon` másolás közben tükrözi. A toplista-műsor alatt a kibontott képek helyén program van. A kazettán csak kettő fér el: ott a nehéz olyan, mint a normál. A faroktűz helye alakonként: `flame_x`, `flame_down` (`ship.s`), a rajza `tools/flame.js`. A zsír csillanása: `GREASE_SHINE` (`settings.inc`; 1 = lüktet, 0 = egyik sem).
+A három nehézségnek három sárkánya van: könnyű `gfx/`, normál `gfx/medium/`, nehéz `gfx/hard/` (mindegyikben `ship.txt`, `sad.txt`, `dragon-turn.png`; a könnyűé a `gfx/sheets` mappában). A saját beállítás annak az alakját tartja, amelyikből készült: ami a tizenkét beállítás több mint felénél még áll. A `tools/gfx.js` csomagolja őket (355-384 bájt egy), darabokban, ahol hely van (`SHAPE_...` a `cfg/game.cfg`-ben, a darabolás a `SPLIT` a `gfx.js`-ben); a menüben a `take_shape` (`shapes.s`) bontja ki a választottat. A beszippantott sárkány 9 képe nincs kibontva: bittérképként a `falling.inc`-ben van (267 bájt), a `copy_dragon` egyenesen a sprite-ba írja. Csak a jobbra néző képek vannak meg, a többit a `copy_dragon` másolás közben tükrözi. A toplista-műsor alatt a kibontott képek helyén program van. Mindhárom mindenhol ott van, a kazettán és a cartridge-ben is. Próba: `python3 test/shapes.py [disk|tape|cart]` a kibontott képeket pontonként összeveti a rajzokkal. A faroktűz helye alakonként: `flame_x`, `flame_down` (`ship.s`), a rajza `tools/flame.js`. A zsír csillanása: `GREASE_SHINE` (`settings.inc`; 1 = lüktet, 0 = egyik sem).
 
 ## Két sárkány
 
@@ -125,11 +125,11 @@ A középre írt sorok elé a `print_at` tesz üres helyet (63-as kód, utána a
 | `$C000` | mutatók a szövegekhez |
 | `$C0E1` | változók (`NEAR`), a `$CBE8`-nál is van pár (`GAP2`) |
 | `$C100` | a zene változói, `$C160`-tól a játéké |
-| `$C43E` | program (`EXTRA`) `$C7FF`-ig, kb. 230 bájt szabad (kazettán és cartridge-ben kb. 90 és 50) |
+| `$C43E` | program (`EXTRA`) `$C7FF`-ig, tele van (kazettán kb. 85 bájt szabad) |
 | `$C800`, `$CC00` | az állókép másolata (karakterek, színek) |
-| `$D000` | a hardver mögötti RAM, csak képeknek, tábláknak és olyan programnak, amelyiknek nem kell a hardver: tükrözőtábla (`$D000`), a választott sárkány 11 képe és az eső sárkány 9 képe (`$D100`), felirat, bolygó, ritkán kellő táblák (`BEHIND`), egy csomagolt sárkány. Majdnem tele van |
+| `$D000` | a hardver mögötti RAM, csak képeknek, tábláknak és olyan programnak, amelyiknek nem kell a hardver: tükrözőtábla (`$D000`), a választott sárkány 11 képe (`$D100`), felirat, a bolygó csomagolva (a kör elején a `planet_start` bontja ki), ritkán kellő táblák és program (`BEHIND`, `BEHIND2`, `BEHIND3`), csomagolt sárkányok. Tele van |
 | `$E000` | a nyitókép, a lyuk négy képe (rajtuk később a vörös zóna programja), az 5. pálya a maga képével **vagy** a műsor: mindig csak az egyik, lásd `HATTERTOLTES.md` |
-| `$F300`, `$F7A0` | program (`LATE`, benne a középső sárkány csomagolva; `LATE2`; mindkettő majdnem tele), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
+| `$F300`, `$F7A0` | program (`LATE`; `LATE2`, benne egy csomagolt sárkány darabja; mindkettő majdnem tele), `$FD08` két szöveg és pár változó, `$FD60` a mentés helye, `$FEF0` a csillagok táblája |
 
 **A `$D000`-es rész:** a főprogram a `look_behind` és `look_front` között látja. Megszakítás közben is jöhet: az ilyenkor az `irq_behind` bejáraton jön, és visszakapcsol (`main_bank`). Aki saját megszakítást használ (`show_irq`), ne ezt a kettőt hívja, hanem maga kapcsoljon. Ide színes RAM-ot író ciklus nem kerülhet, mert az ilyenkor nem érhető el.
 

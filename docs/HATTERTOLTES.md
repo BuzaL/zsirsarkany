@@ -7,7 +7,7 @@ A tömörített nyitókép, a fekete lyuk négy képe, az 5. pálya programja, a
 | Mikor | Mi töltődik | Mennyi idő |
 |---|---|---|
 | indulás | a nyitókép a játékkal együtt jön | - |
-| a kör eleje | a lyuk (`HOLE`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
+| a kör eleje | a lyuk (`HOLE`), vele a rajzoló programja (`hole_steps`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
 | a 2. és 3. pálya, amikor a lyuk harmadik képe már kibontva a helyén van | a vörös zóna programja (`ZONE`), a lyuk már nem kellő képeire | a 46. ütemre ott van, a front a 48.-ban jön |
 | a 4. pálya megnyert körének statisztikája, vagy az 5. pálya indítása a menüből | az 5. pálya programja és képe (`VORT`) | kb. 5,5 s; ha várni kell rá, a csík látszik |
 | egy vesztett kör statisztikája, menü | a toplista-műsor (`TOP2`, `TOP1`) | kb. 19 s; addig az egyszerű toplista látszik |
