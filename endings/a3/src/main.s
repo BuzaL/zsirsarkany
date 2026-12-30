@@ -120,16 +120,18 @@ quiet:  sei
         rts
 nothing: rti
 
-; Called by the interrupts once a frame: joystick 2, joystick 1 or the space bar
+; Called by the interrupts once a frame: joystick 2, joystick 1, the space bar or RUN/STOP
 .export look_at_fire
 .proc look_at_fire
         lda #$7f
         sta $dc00
         lda $dc01                       ; space: bit 4 of row 7, just where fire of joystick 1 is
+        bpl down                        ; RUN/STOP
         and $dc00
         and #$10
         eor #$10
         beq up
+down:
         ldx age                         ; not at once: it is still down from the page before
         cpx #50
         bcc out

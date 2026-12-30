@@ -656,20 +656,20 @@ late:   clc                     ; go on two or three lines later, an even number
 
 .endif
 
-; --- fire (either port) or space ----------------------------------------------
+; --- fire (either port), space or RUN/STOP -------------------------------------
 .segment "CODE2"
 .proc read_button
         lda #$7f                ; space: row 7, bit 4; the same bit is the fire button of port 1
         sta $dc00
         lda $dc01
+        bpl down                ; RUN/STOP
         and $dc00               ; port 2
         and #$10
         bne up
-        lda held
+down:   lda held
         bne out
         inc held
-        lda #1
-        sta button
+        inc button              ; (as long as before: this program is timed to the cycle)
 .ifdef HAS_LEAVE
         jmp skip_film
 .endif
