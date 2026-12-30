@@ -96,6 +96,6 @@ def strong(name, data):                 # for the unpacker in sky.s
     raw = f'{GEN}/{name}.raw'; open(raw, 'wb').write(data); subprocess.run(['node', ROOT + '/endings/common/strong.js', raw, f'{GEN}/{name}.pak'], check=True); os.remove(raw); print(name, len(data), '->', os.path.getsize(f'{GEN}/{name}.pak'))
 if __name__ == '__main__':
     n = credits(); d, c, bitmap, screen, colour = planet_files(); open(GEN + '/logo.inc', 'w').write(f'; made by sky.py\nLOGO_CHARS = {n + 1}\n'); logo_chars = open(GEN + '/logo-chars.bin', 'rb').read()
-    strong('sky-1', logo_chars); strong('sky-colours', screen + colour); strong('sky-3', bitmap)           # (sky-2: skystory.py)
+    out('sky-colours.bin', screen + colour); strong('sky-3', bitmap)            # (what can lie in its place from the beginning is packed with the film, once is enough)
     if len(sys.argv) > 1:
         k = np.vstack([logo(), (np.unpackbits(LOOK[0], axis=1).reshape(7, 40, 8, 4, 2) @ [2, 1]).transpose(0, 2, 1, 3).reshape(56, 160)]); l = PAL[np.array([6, 13, 0, 5])[np.repeat(k, 2, 1)]]; Image.fromarray(np.vstack([l, show(d, c)])).resize((1280, (112 + ROWS * 8) * 4), 0).save(sys.argv[1])

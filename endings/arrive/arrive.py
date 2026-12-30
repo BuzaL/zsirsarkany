@@ -46,7 +46,7 @@ for d, keys in enumerate((A, B)):
     for i in range(n + 1):              # the place of the first sprite; a small dragon has only one
         one = i < n and w[i] and pose[POSES[w[i]]][1] == 0; q[i * E:(i + 1) * E, 0] -= 12 if one else 24
     q[:, 1] -= 10; places.append(q); names.append(w)
-data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); sky.strong('arrive-2', data); room = 0x5400 - 0x4000 - (sky.NEW + len(new)) * 64; print('flight', len(data), 'of', room); assert len(data) <= room
+data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); out('arrive-flight.bin', data);
 ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(HOLE, 'part', 1), (HOLE, 'logo', 0), (498, 'sound', 7)]
 for i, s in enumerate(SWALLOW): ev += [(s, 'boom', 4 + 4 * i), (s, 'sea', 1), (s + 5, 'sea', 7), (s + 16, 'sea', 8), (s + 8, 'sound', 10)]
 ev += [(DARK, 'dusk', 0), (DARK + 24, 'fade', 0), (END, 'over', 0)]

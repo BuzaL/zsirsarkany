@@ -20,12 +20,9 @@ CHARS    = $6000
 LETTERS  = $7000                ; the credits' letters have characters of their own (the planet's picture comes there later)
 .endif
 BLANK    = 128
-PARTS    = $8000                ; the logo's characters, the planet's colours: 2 x 680 bytes. (The tunnel's characters are not needed any more)
+PARTS    = $8000                ; the logo's characters, the planet's colours: 2 x 680 bytes
 .ifndef ARRIVE
 STEP     = 8                    ; a step of the flight, pictures
-.endif
-.ifdef FAREWELL
-FLIGHT   = $4000 + (NEW_SPRITES + NEW_COUNT) * 64
 .endif
 SHOW_A   = $a8
 SHOW_B   = $b8
@@ -147,9 +144,9 @@ IQ_HOLE  = IQ_MORE + 5
 
 .ifdef ARRIVE
 LAST_AT = 0
-LOGO_CHARS = 0
 BASE = 6
-.elseif .defined(FAREWELL)
+.endif
+.ifdef FAREWELL
 .include "gen/logo.inc"
 .endif
 .segment "CODE"
@@ -1133,19 +1130,6 @@ dots:                           ; 0-16 of 16 dots, four lines each; more dots ne
         inx
         bne :-
         ; --- unpack: nothing of it can be seen
-.ifdef FAREWELL
-        lda #<PARTS
-        ldx #>PARTS
-        jsr lz_to
-        .ifdef WORDS
-        lda #<pack_1
-        ldy #>pack_1
-        jsr unpack
-        .endif
-        lda #<pack_colours      ; (behind it)
-        ldy #>pack_colours
-        jsr unpack
-.endif
         ldx #0                  ; characters 0-126, 129-
 :       .repeat 4, i
         .ifdef WORDS
@@ -1190,17 +1174,7 @@ dots:                           ; 0-16 of 16 dots, four lines each; more dots ne
         sta next_char
         .endif
         .endif
-        .ifdef FAREWELL
-        lda #<($4000 + NEW_SPRITES * 64)
-        ldx #>($4000 + NEW_SPRITES * 64)
-        jsr lz_to
-        lda #<pack_sprites
-        ldy #>pack_sprites
-        jsr unpack
-        lda #<pack_2            ; and the flight
-        ldy #>pack_2
-        jsr unpack
-        .else
+        .ifndef FAREWELL
         ldx #0
 :       .repeat (::NEW_COUNT * 64 + 255) / 256, i
         lda look_sprites + i * 256,x
@@ -2793,10 +2767,18 @@ sky_events: .incbin "gen/sky-events.bin"
 sky_events: .incbin "gen/look-events.bin"
 .endif
 .ifdef FAREWELL                 ; (what both films in the file END3 have, at the same places: ../common/join.py)
+.segment "PARTS"
+        .byte $ff
+        .assert * = PARTS, lderror, "the logo's characters"
+.ifdef WORDS
+        .incbin "gen/logo-chars.bin"
+.else
+        .res LOGO_CHARS * 8
+.endif
+        .incbin "gen/sky-colours.bin"
+        .byte $ff
 .segment "STORE"
 pack_3: .incbin "gen/sky-3.pak"
-pack_colours: .incbin "gen/sky-colours.pak"
-pack_sprites: .incbin "gen/sky-sprites.pak"
         .byte $ff
 .endif
 .segment "STORE2"
@@ -2816,15 +2798,22 @@ twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 1
          .res 11, 1              ; (all white)
 .segment "STORE3"
         .byte $ff               ; (see the end of a1.s)
-.ifdef WORDS
-pack_1: .incbin "gen/sky-1.pak"
-.endif
 .segment "DATA"
         .byte $ff               ; (the packed data can begin with zeros, and there is a gap in front of it)
 .ifdef ARRIVE
-pack_2: .incbin "gen/arrive-2.pak"
+FLIGHT: .incbin "gen/arrive-flight.bin"
+        .byte $ff
+.segment "NEWSPRITES"
+        .byte $ff
+        .incbin "gen/sky-sprites.bin"
+.segment "DATA"
 .elseif .defined(FAREWELL)
-pack_2: .incbin "gen/sky-2.pak"
+.segment "NEWSPRITES"           ; in their places from the beginning (the $ff: see the end of a1.s). The sprites and the colours are in both programs
+        .byte $ff
+        .assert * = $4000 + NEW_SPRITES * 64, lderror, "the new sprites"
+        .incbin "gen/sky-sprites.bin"
+FLIGHT: .incbin "gen/sky-flight.bin"
+        .byte $ff
 .else
 look_sprites: .incbin "gen/look-sprites.bin"
 FLIGHT: .incbin "gen/look-flight.bin"
