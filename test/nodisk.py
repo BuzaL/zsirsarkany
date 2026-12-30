@@ -2,7 +2,7 @@
 """The disk is taken out while the game goes on, and put back: in VICE with a true 1541 (test/drive). The drive is left alone, reset or switched off meanwhile.
     python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other] [plain | reset | off]       default: all of them, all three ways
 hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: show and picture;
-save: a new high score while there is no disk; other: another disk is put in, one of them with the same ID: nothing may be written to it.
+save: a new high score while there is no disk; other: another disk is put in: nothing may be loaded from it or written to it.
 PICTURES=DIR: photographs of what the player sees"""
 import os, shutil, socket, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(os.path.dirname(HERE), 'build'); sys.path[:0] = [HERE + '/drive', HERE]
@@ -103,10 +103,10 @@ def save(way):
     t = v.clock(); m.back(way); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      it is written {(v.clock() - t) / CPU_HZ:.1f} s after the disk is back'); d = files(m.disk); say([n for n in d if d[n] != F[n]] == ['SAVED'], '      and nothing else has changed'); m.close()
 def other(way):
     if way != 'plain': return
-    # side 2 (another ID), an empty formatted disk with the same ID, a disk with our ID and other files in our places
+    # side 2, an empty formatted disk, a disk with other files in our places (every version of the game has another ID: tools/diskid.js)
     same = WORK + '/same.d64'; subprocess.check_call(['c1541', '-format', 'other,26', 'd64', same] + [x for k in range(40) for x in ('-write', BUILD + '/zene.prg' if k < 4 else BUILD + '/hole.prg', 'x%d' % k)][:3 * 30], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     empty = WORK + '/empty.d64'; subprocess.check_call(['c1541', '-format', 'empty,26', 'd64', empty], stdout=subprocess.DEVNULL); side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)
-    for name, disk in (('side 2', side2), ('an empty disk with our ID', empty), ('other files, our ID', same)):
+    for name, disk in (('side 2', side2), ('an empty disk', empty), ('other files', same)):
         before = open(disk, 'rb').read(); m = Machine(); v = m.v; m.to_menu(); m.begin(1); v.run_frames(50); m.out(way); new_score(m, 'WEG'); leave(m); m.back(way, disk); v.run_frames(2500); m.m.do('detach 8'); say(open(disk, 'rb').read() == before, f'other: {name}: nothing is written to it')
         v.run_frames(100); t = v.clock(); m.back(way); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      then our disk: written after {(v.clock() - t) / CPU_HZ:.1f} s'); m.close()
 if __name__ == '__main__':

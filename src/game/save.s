@@ -196,12 +196,14 @@ out:    rts
         cmp #8
         bcc out
 @wait:  lda disk_state                  ; the last one is still on its way: it needs the same place
-        and #4
-        beq :+
+        and #6
+        eor #4
+        bne :+
         lda disk_missing
         beq @wait
         rts                             ; nothing goes on there: another time
-:       sta unsaved
+:       lda #0
+        sta unsaved
         ldx #2                          ; the file
 :       lda save_magic,x
         sta SAVE_OUT,x
