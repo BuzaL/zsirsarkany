@@ -1,5 +1,6 @@
 ; ---------------------------------------------------------------------------
-; The table of the five best as a show: letters twice as large, a dragon that writes them with its fire, rocks that bounce
+; The table of the five best as a show: letters twice as large, dragons that write them with their fire, one for each line and
+; the next one coming when the one before is half way (two at a time, with the same code), rocks that bounce
 ; off the lines, and the last name that was entered goes for a walk. It first was a program of its own (endings/best).
 ; Nothing of it is in the game's file. It comes from the disk while the menu or the table of a round is on the screen (disk.s),
 ; or from the cartridge's ROM (cart.s), in two pieces:
@@ -11,7 +12,7 @@
 ;
 ; show_table: A = 0: nobody has asked for it. The table is there at once; it ends after 15 seconds, or when somebody
 ;                   touches something
-;             A = 1: with the dragon, until a button, space, return, F7 or RUN/STOP
+;             A = 1: with the dragons, until a button, space, return, F7 or RUN/STOP
 ;             A = 2: the same after a game; it ends by itself, too
 ; It comes back when it is over. last_entry: the line whose name flies, as an offset in "table"; $ff = none.
 ;
@@ -39,8 +40,8 @@ ANGLES   = 12
 
 NR       = 10                   ; objects: rocks,
 O_LETTER = NR                   ; the letters of the name,
-O_DRAGON = O_LETTER + NAME      ; tail, head, two pieces of fire,
-O_PUFF   = O_DRAGON + 4         ; clouds of smoke
+O_DRAGON = O_LETTER + NAME      ; tail, head, two pieces of fire, for two dragons,
+O_PUFF   = O_DRAGON + 8         ; clouds of smoke
 PUFFS    = 2
 NO       = O_PUFF + PUFFS
 HALF     = 32                   ; size of one half of the buffers; must be more than NO
@@ -63,9 +64,6 @@ SPR_SIXTH  = ($4400 - CHARSET) / 64 ; and one there
 SPR_DRAGON = SPR_LIVE           ; tails, heads, turning round: 16 pictures as in DRAGONS
 S_TAIL_R = 0                    ; dragon_pics puts them there: as they were, both sides
 S_HEAD_R = 3
-S_TAIL_L = 5
-S_HEAD_L = 8
-S_TURN   = 10
 SPR_FIRE   = SPR_DRAGON + 16    ; and six of the fire, see tools/show.js
 .assert SPR_FIRE = SPR_HUD + 8, error, "SPR_LIVE and SPR_HUD must follow each other"
 TO_COLOURS = (>SCREEN) ^ (>COLOURS)
@@ -196,10 +194,6 @@ m_msb    = b_msb
         room letters_in, LINES_
         room fl_r, LINES_       ; the light that runs along a line: how far it is, 0 = none
         room fl_c, LINES_       ; and where it has begun
-        room sh_t, LINES_       ; trembling: place in "trembles" + 1
-        room sh_soft, LINES_
-        room sh_next, LINES_
-        room sh_now, LINES_
         from_here LAST_ROOM, 330        ; what goes to the disk has gone
         room map, LINES_ * 40   ; upper character of every cell, 0 = blank
         room letter_ch, 5 * PER_LINE + HEAD_LETTERS
@@ -210,7 +204,6 @@ m_msb    = b_msb
         room head_left, 1       ; the same as a place for rocks
         room time_left, 2       ; frames until it ends, 0 = it does not end by itself
         from_here bm_path, 160          ; beams
-        room warmth, 80         ; two lines at a time: 0 = cold, 1.. = how far a column has cooled
 ; letters that nod
         room nd_line, NODS      ; $ff = free
         room nd_lt, NODS
@@ -233,19 +226,17 @@ m_msb    = b_msb
         room l_flash, NAME
         room line_ready, LINES_ ; rocks bounce off it
 QUEUE = 4
+WARM  = 3                       ; so many lines can be hot at the same time
+DR_SIZE = 9
         room q_n, 1             ; blows that wait
         room q_ln, QUEUE + 1
         room q_lt, QUEUE + 1
         room q_sy, QUEUE + 1
         room q_force, QUEUE + 1
-        room warm_line, 2
-        room warm_left, 2       ; columns that are still hot
-        room warm_done, 2       ; 1 = all of its columns have been lit
+        room warm_line, WARM
+        room warm_left, WARM       ; columns that are still hot
+        room warm_done, WARM       ; 1 = all of its columns have been lit
         room warm_turn, 1
-        room burn_line, 1       ; the line that is being lit, LINES_ = all done
-        room burn_col, 1
-        room burn_to, 1
-        room burn_left, 1       ; 1 = to the left
 ; turning letters
         room job_letter, 1
         room job_angle, 1
@@ -259,16 +250,16 @@ QUEUE = 4
         from_here so_x, 32              ; the dragons' sprites
         .assert live_shown - so_x = 32, error, "so_x to la_col: 32 bytes"
 ; the dragon
-        room dr_state, 1        ; 0 = not there, 1 = flies, 2 = turns round
-        room dr_left, 1
+; (what belongs to one of the two that can be there at a time; dr_other, further down: the same of the other one)
+        room dr_state, 1        ; 0 = not there, 1 = flies, 2 = has passed the middle
         room dr_xl, 1
         room dr_xh, 1           ; 32 more than other places
-        room dr_vl, 1
-        room dr_vh, 1
         room dr_y, 1
         room dr_t, 1
         room dr_fire, 1         ; frames since it has opened its mouth, 0 = shut
-        room flip_at, 1         ; halves of pictures of the fire still to be mirrored
+        room burn_line, 1       ; the line that it lights, LINES_ = all done
+        room burn_col, 1
+        room burn_to, 1
         room pf_t, PUFFS
         room pf_x, PUFFS
         room pf_y, PUFFS
@@ -285,6 +276,7 @@ QUEUE = 4
         room kn_t, 1            ; sound
         room kn_note, 1
         room roar_at, 1
+        .assert used_ <= limit_, error, "the variables of the show do not fit"
 .segment "SHOWD1"
         show_tables
 line_row:     .byte TOP_ROW
@@ -562,13 +554,13 @@ fire:   lda roar
 :       stx roar_at
         lda roar_pitch,x
         bne :+
-        lda dr_fire                     ; the music gets its turn only when the fire burns evenly
+        lda roar_fire                   ; the music gets its turn only when the fire burns evenly
         cmp #10
         bcs out
         lda #$16
 :       clc                             ; it swells: higher and higher at first
-        adc dr_fire
-        adc dr_fire
+        adc roar_fire
+        adc roar_fire
         sta $d408
         lda #$81
         sta $d40b
@@ -1395,22 +1387,18 @@ gold_low:     .byte 8, 8, 7, 7, 1, 7, 7, 8, 8, 8, 9, 9, 9, 8, 8, 8
 ; ---------------------------------------------------------------------------
 ; Lines appear: burn_col goes along the line burn_line up to burn_to, and what it has passed cools down.
 ; ---------------------------------------------------------------------------
-.proc burn_begin                        ; X = line, burn_left
+.proc burn_begin                        ; X = line
         stx burn_line
-        txa
-        and #1
-        tay
+        ldy warm_of,x
         txa
         sta warm_line,y
         lda #0
         sta warm_left,y
         sta warm_done,y
         lda #2                          ; (the heading may be wider than the entries)
-        ldx burn_left
-        beq :+
-        lda #37
-:       sta burn_col
+        sta burn_col
         rts
+warm_of:  .byte 0, 1, 2, 0, 1, 2
 .endproc
 
 .proc burn                              ; light all columns up to burn_to
@@ -1418,21 +1406,12 @@ gold_low:     .byte 8, 8, 7, 7, 1, 7, 7, 8, 8, 8, 9, 9, 9, 8, 8, 8
         cmp #LINES_
         bcs out
         ldy burn_col
-        lda burn_left
-        bne left
         cpy #38
         bcs whole
         cpy burn_to
         bcs out
         inc burn_col
-        jmp one
-left:   cpy #2
-        bcc whole
-        cpy burn_to
-        bcc out
-        beq out
-        dec burn_col
-one:    sty save
+        sty save
         ldx burn_line
         tya
         clc
@@ -1440,24 +1419,24 @@ one:    sty save
         tax
         lda map,x
         beq burn
-        lda burn_line
-        and #1
+        ldx burn_line
+        ldy burn_begin::warm_of,x
+        ldx warm_left,y
+        inx
+        txa
+        sta warm_left,y
+        lda times_40,y
+        clc
+        adc save
         tax
-        inc warm_left,x
-        cmp #1
-        lda save
-        bcc :+
-        adc #39
-:       tax
         lda #1
         sta warmth,x
         jsr ember
         jmp burn
-whole:  lda burn_line
-        and #1
-        tax
+whole:  ldx burn_line
+        ldy burn_begin::warm_of,x
         lda #1
-        sta warm_done,x
+        sta warm_done,y
 out:    rts
 .endproc
 
@@ -1517,9 +1496,11 @@ smoke:  sbc #1
         ldx #0
 :       stx warm_turn
         ldx #0
-        jsr half
+        jsr third
         ldx #1
-half:   lda warm_left,x
+        jsr third
+        ldx #2
+third:  lda warm_left,x
         beq empty_l
         stx save2
         lda warm_line,x
@@ -1527,9 +1508,7 @@ half:   lda warm_left,x
         jsr line_pointers
         ldy warm_turn
         ldx save2
-        beq :+
-        ldx #40
-:       txa
+        lda times_40,x
         clc
         adc warm_turn
         tax
@@ -2989,177 +2968,150 @@ out:    rts
 .endproc
 
 ; ---------------------------------------------------------------------------
-; The dragon that writes. Its x is D_BIAS more than other places, so that it can come from outside.
+; The dragons that write. Their x is D_BIAS more than other places, so that they can come from outside.
 ; ---------------------------------------------------------------------------
 D_BIAS   = 32
-D_MAX    = $0340                        ; 6.5 pixels per frame
-D_PUSH   = $30
-D_WAY    = 28                           ; it needs so much to stop
-D_RIGHT  = D_BIAS + 148                 ; it turns round here,
-D_LEFT   = D_BIAS + 6                   ; and here
+D_SPEED  = $0280                        ; 5 pixels per frame
+D_FIRST  = D_BIAS - 18
 D_GONE   = D_BIAS + 178
-TURNS    = 20                           ; frames for turning round
+D_HALF   = (D_FIRST + D_GONE) / 2       ; here the next one comes
 .segment "SHOWD2"
-turn_down:    .byte 0, 0, 1, 2, 3, 4, 6, 9, 11, 14, 16, 18, 21, 23, 26, 28, 29, 30, 31, 32
-.assert * - turn_down = TURNS, error, "one for each frame"
-turn_picture: .byte 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4
 flap_pic:     .byte 0, 1, 2, 1
 bob:          .byte 0, 1, 1, 2, 2, 1, 1, 0
 fire_near:    .byte 7, 7, 1, 7
 fire_far:     .byte 8, 7, 8, 10
-swap_pairs:   .repeat 16, i
-              .byte ((i & 3) << 2) | (i >> 2)
-              .endrepeat
+dragon_ink:   .byte 5, 10, 14, 7, 3
 .segment "SHOWA"
 
 .proc dragon_comes
         ldx #1
+        stx dr_line
+        stx dr_go
+        dex
         stx dr_state
-        stx burn_left
-        dec burn_left
-        jsr burn_begin
-        lda #0
+        stx dr_other
+        lda #LINES_ - 1
         sta dr_left
-        sta dr_xl
-        sta dr_vh
-        lda #<D_MAX
-        sta dr_vl
-        lda #>D_MAX
-        sta dr_vh
-        lda #D_BIAS - 18
-        sta dr_xh
-        lda #LINE_Y + 32
-        sta dr_y
         rts
 .endproc
 LINE_Y = 55                             ; its height is that + 32 * line
 
 .segment "SHOWB"
+warmth:       .res WARM * 40            ; 0 = cold, 1.. = how far a column has cooled
+dr_other:     .res DR_SIZE              ; the other dragon, see dr_state
+dr_obj:       .res 1                    ; the first object of the one whose turn it is: 0 or 4
+dr_line:      .res 1                    ; the next one's line
+dr_go:        .res 1                    ; <> 0: it may come
+dr_left:      .res 1                    ; so many still have to come or to fly away
+roar_fire:    .res 1                    ; dr_fire of the one that is heard
+sh_t:         .res LINES_               ; trembling: place in "trembles" + 1
+sh_soft:      .res LINES_
+sh_next:      .res LINES_
+sh_now:       .res LINES_
 .proc dragon_move
         lda #$ff
-        ldx #3
+        ldx #7
 :       sta d_y + O_DRAGON,x
         dex
         bpl :-
-        ldx dr_state
-        bne :+
-        stx roar
-        rts
-:       dex
-        beq flies
-        jmp turns
+        lda #0
+        sta roar
+        jsr one                         ; the one of the odd lines
+        jsr other
+        lda #4
+        jsr one
+other:  ldx #DR_SIZE - 1
+:       lda dr_state,x
+        ldy dr_other,x
+        sta dr_other,x
+        tya
+        sta dr_state,x
+        dex
+        bpl :-
+none:   rts
 
-flies:  lda dr_left
-        bne :+
-        lda dr_xh
-        cmp #D_RIGHT - D_WAY
-        jmp :++
-:       lda #D_LEFT + D_WAY
-        cmp dr_xh
-:       bcc faster_l
-        lda burn_line
-        cmp #LINES_ - 1                 ; the last line: it does not stop any more
-        beq faster_l
-        lda dr_vl
-        sec
-        sbc #D_PUSH
-        sta dr_vl
-        bcs :+
-        dec dr_vh
-        bpl :+
-        lda #0                          ; it stands
-        sta dr_vl
-        sta dr_vh
-        sta dr_t
-        lda #2
-        sta dr_state
-        lda #12
-        sta flip_at
-:       jmp move
-faster_l: lda dr_vl
+one:    sta dr_obj                      ; (0, 4)
+        lda dr_state
+        bne flies
+        lda dr_go                       ; is it time for the next one, and is it this one?
+        beq none
+        ldx dr_line
+        cpx #LINES_
+        bcs none
+        txa
+        and #1
+        eor #1
+        asl
+        asl
+        cmp dr_obj
+        bne none
+        dec dr_go
+        inc dr_line
+        inc dr_state
+        lda #D_FIRST
+        sta dr_xh
+        txa
+        asl
+        asl
+        asl
+        asl
+        asl
+        adc #LINE_Y                     ; (carry is clear)
+        sta dr_y
+        jsr burn_begin
+        lda #0
+        sta dr_fire
+
+flies:  lda dr_xl
         clc
-        adc #D_PUSH
-        tay
-        lda dr_vh
-        adc #0
-        cmp #>D_MAX
-        bcc :+
-        cpy #<D_MAX
-        bcs move
-:       sta dr_vh
-        sty dr_vl
-move:   lda dr_left
-        bne :+
-        lda dr_xl
-        clc
-        adc dr_vl
+        adc #<D_SPEED
         sta dr_xl
         lda dr_xh
-        adc dr_vh
+        adc #>D_SPEED
         sta dr_xh
         cmp #D_GONE
-        bcc moved_l
+        bcc :+
         lda #0
         sta dr_state
-        sta dr_fire
-        sta roar
+        dec dr_left
         rts
-:       lda dr_xl
-        sec
-        sbc dr_vl
-        sta dr_xl
-        lda dr_xh
-        sbc dr_vh
-        sta dr_xh
-moved_l:  lda warm_line                   ; is there anything left to burn?
-        ldx burn_col
-        lda dr_left
-        beq :+
-        cpx #2
-        bcs burns
-        bcc shut
-:       cpx #38
+:       cmp #D_HALF
+        bcc :+
+        lda dr_state
+        lsr
+        bcc :+                          ; (it has said so already)
+        inc dr_state
+        inc dr_go
+:       ldx burn_col                    ; is there anything left to burn?
+        cpx #38
         bcc burns
-shut:   lda dr_fire                     ; the mouth shuts, and a cloud comes out
+        lda dr_fire                     ; the mouth shuts, and a cloud comes out
         beq shows_l
         lda #0
         sta dr_fire
-        sta roar
         jsr puff_mouth
         jmp shows_l
 burns:  lda dr_fire
         cmp #20
         bcs :+
         inc dr_fire
-:       lda #1
+:       sta roar_fire
+        lda #1
         sta roar
         jsr reach                       ; how far the fire goes: which columns does it light?
-        lda dr_left
-        bne :+
         lda dr_xh                       ; (2 * x - 46 + reach) / 8
         clc
         adc tmp
         sec
         sbc #23
-        bcc none
-        lsr
-        lsr
-        bpl set                         ; always
-none:   lda #0
-set:    sta burn_to
-        jmp burnt
-:       lda dr_xh                       ; (2 * x - 98 - reach) / 8
-        sec
-        sbc #49
-        bcc none
-        sbc tmp
-        bcc none
-        lsr
+        bcs :+
+        lda #0
+:       lsr
         lsr
         sta burn_to
-burnt:  jsr burn
+        jsr burn
         jsr rocks_burn
-shows_l:  lda dr_xh
+shows_l: lda dr_xh
         sta cx
         lda frame                       ; a little up and down
         lsr
@@ -3179,31 +3131,20 @@ shows_l:  lda dr_xh
         and #3
         tax
         lda flap_pic,x
-        sta tmp+2
-        ldx #0
-        ldy #1
-        lda dr_fire
-        beq :+
-        lda #1
-:       sta tmp+1
-        lda dr_left
-        beq :+
-        lda tmp+1
-        clc
-        adc #SPR_DRAGON + S_HEAD_L
-        jsr piece
-        lda tmp+2
-        clc
-        adc #SPR_DRAGON + S_TAIL_L
-        jmp :++
-:       lda tmp+2
         clc
         adc #SPR_DRAGON + S_TAIL_R
+        ldx dr_obj
         jsr piece
-        lda tmp+1
-        clc
-        adc #SPR_DRAGON + S_HEAD_R
-:       ldx #1
+        lda dr_xh
+        adc #12                         ; (carry is clear)
+        sta cx
+        ldy #SPR_DRAGON + S_HEAD_R
+        lda dr_fire
+        beq :+
+        iny
+:       tya
+        ldx dr_obj
+        inx
         jsr piece
         ; --- the fire ---
         lda dr_fire
@@ -3223,95 +3164,40 @@ shows_l:  lda dr_xh
 :       asl
         adc #SPR_FIRE
         sta tmp+1
-        ldy #23                         ; near part: x + 46 or x - 22
-        lda dr_left
-        beq :+
-        ldy #<-11
-:       tya
-        clc
-        adc dr_xh
+        lda dr_xh                       ; near part: x + 46
+        adc #23
         sta cx
+        lda dr_obj
+        ora #2
+        tax
         lda tmp+1
-        ldx #2
         jsr part_l
         ldy tmp+2
         lda fire_near,y
-        sta d_col + O_DRAGON + 2
+        sta d_col + O_DRAGON,x
         lda dr_fire
         cmp #4
         bcc done_l
-        ldy #35
-        lda dr_left
-        beq :+
-        ldy #<-23
-:       tya
+        lda dr_xh
         clc
-        adc dr_xh
+        adc #35
         sta cx
+        inx
         ldy tmp+1
         iny
         tya
-        ldx #3
         jsr part_l
         ldy tmp+2
         lda fire_far,y
-        sta d_col + O_DRAGON + 3
-done_l:   rts
+        sta d_col + O_DRAGON,x
+done_l: rts
 
-turns:  jsr flip_fire
-        ldx dr_t
-        cpx #TURNS
-        bcc :+
-        lda dr_left                     ; the next line
-        eor #1
-        sta dr_left
-        sta burn_left
-        lda dr_y
-        clc
-        adc #32
-        sta dr_y
-        lda #1
-        sta dr_state
-        ldx burn_line
-        inx
-        jsr burn_begin
-        jmp shows_l
-:       lda dr_y
-        clc
-        adc turn_down,x
-        sta tmp+3
-        inc dr_t
-        lda turn_picture,x
-        ldy dr_left
-        beq :+
-        eor #$ff                        ; the other way round
-        sec
-        adc #4
-:       clc
-        adc #SPR_DRAGON + S_TURN
-        sta tmp+1
-        lda dr_xh
-        sta cx
-        lda tmp+1
-        ldx #0
-        jsr piece
-        ldy tmp+1
-        iny
-        tya
-        ldx #1
-piece:  pha                             ; X = 0, 1: left or right half; A = picture
-        lda #5
+piece:  ldy burn_line                   ; object X shows picture A; in the colour of its line
+        pha
+        lda dragon_ink - 1,y
         sta d_col + O_DRAGON,x
         pla
-        cpx #0
-        beq part_l
-        pha
-        lda cx
-        clc
-        adc #12
-        sta cx
-        pla
-part_l:   sta d_ptr + O_DRAGON,x          ; at x = 2 * (cx - D_BIAS)
+part_l: sta d_ptr + O_DRAGON,x          ; at x = 2 * (cx - D_BIAS); keeps X
         lda dr_xl
         asl
         lda cx
@@ -3334,7 +3220,8 @@ part_l:   sta d_ptr + O_DRAGON,x          ; at x = 2 * (cx - D_BIAS)
         bcs :+
 in:     lda tmp+3
         sta d_y + O_DRAGON,x
-:       rts
+:       clc
+        rts
 .endproc
 .segment "SHOWA"
 
@@ -3349,94 +3236,16 @@ in:     lda tmp+3
 .endproc
 
 .segment "SHOWB"
-.proc flip_fire                         ; half a picture in each frame while it turns
-        ldx flip_at
-        beq out
-        dec flip_at
-        lda #0
-        sta p
-        txa                             ; picture (X - 1) / 2
-        lsr
-        ldy #30 - 3
-        bcs :+
-        ldy #60
-:       sty tmp+1
-        adc #0
-        clc
-        adc #SPR_FIRE - 1 - 128
-        lsr
-        ror p
-        lsr
-        ror p
-        adc #>CHARSET + $20
-        sta p+1
-        ldy tmp+1
-row:    lda (p),y
-        jsr mirror
-        pha
-        iny
-        lda (p),y
-        jsr mirror
-        sta (p),y
-        iny
-        lda (p),y
-        jsr mirror
-        dey
-        dey
-        sta (p),y
-        iny
-        iny
-        pla
-        sta (p),y
-        dey
-        dey
-        dey
-        dey
-        dey
-        bmi out
-        cpy #27
-        bne row
-out:    rts
-mirror: pha
-        and #15
-        tax
-        lda swap_pairs,x
-        asl
-        asl
-        asl
-        asl
-        sta tmp
-        pla
-        lsr
-        lsr
-        lsr
-        lsr
-        tax
-        lda swap_pairs,x
-        ora tmp
-        rts
-.endproc
-.segment "SHOWA"
-
-.segment "SHOWB"
 .proc rocks_burn                        ; what flies through the fire, breaks
         jsr reach
         lda dr_xh
-        ldy dr_left
-        bne :+
+        sec
         sbc #40                         ; (x of the mouth) - 9
         sta bx0
         clc
         adc tmp
         sta bx1
-        jmp :++
-:       sec
-        sbc #D_BIAS + 31
-        sta bx1
-        sec
-        sbc tmp
-        sta bx0
-:       ldx #NR-1
+        ldx #NR-1
 next:   lda ro_on,x
         cmp #1
         bne no
@@ -3491,14 +3300,9 @@ k_boom:       .byte 1, 2, 2, 1
         lda #1
         sta pf_t,x
         lda dr_xh
-        ldy dr_left
-        bne :+
         clc
         adc #19
-        bne :++
-:       sec
-        sbc #7
-:       sta pf_x,x
+        sta pf_x,x
         lda dr_y
         sta pf_y,x
         rts
@@ -3567,7 +3371,6 @@ ROCKS_AWAY = 6
         bcc out
         bne :+
         ldx #0
-        stx burn_left
         jsr burn_begin
         lda #2
         sta burn_to
@@ -3586,7 +3389,7 @@ lines:  cmp #2
         bcc :+
         jmp goes_on
 :
-        lda dr_state                    ; the dragon does it
+        lda dr_left                     ; the dragons do it
         beq :+
         lda rock_count                  ; and gets something to shoot at
         cmp #3
@@ -4199,6 +4002,7 @@ GAME_TIME = 2000                        ; 40 after a game
         lda #LINES_
         sta warm_line
         sta warm_line+1
+        sta warm_line+2
         sta burn_line
 
         lda #1                          ; --- the entries ---
