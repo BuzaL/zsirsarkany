@@ -152,7 +152,7 @@ Fix: The area is filled up, so file and memory map agree again.
 
 **35. Saving took almost 10 seconds with a frozen picture.** *(the player, v32)*  
 Cause: The drive was reset, deleted a file, wrote a new one and the directory, and then got our program back, all for a single block.  
-Fix: Our program in the drive only overwrites the one sector of `MENTES`. That takes about 2 seconds while the game goes on.
+Fix: Our program in the drive only overwrites the one sector of `SAVED`. That takes about 2 seconds while the game goes on.
 
 ## Music
 
@@ -379,3 +379,37 @@ Fix: The emulator says which keys have been looked at; until then the key stays 
 **88. A test failed because the dragon had survived.** *(automatic test, v33)*  
 Cause: The test took its last health away and waited, but it had picked up a shield. Another one read the zero page while the KERNAL was using it, and saw a menu that was not there.  
 Fix: The test takes the shield, too, and only believes a state that can be.
+
+## 2026-12-30: disk taken out, reset, language menu
+
+**89. Six European languages showed African flags.** *(automatic test on the laptop, v33)*  
+Cause: A flag's number was continent * 32 + line, but Europe has 38 lines by now: from the 33rd on it ran into the next continent.  
+Fix: Flags are counted through all continents, and a test compares all 83 lines with their drawings on disk, cartridge and in the browser.
+
+**90. The language menu sometimes chose by itself.** *(the player, v33)*  
+Cause: Several causes. A joystick in port 1 that moved while the keyboard was being read looked like RETURN; a joystick together with a key looked like fire; in the browser on a computer with a touch screen a click on the picture was fire, too.  
+Fix: Only what is down for two pictures counts; not the fire of one port beside a direction of the other; RETURN only when it is alone in its column; with a mouse only the fire button is fire.
+
+**91. After a lot of paging no more flags came, only grey cloth.** *(automatic test, v33)*  
+Cause: A sprite's height has 8 bits, so what hangs in lines 8 to 55 at the top is read once more by the VIC below line 256, and the processor stands still meanwhile. The disk block that was just coming got damaged. After 16 errors the program gave up, however rare they were.  
+Fix: No reading there while the flag flies, and only errors one after the other count.
+
+**92. When the disk was taken out, the fast loader was lost for good and the game jumped back to the menu.** *(the player, v33)*  
+Cause: After four seconds of silence the game let go of the program in the drive and never brought it back; stage 5 without a disk led to the menu.  
+Fix: Whoever waits, waits: a floppy is shown, and the game asks again now and then. The program stays in the drive.
+
+**93. After a reset of the drive the game never loaded again, and the score was lost.** *(automatic test on the laptop, v33)*  
+Cause: After the reset the DOS leaves the CLK line free, and just that meant "ready" to us.  
+Fix: Every command must be answered by "busy" first. If it is not, the game has the DOS load our program again. Silence is no answer.
+
+**94. Rubbish came from the disk of another version, and the game crashed.** *(automatic test, v33)*  
+Cause: The disks of all builds had the same ID, so the game took it for its own.  
+Fix: The ID is made from the game's contents.
+
+**95. The menu that nobody touched kept loading for minutes.** *(the player, v33)*  
+Cause: The show and the opening picture share one place, and changed eight times before the drive rested.  
+Fix: Each of them comes once, then the picture takes turns with the plain table.
+
+**96. The four languages of side 1 took 28 blocks, though their texts have much in common.** *(the player, v33)*  
+Cause: Each language was packed for itself.  
+Fix: One file in which a later language may refer to the earlier ones: 20 blocks, and only the part up to the chosen language is read.

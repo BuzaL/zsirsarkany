@@ -31,6 +31,7 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
 - Egy koppintás addig marad lenyomva, amíg a program kétszer meg nem nézte azt a billentyűt (`keys_scanned` a magban), és amíg a menü be nem úszott; így kicsomagolás közben sem vész el.
 - Névbeíráskor telefonon betűk jönnek a joystick helyére, gépen a rendes billentyűzet ír (Backspace, Enter).
 - Fekvő telefonon a kép kitölti a képernyőt, a gombok félig átlátszóan rajta vannak, a menüsor a bal felső gombbal nyílik. Ahol a böngésző engedi, az első érintés teljes képernyőre vált.
+- Egérrel csak a kerek tűzgomb a tűz; a képre kattintás nem az (érintőképernyőn a kép jobb fele igen).
 - Gép, egyedül: nyilak, W A S D vagy a C64-kiosztás (Z X, é/á helyén ; és mellette /), tűz: szóköz vagy Enter, megfordulás: Shift vagy E, bomba: B vagy Q.
 - Gép, ketten: 1. játékos W A S D, szóköz, bal Shift (vagy E), Q (vagy B); 2. játékos nyilak, Enter, jobb Shift, bomba a mellette lévő gomb vagy Backspace. Ctrl szándékosan nincs: W-vel együtt bezárná a lapot.
 - Amit a játék a lemezére mentene (csúcs, egyéni beállítások), az a böngésző tárhelyére kerül, ha van ilyen.
@@ -51,6 +52,7 @@ A mag kétszer van az oldalban: WebAssembly és ugyanaz sima JavaScriptként. Ha
     python3 test/kernal.py LEMEZ.d64                              # betöltő: test/loader.s
     python3 test/page.py out/zsirsarkany.html kepek [csp] [x4]    # az oldal Chromiumban; x4 = négyszer lassabb gép
     python3 test/buttons.py out/zsirsarkany.html kepek [monkey 150 1]   # minden képernyőn mi szürke és mi működik, telefon állva és fektetve; monkey: véletlen koppintások
+    python3 test/globe.py out/zsirsarkany.html    # a nyelvválasztó nyilakkal lapozva: magától nem választhat
     python3 test/life.py out/zsirsarkany.html                     # szünet, háttér, elvett hang, némítás, újraindítás
     python3 test/webkit.py out/zsirsarkany.html kep.png [csp]     # WebKitGTK
 

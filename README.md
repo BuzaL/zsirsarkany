@@ -5,7 +5,7 @@ C64 source of an AI-generated C64 game, co-created with me.
 A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, five stages in three rounds, a black hole, three films, its own music and 72 languages. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
 
 - **Play:** `release/zsirsarkany.d64` (side 1 of the disk; `zsirsarkany-2.d64` is side 2, only needed for languages other than Hungarian, English, German and French), `release/zsirsarkany.crt` (EasyFlash cartridge) or `release/zsirsarkany.tap` (tape, in Hungarian and English), in VICE.
-- **Music:** `make sid` writes `build/sid-release/` for SID players: all twelve tunes in one file and one by one, with their lengths (`Songlengths.md5`, README in English). `build/zene.prg`, also on side 2 of the disk, plays every tune and every sound of the game; L switches it to English, keys: 0-9 tunes, + and - step, P pause, M music off, F7 the page with the sounds.
+- **The disk:** `LOAD"*",8,1` starts with the choice of a language, `LOAD"FAST START",8,1` (then `RUN`, too) with the language of the last time and no questions. If the disk is taken out or the drive is reset while the game runs, the game goes on, shows a floppy when it needs the disk, and continues by itself when it is back. One drive is enough: a 1541, 1541-II, 1570 or 1571 loads fast, others (1581, SD2IEC) with the slow routines of the KERNAL.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
 - **History:** the tags v1, v2 ... are the versions, each with its own disk in `release/`.
 
@@ -33,13 +33,16 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Toplista:** az öt legjobb pont, hatbetűs névvel; az elején öt kezdő név áll benne, őket kell legyőzni. Ha beleférsz, a játék vége után írhatod be a billentyűzeten: DEL töröl, RETURN a vége. A joystick tűzgombja elfogadja azt, ami épp ott áll (elsőre üres, később az utoljára beírt név), a RUN/STOP szintén, és rögtön a menübe visz. A menüben magától is előjön, felváltva a nyitóképpel. Aki túlél egy kört és megy tovább, annak a pontja csak a végén kerül be.
 
-**Mentés:** a toplista és az egyéni beállítások a lemez `MENTES` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
+**Mentés:** a toplista és az egyéni beállítások a lemez `SAVED` fájljába kerülnek (visszalépéskor a beállításokból, illetve a játék végén). Írásvédett lemezzel, kazettáról vagy meghajtó nélkül kimarad. A böngészős változat a böngésző tárhelyére ment.
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
-**Két lemezoldal:** az 1. oldalon van a játék magyarul, angolul, németül és franciául, a 2. oldalon a többi 68 nyelv (és a `ZENE`, ami csak a zenét játssza). Ha más nyelvet választasz, egy forgó lemez kéri a 2. oldalt, aztán megint az 1.-t; magától észreveszi, ha megfordítottad, a RUN/STOP visszavisz a nyelvekhez. A választott nyelv az 1. oldalra íródik, ezért legközelebb már nem kell fordítani. Írásvédett lemeznél minden alkalommal kell.
+**Két lemezoldal:** az 1. oldalon van a játék magyarul, angolul, németül és franciául, a 2. oldalon a többi 68 nyelv (és a `MUSIC`, ami csak a zenét játssza). Ha más nyelvet választasz, egy forgó lemez kéri a 2. oldalt, aztán megint az 1.-t: a kért oldal száma áll szemben a címkén, alatta `1 → 2` vagy `2 → 1` mutatja, merre kell fordítani; magától észreveszi, ha megfordítottad, a RUN/STOP visszavisz a nyelvekhez. A választott nyelv az 1. oldalra íródik, ezért legközelebb már nem kell fordítani. Írásvédett lemeznél minden alkalommal kell.
 
 - **Lemezre írás:** a `zsirsarkany.d64` egy sima, 35 sávos lemez 1. oldala, a `zsirsarkany-2.d64` a másik oldalé. Akinek elég ez a négy nyelv, annak a 2. oldal nem kell.
+- **Gyorsindítás:** `LOAD"FAST START",8,1`, majd `RUN`. Egyblokkos program a `ZSIRSARKANY` után: betölti a játékot, a földgömb kimarad, és az utoljára választott nyelvvel jön a bevezető, aztán a játék. Ha még nem volt választás, vagy a nyelve nincs az 1. oldalon, magyarul indul. A földgömbhöz `LOAD"*",8,1` kell: lemezről a játék menüjéből nincs visszaút a nyelvekhez (a cartridge-ben az F1 az).
+- **Ha kiveszed a lemezt, reseteled vagy kikapcsolod a meghajtót:** a játék megy tovább. Ha épp kellene valami a lemezről, egy villogó floppy látszik, és amint a lemez újra bent van, magától folytatja; pont, élet, pálya megmarad. A RUN/STOP a menübe visz. A parázs és a film kimarad, ha épp nincs lemez, a menü műsora és a nyitókép később magától visszajön, a mentés megvárja a lemezt. Másik lemezre a játék sosem ír.
+- **Meghajtók:** 1541, 1541-II, 1570 és 1571 gyorsan tölt. Az 1581 és az SD2IEC a KERNAL-lal, lassan: ott az első pálya előtt kb. 10 s-ra megáll a kép és a zene. Két meghajtót nem kezel, és az 1571 sem olvassa magától a lemez másik oldalát, a miértje: `docs/HATTERTOLTES.md`.
 - **VICE:** ha a lemez forog, a 8-as meghajtóba a másik lemezképet kell csatolni.
 - Az 1. oldalon ne futtass `VALIDATE`-et: a `LOGO` és a `GAME` közös blokkokat használ.
 
@@ -94,13 +97,13 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 
 | Fájl | Mi ez |
 |---|---|
-| `build/zsirsarkany.d64` | a lemez 1. oldala: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
-| `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 68 nyelv és a `ZENE` |
+| `build/zsirsarkany.d64` | a lemez 1. oldala: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani; `LOAD"FAST START",8,1`: az utolsó nyelvvel, kérdés nélkül. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
+| `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 68 nyelv és a `MUSIC` (zeneprogram) |
 | `build/zsirsarkany-web.d64` | a két oldal egymás mögött egy fájlban, csak a böngészős változatnak |
 | `build/zene.prg` | külön program (a 2. oldalon is ott van): a játék minden zenéje végig, magától, és egy másik oldalon minden hangja. Gombok: `docs/ZENE.md`. Saját lemezen: `make build/zene.d64` |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). A nyelvet a loader adja neki, nélküle üresek a feliratok |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi a játékhoz; a következő kettő ebből készül |
-| `build/l.01.prg` ... `l.72.prg` | egy-egy nyelv minden szövege tömörítve (játék, bevezető, filmek), 7-9 blokk: `tools/langfile.js` |
+| `build/l.01.prg` ... `l.72.prg` | egy-egy nyelv minden szövege tömörítve (játék, bevezető, filmek), 6-9 blokk: `tools/langfile.js`. A 2. oldalon `LANGUAGE-ES` ... `LANGUAGE-QU` a nevük, az 1. oldal négy nyelve együtt a `LANGUAGES` (20 blokk) |
 | `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba. F1 nyelvválasztó, F3 a kilenc gyors nyelv listája, F5 a következő, F6 (SHIFT + F5) az előző, lásd `docs/CARTRIDGE.md` |
 | `build/zsirsarkany.tap` | kazettakép, 2,5 perc: rövid indító a szokásos formában, utána gyorsítva a nyitókép, a bevezető és a játék. Amíg a kép látszik, a számgombok választanak nyelvet (1 magyar, 2 angol). Más nyelvekkel, egytől négyig: a `TAPE_LANGS` sor a `Makefile` elején, vagy `make tape TAPE_LANGS="es pt"` |
 | `build/zsirsarkany.sid` | minden zene SID-lejátszóba: 1-5 = a pályák, 6 = fekete lyuk, 7 = szomorú, 8 = győzelem, 9 = menü, 10 = nyelvválasztó, 11, 12 = a harmadik pálya könnyű és nehéz módban |
@@ -137,6 +140,7 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | A zeneprogram feliratai, oldalai, gombjai | `tools/musicprog.js`, a program: `src/main.s` |
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
+| Gyorsindítás, a lemezt kérő kép | `src/start.s`; `src/side.s`, `tools/side.js` |
 | Nyelvválasztó | `src/globe.s`, adatai: `tools/globe.js`, memória: `cfg/globe.cfg` |
 | A bevezető szövege, rajza | `src/texts/intro-xx.txt`, `tools/intro.js`, a program: `src/intro.s` |
 | Melyik nyelv van az 1. oldalon, a szalagon, a cartridge gyors listáján | `ON_SIDE_1`, `TAPE_LANGS`, `QUICK` a `Makefile`-ban |
@@ -176,6 +180,12 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/table.py            # a toplista-műsor: magától, F7, játék után, sokszor egymás után
     python3 test/monkey.py           # véletlen gombok véletlen pillanatokban: mindig a jó képernyő jön-e; vice, cart: VICE-ban, tape
     python3 test/tape.py             # a kazetta bevezetője VICE-ban
+    python3 test/nodisk.py           # kivett lemez, reset, kikapcsolt meghajtó minden töltésnél; moments: épp töltés és mentés közben
+    python3 test/calm.py             # a magára hagyott menü mindent egyszer tölt (1541, 1571, KERNAL)
+    python3 test/faststart.py        # FAST START minden esetben
+    python3 test/drive/turn.py       # a lemez megfordítása a nyelvválasztáskor
+    python3 test/globe.py            # a nyelvválasztó: tűz nélkül semmi nem választ (core, 1541, 1571, kernal)
+    python3 test/flags.py            # mind a 83 sor a saját zászlóját mutatja (web, cart, disk)
     python3 test/cart.py             # a cartridge: egy kör, F1/F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)
     python3 test/keys.py             # minden billentyű minden joystick-állással (kell hozzá a webc64 mappa)
     python3 test/load.py 0 2 god     # robot játszik valódi joystick-jelekkel; hány képkocka késett

@@ -152,7 +152,7 @@ Javítás: A terület ki van töltve, így a fájl és a memóriatérkép megint
 
 **35. A mentés közel 10 másodpercig tartott, állóképpel.** *(felhasználó, v32)*  
 Ok: A meghajtó újraindult, törölt, új fájlt és könyvtárat írt, majd visszakapta a programunkat, egyetlen blokk miatt.  
-Javítás: A meghajtóban futó programunk csak a `MENTES` egy szektorát írja felül. Ez kb. 2 másodperc, és közben megy a játék.
+Javítás: A meghajtóban futó programunk csak a `SAVED` egy szektorát írja felül. Ez kb. 2 másodperc, és közben megy a játék.
 
 ## Zene
 
@@ -379,3 +379,37 @@ Javítás: Az emulátor megmondja, melyik billentyűt nézték már meg, addig l
 **88. Egy teszt azért bukott el, mert a sárkány túlélte.** *(automata teszt, v33)*  
 Ok: A teszt elvette az utolsó erejét és várt, de a sárkánynak pajzsa volt. Egy másik akkor olvasta a nulláslapot, amikor a KERNAL használta, és olyan menüt látott, ami nem volt ott.  
 Javítás: A teszt a pajzsot is elveszi, és csak lehetséges állapotnak hisz.
+
+## 2026-12-30: lemez kivétele, reset, nyelvválasztó
+
+**89. Hat európai nyelvnél afrikai zászló jött.** *(automata teszt a laptopon, v33)*  
+Ok: A zászló száma földrész * 32 + sorszám volt, Európában viszont már 38 sor van: a 33.-tól átcsúszott a következő földrészre.  
+Javítás: Végigszámolt zászlók, és egy próba, ami mind a 83 sort összeveti a rajzával lemezen, cartridge-ben és böngészőben.
+
+**90. A nyelvválasztó néha magától választott.** *(a játékos, v33)*  
+Ok: Több ok. Az 1-es porton megmozduló joystick a billentyűzet olvasása közben RETURN-nek látszott; joystick és egy billentyű együtt tűznek; érintőképernyős gépen a böngészőben a képre kattintás is tűz volt.  
+Javítás: Csak az számít, ami két képkockán át le van nyomva; egyik port iránya mellett a másik tüze nem; a RETURN csak akkor, ha a maga oszlopában egyedül van lent; egérrel csak a tűzgomb a tűz.
+
+**91. Hosszú lapozás után nem jött több zászló, csak szürke szövet.** *(automata teszt, v33)*  
+Ok: A sprite magassága 8 bites, ezért ami a képernyő tetején a 8-55. sorban lóg, annak a VIC a 256. sor alatt még egyszer olvassa az adatát, és közben megállítja a processzort. Az épp jövő lemezblokk megsérült. A program 16 hiba után feladta, akármilyen ritkán jöttek.  
+Javítás: Repülő zászlónál ott nem indul olvasás, és csak az egymás utáni hibák számítanak.
+
+**92. Ha kivették a lemezt, a gyorstöltő végleg elveszett, és a játék visszaugrott a menübe.** *(a játékos, v33)*  
+Ok: Négy másodperc csend után a játék elengedte a meghajtó programját, és többé nem hozta vissza; az 5. pálya lemez nélkül a menübe vitt.  
+Javítás: Aki vár, az vár: floppy látszik, és időnként újra kérdez. A program a meghajtóban marad.
+
+**93. A meghajtó resetje után a játék soha többé nem töltött, és a pontszám elveszett.** *(automata teszt a laptopon, v33)*  
+Ok: A reset után a DOS szabadon hagyja a CLK vonalat, és nálunk épp ez jelentette azt, hogy „kész”.  
+Javítás: Minden parancsra jönnie kell egy „foglalt” jelnek is. Ha nem jön, a játék a DOS-szal visszatölteti a saját programját. A csend nem válasz.
+
+**94. Egy másik változat lemezéről szemét töltődött, és lefagyott a játék.** *(automata teszt, v33)*  
+Ok: Minden fordítás lemezének ugyanaz volt az azonosítója, ezért a játék a sajátjának hitte.  
+Javítás: Az azonosító a játék tartalmából készül.
+
+**95. A magára hagyott menü percekig töltögetett.** *(a játékos, v33)*  
+Ok: A műsor és a nyitókép egy helyen osztozik, és nyolcszor cserélték egymást, mielőtt a meghajtó pihent volna.  
+Javítás: Mindkettő egyszer jön, aztán a kép az egyszerű toplistával váltakozik.
+
+**96. A négy közös nyelv 28 blokkot foglalt, pedig sok a közös szövegük.** *(a játékos, v33)*  
+Ok: Minden nyelv külön volt tömörítve.  
+Javítás: Egy fájl, amelyben a későbbi nyelv a korábbiakra hivatkozhat: 20 blokk, és csak a választott nyelvig kell olvasni.

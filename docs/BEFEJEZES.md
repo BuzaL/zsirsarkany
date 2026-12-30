@@ -4,7 +4,7 @@ Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jö
 
 ## A film útja
 
-1. A statisztika alatt a háttérben bejön a filmtöltő (`src/film/kernel.s`, a lemezen `FILM`).
+1. A statisztika alatt a háttérben bejön a filmtöltő (`src/film/kernel.s`, a lemezen `FILM LOADER`).
 2. Tűzre a töltő átveszi a gépet: a játék zenéje szól tovább, egy sárkány repül a csík végén, közben jön a film, és menet közben bomlik ki. Külön kicsomagolás nincs.
 3. A töltő letiltott megszakítással, `$01` = `$35` értékkel a film belépési pontjára ugrik.
 4. A film a végén `jmp FILM_OVER` (`$0200`). Onnan visszajön a töltő, menet közben kibontja a `GAME` fájlt, és indul a kör.
@@ -41,26 +41,26 @@ Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zené
 - `music`: a zene helyén bájtra a játék zenéjének kell állnia (különben hiba), és kimarad a fájlból. Ehhez a zenét ugyanúgy kell linkelni, mint a játékban: `MUSIC` a `$1000`-en, `player.o instruments.o data.o` sorrendben, `MUSICVAR` a `$C100`-on, `MUSICENTRY` máshová. Más dallam a játék dalai közül választható: `music_part` a `MUSIC_...` számokkal.
 - `text=CÍM,MAPPA`: ide kerülnek a film szövegei a választott nyelven, lásd lent.
 
-A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy fájlban), `END4` (A2, a tábortűz); a szabály mintája a `Makefile`-ban a `build/end1.prg`. Amelyik az 1-3. közül kimarad, helyette az A3 jön. Mind az 1. oldalon van, a `FILM_TRACKS` sávjain:
+A lemezen a nevek: `FILM-1` (A3), `FILM-2` (A1), `FILM-3` (érkezés és búcsú egy fájlban), `FILM-4` (A2, a tábortűz); a szabály mintája a `Makefile`-ban a `build/end1.prg`. Amelyik az 1-3. közül kimarad, helyette az A3 jön. Mind az 1. oldalon van, a `FILM_TRACKS` sávjain:
 
 | Fájl | blokk |
 |---|---|
-| END1 | 101 |
-| END2 | 55 |
-| END3 | 52 |
-| END4 | 83 (`AWARDS=1`: 84) |
+| FILM-1 | 101 |
+| FILM-2 | 55 |
+| FILM-3 | 50 |
+| FILM-4 | 83 (`AWARDS=1`: 84) |
 
 A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`.
 
-Az 1. oldalon így **1 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **6 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Mikor jön, és mi van utána
 
-Egy játék három kör. Az 1. és a 2. kör utolsó pályája után az END1, illetve az END2 jön, és a következő kör a **2. pályával** kezdődik (a beállításoknál az 1. pálya ilyenkor szürke). A 3. kör után a zárófilm végén a játék meg van nyerve: név a toplistára (ha van rá elég pont), a toplista-műsor, majd a menü.
+Egy játék három kör. Az 1. és a 2. kör utolsó pályája után a FILM-1, illetve a FILM-2 jön, és a következő kör a **2. pályával** kezdődik (a beállításoknál az 1. pálya ilyenkor szürke). A 3. kör után a zárófilm végén a játék meg van nyerve: név a toplistára (ha van rá elég pont), a toplista-műsor, majd a menü.
 
 ### Film film után
 
-Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett az `END3` vagy `END4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `END3` (érkezés) -> `END4` (tábortűz) -> `END3` (búcsú). Az `END3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2-3, ha egy film kérte.
+Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett a `FILM-3` vagy `FILM-4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `FILM-3` (érkezés) -> `FILM-4` (tábortűz) -> `FILM-3` (búcsú). A `FILM-3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2-3, ha egy film kérte.
 
 Ha az értéke 2, a töltő zenéje (`MUSIC_MENU`) szól, és a film továbbviheti: `$d418` = `$1f`, és hívja tovább a `music_play`-t. Így a tábortűz és a búcsú alatt ugyanaz a dallam megy tovább; csend csak az előző film vége és a csík között van (1,1, illetve 0,6 s, amíg a töltő visszajön). 3: nincs zene (böngésző), a film maga indítja el. A tábortűz a dallam következő félütemére kezdődik, hogy a cseppek ütemre essenek.
 
@@ -78,7 +78,7 @@ Ha az értéke 2, a töltő zenéje (`MUSIC_MENU`) szól, és a film továbbvihe
     .res G * 8              ; a képek, 8 bájt mindegyik (a játék betűi, az idegen írásokéi is)
     .byte ..., 0            ; a szövegek egymás után, betűnként 1..G, a szóköz 255, mindegyik végén 0
 
-A szövegek nem a film fájljában vannak, hanem a nyelvében (`L.01` ..., `LANG`, lásd `JATEKMOTOR.md`), mind a négy filmé együtt. A töltő a film előtt behozza ezt a 7-9 blokkot, kibontja a `$2800`-ra, és a film blokkjából 768 bájtot tesz a `text=` címre: ennyi helyet kell hagyni neki. Ha a nyelv nincs az 1. oldalon (írásvédett lemez), az angol jön. A cartridge ugyanezeket a fájlokat a ROM-ból olvassa. A betű 8 x 8 képpont; nagyítani a film nagyít.
+A szövegek nem a film fájljában vannak, hanem a nyelvében (`LANGUAGES`, `LANGUAGE-LAST`, lásd `JATEKMOTOR.md`), mind a négy filmé együtt. A töltő a film előtt behozza ezt a 7-9 blokkot, kibontja a `$2800`-ra, és a film blokkjából 768 bájtot tesz a `text=` címre: ennyi helyet kell hagyni neki. Ha a nyelv nincs az 1. oldalon (írásvédett lemez), az angol jön. A cartridge ugyanezeket a fájlokat a ROM-ból olvassa. A betű 8 x 8 képpont; nagyítani a film nagyít.
 
 A `text=` cím `$D000` alatt ne essen abba a részbe, ahol a böngészőben a film fájlja vár (a végétől lefelé, az eszköz szól).
 
@@ -101,4 +101,4 @@ Kazettán, és olyan meghajtónál, ami nem futtatja a gyorstöltőt (SD2IEC, 15
 - **Rögzített kezdet.** Az ég mindig ugyanazzal a képkockával indul (`SKY_AT`, `sky.s`), akármeddig tartott az előkészítés. Így a csillagok, a sárkányok és a színhatárok mindig ugyanott találkoznak, lemezen és böngészőben is. Ha itt változik valami, a `test/ends.py` mondja meg, jó-e még.
 - **A regiszterek párban járnak.** Ami `v_...` változóba kerül, az a *következő* képkockán látszik, amit közvetlenül a chipbe írunk, az azonnal. A kettőt keverve egy képkockára félkész kép látszik.
 - **A 247. sor az utolsó.** Itt kér a chip utoljára sort, ezért a képpontok mindig itt érnek véget (`do_open`). A keretet a 248-250. sorban kell nyitva tartani; a 251.-ben már késő, és vele tűnnek el a keretben lévő csillagok is.
-- **`COMMON`.** Az érkezés és a búcsú közös rutinjai ugyanazon a címen vannak, így az `END3`-ban csak egyszer foglalnak helyet. Ezek csak olyan címre hivatkozhatnak, ami mindkettőben ugyanaz.
+- **`COMMON`.** Az érkezés és a búcsú közös rutinjai ugyanazon a címen vannak, így a `FILM-3`-ban csak egyszer foglalnak helyet. Ezek csak olyan címre hivatkozhatnak, ami mindkettőben ugyanaz.
