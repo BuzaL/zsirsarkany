@@ -287,8 +287,8 @@ sign:   .byte %11111111, %10000000
         .byte %11111111, %00000000              ; (the notch)
         .byte %11111111, %10000000
         .byte %11111111, %10000000
-        .byte %11101011, %10000000              ; the hole in the middle
-        .byte %11110111, %10000000
+        .byte %11110111, %10000000              ; the hole in the middle
+        .byte %11111111, %10000000
         .byte %11110111, %10000000              ; where the head reads
         .byte %11110111, %10000000
 .segment "RODATA"

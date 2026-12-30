@@ -278,7 +278,9 @@ DR_SIZE = 9
         room roar_at, 1
         .assert used_ <= limit_, error, "the variables of the show do not fit"
 .segment "SHOWD1"
-        show_tables
+        show_tables                     ; (the end of the file: what else was here would have needed one more block on the disk)
+.segment "SHOW1"
+        show_tables_2
 line_row:     .byte TOP_ROW
               .repeat LINES_ - 1, i
               .byte FIRST_ROW + 4 * i
