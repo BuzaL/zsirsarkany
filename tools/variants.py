@@ -40,10 +40,11 @@ def table(name, ev):
 def version(what, base, bss, choice, name, defs=()):  # one block at an address of its own; returns the addresses of init and play
     env = {**chosen, **choice}; d = [x for k, v in env.items() for x in ('-D', f'{k}={v}')] + [x for k in defs for x in ('-D', k)]
     run('node', 'tools/song2sid.js', env=env, out=f'{W}/data.s'); run('node', 'tools/song2sid.js', '--inc', f'{W}/song.inc', env=env)
+    d_ = open(f'{W}/data.s').read(); open(f'{W}/data.s', 'w').write(d_.replace('\npatterns:\n', '\n.align 256\npatterns:\n'))  # (the other explosions have other lengths: here the patterns begin a page)
     open(f'{W}/script.inc', 'w').write(script() if what == 3 else f'FIRST = {FIRST}\n' + table('half0', [(100 * k + 40, 4 << k) for k in range(3)] + [(340 + 100 * k, 1 << k) for k in range(2)]) + table('half1', [(20, 0)]))
     for f, src in (('player', 'src/music/player.s'), ('instruments', 'src/music/instruments.s'), ('data', f'{W}/data.s'), ('demo', 'tools/demo.s')):
         run('ca65', '-g', *d, '-D', f'WHAT={what}', '-I', W, '-I', 'src', '-o', f'{W}/{f}.o', src)
-    cfg = open('cfg/player.cfg').read().replace('start = $1000', f'start = ${base:04x}').replace('start = $CF00', f'start = ${bss:04x}').replace('file = %O;\n  MUSIC', 'file = "";\n  MUSIC').replace('load = HEADER,', 'load = HEADER, optional = yes,')
+    cfg = open('cfg/player.cfg').read().replace('start = $1000', f'start = ${base:04x}').replace('start = $CF00', f'start = ${bss:04x}').replace('file = %O;\n  MUSIC', 'file = "";\n  MUSIC').replace('load = HEADER,', 'load = HEADER, optional = yes,').replace('MUSIC:    load = MUSIC, type = rw;', 'MUSIC:    load = MUSIC, type = rw, align = 256;')
     open(f'{W}/v.cfg', 'w').write(cfg)
     run('ld65', '-C', f'{W}/v.cfg', '-Ln', f'{W}/{name}.lbl', '-o', f'{W}/{name}.bin', *(f'{W}/{f}.o' for f in ('player', 'instruments', 'data', 'demo')))
     lab = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(f'{W}/{name}.lbl')}
@@ -74,8 +75,9 @@ def lufs(path):
 SID_SONGS = [(0, 0, 0), (1, 0, 0), (2, 64, 1), (2, 96, 1), (2, 128, 2), (4, 0, 0), (7, 0, 0), (5, 0, 0), (6, 0, 0)]
 LISTEN = {'felvezeto-2-palya2': 2, 'palya3-gyors-50': 3, 'palya3-gyors-75': 4, 'palya3-gyors-100': 5, 'palya5': 6, 'szomoru': 7}
 JS = '''const S=require('./tools/song.js'),[n,scale,again,rounds]=process.argv.slice(1).map(Number),bars=S.heard(n,again,rounds),f=1+scale/128;let slow=false,t=0;const T=[0];
-for(const b of bars){if(b===S.SWALLOW&&n<5)slow=true;for(let i=0;i<4;i++){t+=(S.GRID[b*4+i+1]-S.GRID[b*4+i])/(slow?1:f);T.push(t);}}
-const at={};bars.forEach((b,i)=>(at[b]??=[]).push(i));const all=(ev)=>ev.flatMap((e)=>(at[e[3]]??[]).map((i)=>[e[0]+(i-e[3])*4,e[1]+(i-e[3])*4,e[2],i])).sort((x,y)=>x[0]-y[0]);
+const field=S.part('field').from,half=(b)=>n===2&&b>=field&&b<S.part('hole').from?b+S.part('vortex').from-field:b,horizon=S.sectionOf(S.SWALLOW).from; // the third stage: its field is the beginning of the vortex tune, its speed always the same (HALF_SONG in song2sid.js)
+for(const b of bars){if(b===S.SWALLOW&&n<5)slow=true;for(let i=0;i<4;i++){const g=n===2&&b<horizon?0:b*4+i;t+=(S.GRID[g+1]-S.GRID[g])/(slow?1:f);T.push(t);}}
+const at={};bars.forEach((b,i)=>(at[half(b)]??=[]).push(i));const all=(ev)=>ev.flatMap((e)=>(at[e[3]]??[]).map((i)=>[e[0]+(i-e[3])*4,e[1]+(i-e[3])*4,e[2],i])).sort((x,y)=>x[0]-y[0]);
 const v=(k)=>all(S.songEvents(k).filter((e)=>e.midi.length).map((e)=>[e.start,e.end,e.midi[0],e.bar]));
 console.log(JSON.stringify({bars,T,swallow:bars.indexOf(S.SWALLOW),feel:bars.map((b)=>S.sectionOf(b).feel),v:[v(0),all(S.arps().filter((e)=>e.midi!==null).map((e)=>[e.start,e.end,e.midi,e.bar])),v(1)],drums:all(S.drumHits().map((h)=>[h[0],h[0],h[1],Math.floor(h[0]/4)]))}))'''
 def score(song, rounds=1):  # what is heard in that song: bars, start of every beat in seconds, notes [beat, beat, midi, index of the bar]

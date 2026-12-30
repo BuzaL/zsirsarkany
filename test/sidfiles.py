@@ -31,8 +31,8 @@ for f in files:
         say(first == out and not stray and abs(s.HZ - 100.25) < .01 and most < 4000 and over == (not big or not loops), f'{n} {song + 1}: {s.HZ:.2f} calls a second, {most} cycles at most, writes only into itself {stray[:3]}, {"silent" if over else "goes on"} behind {t:.1f} s')
         if big: continue
         log = []; ours = R.recording(f, t + 3, log=log); flat = [w for o in first for w in o]
-        k = next((i for i in range(len(log)) if log[i:i + 60] == flat[:60]), 0); m = min(len(log) - k, len(flat)); say(m > .99 * len(flat) and log[k:k + m] == flat[:m], f'{n}: {m} of {len(flat)} writes the same in the emulator')
-        row = [f'core {level(ours[4410:int(t * 44100)]):.0f} / {level(ours[int((t + .8) * 44100):]):.0f}']; ok = level(ours[int((t + .8) * 44100):]) < -60
+        m = min(len(log), len(flat)); say(m > .99 * len(flat) and log[:m] == flat[:m], f'{n}: {m} of {len(flat)} writes the same in the emulator')
+        row = [f'core {level(ours[4410:int((R.LEAD + t) * 44100)]):.0f} / {level(ours[int((R.LEAD + t + .7) * 44100):]):.0f}']; ok = level(ours[int((R.LEAD + t + .7) * 44100):]) < -60
         for chip in ('-mof', '-mnf'):
             x = play(f, 1, t + 6, chip); x = x if x.ndim == 1 else x.mean(1); a, b = level(x[22050 * 2:int(t * 22050)]), level(x[int((t + 3.5) * 22050):]); ok = ok and a > -45 and b < -60; row.append(f'{"6581" if chip == "-mof" else "8580"} {a:.0f} / {b:.0f}')
         say(ok, f'{n}: dB during the tune / behind its end: {", ".join(row)}')
