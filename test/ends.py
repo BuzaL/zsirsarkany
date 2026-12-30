@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""The films between the laps, looked at in every picture (50 a second), for garbage that nobody has to know beforehand.
+    python3 test/ends.py [FILM ...] [LANGUAGE ...]     the films in the browser version's core, from their first picture to the last: tunnel (END2), arrival,
+                                                farewell (END3), camp (END4), hole (END1). Default: all of them, in Hungarian
+    python3 test/ends.py times [LANGUAGE ...]   how much of the 312 lines each scene needs, and how much is left to the next deadline; "all": every language
+    python3 test/ends.py texts [LANGUAGE ...]   only the scrolling credits of the farewell; default: the languages of LONG below; "all": every language
+    python3 test/ends.py disk | cart | browser [LAP ...]   the films as the game plays them, with their loader, from a true 1541 (VICE), the cartridge
+                                                (VICE) or in the browser's core: every picture must be the one the first way shows, too
+    RAW=folder: the films' programs (film-last-raw.prg ...) from another folder; SHOW=folder: pictures of what is wrong
+What must be true, whatever the film shows:
+    torn    a line of the sky has one colour from edge to edge, border and all            lines   and it is the one that belongs to the sky's zones
+    roll    the credits are one long roll: every picture shows the same dots of it, the edges fade (fewer dots, never others), and they are
+            the dots of the texts and the font                                          colours a line of the roll changes its colour as a whole
+    planet  it rises as it is: the same dots in every picture; the ground of the camp, too     sprites the dragons are whole, nothing is left behind
+    flash   nothing covers a dozen cells for a few pictures and is gone again           round   the tunnel turned by half a circle is the same tunnel
+    late    no interrupt that sets the sky's colours comes after its line, no picture is left out"""
+import ctypes, collections, json, os, re, shutil, subprocess, sys, tempfile, zlib
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'; RAW = (os.environ.get('RAW') or B).rstrip('/') + '/'; SHOW = os.environ.get('SHOW')
+W, H, TOP = 384, 272, 16; PAPER, BORDER = 16, 20                 # (sources of colours: webc64/core/vic.c)
+LANGS = re.search(r'^LANGS = (.*)', open(ROOT + '/Makefile').read(), re.M)[1].split(); LONG = 'hu en de fr ar he fa ja zh zh-tw ko hi bn am so vi th mt'.split()
+PALETTE = np.array([(0,0,0),(255,255,255),(136,57,50),(103,182,189),(139,63,150),(85,160,73),(64,49,141),(191,206,114),(139,84,41),(87,66,0),(184,105,98),(80,80,80),(120,120,120),(148,224,137),(120,105,196),(159,159,159)], np.uint8)
+FILMS = {                           # program, labels, texts and where they go, film_skip at the beginning
+    'tunnel':   ('film-a1-raw.prg', 'film-a1-raw.lbl', 'endings/a1/texts', 0x3d00, 0),
+    'arrival':  ('film-last-raw.prg', 'film-arrive-raw.lbl', None, 0, 0),
+    'farewell': ('film-last-raw.prg', 'film-bye-raw.lbl', 'endings/bye/texts', 0x3d00, 3),
+    'camp':     ('film-a2-raw.prg', 'film-a2-raw.lbl', 'endings/a2/texts', 0x5900, 3),
+    'hole':     ('end-a3-raw.prg', 'end-a3-raw.lbl', 'endings/a3/texts', 0x4000, 0)}
+
+def library():
+    so = B + 'ends.so'; src = [HERE + '/ends.c'] + [ROOT + '/webc64/core/' + f for f in os.listdir(ROOT + '/webc64/core')]
+    if not os.path.exists(so) or os.path.getmtime(so) < max(map(os.path.getmtime, src)): subprocess.check_call('clang -O2 -march=native -shared -fPIC -fvisibility=hidden -Wall -Wno-dangling-else'.split() + ['-o', so, HERE + '/ends.c'])
+    f = tempfile.NamedTemporaryFile(suffix='.so', delete=False); f.close(); shutil.copy(so, f.name); L = ctypes.CDLL(f.name); os.unlink(f.name)       # (a fresh copy each time: its state is static)
+    for n in ('image_buffer', 'index_picture', 'memory', 'bare_', 'bare_from_', 'watch_', 'idle_at_', 'vic_registers', 'colours_', 'events_'): getattr(L, n).restype = ctypes.c_void_p
+    L.clock_.restype = ctypes.c_uint64; L.audio_rate.argtypes = [ctypes.c_float]; return L
+class Event(ctypes.Structure): _fields_ = [(n, ctypes.c_uint32) for n in ('what', 'line', 'cycle', 'x', 'y', 'frame')]
+class Labels(dict):
+    def __init__(self, f):
+        for l in open(f): _, a, n = l.split(); self.setdefault(n[1:], []).append(int(a, 16))
+    def zp(self, n): return next(a for a in self[n] if a < 256)
+    def at(self, n): return next(a for a in self[n] if a >= 256)
+_texts = {}
+def text_block(folder, lang):
+    k = folder, lang
+    if k not in _texts: _texts[k] = bytes(json.loads(subprocess.check_output(['node', '-p', 'JSON.stringify(require("./tools/filmtext.js").block("%s","%s"))' % k], cwd=ROOT)))
+    return _texts[k]
+class Film:
+    """one film, without the loader: its memory as the loader leaves it"""
+    def __init__(self, name, lang='hu', skip=None):
+        raw, lbl, folder, where, s = FILMS[name]; self.name, self.lang, self.L = name, lang, library(); L = self.L; d = open(RAW + raw, 'rb').read(); ctypes.memmove(L.image_buffer(), d, len(d)); assert L.boot(len(d)) == 0
+        view = lambda p, shape: np.ctypeslib.as_array(ctypes.cast(p, ctypes.POINTER(ctypes.c_uint8)), shape)
+        self.ram, self.pix, self.bare, self.src, self.vic, self.col, self.watch, self.idle = view(L.memory(), (65536,)), view(L.index_picture(), (H, W)), view(L.bare_(), (H, W)), view(L.bare_from_(), (H, W)), view(L.vic_registers(), (64,)), view(L.colours_(), (1024,)), view(L.watch_(), (65536,)), view(L.idle_at_(), (65536,))
+        self.ram[0x200:0x203] = [0x4c, 0, 2]; self.ram[0x1e0:0x1ee] = [3, 2, 7, 8, 0x50, 0x34, 0x12, 0x34, 1, 7, 0x21, 0, LANGS.index(lang), s if skip is None else skip]
+        if folder: t = text_block(folder, lang); self.ram[where:where + len(t)] = list(t)
+        self.labels = Labels(RAW + lbl); self.n = 0; L.joy_raw(1, 0xe0); L.joy_raw(2, 0); L.go(0x80d); self.events_ = ctypes.cast(L.events_(), ctypes.POINTER(Event))
+    def step(self): self.L.watched_frame(); self.n += 1; return self.L.cpu_pc() != 0x200
+    def zp(self, n): return int(self.ram[self.labels.zp(n)])
+    def events(self): return self.events_[:self.L.events_take()]
+
+wrong = 0
+def say(ok, text): global wrong; wrong += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True); return ok
+def runs(l):                        # [3, 4, 5, 9] -> '3-5 9'
+    out = []
+    for n in sorted(set(l)):
+        if out and n - out[-1][1] <= 1: out[-1][1] = n
+        else: out.append([n, n])
+    return ' '.join('%d-%d' % tuple(r) if r[0] != r[1] else str(r[0]) for r in out[:6]) + (' ...' if len(out) > 6 else '')
+def show(name, p):
+    if SHOW:
+        from PIL import Image
+        os.makedirs(SHOW, exist_ok=True); Image.fromarray(PALETTE[p & 15]).save(f'{SHOW}/{name}.png')
+
+# ---- one check each: look() gets every picture (and the state shortly before it, taken at line 310), result() says what was wrong ----
+class Torn:
+    """sky films: background and border of a line"""
+    def __init__(self, f): self.f, self.bad = f, {}
+    def look(self):
+        f = self.f; paper = (f.src == PAPER) | (f.src == BORDER); b = f.bare & 15; hi, lo = np.where(paper, b, 0).max(1), np.where(paper, b, 15).min(1); y = np.nonzero((hi != lo) & paper.any(1))[0]
+        if len(y): self.bad[f.n] = [int(v) + TOP for v in y]; show('torn-%s-%d' % (f.name, f.n), f.pix)
+    def result(self): return not self.bad, 'every line of the sky has one colour from edge to edge' + (': not so in %d pictures (%s), %d lines, e.g. %s' % (len(self.bad), runs(self.bad), sum(map(len, self.bad.values())), next(iter(self.bad.values()))[:6]) if self.bad else '')
+class Lines:
+    """sky films: the lines' colours are those of the zones (the program's own tables); a line that is wrong for a few pictures flickers"""
+    def __init__(self, f): self.f, self.plan, self.bad, self.run, self.n = f, None, {}, collections.Counter(), 0
+    def before(self):
+        f, l = self.f, self.f.labels; self.plan = None
+        if f.zp('scene') != 2: return
+        z = l.at('zone_lo'); q = [l.at('iq_' + n) for n in ('lo', 'hi', 'do', 'arg')]; self.plan = f.zp('top_ink'), [(int(f.ram[z + int(f.ram[q[3] + i])]), int(f.ram[q[3] + i]), int(f.ram[q[1] + i]) * 256 + int(f.ram[q[0] + i])) for i in range(f.zp('iq_first'), f.zp('iq_end')) if f.ram[q[2] + i] == 3], f.ram[l.at('zone_col'):l.at('zone_col') + 128].copy(), f.zp('ridge')
+    def look(self):
+        if not self.plan: return
+        f = self.f; top, zones, col, ridge = self.plan; want = np.full(330, top); self.n += 1
+        for lo, arg, at in zones: y = lo + 256 if at >= 240 and lo < 60 else lo; want[y:y + 16] = col[arg * 16:arg * 16 + 16][:len(want[y:y + 16])] & 15; want[y + 16:] = col[arg * 16 + 15] & 15
+        paper = (f.src == PAPER) | (f.src == BORDER); any_ = paper.any(1); got = np.array([np.bincount(f.bare[y][paper[y]] & 15, minlength=16).argmax() if any_[y] else 99 for y in range(H)]); w = want[TOP:TOP + H]
+        y = np.nonzero((got != w) & any_)[0] + TOP; bad = [int(v) for v in y if not 249 <= v <= 262]        # (the horizon's own lines: see do_open in engine.inc)
+        if bad: self.bad[f.n] = bad; show('line-%s-%d' % (f.name, f.n), f.pix)
+    def result(self): return len(self.bad) * 200 <= self.n and sum(map(len, self.bad.values())) <= 2 * len(self.bad), 'the sky\'s edges: %s' % ('every line as it should be' if not self.bad else 'a line is left out in %d of %d pictures (%s), e.g. line %s' % (len(self.bad), self.n, runs(self.bad), next(iter(self.bad.values()))[:4]))
+def cells(p):                       # the colour that most of a cell has, 34 x 48
+    a = p.reshape(34, 8, 48, 8).transpose(0, 2, 1, 3).reshape(34 * 48, 64); return np.stack([(a == i).sum(1) for i in range(16)]).argmax(0).reshape(34, 48)
+class Flash:
+    """something that covers many cells and is gone after at most LONG pictures (without the sprites; whole lines belong to the sky)"""
+    LONG = 4
+    def __init__(self, f, least=24): self.f, self.q, self.bad, self.least = f, collections.deque(maxlen=self.LONG + 2), {}, least
+    def look(self):
+        self.q.append((self.f.n, cells(self.f.bare & 15), self.f.pix.copy()))
+        if len(self.q) < self.LONG + 2: return
+        a, t = self.q[0][1], self.q[1][1]; ch = t != a; ch &= ch.sum(1, keepdims=True) < 46
+        if ch.sum() < self.least: return
+        back = np.zeros_like(ch)
+        for k in range(2, self.LONG + 2): back |= ch & (self.q[k][1] == a)
+        if back.sum() >= self.least: ys, xs = np.nonzero(back); self.bad[self.q[1][0]] = int(back.sum()), (int(xs.min()) * 8, int(ys.min()) * 8 + TOP, int(xs.max()) * 8 + 7, int(ys.max()) * 8 + TOP + 7); show('flash-%s-%d' % (self.f.name, self.q[1][0]), self.q[1][2])
+    def result(self): return not self.bad, 'nothing flashes up and is gone again' + (': %s, e.g. %s cells in %s' % ((runs(self.bad),) + next(iter(self.bad.values()))) if self.bad else '')
+class Sprites:
+    """the dragons (sprites 0-3): all their dots at their place, and no more dots anywhere than the stars and sparks have"""
+    def __init__(self, f, most=150): self.f, self.bad, self.stray, self.most, self.plan = f, {}, 0, most, None
+    def before(self):
+        f, l = self.f, self.f.labels; self.plan = None
+        if f.zp('scene') != 2: return
+        r = f.vic; m = (int(r[0x18]) >> 4) * 1024 + 0x4000; self.plan = [(i, int(r[2 * i]) + 256 * (int(r[0x10]) >> i & 1), int(r[2 * i + 1]), int(f.ram[m + 1016 + i]), int(r[0x27 + i]) & 15) for i in range(4) if r[0x15] >> i & 1], int(r[0x25]) & 15, int(r[0x26]) & 15, int(r[0x1b]), int(r[0x1c])
+    def look(self):
+        if not self.plan: return
+        f = self.f; sprites, c1, c3, behind, multi = self.plan; want = np.full((H + 64, W + 64), 255, np.uint8); pri = np.zeros_like(want)
+        for i, x, y, ptr, c in reversed(sprites):
+            d = np.unpackbits(f.ram[0x4000 + ptr * 64:0x4000 + ptr * 64 + 63].reshape(21, 3), axis=1); v = d[:, ::2] * 2 + d[:, 1::2] if multi >> i & 1 else None
+            q = np.repeat(np.choose(v, [255, c1, c, c3]), 2, axis=1).astype(np.uint8) if multi >> i & 1 else np.where(d, c, 255).astype(np.uint8); X, Y = x + 8, y + 1 - TOP
+            if 0 <= Y < H and X < W: s = want[Y:Y + 21, X:X + 24]; p = pri[Y:Y + 21, X:X + 24]; p[q != 255] = behind >> i & 1; s[q != 255] = q[q != 255]
+        want, pri = want[:H, :W], pri[:H, :W]; ink = (f.src != PAPER) & (f.src != BORDER) & (f.src != PAPER + 1); on = (want != 255) & (f.src != BORDER) & ~(ink & (pri > 0))
+        k = np.count_nonzero(on & ((f.pix & 15) != want)); star = np.count_nonzero((f.pix != f.bare) & (want == 255)); self.stray = max(self.stray, star)
+        if k > 12 or star > self.most: self.bad[f.n] = k, star; show('sprites-%s-%d' % (f.name, f.n), f.pix)
+    def result(self): return not self.bad, 'the dragons are whole; other dots of sprites: at most %d' % self.stray + (': wrong in %s, e.g. (dots, others) %s' % (runs(self.bad), next(iter(self.bad.values()))) if self.bad else '')
+
+def picture_of(lines_of, glyphs, big):       # a line of the texts as dots, as the film should show it; big: twice as large with rounded corners
+    rows = np.zeros((16 if big else 8, 320), bool); w = 16 if big else 8; x = (40 - len(lines_of) * (2 if big else 1)) // 2 * 8
+    for g in lines_of:
+        if g != 255:
+            d = np.unpackbits(np.frombuffer(glyphs[(g - 1) * 8:g * 8], np.uint8)).reshape(8, 8).astype(bool)
+            if big:
+                e = np.pad(d, 1); e[1:-1, 0], e[1:-1, -1] = 0, 0; out = np.zeros((16, 16), bool)
+                for y in range(8):
+                    for q in range(8):
+                        c, up, dn, lf, rt = e[y + 1, q + 1], e[y, q + 1], e[y + 2, q + 1], e[y + 1, q], e[y + 1, q + 2]; corner = up != dn and lf != rt
+                        for a, v in ((0, up), (1, dn)):
+                            for b, h in ((0, lf), (1, rt)): out[2 * y + a, 2 * q + b] = v if corner and v == h else c
+                d = out
+            rows[:, x:x + w] = d
+        x += w
+    return rows
+class Roll:
+    """the credits: a roll of paper that moves up. F1-F2: the lines where everything is seen"""
+    F1, F2, FIRST = 71, 223, 78
+    def __init__(self, f): self.f, self.pos, self.ys, self.was, self.pics, self.colour, self.steps = f, 0, None, None, [], collections.defaultdict(list), []; self.flown = f.labels.zp('cue')
+    def before(self): self.ys = int(self.f.vic[0x11]) & 7
+    def look(self):
+        f = self.f
+        if f.n < self.FIRST or f.ram[self.flown] >= 2: return
+        if self.was is not None: self.pos += (self.was - self.ys) & 7; self.steps.append((self.was - self.ys) & 7)
+        self.was = self.ys; ink = ((f.src != PAPER) & (f.src != BORDER))[:, 32:352]; self.pics.append((f.n, self.pos, np.packbits(ink, axis=1)))
+        b = f.bare[:, 32:352] & 15
+        for y in np.nonzero(ink.any(1))[0]:
+            c = sum(1 << int(v) for v in np.unique(b[y][ink[y]])); l = self.colour[int(y) + TOP + self.pos]
+            if not l or l[-1][1] != c: l.append((f.n, c, int(y) + TOP))
+    def result(self):
+        size = self.pics[-1][1] + 300; roll, have, bad, wrong_, late = np.zeros((size, 40), np.uint8), np.zeros(size, bool), {}, {}, {}; self.roll, self.have = roll, have
+        for n, p, a in self.pics:
+            for y in range(self.F1, self.F2):
+                if not have[y + p]: roll[y + p] = a[y - TOP]; have[y + p] = True
+                elif (roll[y + p] != a[y - TOP]).any(): bad.setdefault(n, []).append(y)
+        for n, p, a in self.pics:           # the edges
+            if n < 170: continue
+            for y in (*range(TOP, self.F1), *range(self.F2, TOP + H)):
+                r = a[y - TOP]
+                if r.any() and (not have[y + p] or (r & ~roll[y + p]).any()): wrong_.setdefault(n, []).append(y)
+        t = text_block('endings/bye/texts', self.f.lang); g, rest = t[1:1 + 8 * t[0]], t[1 + 8 * t[0]:].split(b'\0'); missing = []
+        order = [(13, 0, 0), (15, 1, 1), (22, 2, 0), (24, 3, 1), (31, 4, 0), (33, 5, 1), (40, 6, 0), (42, 7, 0)]      # row, line, big (sky.s: credit_rows; the roll begins two rows higher)
+        dots = np.unpackbits(roll, axis=1).astype(bool)
+        for row, line, big in order:
+            want = picture_of(rest[line], g, big); y = 55 + (row + 2) * 8
+            if not (dots[y:y + len(want)] == want).all(): missing.append(line)
+        flick = {}                          # a line's colours: never one that it has had before, and none for less than four pictures
+        for k, l in self.colour.items():
+            for (n0, c0, _), (n1, c1, y1), (n2, c2, _) in zip(l, l[1:], l[2:]):
+                if (c0 == c2 and n2 - n1 < 8 or n2 - n1 < 4) and n1 > self.FIRST + 1 and self.F1 <= y1 < self.F2: flick.setdefault(n1, []).append(y1)
+        s = collections.Counter(self.steps[self.steps.index(1):len(self.steps) - self.steps[::-1].index(1)] if 1 in self.steps else []); self.moved = s
+        ok = not bad and not wrong_ and not missing and not flick and set(s) <= {0, 1} and s[0] - s[1] in (0, -1)
+        return ok, 'the credits: %d pictures of one roll, %d dots, one in every second picture' % (len(self.pics), self.pics[-1][1]) + (''.join((bad and ': other dots in %s, lines %s' % (runs(bad), runs(next(iter(bad.values())))) or '', wrong_ and ': wrong dots where it fades in %s, lines %s' % (runs(wrong_), runs(next(iter(wrong_.values())))) or '', missing and ': not like the texts: lines %s' % missing or '', flick and ': colours flicker in %s, lines %s' % (runs(flick), runs(next(iter(flick.values())))) or '', '' if set(s) <= {0, 1} else ': it jumps %s' % dict(s))) if not ok else '')
+class Rises:
+    """a picture that rises without being copied: the planet. Its first line is where the program says; the dots are always the same"""
+    END = 248                       # the last lines before the opened border are no picture any more (do_open in engine.inc)
+    def __init__(self, f, last): self.f, self.line, self.last, self.pics, self.first = f, None, last, [], None
+    def before(self): f = self.f; self.line = f.zp('fld_s') if f.zp('fld_on') and f.zp('scene') == 2 else None
+    def look(self):
+        if self.line and self.line < self.END: self.pics.append((self.f.n, self.line, (self.f.bare[:self.END - TOP, 32:352] & 15).copy(), (self.f.src[:self.END - TOP, 32:352] == PAPER))); self.below = getattr(self, 'below', 0) + bool(self.f.n > self.pics[0][0] + 9 and (self.f.src[self.END - TOP:250 - TOP, 32:352] != PAPER).any())
+    def result(self):
+        if not self.pics: return False, 'the planet never comes'
+        n, y, p, e = self.pics[-1] if self.pics[-1][1] >= self.last else self.pics[-1]; ref, none = p[y - TOP:], e[y - TOP:]; bad = {}
+        for n, y, p, e in self.pics:
+            h = self.END - y; q, z = p[y - TOP:], e[y - TOP:]; m = min(h, len(ref)); d = ((q[:m] != ref[:m]) & ~(z[:m] & none[:m])).sum(1); over = (~e[91 - TOP + 4:y - TOP]).any(1)
+            if (d > 0).any() or over.any(): bad[n] = [int(v) + y for v in np.nonzero(d)[0]][:3] + [int(v) + 95 for v in np.nonzero(over)[0]][:3]; show('planet-%s-%d' % (self.f.name, n), self.f.pix)
+        few = len(bad) + self.below <= len(self.pics) / 100 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
+        return few, 'the planet rises from line %d to %d, %d pictures' % (self.pics[0][1], self.pics[-1][1], len(self.pics)) + (': wrong in %s, lines %s' % (runs(bad), next(iter(bad.values()))) if bad else ': always the same') + (', and in %d pictures there is something below its last line' % self.below if self.below else '')
+class Ground:
+    """the camp's first picture comes up from below: at every height it is the one that stands there in the end"""
+    def __init__(self, f): self.f, self.pics, self.ref = f, [], None
+    def look(self):
+        f = self.f
+        if f.zp('still') and self.ref is None and f.n > 200: self.wait = getattr(self, 'wait', 0) + 1; self.ref = (f.bare[51 - TOP:, 40:342] & 15).copy() if self.wait == 3 else None
+        if self.ref is None and f.n > 100: self.pics.append((f.n, (f.bare[:, 40:342] & 15).copy()))
+    def result(self):
+        if self.ref is None: return False, 'the ground does not come to rest'
+        bad, last, ys = {}, 51, []
+        for n, p in reversed(self.pics):
+            best = min((np.count_nonzero(p[y - TOP:235 - TOP] != self.ref[:235 - y]) / (235 - y) ** .5, y) for y in range(max(51, last - 3), min(233, last + 11))); last = best[1]; ys.append(last)
+            if best[0] > 4: bad[n] = last
+        jump = [n for n, a, b in zip([p[0] for p in reversed(self.pics)], ys, ys[1:]) if not 0 <= b - a <= 3 and a < 230]
+        return not bad and not jump, 'the ground comes up from line %d to %d' % (ys[-1], ys[0]) + (': wrong dots in %s' % runs(bad) if bad else '') + (': it jumps in %s' % runs(jump) if jump else ', always the same')
+class Round:
+    """the tunnel is the same when it is turned by 180 degrees"""
+    def __init__(self, f): self.f, self.bad, self.most, self.n, self.d = f, {}, 0, 0, (0, 0)
+    def look(self):
+        f = self.f; b = f.bare & 15
+        if f.zp('scene') or not b[55 - TOP:230 - TOP, 39:343].any(): return
+        self.n += 1; mx, my = int(f.zp('mid_x')) * 2 + 20, f.zp('mid_y') - 5; best = (9,)
+        for dy in range(self.d[1] - 9, self.d[1] + 10):
+            for dx in range(-4, 5):
+                cx, cy = mx + dx, my + dy; ys, xs = np.arange(36, 235, 3), np.arange(39, 343, 2); Y, X = 2 * cy + 1 - ys, 2 * cx + 1 - xs; a, c = (Y >= 36) & (Y < 235), (X >= 39) & (X < 343)
+                if a.sum() > 9 and c.sum() > 9: best = min(best, ((b[np.ix_(ys[a], xs[c])] != b[np.ix_(Y[a], X[c])]).mean(), dx, dy))
+        self.most = max(self.most, best[0])
+        if best[0] > .06: self.bad[f.n] = best[0]; show('round-%d' % f.n, f.pix)
+    def result(self): return not self.bad, 'the tunnel is round in %d pictures (%.1f %% of the dots are not, at most)' % (self.n, self.most * 100) + (': wrong in ' + runs(self.bad) if self.bad else '')
+class Late:
+    """the program's own count of pictures that were not ready"""
+    def __init__(self, f, after=None): self.f, self.after = f, after and f.labels.at(after); self.at = f.labels.zp('late') if any(a < 256 for a in f.labels.get('late', [])) else (f.labels.get('picture_late') or [None])[0]; self.values = {}
+    def look(self):
+        if not self.after or self.f.ram[self.after]: v = int(self.f.ram[self.at]) if self.at else 0; self.values.setdefault(v, self.f.n)
+    def result(self):
+        v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) == 0, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
+
+CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Late(f)],
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Late(f)], 'hole': lambda f: [Flash(f, 160), Late(f, 'open')]}        # (before it is open the iris only takes a picture longer)
+def check(name, lang='hu', only=None):
+    f = Film(name, lang); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s' % (name, lang)); hashes = []
+    while f.n < 9000:
+        f.L.up_to(310)
+        for q in c: hasattr(q, 'before') and q.before()
+        if not f.step(): break
+        for q in c: q.look()
+        if only == ['Roll'] and f.ram[f.labels.zp('cue')] >= 2: break
+        hashes.append(zlib.crc32(f.pix.tobytes()))
+    for q in c: say(*q.result())
+    return hashes
+if __name__ == '__main__':
+    a = sys.argv[1:]; langs = [l for l in a if l in LANGS]; films = [n for n in a if n in FILMS]
+    if 'all' in a: langs = LANGS
+    if 'texts' in a:
+        for l in langs or LONG: check('farewell', l, ['Roll'])
+    else:
+        for l in langs or ['hu']:
+            for n in films or FILMS: check(n, l)
+    print(wrong, 'wrong'); sys.exit(wrong > 0)

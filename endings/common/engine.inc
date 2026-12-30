@@ -142,7 +142,7 @@ iq_all:
         beq :+
         dec fld_due
         ldx iq_at
-        jsr iq_arm
+        jsr iq_arm_quick        ; (its step has been done above)
         jmp iq_out
 :
 .endif
@@ -190,6 +190,7 @@ nmi:    rti
         cmp #8
         bcs plain               ; the picture has begun, more than a row ago: nothing to be kept back or to be switched on
 :       jsr fld_step            ; (keeps X)
+quick:
         lda LINE
         cmp fld_s
         bcs plain               ; the picture has begun
@@ -265,6 +266,9 @@ top:    lda #1
         and #$7f
         jmp set
 .endproc
+.ifdef HAS_FLD
+iq_arm_quick = iq_arm::quick
+.endif
 
 ; --- waiting for an exact cycle ---------------------------------------------
 ; Timer A of the second CIA counts one line, 62 to 0, in step with the raster. SLIDE k: goes on when the timer
@@ -436,11 +440,37 @@ split_now: sty D018
 .endif
 
 do_open:                        ; between line 248 and 250: the chip misses the end of the picture
+.ifdef HAS_FLD
+        lda ridge
+        beq open_
+        lda D018
+        and #$f0
+        tax
         lda D011
+        and #$5f
+        tay
+        and #7
+        cmp #7
+        bne :++
+:       lda LINE                ; dots end with line 247, always: it is the last one in which the chip fetches a row. A picture that moves up
+        cmp #247                ; would lose its lowest lines now and then. Here it does fetch one, and the CPU stands still until its end
+        bcc :-
+        bcs :+++
+:       lda LINE
+        cmp #247
+        bcc :-
+        bne :++                 ; (too late: at once)
+        lda #ZONE_AT + 3
+:       cmp $dd04
+        bcc :-
+:       sty D011
+        stx D018
+.endif
+open_:  lda D011
         bmi too_late
         lda LINE
         cmp #248
-        bcc do_open
+        bcc open_
         lda D011
         and #$77                ; (the frame's interrupt puts it back)
         ldx ridge
@@ -448,13 +478,10 @@ do_open:                        ; between line 248 and 250: the chip misses the 
         sta D011
 too_late: jmp iq_hard
 ; With "ridge" the horizon glows, and pictures and letters come up from behind a straight edge although the last row of
-; characters is cut anywhere: from line 251 on the chip shows characters from the 2 KB at the beginning of its bank, and
+; characters is cut anywhere: from line 248 on the chip shows characters from the 2 KB at the beginning of its bank, and
 ; there must be nothing but zeros.
 dark:   and #$57                ; letters, not a picture
         tay
-        lda D018
-        and #$f0
-        sta open_chars
         ldx glow
         lda glow_from,x
         tax
@@ -465,9 +492,6 @@ dark:   and #$57                ; letters, not a picture
 :       cmp $dd04
         bcc :-
         sty D011
-open_chars = * + 1
-        lda #0
-        sta D018
 next_:  ldy glow_lines,x        ; the colours change to the horizon's light, line by line
         beq :++++
         lda #GLOW_AT + 8

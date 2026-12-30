@@ -1793,31 +1793,26 @@ do_star:                        ; X = 0-5: the next three groups of stars
         sta $d00d
         sta $d00f
         ldy star_c,x
-        lda #0
-        sta z_t
         .repeat 3, i
-        lda star_bands + 4 - i * 2,y
+        lda star_bands + i * 2,y
         asl
-        sta $d00e - i * 2
-        rol z_t
+        sta $d00a + i * 2
+        ror z_t                 ; (bits 5-7)
         .endrepeat
 star_p: .repeat 3, i
         lda star_bands + 1 + i * 2,y
         sta $6bfd + i
         .endrepeat
-        lda z_t
-        asl
-        asl
-        asl
-        asl
-        asl
-        sta z_t
         lda $d010
+        eor z_t
         and #$1f
-        ora z_t
+        eor z_t
         sta $d010
         lda fld_on              ; (this takes too long for one step)
         beq :+
+        lda LINE                ; (but not when the planet has begun)
+        cmp fld_s
+        bcs :+
         jsr fld_step
 :       lda star_ink
         bne :+
@@ -2075,20 +2070,22 @@ move:   lda movable,y
         lda #65
         sta e_t,y
 :       lda e_t,y               ; nor shortly before the border has to be kept open
-        cmp #140
+        cmp #138
         bcc :+
-        cmp #146
+        cmp #144
         bcs :+
-        lda #139
+        lda #137
         sta e_t,y
 :        ldx #ZONES - 1
 zone:   lda e_t+E_ZONE,x
         cmp #$ff
         beq other
         sec
-        sbc e_t,y               ; zone - entry: 4 or more is before it (the music: 5), -11 or less behind it
-        cmp #5
-        bcs :+                  ; 0 to 4
+        sbc e_t,y               ; zone - entry: 4 or more is before it (the music: 7), -11 or less behind it
+        cmp #6
+        bcs :+                  ; 0 to 5
+        cpy #E_SHADE            ; (behind it there would be letters already)
+        beq front
         cpx #3                  ; (behind the last one there is always time enough, before it is the horizon)
         bne front
         beq behind
@@ -2106,9 +2103,9 @@ behind:        lda e_t+E_ZONE,x        ; behind it
 front:  lda e_t+E_ZONE,x
         sec
         sbc #4
-        cpy #E_STAR             ; the music goes there before a star does: both in one place would make the zone late, and it would leave out lines
+        cpy #E_OPEN             ; the music goes there before a star does: both in one place would make the zone late, and it would leave out lines
         bcs to
-        sbc #1                  ; (carry clear: two)
+        sbc #2                  ; (carry clear: three)
 to:     sta e_t,y
 other:  dex
         bpl zone
@@ -2260,11 +2257,11 @@ rows_of: .byte 0, 21, 42
         sta h_p+2,x
         rts
 .endproc
-e_t_first:   .byte 0, 26, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+e_t_first:   .byte 0, 26, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .elseif .defined(WORDS)
-e_t_first:   .byte 0, 30, 108, 143, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
+e_t_first:   .byte 0, 30, 108, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
 .else
-e_t_first:   .byte 0, 30, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+e_t_first:   .byte 0, 30, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
 e_do_first:  .byte IQ_SKY, IQ_MUSIC, IQ_MUSIC, IQ_OPEN, IQ_TOP, IQ_SHADE, IQ_FLD, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_HOLE, IQ_HOLE, IQ_HOLE
 e_arg_first: .byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2
