@@ -39,6 +39,8 @@ OWN_FRONT  = $0375
 OWN_REST   = $0304
 SAVED      = $0334
 DOTS       = 24 * 40 + 16
+ARROW_LEFT = 24 * 40 + 13
+ARROW_RIGHT = 24 * 40 + 25
 .import __RESIDENT_LOAD__, __RESIDENT_RUN__, __RESIDENT_SIZE__
 
 .segment "ZP" : zeropage        ; BASIC's, free for everybody here
@@ -51,6 +53,13 @@ offs:   .res 2
 class:  .res 1
 row:    .res 1
 t:      .res 2                  ; where the texts are written or read
+page:   .res 1                  ; from here on: what stays from one call to the next. No loader and no unpacker uses these bytes
+held:   .res 1
+through: .res 1                 ; 1 = the game may begin
+frame:  .res 1
+keep_get: .res 1
+keep_adv: .res 1
+letters_n: .res 1
 .ifdef ALONE
 place_z: .res 2                 ; for src/langtake.inc
 take_zp: .res 12
@@ -130,6 +139,11 @@ place = place_z
         inx
         bne @foot
 :
+        lda #1                          ; the button that has chosen the language
+        sta held
+        lda #0
+        sta through
+        sta letters_n
         lda #<first                     ; the characters of all pages
         ldx #>first
         jsr set_source
@@ -667,7 +681,7 @@ rest:   .incbin "intro-rest.bin"
         jmp draw
 .endif
 
-; --- fire, space, right: the next page, behind the last one: the game. Left: the one before. Return, RUN/STOP: the game ---
+; --- space, right: the next page. Left, RUN/STOP: the one before. Fire: the next page, on the last one the game. Return: the game ---
 poll:   lda #$ff                        ; no keyboard column
         sta $dc00
         lda $dc00
@@ -679,7 +693,10 @@ poll:   lda #$ff                        ; no keyboard column
 stick:  ora #0
         ldy #1                          ; 1 forward, 2 back, 3 the game
         tax
-        and #$18
+        and #$10
+        bne fire
+        txa
+        and #8
         bne pressed
         txa
         and #4
@@ -702,11 +719,14 @@ stick:  ora #0
         bne back                        ; always
 :       lda #$7f
         jsr keys
-        bmi go                          ; RUN/STOP
+        bmi back                        ; RUN/STOP
         and #$10                        ; space
         bne pressed
         sta held
 out:    rts
+fire:   ldx page
+        cpx #3
+        bne pressed
 go:     iny
 back:   iny
 pressed: lda held                       ; once
@@ -725,6 +745,7 @@ pressed: lda held                       ; once
 :       inx
         cpx #4
         bne draw
+        rts
 finished: inc through
         lda #7
 enter:  ldx #4                          ; the colour of the return key
@@ -856,7 +877,13 @@ dots_:  ldx #6
         dex
         dey
         bpl :--
+        ldx page                        ; an arrow that leads nowhere is dark
+        lda arrow_inks,x
+        sta COLOURS + ARROW_LEFT
+        lda arrow_inks + 1,x
+        sta COLOURS + ARROW_RIGHT
         rts
+arrow_inks: .byte 11, 1, 1, 1, 11
 
 letters_place:                          ; q = the picture of the first of these letters, X = how many
         lda #0
@@ -1014,18 +1041,11 @@ wait:   lda #$35
         rts
 shine:  .byte 12, 15, 1, 1, 13, 1, 1, 15
 
-page:   .byte 0
-held:   .byte 1                         ; the button that has chosen the language
-through: .byte 0                        ; 1 = the game may begin
-frame:  .byte 0
 page_lo: .lobytes PAGES_AT
 page_hi: .hibytes PAGES_AT
 text_lo: .res 4
 text_hi: .res 4
 letters_at: .res 2
 letters_from: .res 1                    ; the first one of them, as a character
-letters_n: .byte 0
-keep_get: .res 1
-keep_adv: .res 1
 free:
 records = INTRO_TOP + REST_SIZE

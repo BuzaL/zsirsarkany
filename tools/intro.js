@@ -88,7 +88,7 @@ class Page {
   latin(s, x, y, colour) { [...s].forEach((c, i) => { if (c !== ' ') this.cells[y][x + i] = { g: letters.glyph(c, 'en').join(), c: colour }; }); return this; }
   key(s, x, y, colour = LIGHT) { const w = s.length + 2; this.put(key(w), x, y, colour); return this.latin(s, x + 1, y + 1, WHITE); }
   stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k > 5 ? 2 : k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
-  foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(left, 13, 24).put(right, 25, 24).put(enter, 28, 23).put(low, 34, 23, DARK); } // back, forward; return: the game
+  foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(left, 13, 24, n > 0 ? WHITE : DARK).put(right, 25, 24, n < 3 ? WHITE : DARK).put(enter, 28, 23).put(low, 34, 23, DARK); } // back, forward; return: the game
 }
 // A sheet of paper with a folded corner: only its edge is drawn, the letters on it are light on black like all others.
 const sheet = (w, h) => picture(w, h, (x, y) => { const R = w * 8 - 3, B = h * 8 - 4, fold = x - (R - 13) - (y - 3); if (x < 2 || x > R || y < 3 || y > B || fold > 0) return false;
