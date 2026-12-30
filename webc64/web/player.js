@@ -188,6 +188,7 @@ const matrix = { down: new Map(),
 const LSHIFT = [1, 7], RSHIFT = [6, 4], BOMB = [[7, 6], [4, 5]], TURN = [LSHIFT, [5, 6]];   // bombs: Q and K; turning round: left shift and @ (see zsir64/src/game/input.s)
 const two = () => core.peek(STATE) === 1 && core.peek(PLAYERS) === 2;      // two dragons in the air
 const inMenu = () => (core.peek(STATE) === 0 || core.peek(STATE) === 5) && core.peek(0xfffe) === (IRQ & 255) && core.peek(0xffff) === IRQ >> 8;   // the game's menu or its page of settings
+const before = () => core.peek(0xfffe) !== (IRQ & 255) || core.peek(0xffff) !== IRQ >> 8;   // the choice of the language, the introduction: there Return is a key of its own
 const SPACE = [7, 4];                            // opens and closes the settings there
 /* What a key does: [port, line] of a joystick, or a key of the C64. Together on one keyboard everybody has a side of it. No Ctrl:
    with W it would close the page. */
@@ -214,7 +215,7 @@ function key(e, down) {
   if (down && e.repeat && !(typist.on && c === 'Backspace')) { if (held.has(c) || typist.on) e.preventDefault(); return; }
   if (down && running && typist.on) { const k = typist.of(e.key); if (k) { e.preventDefault(); typist.key(k); return; } }
   if (down && !running) { if (c === 'Escape' || c === 'KeyP') go(); return; }
-  if (down) { const t = two(), j = c === 'Space' && inMenu() ? null : (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
+  if (down) { const t = two(), j = c === 'Space' && inMenu() || c === 'Enter' && before() ? null : (t ? TOGETHER : ALONE)[c], m = j ? null : (t ? TOGETHER_KEYS : ALONE_KEYS)[c] || MATRIX[c]; if (!j && !m) return; held.set(c, j || null); if (m) matrix.press(c, m); }
   else { if (!held.has(c)) return; held.delete(c); matrix.release(c); }
   e.preventDefault(); pads.keys = [0, 0]; for (const j of held.values()) if (j) pads.keys[j[0]] |= j[1];
 }

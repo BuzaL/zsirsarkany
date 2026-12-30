@@ -234,7 +234,10 @@ same:   lda LINE
         adc #1                  ; (carry is set)
         bcs high                ; already line 256 or 257
         cmp iq_lo,x
-        bcs now
+        bcc go
+        ldy iq_hi,x
+        bne high
+        beq now                 ; always
 go:     lda iq_lo,x
 now:    sta LINE
         lda D011
@@ -242,11 +245,18 @@ now:    sta LINE
         ldy iq_hi,x
         beq set
         bne :+
-high:   sta LINE
+high:   cmp #312 - 256          ; there is no line 312: that would never come again, the film would stand still
+        bcs top
+        sta LINE
         lda D011
 :       ora #$80
 set:    sta D011
         rts
+top:    lda #1
+        sta LINE
+        lda D011
+        and #$7f
+        jmp set
 .endproc
 
 ; --- waiting for an exact cycle ---------------------------------------------

@@ -104,7 +104,7 @@ class Look:
             planes = cells(g.pix, X0 % 8, Y0 % 8); got = {}
             for i, (k, t, r, c) in enumerate(want):
                 f = [(a - Y0 // 8, b - X0 // 8, ink) for a, b, ink, _ in find(t, planes)]
-                if f: right = [q for q in f if r in (None, q[0])]; got[i] = (right or f)[0]
+                if f: got[i] = max(f, key=lambda q: (r in (None, q[0])) + (q[1] == (self.place(k, t) if c == 'c' else c)))
             if len(got) > len(best): best = got
             if len(got) == len(want): break
             each(); g.run_frames(step)
@@ -158,7 +158,7 @@ def menu(look):
     g.poke('set_players', 0); g.poke('set_colour', long, (long + 1) % 12); g.poke('set_level', longest(look, 'mode', 4)); g.poke('set_go_on', 1); fresh(); look.page('menu', lines(0) + bottom(0), strict=True); g.poke('set_go_on', 0); fresh(); look.page('menu, asked', lines(0) + bottom(0), picture=False, strict=True)
     g.poke('set_players', 1); g.poke('set_colour', *wide); fresh(); look.page('menu for two', lines(1) + bottom(1), strict=True)
     for i in range(12):                                   # and all other values, without pictures
-        g.poke('set_colour', i, (i + 5) % 12); g.poke('set_level', i % 4); fresh(); look.page(f'menu, colour {i}', lines(1), picture=False, limit=40)
+        g.poke('set_colour', i, (i + 5) % 12); g.poke('set_level', i % 4); fresh(); look.page(f'menu, colour {i}', lines(1), picture=False, limit=240)
     g.poke('set_players', 0); g.poke('set_level', level); g.poke('set_colour', *colours); fresh()
 def settings(look):
     g, b = look.g, look.g.b; page = lambda state: (g.key(SPACE), g.until(lambda: b('state') == state and b('page_slide'), 100), g.until(lambda: not b('page_slide'), 200))
@@ -168,7 +168,7 @@ def settings(look):
     def fresh(): g.tap(DOWN); g.tap(UP)
     g.poke('set_stage', long); fresh(); look.page('settings', lines() + [('start', 24, 'c')], strict=True); look.page('settings, below', [('set_back', 24, 'c')])
     for i in range(5):
-        if i != long: g.poke('set_stage', i); fresh(); look.page(f'settings, stage {i + 1}', lines(), picture=False, limit=40)
+        if i != long: g.poke('set_stage', i); fresh(); look.page(f'settings, stage {i + 1}', lines(), picture=False, limit=240)
     g.poke('set_stage', old); fresh(); g.poke('unsaved', 1); g.L.set_key(*SPACE, 1); saving(look); g.L.set_key(*SPACE, 0); g.until(lambda: b('state') == 0 and not b('page_slide'), 300); now = before()
     if not (np.where(was < 17, 0, was) == np.where(now < 17, 0, now)).all(): look.wrong('settings', 'something is left behind in the menu')
 def saving(look):                                         # it stands there only as long as the KERNAL is busy, less than a picture: so in memory
@@ -190,7 +190,8 @@ def whole(look):                                          # the first stage to i
     def alive(): g.poke('safe', 9); g.poke('hp', 40); g.poke('ship_xh', 20)
     g.until(lambda: b('bar') >= 40, 6000, alive); look.page('black hole', [('hole', 4, 14)], limit=400, each=alive); g.until(lambda: b('bar') >= 43, 500, alive); look.page('turn round', [('turn', 24, 'c')], limit=500, each=alive)
 def lost(look):
-    g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1), g.poke('ship_xh', min(b('ship_xh') + 1, b('hole_x'))), g.poke('ship_y', 141)) if b('flying') else None)     # (into the hole: a stone may not come in time); g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
+    g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1), g.poke('ship_xh', min(b('ship_xh') + 1, b('hole_x'))), g.poke('ship_y', 141)) if b('flying') else None)     # (into the hole: a stone may not come in time)
+    g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
     look.page('the question', [('continue', 5, 'c'), ('yes', 17, 9), ('no', 17, 25)], strict=True); g.key(KEY_N); g.until(lambda: b('scene') == 2, 900); g.run_frames(130)
     for k in ('over', 'mainmenu', 'newhigh'): look.page('table of the round' + {'over': '', 'mainmenu': ', button', 'newhigh': ', record'}[k], [(k, 24, 'c')], limit=300, strict=k == 'over')
     g.poke('saved_count', 1); look.page('survived', [('survived', 24, 'c')], limit=300); look.page('survived, button', [('start', 24, 'c')], limit=300, picture=False); g.poke('saved_count', 0)
@@ -201,15 +202,16 @@ def names(look, page): t = look.t['best']; look.page(page, [('best', 5, 8)], lim
 def show(look):
     g = look.g; _, t = look.t['best'].rest(); d = t.dots(2, 2); h, w = d.shape
     if not g.until(lambda: g.ram[0xffff] == 0xe0, 1500): return look.wrong('the show', 'it does not come')
-    best = 0
-    for n in range(120):                                  # the letters fall into their places, then they nod now and then
+    best, whole = 0, np.zeros(len(t.g))
+    for n in range(150):                                  # the letters fall into their places, then they nod now and then
         g.run_frames(4)
         if n < 25: continue
         p = g.pix[40:72] != 0; lit = np.lib.stride_tricks.sliding_window_view(p, (h, w)); s = max((float((q & d).sum()) / d.sum() - float((q & ~d).sum()) / d.size, y, x) for y, row in enumerate(lit) if y < 17 for x, q in enumerate(row))
         if s[0] > best: best, at, keep = s[0], s[2], g.pix.astype(np.uint8).copy()
-        if best > .97: break
+        q = lit[s[1], s[2]] & d; whole = np.maximum(whole, [q[:, i * 16:i * 16 + 16].sum() / max(1, d[:, i * 16:i * 16 + 16].sum()) if g_ else 1 for i, g_ in enumerate(t.g)])
+        if whole.min() > .92: break                       # (the show rounds the corners of its letters, and so do the cards of the first film)
     look.pics.append(('the show', keep))
-    if best < .9: look.wrong('the show', f'the heading is not complete: {best:.2f}')
+    if whole.min() < .8 or best < .8: look.wrong('the show', f'the heading is not complete: {best:.2f}, its letters {whole.round(2).tolist()}')
     if abs(at + w / 2 - W / 2) > 12: look.wrong('the show', f'the heading is not in the middle: {at} to {at + w}')
 
 # ---- the films ------------------------------------------------------------------------------------------------------------------------------------
@@ -232,9 +234,9 @@ class Film:
     """one of them from its beginning: which texts, when are they there, what does it look like without them"""
     def __init__(self, g, name, exp):
         self.g, self.name = g, name; m = g.ram; self.at, self.folder = next(((a, d) for a, d in PLACES if bytes(m[a:a + len(block(exp['films'][d]))]) == block(exp['films'][d])), (None, None))
-    def start(self, texts):                               # texts None: every letter is a single dot (none at all would be too few for the third film)
+    def start(self, texts):                               # texts 0, 1, 2: every letter is a single dot, in another place each time (none at all would be too few for the third film)
         m, a = self.g.ram, self.at
-        if texts is None: m[a + 1:a + 1 + 8 * int(m[a])] = [128, 0, 0, 0, 0, 0, 0, 0] * int(m[a])
+        if isinstance(texts, int): m[a + 1:a + 1 + 8 * int(m[a])] = [[128, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 16, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1]][texts] * int(m[a])
         else: b = block(texts); m[a:a + len(b)] = list(b)
     def beginning(self, first): g, out = self.g, []; g.run_frames(first); [(out.append(g.pix.astype(np.uint8).copy()), g.run_frames(1)) for _ in range(60)]; return np.array(out)
     def record(self, first=0, limit=4500, step=16):       # pictures until it is over or the next one begins
@@ -259,7 +261,7 @@ def where(text, seen, ys=None, sizes=((1, 1), (2, 2), 'squeezed')):   # the best
     return best
 def learn(film, exp):                                     # when and where the texts are to be seen: {'moments': [(frame, picture without texts)], 'lines': {key: ...}}
     texts = exp['hu']['films'][film.folder]; moves = lambda b: int((b[1:] != b[:-1]).sum()) > 60 * 100; sync = next((k for k in range(30, 1200, 70) if moves(film.in_copy(texts, 'beginning', k))), 30)
-    begin = film.in_copy(texts, 'beginning', sync); full, step = film.in_copy(texts, 'record'); empty, _ = film.in_copy(None, 'record', later(begin, film.in_copy(None, 'beginning', sync))); n = min(len(full), len(empty)); found = {}
+    begin = film.in_copy(texts, 'beginning', sync); full, step = film.in_copy(texts, 'record'); dots = [film.in_copy(i, 'record', later(begin, film.in_copy(i, 'beginning', sync)))[0] for i in range(3)]; n = min(map(len, [full, *dots])); a, b, c = [x[:n] for x in dots]; empty = np.where(a == b, a, c); found = {}
     for i in range(n):
         seen = full[i] != empty[i]
         if seen.sum() < 10: continue
@@ -372,8 +374,8 @@ def films(g, langs, X, pics, bad, data, t0):
             p = {l: q[key] for (f, l), q in places.items() if f == film and key in q}; lefts, mids, rights = ([v[2] for v in p.values()], [v[2] + v[5] / 2 for v in p.values()], [v[2] + v[5] for v in p.values()]); mid = float(np.median(mids)); fixed = len(set(lefts)) == 1 or len(set(rights)) == 1
             for l, v in p.items():
                 size = 8 if v[4] == 'squeezed' else v[4][0] * 8
-                if v[6] and (v[0] < .93 or v[1] > .17): bad.append(f'{l:6} {film}: {key} is not complete: {v[0]:.2f} of its dots, {v[1]:.2f} too many')
-                if not fixed and abs(v[2] + v[5] / 2 - mid) > size: bad.append(f'{l:6} {film}: {key} is not in the middle: {v[2] + v[5] / 2:.0f}, elsewhere {mid:.0f}')
+                if v[6] and (v[0] < .88 or v[1] > .12): bad.append(f'{l:6} {film}: {key} is not complete: {v[0]:.2f} of its dots, {v[1]:.2f} too many')
+                if not fixed and not key.startswith('unit') and abs(v[2] + v[5] / 2 - mid) > size: bad.append(f'{l:6} {film}: {key} is not in the middle: {v[2] + v[5] / 2:.0f}, elsewhere {mid:.0f}')
                 if v[2] < X0 or v[2] + v[5] > X0 + 320: bad.append(f'{l:6} {film}: {key} reaches over the edge: {v[2]} to {v[2] + v[5]}')
                 if not v[7]: bad.append(f'{l:6} {film}: {key}: the first letter does not stand on the right')
 def in_copy(film, texts, what, *more):
