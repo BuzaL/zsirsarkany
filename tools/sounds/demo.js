@@ -35,7 +35,7 @@ const encode = (t) => { const o = []; let key = 0; for (const c of t) { if (c ==
 const orbs = game('orbs.s'), W = weaponAt, shape = (label) => { const body = need(new RegExp(`^${label}:([\\s\\S]*?STOP)`, 'm'), orbs, label), cells = []; let r = 0, at = 0, first = true;
   for (const t of body.replace(/;.*$/gm, '').replace(/\.byte/g, ',').split(',').map((x) => x.trim()).filter(Boolean)) { const m = t.match(/^(EMBER|DENSE|THIN|BALL|FULL) \+ (\d+)$/); if (t === 'STOP') break;
     if (m) { cells.push([at++, r, KIND[m[1]], +m[2]]); continue; } if (t === '0' && !first) { at++; continue; } const v = eval(t.replace('ROW', '0')); r = v >> 2; at = -(v & 3); first = false; } return cells; };
-const ink = (n) => need(new RegExp(`^ink_${n}:\\s*\\.byte ([\\d,]+)`, 'm'), game('weapons.s'), n).split(',').map(Number), beam = (n) => ink(n).flatMap((c, i) => (c ? [[i, 2, num('CH_BEAM') + 4 + (i & 1), c]] : []));
+const ink = (n) => need(new RegExp(`^ink_${n}:\\s*\\.byte ([\\w,]+)`, 'm'), game('weapons.s'), n).split(',').map((c) => (c === 'F_ITEM' ? 1 : +c)), beam = (n) => ink(n).flatMap((c, i) => (c ? [[i, 2, num('CH_BEAM') + 4 + (i & 1), c]] : []));
 const step = row('o_step', orbs).map(Number), FLY = { straight: 0, wave: 1, cone: 2, spread: 3, mine: 4 };
 const cone = [0, 1, 2, 3].flatMap((i) => [0, 1, 2, 3, 4].map((r) => [i, r, [KIND.DENSE, KIND.DENSE, KIND.THIN, KIND.EMBER][i], [7, 8, 10, 2][i]]));
 const SHOTS = [[beam('fire'), 4, 'straight'], [cone, 1, 'cone'], [beam('ice'), 4, 'straight'], [beam('gun'), 4, 'straight'], [beam('laser'), 4, 'straight'], [ink('wave').flatMap((c, i) => [[i, 2, num('CH_BEAM') + 4 + (i & 1), c]]), 4, 'wave'], [shape('sh_rocket'), step[0], 'straight'],

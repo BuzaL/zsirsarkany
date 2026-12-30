@@ -15,9 +15,9 @@ STUB = """.import music_init, music_play, music_part, music_shot, music_boom, we
 """
 def build(*options):                                                             # e.g. 'WS_LIVE': see weapon-sounds.s
     global AT
-    os.makedirs(W, exist_ok=True); open(ROOT + '/build/weaponsounds.inc', 'w').write(table.text()); open(W + '/stub.s', 'w').write(STUB)
+    os.makedirs(W, exist_ok=True); open(W + '/weaponsounds.inc', 'w').write(table.text()); open(W + '/stub.s', 'w').write(STUB)
     run = lambda *a: subprocess.run(a, check=True, cwd=ROOT); size = lambda f: next(int(l.split(':')[1]) for l in subprocess.run(['od65', '--dump-segsize', f], capture_output=True, text=True, cwd=ROOT).stdout.split('\n') if l.split(':')[0].strip() == 'MUSIC')
-    run('ca65', '-g', '-D', 'WEAPON_SOUNDS', *(x for o in options for x in ('-D', o)), '-I', 'src', '-I', 'build', '-o', W + '/player.o', 'src/music/player.s'); run('ca65', '-g', '-I', 'build', '-o', W + '/stub.o', W + '/stub.s')
+    run('ca65', '-g', '-D', 'WEAPON_SOUNDS', *(x for o in options for x in ('-D', o)), '-I', 'src', '-I', 'build', '-o', W + '/player.o', 'src/music/player.s'); run('ca65', '-g', '-I', W, '-o', W + '/stub.o', W + '/stub.s')
     AT = 0x1100 - (size(W + '/player.o') - 2156)                                  # the notes at the same place in a page as in the game
     open(W + '/r.cfg', 'w').write(f'MEMORY {{ M: start = {AT}, size = $3000, file = %O; V: start = $CF00, size = $0100; }}\nSEGMENTS {{ MUSICENTRY: load = M, type = rw; MUSIC: load = M, type = rw; MUSICMORE: load = M, type = rw; WEAPONSOUND: load = M, type = rw; MUSICVAR: load = V, type = bss; }}\n')
     run('ld65', '-C', W + '/r.cfg', '-Ln', W + '/r.lbl', '-o', W + '/r.bin', W + '/player.o', 'build/instruments.o', 'build/data.o', W + '/stub.o')
