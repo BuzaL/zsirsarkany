@@ -12,4 +12,4 @@ ENTRY   = $080d
 HOOK    = LOADER + $88          ; bit $ffff: once for every byte
 LEAVE   = LOADER + $a9          ; jmp ENTRY
 KEYS    = $c800                 ; its own routine: which language has been chosen?
-LANGS   = $9000                 ; the languages until the game is there: up to $9fff
+TAPE_KEEP = $2000               ; the first part of the game ends here; tools/tap.js, cfg/intro-tape.cfg

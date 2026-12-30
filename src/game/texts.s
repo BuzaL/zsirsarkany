@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; The texts of one language, see "texts" in tools/gfx.js. The game uses their numbers (t_...).
 ; ---------------------------------------------------------------------------
-LANGUAGE = $0375                ; where the tape's loader leaves a language: the mark, then packed (tools/lz.js) its letters and its texts
+LANGUAGE = $0375                ; where the loader leaves the first letters of a language
         .assert SAVED + SAVE_SIZE <= LANGUAGE, error, "the saved settings lie in front of it"
 .segment "POINTERS"             ; filled once at the start, never cleared
 text_lo: .res TEXT_COUNT
@@ -30,7 +30,7 @@ reserve: .incbin "reserve.bin", 0, 4
         sta best_text
         rts
 .endproc
-.ifdef TAPE
+.ifdef CART
 .proc unpack_language                   ; start-up code: the letters into their places, the texts over the reserve
         lda #<(LANGUAGE + 4)
         sta lz_src
@@ -51,11 +51,11 @@ one:    stx lz_dst
         rts
 .endproc
 .endif
-; The disk's loader (src/langload.s) has unpacked everything already: the texts lie in their place, the rest wherever there was room.
+; The loader (src/langload.s; on tape the introduction, src/intro.s) has unpacked everything already: the texts lie in their place, the rest wherever there was room.
 LEFT_MARK   = $0300                     ; the mark, behind it the last 16 bytes of the letters
 LEFT_FRONT  = LANGUAGE                  ; the first 136
 LEFT_TITLES = $01b0
-.ifndef TAPE
+.ifndef CART
 .segment "BOOT3"
 .proc take_ready                        ; zero flag: there was no such language
         ldx #3
@@ -92,7 +92,7 @@ no:     lda #0
         sta lost
         sta shows
         jsr no_titles
-.ifndef TAPE
+.ifndef CART
         jsr take_ready
         beq :+
         lda #<texts                     ; only the table is missing

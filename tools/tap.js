@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Makes a tape image: node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg out.tap
-// First the small loader in the KERNAL's own format, then the picture and the game in the faster one that src/tape.s reads.
+// First the small loader in the KERNAL's own format, then the picture and the game in the faster one that src/tape.s reads. The game comes in
+// parts: in the pauses between them the introduction appears and shows its next page (src/tape2.s).
 'use strict';
 const fs = require('fs');
 const [boot, picture, game, out] = process.argv.slice(2);
@@ -17,11 +18,14 @@ const header = new Array(192).fill(0x20); header.splice(0, 5, 1, start & 255, st
 block(header, 0x4800); pause(0.4); block(body, 0x1a00); pause(1.5);
 // --- the fast format: one pulse is one bit, highest bit first ---
 const SHORT = 224 / 8, LONG = 408 / 8, STEPS = 24, fast = (v) => { for (let i = 7; i >= 0; i--) put(v >> i & 1 ? LONG : SHORT); };
-const blocks = [picture, game].map((f) => { const g = fs.readFileSync(f), from = g.readUInt16LE(0), data = [...g.subarray(2)]; return { from, data, to: from + data.length }; });
+const KEEP = parseInt(/^TAPE_KEEP = \$(\w+)/m.exec(fs.readFileSync('src/tape.inc', 'utf8'))[1], 16), PARTS = 4;    // the first part ends at KEEP, the others are equal: one for each page
+const blocks = [picture, game].flatMap((f, k) => { const g = fs.readFileSync(f), from = g.readUInt16LE(0), data = [...g.subarray(2)]; if (!k) return [{ from, data, to: from + data.length }];
+  const cuts = [from, KEEP]; for (let i = 1; i < PARTS; i++) cuts.push(KEEP + (Math.round((from + data.length - KEEP) * i / PARTS))); cuts.push(from + data.length); return cuts.slice(1).map((to, i) => ({ from: cuts[i], to, data: data.slice(cuts[i] - from, to - from) })); });
 const pages = blocks.reduce((a, b) => a + (b.to >> 8) - (b.from >> 8), 0), rate = Math.ceil(STEPS * 256 / pages);     // one bar for both
 if (Math.floor(rate * pages / 256) > STEPS) throw new Error('the bar would become too long');
-blocks.forEach(({ from, to, data }, k) => { const last = k === blocks.length - 1;                                      // the second pilot tone gives the picture time to unpack
-  for (let i = 0; i < (last ? 1700 : 700); i++) fast(2); for (let i = 9; i; i--) fast(i);
+blocks.forEach(({ from, to, data }, k) => { const last = k === blocks.length - 1;                                      // the pilot tones give time: to unpack the picture, to begin the introduction, to draw a page.
+  for (let i = 0; i < ([700, 850, 800][k] || 270); i++)    // (two milliseconds each; measured: 1.03, 0.90 and at most 0.35 s)
+    fast(2); for (let i = 9; i; i--) fast(i);
   [from & 255, from >> 8, to & 255, to >> 8, rate, last ? 128 : 0, ...data, data.reduce((a, c) => a ^ c, 0)].forEach(fast); put(SHORT, 50); });
 put(SHORT, 200); pause(1);
 const head = Buffer.alloc(20); head.write('C64-TAPE-RAW', 0, 'latin1'); head[12] = 1; head.writeUInt32LE(pulses.length, 16);

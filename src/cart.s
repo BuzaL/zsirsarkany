@@ -17,7 +17,9 @@ pages:  .res 1
         jmp cold
         jmp again
         jmp play
-        .assert * = BOOT_COLD + 9, error
+        jmp intro
+intro_seen: .byte 0
+        .assert intro_seen = BOOT_SEEN, error
 
 again:  sei
         cld
@@ -29,15 +31,25 @@ again:  sei
         lda #$35
         sta $01
         jmp ENTRY                       ; the language menu
-play:   sei
+intro:  sec
+        bit intro_seen
+        bpl go                          ; (keeps A and the carry)
+play:   clc
+go:     sei
+        php
         sta RECORD + REC_LANGUAGE
         stx RECORD + REC_CONTINENT
         sty RECORD + REC_LINE
         jsr seal
         jsr hardware
-        ldx #MENU_LIST_SIZE
-        jsr load
-        jmp ENTRY                       ; the game
+        ldx #MENU_LIST_SIZE             ; the game
+        plp
+        bcc :+
+        ldx #INTRO_LIST                 ; or the introduction, which comes back to "play"
+:       jsr load
+        lda #$35
+        sta $01
+        jmp ENTRY
 
 hardware:                               ; as the KERNAL would leave it, but dark
         lda #$35

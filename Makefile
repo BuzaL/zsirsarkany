@@ -11,6 +11,8 @@ all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d
 # --- the game; the first language is built in, all of them become small files on the disk ---
 # those that lie on side 1 of the disk (src/langload.s), and what F5 goes through
 QUICK = hu ur en de fr es pl zh ru
+# the languages of the tape, one to four, as they are numbered there; every one makes it about three seconds longer. Just for once: make tape TAPE_LANGS="es pt"
+TAPE_LANGS ?= hu en
 LANGS = hu en de fr es it pt pt-br nl da no sv fi is et lv lt pl cs sk sl hr bs sr ro sq mt ga cy lb ca gl eu ht af sw so zu tr az uz id ms tl mi ru uk bg mk el he ar fa ja ko zh vi th be kk mn ka hy ur hi mr bn zh-tw am ha yo qu
 empty :=
 space := $(empty) $(empty)
@@ -52,15 +54,13 @@ build/loader.prg: tools/core.js src/loader.s src/fastload.s src/filetype.inc src
 # the language menu: src/globe.s, loaded by it
 build/globe.inc: tools/globe.js tools/tune.js tools/letters.js tools/flags.js tools/lz.js gfx/world.txt gfx/languages.txt gfx/font.txt gfx/ship.txt $(LANGS:%=src/texts/%.txt)
 	node tools/globe.js
-build/globe-raw.prg: src/globe.s src/langload.s src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/langfile.inc
+build/globe-raw.prg: src/globe.s src/langload.s src/langtake.inc src/langplace.inc src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/langfile.inc
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d c000
 
-# --- the tape version: up to four languages, chosen while it loads, one program ---
-# The picture and the languages come first, so the game itself has neither (TAPE). Others: make tape LANGUAGES="es pt"
-LANGUAGES ?= hu en de fr
+# --- the tape version: one program, its languages (TAPE_LANGS) are chosen while the opening picture stands there ---
 build/tape.prg: src/tape.s src/tape.inc cfg/tape.cfg
 	ca65 -I src -o build/tape.o src/tape.s
 	ld65 -C cfg/tape.cfg -o $@ build/tape.o
@@ -69,19 +69,22 @@ define TAPE2
 	ca65 -I src -I build --bin-include-dir build -o build/tape2.o src/tape2.s
 	ld65 -C cfg/tape2.cfg -o build/tape2.prg build/tape2.o
 endef
-build/tape2.prg: src/tape2.s src/tape.inc src/decrunch.inc cfg/tape2.cfg build/gfx.inc build/title.bin tools/tapename.js
-	$(call TAPE2,hu en de fr)
+build/tape2.prg: Makefile build/langfile.inc build/intro-tape.prg src/tape2.s src/tape.inc src/decrunch.inc cfg/tape2.cfg build/gfx.inc build/title.bin tools/tapename.js
+	$(call TAPE2,$(TAPE_LANGS))
 build/game-tape-raw.prg: build/gfx.inc $(GAME) build/title.bin build/pictures.o $(MUSIC) cfg/game.cfg tools/tapecfg.js
 	node tools/tapecfg.js cfg/game.cfg build/game-tape.cfg
 	ca65 -g -D TAPE -I src -I src/game -I build --bin-include-dir build -o build/game-tape.o src/game/game.s
 	ld65 -C build/game-tape.cfg -o $@ -m build/game-tape.map -Ln build/game-tape.lbl build/game-tape.o build/pictures.o $(MUSIC)
 build/game-tape.prg: build/game-tape-raw.prg tools/pack.js src/unpack.s
-	node tools/pack.js $< $@ 080d
+	node tools/pack.js $< $@ 080d e500 1 '' intro
+build/intro-tape.prg: build/langfile.inc src/intro.s src/langtake.inc src/langplace.inc src/introdef.inc src/decrunch.inc build/intro.inc cfg/intro-tape.cfg
+	ca65 -g -D TAPE -I src -I build --bin-include-dir build -o build/intro-tape.o src/intro.s
+	ld65 -C cfg/intro-tape.cfg -o $@ -m build/intro-tape.map -Ln build/intro-tape.lbl build/intro-tape.o
 build/zsirsarkany.tap: build/tape.prg build/tape2.prg build/game-tape.prg tools/tap.js
 	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg $@
-tape: build/tape.prg build/game-tape.prg build/gfx.inc build/title.bin
-	$(call TAPE2,$(LANGUAGES))
-	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg build/zsirsarkany-$(subst $(space),-,$(LANGUAGES)).tap
+tape: build/intro-tape.prg build/langfile.inc build/tape.prg build/game-tape.prg build/gfx.inc build/title.bin
+	$(call TAPE2,$(TAPE_LANGS))
+	node tools/tap.js build/tape.prg build/tape2.prg build/game-tape.prg build/zsirsarkany-$(subst $(space),-,$(TAPE_LANGS)).tap
 	rm build/tape2.prg
 
 # --- the cartridge: everything in one .crt for EasyFlash ---
@@ -94,7 +97,10 @@ build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
 	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(MUSIC)
-build/zsirsarkany.crt: build/langfile.inc build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
+build/intro-cart.prg: build/langfile.inc src/intro.s src/langtake.inc src/langplace.inc src/introdef.inc src/decrunch.inc src/cart.inc build/intro.inc cfg/intro.cfg
+	ca65 -g -D CART -I src -I build --bin-include-dir build -o build/intro-cart.o src/intro.s
+	ld65 -C cfg/intro.cfg -o $@ -m build/intro-cart.map -Ln build/intro-cart.lbl build/intro-cart.o
+build/zsirsarkany.crt: build/langfile.inc build/intro-cart.prg build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
 	node tools/cart.js $(subst $(space),$(comma),$(FILMS))
 cart: build/zsirsarkany.crt
 

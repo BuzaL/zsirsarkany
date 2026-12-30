@@ -13,25 +13,16 @@ LANGS_RUN  = $9000                      ; below the BASIC ROM, above the file an
 unused_place = $0100
 .include "ready.inc"
 .include "langfile.inc"
-LONG_BITS  = 3
-SHORT_BITS = 3
-.include "decrunch.inc"
+.include "langplace.inc"
+STAGE_2 = 1                             ; (src/langtake.inc)
 .assert LANG_AT + LANG_BLOCKS * 254 <= LANGS_RUN && LANG_RAW + LANG_RAW_MOST <= LANG_AT - 2, error, "the language files are too long"
-; where the game looks (src/game/texts.s)
-LEFT_NUMBER = $03fd                     ; for the films between the laps (src/film/film.inc)
-LEFT_MARK   = $0300                     ; the mark, then the last 16 bytes of the letters
-LEFT_FRONT  = $0375                     ; their first 136
-FRONT       = $03fd - LEFT_FRONT
-LEFT_TITLES = $c800                     ; the loader puts them into the stack page at the very end, "leave" in fastload.s
-texts       = $0400
-TEXT_PART   = 1020
-.assert FRONT = 136 && 20 + FRONT + TEXT_PART + 48 = TEXTS_AT, error
-
 .segment "ZP" : zeropage
 ; places that the menu no longer uses
 place  = from                           ; and "to"
 dest   = top                            ; and "open"
 size   = land_is                        ; and "land_pos"
+take_zp = shown_view                    ; twelve bytes that the globe no longer uses
+.assert take_zp + 11 = bytes, error, "the variables of the globe have changed"
 
 .segment "LANGS"
         .assert * = LANGS_RUN, error
@@ -161,119 +152,7 @@ langs_load:                             ; file X to its address, by the KERNAL (
 @no:    rts
 
 
-; --- the file at LANG_AT: unpacked, and to where the game looks. Carry: that is another language, or it is broken ---
-take:   lda LANG_AT
-        cmp langs_number
-        beq :+
-@bad:   sec
-        rts
-:       lda LANG_AT + 3                 ; its length: a file that has broken off may have anything there
-        cmp #>(LANG_BLOCKS * 254) + 1
-        bcs @bad
-        lda #<LANG_AT                   ; all bytes together with the check byte
-        sta place
-        lda #>LANG_AT
-        sta place+1
-        ldx LANG_AT + 3
-        ldy #0
-        tya
-        eor #LANG_SEED
-        cpx #0
-        beq :++
-:       eor (place),y
-        iny
-        bne :-
-        inc place+1
-        dex
-        bne :-
-:       sta @sum + 1
-        lda LANG_AT + 2                 ; what is left, and the head
-        clc
-        adc #LANG_HEAD
-        sta @end + 1
-        lda #0                          ; (one page more, perhaps)
-        adc #0
-        tax
-@rest:  cpx #0
-        bne @more
-@end:   cpy #0
-        beq @all
-@more:  lda (place),y
-        eor @sum + 1
-        sta @sum + 1
-        iny
-        bne @rest
-        inc place+1
-        dex
-        jmp @rest
-@all:
-@sum:   lda #0
-        bne @bad
-        jsr unpack
-        lda langs_number
-        sta LEFT_NUMBER
-        ldx #19
-:       lda LANG_RAW,x
-        sta LEFT_MARK,x
-        dex
-        bpl :-
-        ldx #FRONT - 1
-:       lda LANG_RAW + 20,x
-        sta LEFT_FRONT,x
-        dex
-        cpx #$ff
-        bne :-
-        inx
-:       .repeat 4, i
-        lda LANG_RAW + 20 + FRONT + i * 255,x
-        sta texts + i * 255,x
-        .endrepeat
-        inx
-        cpx #255
-        bne :-
-        ldx #47
-:       lda LANG_RAW + 20 + FRONT + TEXT_PART,x
-        sta LEFT_TITLES,x
-        dex
-        bpl :-
-        inx
-        stx langs_todo
-        clc
-        rts
-
-.proc unpack
-src    = shown_view                     ; (twelve bytes that the globe no longer uses)
-dst    = src + 2
-bitbuf = src + 4
-from   = src + 5
-len    = src + 7
-offs   = src + 9
-class  = src + 11
-.assert class = bytes, error, "the variables of the globe have changed"
-        lda #<(LANG_AT + LANG_HEAD + 48)
-        sta src
-        lda #>(LANG_AT + LANG_HEAD + 48)
-        sta src + 1
-        lda #<LANG_RAW
-        sta dst
-        lda #>LANG_RAW
-        sta dst + 1
-        lda #$80
-        sta bitbuf
-        ldy #0
-        decrunch_main
-finish: rts
-        decrunch_subs
-copy_literals = copy
-getbyte: lda (src),y
-        inc src
-        bne :+
-        inc src + 1
-:       rts
-.endproc
-offset_width = LANG_AT + LANG_HEAD
-offset_lo    = offset_width + 16
-offset_hi    = offset_width + 32
+.include "langtake.inc"
 
 ; --- file X in the directory: langs_t, langs_s. Carry: not there ---
 find_file:

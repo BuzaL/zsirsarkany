@@ -23,4 +23,6 @@ SAVE_RECORDS  = $2000 / REC_SIZE        ; in each bank
 BOOT_ROM      = $bb00
 BOOT_COLD     = $0200
 BOOT_AGAIN    = BOOT_COLD + 3           ; from the game
-BOOT_PLAY     = BOOT_COLD + 6           ; from the language menu: A = language, X = continent, Y = line
+BOOT_PLAY     = BOOT_COLD + 6           ; to the game: A = language, X = continent, Y = line
+BOOT_INTRO    = BOOT_COLD + 9           ; the same from the language menu: the introduction (src/intro.s) comes first, if BOOT_SEEN is not set
+BOOT_SEEN     = BOOT_COLD + 12          ; $80: the reader knows it

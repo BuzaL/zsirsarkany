@@ -1,8 +1,9 @@
 ; ---------------------------------------------------------------------------
-; The second program on the tape, loaded by the first one (src/tape.s): puts the opening picture on the screen, with the name of
-; the game in the language of this tape below it, and loads the game. With more than one language on the tape there stands which
-; key chooses which one, and as long as the game loads it can be chosen: the loading routine calls "keys" for every byte.
-; In the end "leave" puts the language where the game looks for it.
+; The second program on the tape, loaded by the first one (src/tape.s): puts the opening picture on the screen, with the name of the game in the
+; language of this tape below it, or, with more than one, which key chooses which language, and loads the first part of the game. As long as
+; that takes the loading routine calls "keys" for every byte. That part ends where the introduction lies in this program (TAPE_KEEP): now "stage"
+; starts it with the language that has been chosen. Its pages stand there while the other parts are loaded, a new one after each part;
+; when all is there one can turn them. tools/tap.js cuts the game into these parts.
 ; ---------------------------------------------------------------------------
 .include "tape.inc"
 LONG_BITS  = 3                  ; the packer's settings, see src/unpack.s
@@ -10,6 +11,10 @@ SHORT_BITS = 3
 .include "title.inc"
 .include "tape-lang.inc"
 .include "decrunch.inc"
+.include "introdef.inc"
+TAPE = 1
+.include "langfile.inc"
+last    = $ac                   ; (as in src/tape.s)
 TWO     = $4000                 ; both kinds of colours, for a moment
 .segment "ZP": zeropage
 src:    .res 2
@@ -44,6 +49,7 @@ next:   .word 0
         ldx #>TWO
         jsr unpack
         ldx #0
+        stx $d020
 :       .repeat 4, i
         lda TWO + i*250,x
         sta SCREEN + i*250,x
@@ -55,17 +61,13 @@ next:   .word 0
         bne :-
         stx p
         ldx #0
-:       .repeat 16, i                   ; the languages to where the game does not come while it loads
-        lda language + i*256,x
-        sta LANGS + i*256,x
-        .endrepeat
-        lda routine,x
+:       lda routine,x
         sta KEYS,x
         inx
         bne :-
-        lda #<leave
+        lda #<stage
         sta LEAVE+1
-        lda #>leave
+        lda #>stage
         sta LEAVE+2
 .if TAPE_LANGS > 1
         lda #$20                        ; jsr keys
@@ -107,6 +109,7 @@ finish: rts
         decrunch_subs
 copy_literals = copy
 getbyte: lda (src),y
+        sta $d020                       ; the machine is working
         inc src
         bne :+
         inc src + 1
@@ -161,34 +164,88 @@ second_: iny
 first_: sty chosen
         ldy #0
         rts
-leave:  ldx chosen                      ; the game is there
-        lda starts_lo,x
-        sta from_+1
-        lda starts_hi,x
-        sta from_+2
-        ldx #0
-from_:  lda $ffff,x
-to_:    sta language_at,x
-        inx
-        bne :+
-        inc from_+2
-        inc to_+2
-:       lda to_+2                       ; up to $07ff
-        cmp #>language_at + 4
-        bcc from_
-        cpx #<($0800 - language_at)
-        bne from_
-        jmp ENTRY
+more:   bit last                        ; another part of the game is there
+        bmi @all
+        inc page
+        ldx page
+        cpx #4
+        bcs @again
+        jsr INTRO_DRAW
+@again: jmp LOADER
+@all:   jmp ENTRY                       ; the game unpacks itself below the introduction (src/unpack.s)
+page:   .byte 0
 chosen: .byte 0
 owner:  .repeat 8, i
         .byte i / TAPE_SPRITES
         .endrepeat
-starts_lo: .lobytes TAPE_STARTS
-starts_hi: .hibytes TAPE_STARTS
 start_  = $a7                   ; (as in src/tape.s)
         .reloc
         .res 256 - (* - routine), 0
-language: .incbin "tape-lang.bin"
-.assert * - language <= $1000, error, "too much for LANGS"
-        .res $1000 - (* - language), 0  ; (it is copied in whole pages)
-language_at = $0375
+.segment "KEEP"
+; ---- what the first part of the game does not cover ----
+introduction: .incbin "intro-tape.prg", 2
+stage:  ldx chosen                      ; its language to where the introduction looks for it
+        lda starts_lo,x
+        sta from_+1
+        lda starts_hi,x
+        sta from_+2
+        ldy #LANG_BLOCKS                ; (a page more or less)
+        ldx #0
+from_:  lda $ffff,x
+to_:    sta LANG_AT,x
+        inx
+        bne from_
+        inc from_+2
+        inc to_+2
+        dey
+        bne from_
+        lda #$2c                        ; "bit" again: no more keys
+        sta HOOK
+        ldx #7                          ; the bar stays, what stood above it goes
+        stx tmp
+@next:  lda tmp
+        asl
+        asl
+        asl
+        asl
+        asl
+        asl
+        tax
+        lda #0
+        ldy #24
+:       sta SPRITES,x                   ; (four sprites to a page)
+        sta SPRITES + $100,x
+        inx
+        dey
+        bne :-
+        dec tmp
+        bpl @next
+        ldx chosen
+        lda numbers,x
+        jsr introduction
+        ldx #7
+:       txa
+        ora #<(SPRITES / 64)
+        sta INTRO_SCREEN + $3f8,x
+        dex
+        bpl :-
+        lda #$ff
+        sta $d015
+        inx                             ; characters now
+:       lda LINES,x
+        and #$1f
+        sta LINES,x
+        inx
+        bne :-
+        lda #<more
+        sta LEAVE+1
+        lda #>more
+        sta LEAVE+2
+        jmp LOADER
+tmp:    .byte 0
+numbers: .byte TAPE_NUMBERS
+starts_lo: .lobytes TAPE_STARTS
+starts_hi: .hibytes TAPE_STARTS
+languages: .incbin "tape-lang.bin"
+        .assert * <= LANG_RAW, error, "too many languages for the tape"
+        .assert introduction = TAPE_KEEP, error, "cfg/intro-tape.cfg"

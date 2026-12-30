@@ -4,18 +4,34 @@
 ; first page and lets the loader go on with the game; the packed game unpacks itself below, and then waits until the reader is through.
 ; tools/intro.js draws the pages and packs them: for each one its own characters, the screen, the colours. Every page has its own characters
 ; behind those that all pages share; the letters of all pages stay, from LETTERS_TO downwards.
+; On tape (TAPE) it comes with the opening picture, is started behind the first part of the game (src/tape2.s) and goes back there; the pages change
+; by themselves between the parts, until all is loaded. In the cartridge (CART) it runs between the language menu and the game (src/cart.s).
 ; ---------------------------------------------------------------------------
 .include "introdef.inc"
+.if .defined(TAPE) || .defined(CART)
+ALONE = 1                               ; without the disk's loader
+.include "langfile.inc"
+.ifdef CART
+.include "cart.inc"
+.include "unlang.inc"
+ITEM_LANGUAGES = CL_ITEMS + 8 + 3       ; where the languages' files are listed, see tools/cart.js
+.endif
+.else
 .include "core.inc"
 .include "langcore.inc"
 .include "ready.inc"
 .include "langfile.inc"
-.include "intro.inc"
+.endif
 LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"
+.include "intro.inc"
 COLOURS    = $d800
+.ifdef TAPE
+map        = $5c00
+.else
 map        = $c400              ; code of a letter -> its character; free here
+.endif
 TEXTS      = $0400              ; the language's texts and letters, see src/langload.s and src/game/texts.s
 TEXT_BYTES = 1020
 LETTER_ROWS = TEXTS + TEXT_BYTES - 1
@@ -35,22 +51,45 @@ offs:   .res 2
 class:  .res 1
 row:    .res 1
 t:      .res 2                  ; where the texts are written or read
+.ifdef ALONE
+place_z: .res 2                 ; for src/langtake.inc
+take_zp: .res 12
+.endif
 p = src
 q = dst
 char    = offs
 n       = class
 
+.ifdef ALONE
+.segment "TAKE"
+.scope taking
+langs_number: .byte 0
+place = place_z
+.include "langplace.inc"
+.include "langtake.inc"
+.endscope
+.endif
 .segment "LOADADDR"
-        .word $0801
+        .import __MAIN_START__
+        .word __MAIN_START__
 .segment "CODE"
+.ifdef TAPE                             ; A = the language, its file lies at LANG_AT. ($01 stays: the motor)
+        sta taking::langs_number
+        jsr taking::take
+.else
         .word @next, 2026
         .byte $9e, "2061", 0            ; SYS 2061
 @next:  .word 0
         sei
         lda #$0b                        ; dark meanwhile
         sta $d011
+.ifdef CART
+        jsr from_rom
+        jsr taking::take
+.endif
         lda #$35
         sta $01
+.endif
         ldx #0                          ; the part that stays
 :       lda __RESIDENT_LOAD__,x
         sta INTRO_CODE,x
@@ -128,8 +167,34 @@ n       = class
         sta $d015
         sta $d020
         sta $d021
+.ifdef TAPE
+        rts                             ; (the loading routine sees to $d011)
+.else
         lda #$1b
         sta $d011
+.endif
+.ifdef CART
+        jsr INTRO_UNPACK                ; interrupts from now on
+        lda #$34
+        sta $01
+        cli
+        jsr INTRO_WAIT
+        lda #$37                        ; the texts lay over the starting program: once more
+        sta $01
+        ldx #0
+        stx CART_BANK
+:       lda BOOT_ROM,x
+        sta BOOT_COLD,x
+        lda BOOT_ROM + $100,x
+        sta BOOT_COLD + $100,x
+        inx
+        bne :-
+        lda RECORD + REC_LANGUAGE
+        ldx RECORD + REC_CONTINENT
+        ldy RECORD + REC_LINE
+        jmp BOOT_PLAY
+.endif
+.ifndef ALONE
         lda #>(INTRO_SCREEN + 22 * 40)  ; the loader draws its bar on this screen ...
         sta bar_all + 2
         sta bar_one + 2
@@ -158,6 +223,7 @@ n       = class
         sta $dc0d
         cli
         jmp stage2
+.endif
 
 ; --- the texts of all pages: from the language's block, from the game's texts or from here -----------------------------------------------
 make_texts:
@@ -212,6 +278,7 @@ make_texts:
         jsr length_of                   ; to len
         jsr read                        ; 1, 2: an arrow behind it; + 128: in front, and all of it begins at this place
         sta arrow
+        tax                             ; ("read" leaves the flags of its pointer)
         bmi :+
         lda #18                         ; in the middle, as in tools/intro.js
         sec
@@ -504,7 +571,71 @@ picture_of:                             ; of code n
 OWN_CODE = 109
 spare:  .byte SPARE_CODES
 
+.ifndef ALONE
 .include "remember.s"
+.endif
+.ifdef CART
+; --- the language's file out of the ROM: a line of the directory says where the list lies, a line of the list where the file lies ---
+from_rom:
+        lda RECORD + REC_LANGUAGE
+        sta taking::langs_number
+        lda #$37
+        sta $01
+        lda #0
+        sta CART_BANK
+        lda #<($8000 + ITEM_LANGUAGES * 4)
+        sta src
+        lda #>($8000 + ITEM_LANGUAGES * 4)
+        sta src + 1
+        jsr line_
+        lda taking::langs_number
+        asl
+        asl
+        sta src                         ; (the list begins with a page)
+        bcc :+
+        inc src + 1
+:       jsr line_
+        lda #<(LANG_AT - 2)             ; (it begins with its address)
+        sta dst
+        lda #>(LANG_AT - 2)
+        sta dst + 1
+        ldy #0
+@page:  lda (src),y
+        sta (dst),y
+        inc dst
+        bne :+
+        inc dst + 1
+:       inc src
+        bne @page
+        inc src + 1
+        lda src + 1
+        cmp #>CART_END
+        bne :+
+        lda #$80
+        sta src + 1
+        inc bank
+        lda bank
+        sta CART_BANK
+:       lda dst + 1
+        cmp #>(LANG_AT + LANG_BLOCKS * 254) + 1
+        bne @page
+        rts
+line_:  ldy #3                          ; address, bank, (length)
+:       lda (src),y
+        sta line_is,y
+        dey
+        bpl :-
+        lda line_is
+        sta src
+        lda line_is + 1
+        sta src + 1
+        lda line_is + 2
+        sta bank
+        sta CART_BANK
+        rts
+line_is: .res 4
+bank:   .res 1
+.endif
 block:  .res 2
 own_at: .res 2
 place:  .res 2
@@ -520,7 +651,9 @@ foot:   intro_foot
 first:  .incbin "intro-first.bin"
 rest:   .incbin "intro-rest.bin"
         .assert * - rest = REST_SIZE, error
+.ifndef TAPE
         .assert * <= LANG_RAW, lderror, "the introduction lies over the language"
+.endif
 
 ; ---------------------------------------------------------------------------
 ; What stays
@@ -530,6 +663,9 @@ rest:   .incbin "intro-rest.bin"
         jmp unpacking
         jmp wait
         .byte "ZI"
+.ifdef TAPE
+        jmp draw
+.endif
 
 ; --- fire, space, right: the next page, behind the last one: the game. Left: the one before. Return, RUN/STOP: the game ---
 poll:   lda #$ff                        ; no keyboard column
@@ -806,6 +942,10 @@ offset_hi = offset_width + 32
 
 ; --- while the game unpacks itself: interrupts, 50 a second ---
 unpacking:
+.ifdef TAPE
+        lda #0                          ; the bar below the picture
+        sta $d015
+.endif
         lda #<irq
         sta $fffe
         lda #>irq

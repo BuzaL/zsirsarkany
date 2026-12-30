@@ -2,6 +2,7 @@
 """The cartridge (make cart) in VICE: python3 test/cart.py [play] [keys] [all] [save] [drive] [table]   (without a word: everything)
   play   language menu, a whole round with the black hole, back to the menu, the picture again
   keys   F5 through the short list, F6 back, F1 to the big menu and another language; the scores stay; reset
+  intro  the introduction between the language menu and the game, and not after F1
   list   F3: the short list on the screen, digits, joystick, and out again
   all    each of the languages, against build/lang-xx.prg byte for byte
   save   what is written into the flash ROM is there after switching off; a full flash ROM
@@ -54,10 +55,10 @@ def until(v, cond, limit, each=None):
 def start(extra=(), crt=CRT, **kw):             # switch on, wait for the language menu. (Nothing in port 1: VICE's test joystick there hides the keyboard)
     v = Vice(crt, labels=B + 'globe-cart.lbl', entry=MENU['begin_picture'], sound=False, extra=('-controlport1device', '0', '+easyflashcrtwrite') + tuple(extra), **kw); v.since = v.clock(); v.run_frames(70); return v
 def in_menu(v): v.labels = MENU
-def choose(v, steps=0):                         # a language; returns the time until the opening picture begins to appear
+def choose(v, steps=0):                         # a language, without the introduction; returns the time until the opening picture begins to appear
     v.labels = MENU
     for _ in range(abs(steps)): v.joy(DOWN if steps > 0 else 1); v.run_frames(3); v.joy(0); v.run_frames(12)
-    v.run_frames(30); v.joy(FIRE); v.run_until(BOOT['play']); t = v.clock(); v.joy(0); v.labels = GAME; v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.run_frames(5); return t
+    v.run_frames(30); v.poke(BOOT['intro_seen'], b'\x80'); v.joy(FIRE); v.run_until(BOOT['play']); t = v.clock(); v.joy(0); v.labels = GAME; v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.run_frames(5); return t
 steady = lambda v, s: v.byte('state') == s and not v.byte('fade')
 def tap(v, b): v.joy(b); v.run_frames(6); v.joy(0); v.run_frames(6)
 def to_menu(v):                                 # from the picture
@@ -101,11 +102,20 @@ def keys():
     # reset in the middle of a round
     v.joy(FIRE); v.run_frames(4); v.joy(0); v.run_frames(200); say(v.byte('state') == 1, 'a round'); v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); print(f'      from the reset to the menu: {v.clock() / CPU_HZ:.2f} s'); v.run_frames(60); shot(v, 'reset'); choose(v); to_menu(v); say(scores(v) == NAMES and not differs(v, 'hu'), 'reset: menu, game, scores'); v.close()
 
+def intro():
+    I = load_labels(B + 'intro-cart.lbl')
+    for steps, l in ((0, 'hu'), (2, None)):
+        v = start(); v.labels = MENU; [(v.joy(DOWN), v.run_frames(3), v.joy(0), v.run_frames(12)) for _ in range(steps)]; v.run_frames(30); v.joy(FIRE); t = v.clock(); v.run_until(I['poll']); t = (v.clock() - t) / CPU_HZ; v.joy(0); v.run_frames(20); l = LANGS[v.byte(RECORD + 2, 'io')]; shot(v, 'intro-' + l); page = lambda: v.byte(I['page'], 'ram')
+        say(page() == 0 and v.byte(0xd011) & 0x10, f'{l}: the first page {t:.2f} s after the choice')
+        for d, want in ((8, 1), (FIRE, 2), (4, 1), (4, 0), (4, 0), (8, 1), (8, 2), (8, 3)): tap(v, d); v.run_frames(10); say(page() == want, f'page {want + 1}') if page() != want else None; shot(v, f'intro-{l}-{page() + 1}')
+        v.joy(FIRE); v.run_until(BOOT['play']); v.joy(0); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); to_menu(v); say(not differs(v, l) and there(v), f'then the game, in {l} {differs(v, l)}')
+        v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(90); v.joy(FIRE); v.run_until(BOOT['play']); n = v.byte(0xfc09, 'ram'); v.joy(0); v.labels = GAME; v.run_until('fade_start'); say(True, 'after F1 the game comes at once'); v.close()
+
 def lists():
     def open_(): v.key('f3'); v.run_until('cart_light'); v.key('f3', False); v.run_frames(8)
     def arrives(l, how): v.run_until('fade_start'); v.run_frames(3); until(v, lambda: steady(v, TITLE), 300); d = differs(v, l); say(not d and there(v), f'{how}: {l} {d}')
     # digits, without the simulated joystick: it holds the column of 1 and 2
-    v = start(('-controlport2device', '0')); k = lambda n: (v.key(n), v.run_frames(6), v.key(n, False), v.run_frames(6)); v.run_frames(60); v.key('return'); v.run_until(BOOT['play']); v.key('return', False); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); until(v, lambda: steady(v, PICTURE), 200); k('return'); until(v, lambda: steady(v, TITLE) and v.byte('idle'), 300); put_scores(v)
+    v = start(('-controlport2device', '0')); k = lambda n: (v.key(n), v.run_frames(6), v.key(n, False), v.run_frames(6)); v.run_frames(60); v.poke(BOOT['intro_seen'], b'\x80'); v.key('return'); v.run_until(BOOT['play']); v.key('return', False); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); until(v, lambda: steady(v, PICTURE), 200); k('return'); until(v, lambda: steady(v, TITLE) and v.byte('idle'), 300); put_scores(v)
     for n, l in enumerate(SHORT): open_(); v.key(str(n + 1)); v.run_until('cart_switch'); v.key(str(n + 1), False); arrives(l, f'the digit {n + 1}')
     for key in ('stop', 'f3'): open_(); v.key(key); v.run_until('menu_open'); v.key(key, False); arrives('ru', f'left with {key}')
     say(scores(v) == NAMES, 'the scores have stayed'); v.close()
@@ -155,6 +165,6 @@ def drive():
         v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
 
 if __name__ == '__main__':
-    todo = {'play': play, 'keys': keys, 'list': lists, 'all': every, 'save': save, 'drive': drive, 'table': table}
+    todo = {'play': play, 'keys': keys, 'list': lists, 'intro': intro, 'all': every, 'save': save, 'drive': drive, 'table': table}
     for n in sys.argv[1:] or todo: print(f'--- {n}'); todo[n]()
     print('all is well' if not bad else f'{bad} WRONG'); sys.exit(bad > 0)

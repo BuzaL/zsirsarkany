@@ -277,6 +277,8 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         sta BOOT_COLD + $100,x
         inx
         bne :-
+        lda #$80
+        sta BOOT_SEEN
         jmp BOOT_AGAIN
 .endproc
 

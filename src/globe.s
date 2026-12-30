@@ -3250,7 +3250,7 @@ finish: lda #1
         lda item_language,x
         ldx cont
         ldy item
-        jmp BOOT_PLAY
+        jmp BOOT_INTRO
 .else
         lda #0
         sta $d01a

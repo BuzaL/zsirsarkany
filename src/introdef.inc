@@ -7,3 +7,4 @@ INTRO_POLL   = INTRO_CODE       ; as often as possible: the keys for turning pag
 INTRO_UNPACK = INTRO_CODE + 3   ; from here on interrupts do that, with the vectors behind the KERNAL
 INTRO_WAIT   = INTRO_CODE + 6   ; (this one with $01 = $34) until the reader is through; then the screen is dark and the interrupts are off
 INTRO_MARK   = INTRO_CODE + 9   ; "ZI": there is one
+INTRO_DRAW   = INTRO_CODE + 11  ; page X (tape only)
