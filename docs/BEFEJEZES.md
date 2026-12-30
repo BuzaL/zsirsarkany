@@ -46,11 +46,11 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 | Fájl | blokk |
 |---|---|
 | END1 | 101 |
-| END2 | 60 |
-| END3 | 55 |
-| END4 | 84 (`AWARDS=1`: 85) |
+| END2 | 55 |
+| END3 | 50 |
+| END4 | 83 (`AWARDS=1`: 84) |
 
-A tábortűz három díja kétféle lehet: `make AWARDS=1` tárgyak (kettétört szikla, hegtapaszos szív, teli dézsa), `AWARDS=3` jelvények (`endings/a2/awards.s`, a képeik: `awards.py`).
+A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`.
 
 Az 1. oldalon így **11 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
