@@ -15,7 +15,8 @@
 ; One frame:  line 46   the buffer with the music goes to the SID; the fine scroll is led so that no bad line comes before
 ;             line 63, 65  two interrupts, the second one on the exact cycle
 ;             66-234    the picture
-;             235       music again; the player runs twice, for now and for line 46; then the main program has its turn: some
+;             235       music again; then the main program has its turn: at first what flies, in one go
+;             268       the player runs twice, for line 235 and for line 46; then the main program goes on, all in all it has some
 ;                       3000 cycles. It does its work in small pieces until "time_left" says no: what comes first is in "main"
 ; So the SID is served in line 235 and in line 47 of the next frame: every 124 and 188 lines instead of 156. That is 2 ms off
 ; and not to be heard.
@@ -30,8 +31,6 @@
 .export picture
 FLI_TOP    = 66                 ; line of the first sprites
 BLACK_MODE = $78                ; bitmap and "extended colours" together: nothing but black
-RATE       = 5                  ; frames for one picture of the turning hole
-BELLY_CELLS_NOW = (BELLY_CELLS + RATE - 1) / RATE
 GAS_END    = GAS_W + 4          ; the last place of the cloud's front
 ; his faces, in the order in which his mouth opens
 CALM  = 0
@@ -60,7 +59,6 @@ open:     .res 1                ; <> 0: everything is uncovered
 r2:       .res 2
 d2:       .res 2
 belly_n:  .res 1                ; next character of the turning hole
-belly_left: .res 1              ; how many may still come in this frame
 belly_src:.res 2
 belly_ph: .res 1
 face_at:  .res 2                ; where the face that is being changed goes on
@@ -174,13 +172,12 @@ main:   lda frames                      ; ------------------ one round for every
         bcc :-
         bcs main
 :       inc time
+        jsr fly                         ; (first, so that nobody sees a half of it)
         jsr tell
         lda over
-        beq :+
+        beq mouth
         rts
-:       lda #BELLY_CELLS_NOW
-        sta belly_left
-        ldx roar                        ; his mouth flutters
+mouth:  ldx roar                        ; it flutters
         beq :++
         dec roar
         lda #AJAR
@@ -190,28 +187,31 @@ main:   lda frames                      ; ------------------ one round for every
         and #8
         cmp #8
         lda #AJAR
-        adc #0                       ; (BELCH or AJAR)
+        adc #0                          ; (BELCH or AJAR)
 :       sta face_want
-:       jsr fly
+:
 work:   jsr time_left                   ; and then, as long as there is time: the face, the cloud, the hole
         bcs main
+        ldx gas_front                   ; >= GAS_END: the cloud has its colour
         lda face_on
-        bne face
+        bne :+
         lda face_now
         cmp face_want
-        beq :+
+        beq :++
+:       cpx #GAS_END                    ; if both have something to do, they take turns
+        bcs face
+        lda time
+        and #1
+        bne gas
 face:   jsr change_face
         jmp work
-:       lda gas_front
-        cmp #GAS_END
+:       cpx #GAS_END
         bcs :+
-        jsr gas_step
+gas:    jsr gas_step
         jmp work
-:       lda belly_left
-        beq main
-        dec belly_left
-        jsr turn_belly
-        jmp work
+:       jsr turn_belly
+        bne work
+        jmp main
         .assert BELCH = 3 && AJAR = 2, error, "the mouth"
 .endproc
 
@@ -378,7 +378,9 @@ slot:   ldy slot_no
         lda shake
         beq :+
         dec shake
-        jsr rnd
+        and #7                          ; (not at random: so it is the same every time)
+        tax
+        lda shaking,x
         and shake_by
         ldx shake
         cpx #14                         ; (it dies away)
@@ -480,14 +482,23 @@ shown:
         sta $d019
         ldx #0
         jsr sid_out
-        lda #BLACK_MODE | 7
+        lda #BLACK_MODE | $80 | 7       ; (and the upper bit of the next interrupt's line)
         sta $d011
-        next_irq 46, irq_top
+        next_irq 268 - 256, irq_player
         lda #1
         sta $d019
         jsr registers
         jsr look_at_fire
         inc frames
+        jmp leave
+.endproc
+.proc irq_player                        ; line 268
+        enter_irq
+        lda #BLACK_MODE | 7
+        sta $d011
+        next_irq 46, irq_top
+        lda #1
+        sta $d019
         cli                             ; the main program waits, but nothing else has to
         ldx #32                         ; for line 46
         jsr music_step
@@ -661,15 +672,27 @@ pair:   ldx w
 .endproc
 
 ; ---- the hole goes on turning --------------------------------------------------------
-.proc turn_belly                        ; one character of it
+.proc turn_belly                        ; one character of it; zero flag: there is nothing to do
         ldx belly_n
         bne next
-        ldy belly_ph                    ; the next picture begins
-        iny
-        cpy #BELLY_PHASES
-        bcc :+
-        ldy #0
-:       sty belly_ph
+        lda music_tick                  ; the next picture begins: three times round in every bar of the tune
+        asl
+        asl
+        asl
+        clc
+        adc music_tick
+        ror
+        lsr
+        lsr
+        lsr
+:       sec
+        sbc #BELLY_PHASES
+        bcs :-
+        adc #BELLY_PHASES
+        cmp belly_ph
+        beq out
+        sta belly_ph
+        tay
         lda belly_lo,y
         sta belly_src
         lda belly_hi,y
@@ -693,8 +716,10 @@ next:   jsr belly_places
 :       stx belly_n
         lda #ROM_OFF
         sta $01
-        rts
+out:    rts
+        .assert BELLY_PHASES = 6, error, "18 pictures in a bar"
 .endproc
+shaking: .byte 0, 6, 2, 7, 1, 5, 3, 7
 .proc belly_places                      ; character X: in the bitmap (p), in the pictures (q); these lie below the I/O chips
         lda #ALL_RAM
         sta $01

@@ -53,6 +53,7 @@ tale:   do S_SFX, SFX_RUMBLE, 0
         do S_GAS, $70, 20
         gone
         blink
+        rest 16                         ; (it must come well before or after a beat)
         do S_BEAT, HALF, 0
         do S_SFX, SFX_HICCUP, 0
         hold 50
@@ -63,8 +64,8 @@ tale:   do S_SFX, SFX_RUMBLE, 0
         do S_STAR, 2, 5
         do S_GAS, $d0, 20
         gone
-        do S_FACE, BLINK, 20            ; is that all?
-        do S_FACE, CALM, 0
+        do S_FACE, BLINK, 24            ; is that all?
+        do S_FACE, CALM, 24
         do S_BEAT, HALF, 0
         do S_SFX, SFX_RUMBLE, 0
         hold 70
@@ -111,7 +112,7 @@ tale:   do S_SFX, SFX_RUMBLE, 0
 :       lda wait
         beq go
         dec wait
-        rts
+        bne out
 go:     ldy #2
         lda (step),y
         sta wait
@@ -135,7 +136,7 @@ go:     ldy #2
         jsr :+
         lda wait
         beq go
-        rts
+out:    rts
 :       jmp (q)
 .endproc
 jumps:  .addr do_face, sfx, do_shake, do_star, do_gas, do_letter, do_beat, do_roar, do_over

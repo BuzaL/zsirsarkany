@@ -28,6 +28,7 @@ fx_back:  .res 1                ; the arpeggio gets its voice back
 fx_ptr:   .res 2
 snd:      .res 2
 seed:     .res 1
+noise:    .res 1
 .segment "SOUNDCODE"
 .proc sound_init
         lda #0
@@ -52,6 +53,7 @@ seed:     .res 1
         sta SHADOW+$18
         lda #$5d
         sta seed
+        sta noise
         rts
 .endproc
 
@@ -228,7 +230,11 @@ run:    dec fx_left
         cpy #7
         bne :-
         ldx snd+1
-        jsr rnd
+        lda noise                       ; (its own dice: otherwise the pictures would depend on which of the two comes first)
+        asl
+        bcc :+
+        eor #$1d
+:       sta noise
         and fx_rasp
         eor buffers+8,x
         sta buffers+8,x
