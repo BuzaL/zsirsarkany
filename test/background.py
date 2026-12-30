@@ -63,11 +63,13 @@ def bar(b): return lambda: v.byte('music_bar') >= b or v.byte('state') != 1
 n = until(bar(robot.HOLE + 12), 3000, play); shot('hole'); say(v.byte('hole_shown') < 4, 'the hole is on the screen: size %d in bar %d' % (v.byte('hole_shown'), v.byte('music_bar')))
 v.poke('safe', b'\0\0'); v.joy(0, 1); v.joy(0, 2)
 SHIELD = min(int(l.split()[1], 16) for l in open(BUILD + '/game.lbl') if l.split()[2] == '.shield')           # (another label has that name, too)
+turn = [0]
 def die():                                      # every rock is where the dragon is, so the round cannot be won meanwhile
     if v.byte('state') != 1: return
-    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); y = v.mem('ship_y', 1); x = bytes([min(v.byte('ship_xh') + 8, 170)])
+    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); ys, xs = v.mem('ship_y', 2), v.mem('ship_xh', 2); turn[0] += 1
     for i, k in enumerate(v.mem(r, 30)):
-        if k and k < 4: v.poke(r + 180 + i, y); v.poke(v.sym('r_xh') + i, x)
+        p = (i + turn[0]) % players              # (with two dragons: at each of them in turn)
+        if k and k < 4: v.poke(r + 180 + i, ys[p:p + 1]); v.poke(v.sym('r_xh') + i, bytes([min(xs[p] + 8, 170)]))
 until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3 and not v.byte('saved_count'), 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') >= 2 and motor(), 'the show of the table is being loaded')
 count = [0]
 def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)
