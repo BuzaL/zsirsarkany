@@ -122,7 +122,7 @@ mask:   .res 1
 bits:   .res 1
 bytes:  .res 1
 ; flag
-flag_is: .res 1                 ; what hangs there: continent * 32 + number of the flag, $ff = nothing
+flag_is: .res 1                 ; what hangs there: number of the flag, counted through all continents; $ff = nothing
 flag_want: .res 1
 cloth:  .res 1                  ; 1 = only grey cloth, the flag has not been loaded
 way:    .res 1                  ; 0 = it hangs, 1 = away, 2 = it comes
@@ -434,10 +434,7 @@ irq:    pha
 :
         lda scanning                    ; joystick: note every new press, however long the main loop takes
         bne @out
-        lda $dc00
-        and $dc01
-        eor #$ff
-        and #$1f
+        jsr sticks
         tax
         and joy_was                     ; (what has been there for two pictures)
         stx joy_was
@@ -1446,13 +1443,7 @@ wanted:                                 ; A = the flag of the chosen line
         clc
         adc first
         tax
-        lda cont
-        asl
-        asl
-        asl
-        asl
-        asl
-        ora item_flag,x
+        lda item_flag,x
         sta flag_want
         rts
 
@@ -1484,7 +1475,8 @@ dress:                                  ; flag_is is what the dragon carries fro
         lda base_hi,x
         sta p+1
         lda flag_is
-        and #31
+        sec
+        sbc flag_first,x
         tay
         lda (p),y
         clc
@@ -1555,15 +1547,11 @@ dress:                                  ; flag_is is what the dragon carries fro
 @ready: rts
 
 arrived:                                ; is the picture of flag A here? Carry clear: yes, X = its continent
-        pha
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        tax
-        pla
-        and #31
+        ldx #CONTINENTS
+:       dex
+        cmp flag_first,x
+        bcc :-
+        sbc flag_first,x
         tay
         iny                             ; the next flag in the pack
         lda state,x
@@ -2614,6 +2602,32 @@ draw_country:
 ; ===========================================================================
 ; Joystick 2 or 1, cursor keys, W A S D, Z X ; /; space, return
 ; ===========================================================================
+.segment "FAR"
+sticks:                                 ; A = what the joysticks do. X changes.
+        lda $dc00                       ; port 2
+        and #$1f
+        eor #$1f
+        beq @one
+        tax
+        lda $dc01
+        and #$1f
+        eor #$1f
+        beq @two
+        lda $dc00                       ; both at once: a direction of one and the fire of the other is no fire, because a joystick together with a
+        and $dc01                       ; key looks the same (down in port 2 and Z, up and F1, left and C, right and B)
+        eor #$ff
+        and #$1f
+        cmp #FIRE
+        beq :+
+        and #15
+:       rts
+@one:   lda $dc01
+        and #$1f
+        eor #$1f
+        rts
+@two:   txa
+        rts
+.segment "CODE"
 keys:   lda #$ff
         sta $dc00
         inc scanning
@@ -2633,10 +2647,7 @@ keys:   lda #$ff
         lda #1                          ; (the interrupt has seen it twice)
         sta fired
         bne @joystick                   ; always
-@now:   lda $dc00                       ; joystick 2
-        and $dc01                       ; and 1
-        eor #$ff
-        and #$1f
+@now:   jsr sticks
         sta joy_last                    ; seen: the interrupt must not note the same press again
         sta tmp
         bne @joystick
@@ -2649,9 +2660,15 @@ keys:   lda #$ff
 @key:   lda key_column,x
         sta $dc00
         lda $dc01
-        and key_row,x
+        eor #$ff
+        cpx #2                          ; space and return only alone in their column: with another key there it may be three keys that look
+        bcs @any                        ; like four (shift, cursor down and W are RETURN, too)
+        cmp key_row,x
         bne :+
-        lda key_means,x
+        beq @hit                        ; always
+@any:   and key_row,x
+        beq :+
+@hit:   lda key_means,x
         ora tmp
         sta tmp
 :       dex
@@ -2901,18 +2918,34 @@ stream: lda wire
         lda #>SECTOR
         sta into+1
 @receive:
-        lda $d011                       ; is there room for a burst?
-        bmi @room
-        lda $d012
-        cmp #213
-        bcs @room
-        cmp quiet
+        jsr room
         bcs @out
-@room:  jsr one_burst
+        jsr one_burst
         dec burst
         bne @receive
         jmp sector_here
 
+.segment "FAR"
+room:                                   ; carry clear: there is room for a burst now
+        lda $d011
+        bpl @upper
+        lda top_on                      ; lines 256 to 311: a sprite that hangs above line 56 (the flag comes or goes) is read there, too
+        beq @yes
+        lda top
+        cmp #FLAG_Y - 1
+        bcc @low
+        cmp #96
+        bcc @yes
+@low:   lda $d012
+        cmp quiet
+        rts
+@upper: lda $d012
+        cmp #213
+        bcs @yes
+        cmp quiet
+        rts
+@yes:   clc
+        rts
 .segment "BURST"
 one_burst:
         sei
@@ -3079,7 +3112,9 @@ sector_here:
         lda #$80
         sta wire
 :       rts
-@good:  lda place_lo,x
+@good:  lda #0                          ; (only errors one after the other count)
+        sta errors
+        lda place_lo,x
         sta q
         lda place_hi,x
         sta q+1
