@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(ROOT, 'test', 'vicetools'))
 from play import Vice, ViceError, CPU_HZ, load_labels
 BUILD = os.path.join(ROOT, 'build'); WORK = os.environ.get('WORK', '/tmp/drivetest'); os.makedirs(WORK, exist_ok=True)
 DISK = os.path.join(BUILD, 'zsirsarkany.d64'); SIDES = [os.path.join(BUILD, 'zsirsarkany%s.d64' % x) for x in ('', '-2')]
-ALL, QUICK = (__import__('re').search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), 8)[1].split() for n in ('LANGS', 'QUICK'))
+ALL, QUICK = (__import__('re').search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), 8)[1].split() for n in ('LANGS', 'ON_SIDE_1'))
 LANGS = QUICK; ENTRY = 0x80d; INTRO = 9              # the languages of side 1
 PER = lambda t: 21 if t < 18 else 19 if t < 25 else 18 if t < 31 else 17
 AT = lambda t, s: (sum(PER(k) for k in range(1, t)) + s) * 256

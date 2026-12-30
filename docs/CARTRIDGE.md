@@ -2,32 +2,34 @@
 
 `make cart`, kimenet: `build/zsirsarkany.crt`. VICE-ban: `x64sc -cartcrt build/zsirsarkany.crt`. Bekapcsolás után azonnal a nyelvválasztó jön, meghajtó nem kell. Ha indításkor a C= gomb le van nyomva, a cartridge kikapcsol, és a C64 a szokásos módon indul.
 
-**Gombok** a menüben, a nyitóképen és a toplistán (játék közben nem): F1 vissza a nyelvválasztóba, F3 / F5 a következő / előző nyelv ebből a sorból: magyar, urdu, angol, német, francia, spanyol, lengyel, kínai, orosz. A lista a `tools/langpack.js` `SHORT` sorában írható át. A toplistáról váltva a menü jön.
+**Gombok** a menüben, a nyitóképen és a toplistán (játék közben nem): F1 a nyelvválasztó, F3 a kilenc gyors nyelv listája (1-9, vagy botkormány és tűz; F3 vagy RUN/STOP kilép), F5 a következő, F6 (SHIFT + F5) az előző ebből a sorból: magyar, urdu, angol, német, francia, spanyol, lengyel, kínai, orosz. A lista: `Makefile` `QUICK` és a `tools/langpack.js` `SHORT` sora. A nyelvválasztó után jön a bevezető, F1 után nem.
 
 ## Miért EasyFlash
 
 - **Mentés:** a flash ROM-ba írunk, külön eszköz nem kell hozzá. A Magic Desk olcsóbb és egyszerűbb, de csak olvasható: ott lemezre kellene menteni.
-- **Méret:** minden belefér 128 KB-ba (8 bank); 64 KB kevés lenne. A mentésnek külön 64 KB-os törölhető rész kell, ezt a Magic Desk 128 KB-ja nem adja. A valódi EasyFlash kártya 1 MB-os, a többi üres marad.
+- **Méret:** a játék 160 KB-ot foglal, a filmek és a nyelvek fájljai további bankokat, a `.crt` összesen 353 KB. A valódi kártya 1 MB-os. A mentésnek külön 64 KB-os törölhető rész kell.
 - **Hol megy:** VICE-ban kipróbálva. A 1541 Ultimate leírása szerint az EasyFlash minden változatán megy, a saját flash-meghajtóját teszi a miénk helyére; a módosított `.crt`-t ott kézzel kell elmenteni (Save Cartridge). A Kung Fu Flash listájában is szerepel az EasyFlash. **Valódi gépen, Ultimate-en és Kung Fu Flash-en még nem próbáltuk.**
 
 ## Mi hol van
 
-16 KB-os bankok, `$8000`-`$BFFF` (`$01` = `$37`). A helyeket a `tools/cart.js` osztja ki, a pontos számokat ki is írja (itt: 2026-12-29).
+16 KB-os bankok, `$8000`-`$BFFF` (`$01` = `$37`). A helyeket a `tools/cart.js` osztja ki, a pontos számokat ki is írja (itt: 2026-12-30).
 
-| Tartalom | Bájt |
+| Tartalom | Méret |
 |---|---|
-| játék, csomagolatlanul (0,5 s alatt átmásolódik) | 45 905 |
-| 72 nyelv | 35 349 |
-| nyelvválasztó, zászlók | 23 833 |
-| nyitókép csomagolatlanul, fekete lyuk | 14 846 |
-| indító és flash-meghajtó (0. bank vége, `$B800`-tól), nyelvkicsomagoló, tartalomjegyzék (0. bank eleje) | 4 212 |
-| összesen, a 131 072-ből | 124 145 |
+| játék, csomagolatlanul (0,5 s alatt átmásolódik) | kb. 46 KB |
+| 72 nyelv a játéknak, kicsomagolóval | kb. 37 KB |
+| nyelvválasztó, zászlók | kb. 24 KB |
+| nyitókép csomagolatlanul, fekete lyuk, toplista-műsor | kb. 24 KB |
+| bevezető, filmtöltő | kb. 8 KB |
+| indító és flash-meghajtó (0. bank vége), tartalomjegyzék (0. bank eleje) | kb. 2,5 KB |
+| a 16. banktól: négy film | kb. 75 KB |
+| mögöttük a nyelvek fájljai, mint a lemezen: a bevezető és a filmek ezekből veszik a szövegüket | kb. 121 KB |
 
-A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A 8. és 9. bank másik felében (`$A000`-`$BFFF`) van a toplista-műsor két darabja (9 196 bájt). A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
+A 8-15. bank `$8000`-`$9FFF` része a mentéseké. A fekete lyuk végig a memóriában van, a nyitókép mindig a ROM-ból jön: 64 bájtos darabokban, két megszakítás között (`cart_fetch`), így a zene nem akad meg. Kör közben semmi sem töltődik.
 
 ## A nyelvek együtt
 
-`tools/langpack.js` csomagol, `src/unlang.s` bont ki. Egyik sem függ a cartridge-től: a lemez `LANGUAGES` fájlja ugyanez (elöl a kezdőcímek, a méret a következőből adódik).
+`tools/langpack.js` csomagol, `src/unlang.s` bont ki. Ezt csak a cartridge használja; a lemezen minden nyelvnek saját fájlja van (`JATEKMOTOR.md`).
 
 | Módszer, mind a 72 nyelv | Bájt | |
 |---|---|---|
@@ -50,6 +52,6 @@ A flash-meghajtó (`src/eapi.s`) saját program az EasyFlash szokásos EAPI fel�
 
 ## Időmérés (VICE) és próba
 
-Bekapcsolástól a nyelvválasztóig 1,1 s; választástól a nyitóképig 1,9 s; F1: 1,2 s; F3 / F5: 1,5 s (ebből 1,2 s a felirat).
+Bekapcsolástól a nyelvválasztóig 1,1 s; választástól a nyitóképig 1,9 s; a bevezetőig 1,6 s; F1: 1,2 s; F5 / F6: 1,5 s (ebből 1,2 s a felirat).
 
-`python3 test/cart.py [play] [keys] [all] [save] [drive]`: egy kör, gombok, reset, mind a 72 nyelv, mentés kikapcsolás után, tele flash, meghajtóval és nélküle.
+`python3 test/cart.py [play] [keys] [list] [intro] [table] [all] [save] [drive]`: egy kör, gombok, F3 listája, bevezető, reset, mind a 72 nyelv, mentés kikapcsolás után, tele flash, meghajtóval és nélküle.

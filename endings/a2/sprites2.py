@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The sprites of A2: dragons in all sizes, the small dragon, grease, medals, stars. sprites2.py out.png shows them."""
+"""The sprites of A2: the dragons, grease, medals, stars (they are the sparks, too). sprites2.py out.png shows them."""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'common')); sys.path.insert(0, os.path.join(HERE, '..', 'a1'))
 from c64art import *
 import sprites
@@ -35,83 +35,6 @@ def medal(n):
         if '____' in r: r = r.replace('____', sign[i]); i += 1
         out.append(r)
     return draw(' '.join(out))
-# the small dragon, drawn for this ending: a big head, short legs, tiny wings
-KID = {'KID_FRONT': """
-...k....k...
-...gk..kg...
-...gggggg...
-..gggggggg..
-..gwwggwwg..
-..gwkggwkg..
-..gggggggg..
-..gkwkkwkg..
-...gggggg...
-k...gwwg...k
-gk.gwwwwg.kg
-.gggwwwwggg.
-...gwwwwg...
-...gg..gg...
-..kgg..ggk..""", 'KID_UP': """
-...k....k...
-...gk..kg...
-k..gggggg..k
-gkggggggggkg
-gggwwggwwggg
-.ggwkggwkgg.
-..gggggggg..
-..gkkkkkkg..
-..ggkwwkgg..
-...gggggg...
-...gwwwwg...
-...gwwwwg...
-...gwwwwg...
-..ggg..ggg..
-..kk....kk..""", 'KID_RUN0': """
-...k.k......
-..gk.gk.....
-..ggggggg...
-.ggggggggg..
-gwwggggggg..
-gwkggggggg.k
-gggggggggggg
-wkwkkgggggg.
-.gggggggg...
-...wggggk.kk
-..wwwgggggk.
-..wwwggggg..
-...wggggg...
-..ggg..gggk.
-.kk......kk.""", 'KID_RUN1': """
-...k.k......
-..gk.gk.....
-..ggggggg...
-.ggggggggg..
-gwwggggggg..
-gwkggggggg..
-gggggggggg.k
-wkkkkgggggkg
-.wwwkgggggg.
-...wggggg...
-..wwwggggk..
-..wwwgggggkk
-...wgggggg..
-....gggg....
-....kkkk....""", 'KID_RUN2': """
-............
-...k.k......
-..gk.gk.....
-..ggggggg...
-.ggggggggg..
-gwwggggggg..
-gwkggggggg..
-ggggggggggkk
-wkwkkgggggg.
-.gggggggg...
-...wggggk...
-..wwwggggg..
-..wwwgggggk.
-...ggg.ggg..
-..kkk...kkk."""}
 def put(small, box_h=21, bottom=20):            # a small picture standing on row "bottom"
     b = np.zeros((21, 12), int); h, w = small.shape; x = (12 - w) // 2; b[bottom - h + 1:bottom + 1, x:x + w] = small; return b
 def star(n):
@@ -125,15 +48,10 @@ def pictures():
         return pics.index(b)
     def two(name, p): q = (p[:, :12], p[:, 12:]) if p.shape[1] > 12 else (p,); n = [one(sprite(k)) for k in q]; pose[name] = tuple((n + [0])[:2])
     kinds = lambda q: np.vectorize(lambda c: {0: 0, 11: 1, 1: 3}.get(c, 2))(q[:, ::2]); turn = [kinds(q) for q in sheet('dragon-turn', 48, 21, 5)]; boom = [kinds(q) for q in sheet('explosion', 24, 21, 6)]
-    for t in range(3): two(f'R{t}', full(t, 0)); two(f'R{t}o', full(t, 1)); two(f'L{t}', full(t, 0)[:, ::-1])
+    for t in range(3): two(f'R{t}', full(t, 0)); two(f'R{t}o', full(t, 1)); two(f'L{t}', full(t, 0)[:, ::-1]); two(f'L{t}o', full(t, 1)[:, ::-1])
     for n in (1, 2, 3): two(f'T{n}', turn[n])
-    for n, (w, h) in enumerate([(19, 15), (15, 12), (12, 9), (9, 7), (6, 5)]):
-        for wing in (0, 1): two(f'R{"abcde"[n]}{wing}', scaled(full(2 * wing, 0)[:19], w, h, 24 if w > 12 else 12, 21))
-    two('puff0', boom[1]); two('puff1', boom[3])
-    front = turn[2][:20]; names = {}
-    for k, d in KID.items(): d = draw(d); names[k] = one(sprite(np.vstack([np.zeros((21 - len(d), 12), int), d])))
+    names = {}
     drop = drawings('small.txt')['GREASE']; names['DROP'] = one(sprite(drop))
-    names['SPLASH0'] = one(sprite(draw('............ ' * 15 + '.....g...... ..g..g...... ...ggg.g.... ..gggggg.... .gwggggggg.. ..gggggggg..'))); names['SPLASH1'] = one(sprite(draw('............ ' * 13 + '..g......... .........g.. g....g...... ........g... ..g......... ............ .g..gg...g.. gggggggggg..')))
     for n in range(3): names[f'MEDAL{n}'] = one(sprite(medal(n)))
     for n in range(4): names[f'STAR{n}'] = one(star(n))
     return pics, pose, names

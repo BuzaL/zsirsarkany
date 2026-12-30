@@ -64,6 +64,6 @@ def start(name, way, port):
 
 if __name__ == '__main__':
     shutil.copy(SIDES[0], RW)
-    for k, arg in enumerate(sys.argv[1:] or 'hu:key ja:locked fi:stop fi:swap fi:auto de:hold de:auto fi:key he:swap he:auto zh:key'.split()):
+    for k, arg in enumerate(sys.argv[1:] or 'hu:key ja:locked fi:stop fi:swap fi:auto en:hold en:auto fi:key he:swap he:auto zh:swap'.split()):
         name, way = arg.split(':'); r = start(name, way, k); wrong += bool(r); print(('WRONG ' if r else 'ok    ') + arg, '; '.join(r), flush=True)
     print('%d wrong' % wrong); sys.exit(wrong > 0)

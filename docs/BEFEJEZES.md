@@ -1,6 +1,6 @@
 # Filmek a körök között
 
-Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1, a 3. után A2, aztán elölről. Film után a játék az új kör 1. pályájával megy tovább, a pont marad. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
+Ha mind az öt pálya megvan (egy „nagy kör”), a statisztika után film jön: az 1. után A3, a 2. után A1 (az alagút), a 3. után a zárófilm (érkezés, tábortűz a sivatagban, búcsú), aztán elölről. Film után a játék az új kör 1. pályájával megy tovább, a pont marad. Ez a lap azt írja le, mihez kell egy filmnek tartania magát. A közös számok: `src/film/film.inc`.
 
 ## A film útja
 
@@ -35,13 +35,26 @@ Minden más a filmé, a nulláslap is (`$FB`-`$FC` a zenéé). A töltő a zené
 ## Hogyan lesz belőle fájl
 
     node tools/film.js KI.prg BE-raw.prg [music] [text=CÍM,MAPPA]
-    make FILMS="1 2 3"        # ezek kerülnek a lemezre és a cartridge-be: build/end1.prg, end2.prg, end3.prg
+    make FILMS="1 2 3 4"      # ezek kerülnek a lemezre és a cartridge-be: build/end1.prg ... end4.prg
 
 - `BE-raw.prg`: a linker kimenete, mint eddig, `$0801`-től bármeddig, a belépési pont `$080D`. A hosszú, csupa nulla részekről a `tools/film.js` dönti el, bekerülnek-e (ami rövidebb): **amit a film nullának vár, azt maga törölje**.
 - `music`: a zene helyén bájtra a játék zenéjének kell állnia (különben hiba), és kimarad a fájlból. Ehhez a zenét ugyanúgy kell linkelni, mint a játékban: `MUSIC` a `$1000`-en, `player.o instruments.o data.o` sorrendben, `MUSICVAR` a `$C100`-on, `MUSICENTRY` máshová. Más dallam a játék dalai közül választható: `music_part` a `MUSIC_...` számokkal.
 - `text=CÍM,MAPPA`: ide kerülnek a film szövegei a választott nyelven, lásd lent.
 
-A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (A2); a szabály mintája a `Makefile`-ban a `build/end1.prg`. Alapból mind a három ott van (`FILMS="1 2 3"`); amelyik kimarad, helyette az A3 jön. Az A3 104 blokk, az A1 79, az A2 54, a töltő 14. A három film a 35. sávig 12 blokkal több, mint amennyi hely most van, ezért az A1 egyelőre a 36-40. sávra kerül (`FAR=2`, 85 blokk fér oda), és a `.d64` 40 sávos; 35 sávos másolaton az A1 helyett film nélkül jön a következő kör. A 35. sávig így **68 blokk szabad**. Ha a nyelvek átkerülnek a 2. oldalra, a `Makefile`-ban `FAR ?=` (üresen), és mind a három a 36. sáv alatt lesz; ha egy film 113 blokknál nagyobb, a `t + 6` lépést is növelni kell.
+A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy fájlban), `END4` (A2, a tábortűz); a szabály mintája a `Makefile`-ban a `build/end1.prg`. Amelyik az 1-3. közül kimarad, helyette az A3 jön. Mind az 1. oldalon van, a `FILM_TRACKS` sávjain:
+
+| Fájl | blokk |
+|---|---|
+| END1 | 102 |
+| END2 | 60 |
+| END3 | 53 |
+| END4 | 81 |
+
+Az 1. oldalon így **1 blokk szabad**. A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+
+### Film film után
+
+Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett az `END3` vagy `END4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `END3` (érkezés) -> `END4` (tábortűz) -> `END3` (búcsú). Az `END3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2, ha egy film kérte.
 
 Önálló programként: `node tools/film.js --alone KI-raw.prg BE-raw.prg BE.lbl text=CÍM,MAPPA`, utána `tools/pack.js`. Ehhez a filmben kell egy `leave_film: jmp FILM_OVER` és egy `alone:` címke (minta: `endings/a3/src/main.s`).
 
@@ -51,13 +64,13 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (A2); a szabály mintája a 
 
 ## Szövegek
 
-`endings/<film>/texts/<nyelv>.txt`, soronként `név = "SZÖVEG"`, mint a `src/texts/*.txt`; most `hu` és `en` van, minden más nyelv az angolt kapja. Új nyelvhez elég egy új fájl. A sorrendet a `hu.txt` adja. A `text=` címen ez lesz:
+`endings/<film>/texts/<nyelv>.txt`, soronként `név = "SZÖVEG"`, mint a `src/texts/*.txt`; mind a 72 nyelven megvan, a hiányzó az angolt kapja. A sorrendet a `hu.txt` adja. A `text=` címen ez lesz:
 
     .byte G                 ; hány betűkép van
     .res G * 8              ; a képek, 8 bájt mindegyik (a játék betűi, az idegen írásokéi is)
     .byte ..., 0            ; a szövegek egymás után, betűnként 1..G, a szóköz 255, mindegyik végén 0
 
-A film fájljának elején van az összes nyelv, a töltő csak a választottat teszi le; egy nyelv kb. 300 bájt, 72 nyelv kb. 85 blokk lenne, ezért a fordítások előtt ezt tömöríteni kell (mint a `LANGUAGES` fájlt). Mérete nyelvenként más, legfeljebb 768 bájt; ennyi helyet kell hagyni neki. A betű 8 x 8 képpont; nagyítani a film nagyít.
+A szövegek nem a film fájljában vannak, hanem a nyelvében (`L.01` ..., `LANG`, lásd `JATEKMOTOR.md`), mind a négy filmé együtt. A töltő a film előtt behozza ezt a 7-9 blokkot, kibontja a `$2800`-ra, és a film blokkjából 768 bájtot tesz a `text=` címre: ennyi helyet kell hagyni neki. Ha a nyelv nincs az 1. oldalon (írásvédett lemez), az angol jön. A cartridge ugyanezeket a fájlokat a ROM-ból olvassa. A betű 8 x 8 képpont; nagyítani a film nagyít.
 
 A `text=` cím `$D000` alatt ne essen abba a részbe, ahol a böngészőben a film fájlja vár (a végétől lefelé, az eszköz szól).
 
@@ -71,4 +84,4 @@ Kazettán, és olyan meghajtónál, ami nem futtatja a gyorstöltőt (SD2IEC, 15
 
 ## Próba
 
-`python3 test/film.py disk` (igazi 1541), `cart`, `browser`, `gone` (nincs lemez), `disk full mt` (végignézve, máltaiul), `disk twice` (a 2. kör végén újra), `lap2`, `lap3` (a film a 2., 3. kör után). `test/film/demo.sh`: lemez egy apró próbafilmmel. Az utolsó pálya végét a teszt beírja, onnan minden igazi: film, kihagyás, a játék minden bájtja, a következő kör a lyukig.
+`python3 test/film.py disk` (igazi 1541), `cart`, `browser`, `gone` (nincs lemez), `disk full mt` (végignézve, máltaiul), `disk twice` (a 2. kör végén újra), `lap2`, `lap3` (a film a 2., 3. kör után; `lap3 full`: a zárófilm mindhárom része). `test/film/demo.sh`: lemez egy apró próbafilmmel. Az utolsó pálya végét a teszt beírja, onnan minden igazi: film, kihagyás, a játék minden bájtja, a következő kör a lyukig.

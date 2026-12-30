@@ -1,15 +1,7 @@
-# The texts of the film "The other side" (after lap 2). Order and names as here in every language; 40 long at most,
-# authors 20, last 18: these two, author1 and author2 are shown twice as big.
-written = "ÍRTA"
-authors = "BLZ ES CLAUDE"
-story   = "TÖRTÉNET ÉS ÖTLETEK"
-author1 = "BLZ"
-work    = "PROGRAM, RAJZ, HANG"
-author2 = "CLAUDE"
-thanks  = "KÖSZÖNJÜK,"
-flown   = "HOGY VELÜNK REPÜLTÉL!"
-last    = "ODAAT IS VAN ZSIR!"
-# Accents for the big letters, in a row of their own above authors and last: as long as those, an apostrophe over the letter.
-# A language may leave them empty and write its letters with their accents instead; they are a little lower then.
-marks1  = "    '        "
-marks2  = "   '           '  "
+# The texts of the film "The other side" (after lap 2). Order and names as here in every language: two question marks, one over each dragon, then the last line; both are
+# shown twice as big. last: 18 long at most.
+# marks2: accents for last, in a row of their own above it: as long as that, an apostrophe over the letter. A language may leave it empty and write its letters with
+# their accents instead; they are a little lower then.
+question = "?      ?"
+last     = "ODAAT IS VAN ZSIR!"
+marks2   = "   '           '  "

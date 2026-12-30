@@ -6,6 +6,7 @@
 //   comes to the first free place that passes the head when the loader is ready to ask for it. Milliseconds, at 300 turns a minute.
 //   Beyond track 35 the image gets 40 tracks (196608 bytes). Commodore's DOS does not know them, so they are in no table of free blocks; our
 //   loaders do not mind. Who copies only 35 tracks loses what is there and nothing else.
+//   Beyond track 40, up to 44: only for the browser version, whose LOAD does not care; no drive and not VICE.
 //   TRACK 18: what the directory leaves free there, except for three blocks of it (24 files).
 //   node tools/d64.js IMAGE NAME FILE =OTHER    a second name for the end of the file OTHER, which has to be the same as FILE
 //   node tools/d64.js IMAGE --order NAME NAME ...    these files are listed in this order; a name that is not there does not matter. The blocks stay

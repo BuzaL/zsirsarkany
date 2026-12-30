@@ -3,7 +3,14 @@
 ; may stand anywhere; no upper and lower border; stars: three sprites used again six times on the way down; the
 ; credits scroll dot by dot; the planet is a multicolour picture that stays where it is in memory: the beam is kept from
 ; fetching it until the line where it shall begin (that is why it can rise without being copied).
+; With FAREWELL (../bye) and ARRIVE (../arrive, always both) it is another film. ARRIVE: no words, the home planet comes, and a black
+; hole that has lost its way: 3 x 3 sprites, three of them used again twice, exactly under each other.
 ; ---------------------------------------------------------------------------
+.ifdef FAREWELL
+.ifndef ARRIVE
+WORDS = 1                       ; the name of the game and the credits
+.endif
+.endif
 SKY_LINE = 272                  ; the frame's interrupt, below everything
 SCREEN_A = $6800
 SCREEN_B = $6c00
@@ -11,11 +18,18 @@ SCREEN_P = $6000                ; with the planet
 CHARS    = $6000
 BLANK    = 128
 PARTS    = $8000                ; the logo's characters, the planet's colours: 2 x 680 bytes. (The tunnel's characters are not needed any more)
+.ifndef ARRIVE
+STEP     = 8                    ; a step of the flight, pictures
+.endif
 FLIGHT   = $4000 + (NEW_SPRITES + NEW_COUNT) * 64
 SHOW_A   = $a8
 SHOW_B   = $b8
 SHOW_P   = $88
-LAST_S   = 112                  ; first line of the planet when it has risen
+.ifdef ARRIVE
+LAST_S   = 91                   ; first line of the planet when it has risen: where the chip fetches it by itself
+.else
+LAST_S   = 112
+.endif
 SEA      = 261                   ; (above it, from line 250 on, the horizon gets brighter)
 
 .segment "ZEROPAGE"
@@ -54,12 +68,29 @@ n_top:        .res 1
 busy:         .res 1
 n_ridge:      .res 1
 words:        .res 1
+fade:         .res 1
 glints:       .res 1
 b_t:          .res 6            ; for the list
 s_t:          .res 4            ; the main program under the sky
 
+.ifdef ARRIVE
+hole_t:       .res 2            ; pictures since it came
+hole_on:      .res 1
+hole_y:       .res 1            ; where it will be; 0 = nowhere
+hole_x:       .res 1            ; halves of a dot
+hole_ink:     .res 1
+landed:       .res 1
+night:        .res 1
+.segment "BSS2"
+h_x:          .res 8            ; for both lists: 0-2, 4-6
+h_y:          .res 8
+h_p:          .res 8
+.segment "BSS2"
+ENTRIES = 20
+.else
 .segment "BSS2"
 ENTRIES = 17
+.endif
 e_t:          .res ENTRIES      ; time in pairs of lines from SKY_LINE on, $ff = not now
 e_do:         .res ENTRIES
 e_arg:        .res ENTRIES
@@ -71,8 +102,10 @@ zone_goal:    .res ZONES * 2
 row_class:    .res 26           ; colour of every row: 13 = the logo
 row_ink:      .res 25           ; the colour it has on the screen
 glint_t:      .res 4
+.ifndef ARRIVE
 small_of:     .res 96           ; character of every letter
 big_of:       .res 96           ; the first of its four
+.endif
 
 E_FRAME = 0
 E_MUSIC = 1                     ; 1, 2
@@ -82,14 +115,21 @@ E_SHADE = 5
 E_FLD   = 6
 E_ZONE  = 7                     ; 7-10
 E_STAR  = 11                    ; 11-16
+E_HOLE  = 17                    ; 17-19
 
 IQ_SKY   = IQ_MORE
 IQ_STAR  = IQ_MORE + 1
 IQ_TOP   = IQ_MORE + 2
 IQ_SHADE = IQ_MORE + 3
 IQ_FLD   = IQ_MORE + 4
+IQ_HOLE  = IQ_MORE + 5
 
+.ifdef ARRIVE
+LOGO_CHARS = 0
+BASE = 6
+.elseif .defined(FAREWELL)
 .include "gen/logo.inc"
+.endif
 .segment "CODE"
 lz_to:  sta lz_dst
         stx lz_dst+1
@@ -109,9 +149,11 @@ down:   clc                     ; row_to moves on
         rts
 .endproc
 .segment "CODE3"
+.ifndef ARRIVE
 ; The credits: one byte for every row. 0 empty, 1 the logo's next row, $20 + n line n of the texts in small letters,
 ; $40 + n, $80 + n the upper and the lower half of line n in big ones, $ff nothing any more
-WRITTEN = 0                     ; the lines, as in texts/hu.txt
+.ifdef FAREWELL
+WRITTEN = 0                     ; the lines, as in ../bye/texts/hu.txt
 AUTHORS = 1
 STORY = 2
 AUTHOR1 = 3
@@ -122,11 +164,21 @@ FLOWN = 7
 LAST = 8
 MARKS1 = 9                      ; accents that stand in the row above the big letters of AUTHORS and LAST
 MARKS2 = 10
+BASE = 6                        ; colour of the sky
 credit_rows: .byte 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0
         .byte $20 + WRITTEN, $40 + MARKS1, $40 + AUTHORS, $80 + AUTHORS, 0, 0, 0, 0, 0
         .byte $20 + STORY, 0, $40 + AUTHOR1, $80 + AUTHOR1, 0, 0, 0, 0, 0
         .byte $20 + WORK, 0, $40 + AUTHOR2, $80 + AUTHOR2, 0, 0, 0, 0, 0
         .byte $20 + THANKS, 0, $20 + FLOWN, $ff
+.else
+QUESTION = 0                    ; as in texts/hu.txt
+LAST = 1
+MARKS2 = 2
+FLOWN = $ff
+BASE = 4
+credit_rows: .byte $ff          ; no credits here
+LOGO_CHARS = 126
+.endif
 .proc next_row                  ; makes a row of the credits at row_to; A = its colour
         jsr empty_row
         ldx rows
@@ -136,7 +188,9 @@ credit_rows: .byte 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0
         inc rows
         cmp #1
         bcc none
+        .ifdef FAREWELL
         beq logo_row
+        .endif
         cmp #$40
         bcs large
         and #$1f                ; small letters
@@ -157,6 +211,7 @@ large:  pha
         jsr big_text
 none:   lda #1
         rts
+.ifdef FAREWELL
 logo_row: ldy #0
         lda (logo_at),y
         sta s_t+1
@@ -186,6 +241,7 @@ skip:   clc
         bcc :+
         inc logo_at+1
 :       rts
+.endif
 .endproc
 
 .proc find_text                 ; A = line -> text_at, Y = its length
@@ -440,7 +496,11 @@ half_line: sty glyph_t+3        ; A = the line next to this half. A dot takes th
         sta (row_from),y
         rts
 .endproc
+.endif
 .segment "CODE"
+.ifdef ARRIVE
+next_colours: rts
+.else
 .proc prepare                   ; the other screen: everything one row higher, a new row below
         ldx #>SCREEN_B
         ldy #>SCREEN_A
@@ -537,6 +597,7 @@ same:   lda #40
         bne each
         rts
 .endproc
+.endif
 
 .segment "CODE3"
 .proc sky
@@ -574,25 +635,46 @@ same:   lda #40
         inx
         bne :-
         ; --- unpack: nothing of it can be seen
+.ifdef FAREWELL
         lda #<PARTS
         ldx #>PARTS
         jsr lz_to
+        .ifdef WORDS
         lda #<pack_1
         ldy #>pack_1
         jsr unpack
+        .endif
+        lda #<pack_colours      ; (behind it)
+        ldy #>pack_colours
+        jsr unpack
+.endif
         ldx #0                  ; characters 0-126, 129-
 :       .repeat 4, i
+        .ifdef WORDS
         lda PARTS + i * 256,x
+        .else
+        lda #0
+        .endif
         sta CHARS + i * 256,x
         .endrepeat
         .repeat 2, i            ; (and something behind them: the letters come there)
+        .ifdef WORDS
         lda PARTS + 127 * 8 + i * 256,x
+        .endif
         sta CHARS + 129 * 8 + i * 256,x
         .endrepeat
+        .ifndef FAREWELL
         .repeat 7, i            ; the tunnel's sprites, from the third bank's copy
         lda $f800 + i * 256,x
         sta $4000 + OLD_SPRITES * 64 + i * 256,x
         .endrepeat
+        .endif
+        .ifdef ARRIVE
+        sta CHARS + 5 * 320 - 256,x
+        .repeat 4, i            ; what lies below the planet's picture
+        sta CHARS + 22 * 320 + i * 256,x
+        .endrepeat
+        .endif
         inx
         bne :-
         txa
@@ -600,27 +682,37 @@ same:   lda #40
 :       sta CHARS + 127 * 8,x
         dex
         bpl :-
+        .ifndef ARRIVE
         ldx #192                ; no letter has a character
 :       sta small_of-1,x
         dex
         bne :-
         lda #LOGO_CHARS + 2
         sta next_char
+        .endif
         lda #<($4000 + NEW_SPRITES * 64)
         ldx #>($4000 + NEW_SPRITES * 64)
         jsr lz_to
+        .ifdef FAREWELL
+        lda #<pack_sprites
+        ldy #>pack_sprites
+        jsr unpack
+        .endif
         lda #<pack_2            ; more sprites, and the flight
         ldy #>pack_2
         jsr unpack
         lda #0
         sta $7fff
+        .ifndef ARRIVE
         ; --- the first screen
         lda #0
         sta rows
+        .ifdef FAREWELL
         lda #<logo_rows
         sta logo_at
         lda #>logo_rows
         sta logo_at+1
+        .endif
         lda #<SCREEN_A
         sta row_to
         lda #>SCREEN_A
@@ -659,11 +751,14 @@ first:  stx s_t
 :       sta row_ink,x
         dex
         bpl :-
+        .endif
         ; --- the zones wait above the picture
         ldx #ZONES * 2 - 1
 :       lda zone_from,x
         sta zone_pos,x
+        .ifndef ARRIVE
         lda zone_to,x
+        .endif
         sta zone_goal,x
         dex
         bpl :-
@@ -673,9 +768,22 @@ first:  stx s_t
         sta zone_col+64,x
         dex
         bpl :-
+        .ifdef ARRIVE
+        lda #4
+        sta e_long+E_OPEN
+        lda #0                  ; out of the dark
+        sta top_ink
+        sta $d025               ; (the hole's black; the dragons' outlines, too)
+        lda #8
+        sta hole_ink
+        lda #1
+        sta star_ink
+        sta n_ridge             ; a straight edge below, but no light
+        .else
         lda #1
         sta top_ink
         sta e_long+E_OPEN
+        .endif
         ldx #S_POSES - 1
 :       lda S_POSE_LEFT,x
         sta pose_left,x
@@ -701,9 +809,11 @@ first:  stx s_t
         sta v_d018
         lda #2
         sta v_bank
+        .ifndef ARRIVE
         lda #$1f                ; 25 rows, scrolled 7 lines down
         sta v_d011
-        lda #8
+        .endif
+        lda #STEP
         sta mo_every
         lda #$0f
         sta $d01c
@@ -732,6 +842,7 @@ first:  stx s_t
         jsr iq_arm
         cli
 
+        .ifndef ARRIVE
         ; --- the credits: always one screen ahead
 credits_: jsr prepare
 wait:   lda paint
@@ -747,6 +858,7 @@ wait:   lda paint
 :       lda repaint             ; taken: with the next picture it will be on and have its colours
         bne :-
         jmp credits_
+        .endif
 after:  jmp planet_part
 .endproc
 
@@ -769,7 +881,9 @@ after:  jmp planet_part
         sta planet_s+1
         lda #63
         sta e_t+E_FLD
+        .ifdef WORDS
         inc fld_on
+        .endif
         lda pictures
         clc
         adc #2
@@ -779,13 +893,20 @@ after:  jmp planet_part
 :       cmp pictures
         bne :-
         ldx #0
-        lda #6
+        lda #BASE
 :       sta $d800,x
         sta $d900,x
         sta $da00,x
         sta $db00,x
         inx
         bne :-
+        .ifdef ARRIVE
+        lda #$f0
+        sta $d01b
+        lda #$1b                ; (the stars can be seen while the planet is being unpacked)
+        sta v_d011
+        .endif
+        .ifndef ARRIVE
         ldx #95                 ; the last line gets the characters 129 to 199, the credits' ones are free again
         lda #0
 :       sta big_of,x
@@ -793,12 +914,28 @@ after:  jmp planet_part
         bpl :-
         lda #129
         sta next_char
+        .endif
+.ifdef FAREWELL
         lda #<(CHARS + 5 * 320)
         ldx #>(CHARS + 5 * 320)
         jsr lz_to
         lda #<pack_3
         ldy #>pack_3
         jsr unpack
+        .ifdef ARRIVE
+:       lda zone_pos+1          ; as long as the sky's edge passes there is no time to keep the planet back
+        cmp #17                 ; (line 68)
+        bcs :-
+        lda pictures
+:       cmp pictures            ; (not in the middle of a picture)
+        beq :-
+        inc fld_on
+        lda pictures            ; until lists that know of it are on
+        clc
+        adc #6
+:       cmp pictures
+        bne :-
+        .endif
         ldx #0                  ; the planet's colours, 680 bytes each
 :
         lda PARTS + LOGO_CHARS * 8 + 0,x
@@ -815,6 +952,17 @@ after:  jmp planet_part
         sta $d800 + 200 + 424,x
         inx
         bne :-
+.else
+        lda #<(SCREEN_P + 5 * 40)
+        ldy #0
+        ldx #QUESTION
+        jsr last_half
+        lda #<(SCREEN_P + 6 * 40)
+        ldy #$80
+        ldx #QUESTION
+        jsr last_half
+.endif
+        .ifndef ARRIVE
         lda #<(SCREEN_P + 40)
         ldy #0
         ldx #MARKS2
@@ -827,17 +975,75 @@ after:  jmp planet_part
         ldy #$80
         ldx #LAST
         jsr last_half
+        .endif
         lda #$f0
         sta $d01b
         lda #$1b
         sta v_d011
+        .ifdef ARRIVE
+        jmp darken
+        .endif
 end:    jmp end                 ; until the event "over" or fire
+        .ifndef ARRIVE
 last_half: sta row_to
         lda #>SCREEN_P
         sta row_to+1
         tya
         jmp big_text
+        .endif
 .endproc
+.ifdef ARRIVE
+.proc darken
+:       lda landed
+        beq :-
+        ldx #199                ; The planet is where it stays, so all of the picture can be one with dots. The screen lies in the place of the
+        lda #6                  ; dots of its first four rows: nothing of them is seen if all their colours are the sky's
+:       sta $d800,x
+        dex
+        cpx #255
+        bne :-
+        ldx #199
+        lda #$66
+:       sta SCREEN_P,x
+        dex
+        cpx #255
+        bne :-
+        inc landed
+        ldx #0                  ; the dark comes from above: what lies above its edge is not in the picture any more
+row:    lda dark_row,x          ; line of the row's end * 64 / 256
+:       cmp zone_pos+1
+        bcs :-
+        ldy night
+        beq :-
+        lda dark_lo,x
+        sta lz_dst
+        sta lz_from
+        lda dark_hi,x
+        sta lz_dst+1
+        clc
+        adc #>($d800 - SCREEN_P)
+        sta lz_from+1
+        ldy #39
+        lda #0
+:       sta (lz_dst),y
+        sta (lz_from),y
+        dey
+        bpl :-
+        inx
+        cpx #22
+        bne row
+end:    jmp end
+.endproc
+dark_row: .repeat 22, i
+        .byte >((LAST_S - 40 + 8 * i + 8) * 64)
+        .endrepeat
+dark_lo: .repeat 22, i
+        .byte <(SCREEN_P + 40 * i)
+        .endrepeat
+dark_hi: .repeat 22, i
+        .byte >(SCREEN_P + 40 * i)
+        .endrepeat
+.endif
 
 ; --- the interrupts under the sky ----------------------------------------------------
 .segment "CODE2"
@@ -877,7 +1083,7 @@ drag_p: sta $6bf8,x
         lda s_en
         ora #$e0                ; (sprite 4 stays off: it would take the cycles that do_zone needs)
         sta $d015
-        lda #6                  ; the logo disappears into the blue at the upper edge
+        lda #BASE               ; the logo disappears into the blue at the upper edge
         ldx scrolling
         bne :+
         lda shade1
@@ -921,7 +1127,15 @@ drag_p: sta $6bf8,x
         inc frame+1
 :       jsr do_events
         jsr sky_logic
-        lda busy                ; the lists for the next picture take long; the last one may still be at it
+        lda fade                ; the music fades out: 60 ... 1
+        beq :+
+        dec fade
+        lda fade
+        lsr
+        lsr
+        ora #$10
+        sta $d418
+:       lda busy                ; the lists for the next picture take long; the last one may still be at it
         ora n_ready
         ora half                ; while the text moves they are made when it has moved, that is every second picture
         bne :+
@@ -953,6 +1167,67 @@ do_shade:
         sta $d023
         jmp iq_hard
 do_fld: jmp iq_hard             ; (arming the next one does it, see iq_arm)
+.ifdef ARRIVE
+do_hole: txa                    ; X = row, + 4 with the second list
+        and #3
+        beq first_row
+        ldy h_p,x
+        lda h_y,x               ; while the row above is being shown its place can be changed already: the chip looks at it in the last line
+        sta $d00b
+        sta $d00d
+        sta $d00f
+:       cmp LINE                ; its last line; then its dots have been fetched
+        beq :+
+        bcs :-
+:       nop
+        nop
+        sty SCREEN_P + $3fd
+        iny
+        sty SCREEN_P + $3fe
+        iny
+        sty SCREEN_P + $3ff
+        jmp iq_hard
+first_row: lda #$ef             ; many colours, in front of the planet
+        sta $d01c
+        lda #$10
+        sta $d01b
+        lda h_y,x
+        sta $d00b
+        sta $d00d
+        sta $d00f
+        ldy h_p,x
+        sty SCREEN_P + $3fd
+        iny
+        sty SCREEN_P + $3fe
+        iny
+        sty SCREEN_P + $3ff
+        lda hole_ink
+        sta $d02c
+        sta $d02d
+        sta $d02e
+        ldy #0
+        lda h_x,x
+        asl
+        sta $d00a
+        bcc :+
+        ldy #$e0
+        clc
+:       adc #24                 ; the other two: 24 and 48 dots to the right
+        sta $d00c
+        bcc :+
+        ldy #$c0
+        clc
+:       adc #24
+        sta $d00e
+        bcc :+
+        ldy #$80
+:       sty z_t
+        lda $d010
+        and #$1f
+        ora z_t
+        sta $d010
+        jmp iq_hard
+.endif
 
 do_star:                        ; X = 0-5: the next three groups of stars
         lda star_y,x
@@ -961,7 +1236,14 @@ do_star:                        ; X = 0-5: the next three groups of stars
         ldy star_ink
         bne :+
         lda #150                ; (this line is over)
-:       sta $d00b
+:
+        .ifdef ARRIVE
+        ldy #$0f                ; (after the hole)
+        sty $d01c
+        ldy #$f0
+        sty $d01b
+        .endif
+        sta $d00b
         sta $d00d
         sta $d00f
         ldy star_c,x
@@ -1064,7 +1346,11 @@ ok:
         sta e_t+E_ZONE+1
         sta e_t+E_ZONE+2
         sta e_t+E_ZONE+3
+        .ifdef ARRIVE
+        lda #0
+        .else
         lda #1
+        .endif
         sta b_t+4               ; colour above everything
         ldx #ZONES - 1
         lda set
@@ -1087,6 +1373,13 @@ each:   txa
         ldy b_t+1
         sty b_t
         sta b_t+1               ; 9 bits
+        .ifdef ARRIVE
+        cmp #0
+        beq :+                  ; below the picture: there is only the dark
+        cpy #<262               ; (behind it the frame's own interrupt would keep it waiting)
+        bcs away
+:       lda b_t+1
+        .endif
         cmp #0
         bne :+
         cpy #15                 ; still above the picture
@@ -1135,6 +1428,9 @@ next:   txa
         rts
 .endproc
 .proc make_list
+.ifdef ARRIVE
+        jsr place_hole
+.endif
         ; --- stars: six bands, 52 lines apart
         ldx set
         beq :+
@@ -1160,6 +1456,25 @@ star:   lda b_t+2               ; it is set 20 lines earlier than it is seen: li
         bcc :+
         lda #0
 :       sta b_t+4
+        .ifdef ARRIVE
+        lda hole_y              ; no stars where the hole is
+        beq seen
+        lda b_t+3
+        beq :+
+        lda star_y,x            ; (line 256 and more; with 8 bits only what is beyond them by less than 20 is seen here)
+        cmp #236
+        bcc seen
+:       lda star_y,x
+        sec
+        sbc hole_y
+        clc
+        adc #30
+        cmp #30 + 86
+        bcs seen
+        lda #$ff
+        bne :+
+seen:
+        .endif
         lda b_t+3               ; line - 40 + 40 (since SKY_LINE)
         lsr
         lda b_t+2
@@ -1181,7 +1496,7 @@ star:   lda b_t+2               ; it is set 20 lines earlier than it is seen: li
         cpy #6
         bne star
         ; --- nobody may keep a zone waiting: what would come shortly before one or in it goes in front of it or behind it
-        ldy #ENTRIES - 1
+        ldy #E_HOLE - 1
 move:   lda movable,y
         bne :+
         jmp stay
@@ -1253,6 +1568,26 @@ stay:   dey
         beq :+
         jmp move
 :
+        .ifdef ARRIVE
+        ldx #2                  ; the hole: 4 or 5 lines before each of its rows
+hole_rows: lda #$ff
+        ldy hole_y
+        beq :+
+        lda hole_y
+        clc
+        adc rows_of,x
+        lsr
+        clc
+        adc #(312 - SKY_LINE - 4) / 2
+:       sta e_t+E_HOLE,x
+        txa
+        ldy set
+        beq :+
+        ora #4
+:       sta e_arg+E_HOLE,x
+        dex
+        bpl hole_rows
+        .endif
         ; --- sort: nearly in order since the last picture
         ldx #1
 sort:   ldy e_order,x
@@ -1334,13 +1669,65 @@ hi:     sta iq_hi,x
 end:    stx n_end
         rts
 .endproc
+.ifdef ARRIVE
+rows_of: .byte 0, 21, 42
+; Where the hole will be when the next list is on, from its path: one place for every two pictures, y (0 = away) and x / 2.
+.proc place_hole
+        lda #0
+        sta hole_y
+        lda hole_on
+        bne :+
+        rts
+:       lda hole_t+1
+        lsr
+        lda hole_t
+        ror
+        tay
+        lda hole_path_y,y
+        bne :+
+        sta hole_on             ; it has gone
+        rts
+:       sta hole_y
+        ldx set
+        beq :+
+        ldx #4
+:       sta h_y,x
+        clc
+        adc #21
+        sta h_y+1,x
+        adc #21
+        sta h_y+2,x
+        lda hole_path_x,y
+        sta h_x,x
+        lda hole_t              ; two pictures of it
+        and #8
+        beq :+
+        lda #9
+:       clc
+        adc #HOLE
+        sta h_p,x
+        adc #3
+        sta h_p+1,x
+        adc #3
+        sta h_p+2,x
+        rts
+.endproc
+e_t_first:   .byte 0, 26, 108, 143, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+.else
 e_t_first:   .byte 0, 30, 108, 143, 13, 51, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
-e_do_first:  .byte IQ_SKY, IQ_MUSIC, IQ_MUSIC, IQ_OPEN, IQ_TOP, IQ_SHADE, IQ_FLD, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR
-e_arg_first: .byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5
-e_long:      .byte 9, 2, 2, 1, 2, 2, 2, 11, 11, 11, 11, 3, 3, 3, 3, 3, 3     ; pairs of lines
+.endif
+e_do_first:  .byte IQ_SKY, IQ_MUSIC, IQ_MUSIC, IQ_OPEN, IQ_TOP, IQ_SHADE, IQ_FLD, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_ZONE, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_STAR, IQ_HOLE, IQ_HOLE, IQ_HOLE
+e_arg_first: .byte 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2
+e_long:      .byte 9, 2, 2, 1, 2, 2, 2, 11, 11, 11, 11, 3, 3, 3, 3, 3, 3, 5, 5, 5     ; pairs of lines
 OUT = -40 * 64
+.ifdef ARRIVE
+NIGHT = 400 * 64                ; far below
+zone_from:   .word 300 * 64, .loword(OUT), .loword(OUT), .loword(OUT)
+zone_to:     .word 28 * 64, .loword(OUT), .loword(OUT), .loword(OUT)
+.else
 zone_from:   .word .loword(-110 * 64), .loword(-70 * 64), .loword(-30 * 64), 10 * 64
 zone_to:     .word 28 * 64, 186 * 64, 218 * 64, SEA * 64
+.endif
 
 ; --- what moves under the sky -----------------------------------------------------------
 .segment "CODE4"
@@ -1450,7 +1837,33 @@ still:  ; --- the planet
         bcs :+
         lda #0
         sta rise
-:       lda fly_on
+        .ifdef ARRIVE
+        inc landed
+        .endif
+:
+        .ifdef ARRIVE
+        lda landed              ; from now on the chip fetches it by itself: a picture from the first line to the last
+        beq :++
+        cmp #2
+        bcc :++                 ; (the main program is not ready for it)
+        bne :+
+        inc landed
+        lda #$3b
+        sta v_d011
+        bne :++
+:       lda #0
+        sta fld_on
+        lda #$ff
+        sta e_t+E_FLD
+        sta e_t_first+E_FLD
+:       lda hole_on
+        beq :+
+        inc hole_t
+        bne :+
+        inc hole_t+1
+:
+        .endif
+        lda fly_on
         beq :+
         jsr do_flight
         jsr show_dragons
@@ -1559,6 +1972,11 @@ ev_reveal:
         jsr take_flight
         inc fly_on
         rts
+.ifdef ARRIVE
+ev_logo: lda #1                 ; the hole comes
+        sta hole_on
+        rts
+.elseif .defined(FAREWELL)
 ev_logo:                        ; the white letters cool down
         tax
         lda logo_1,x
@@ -1575,6 +1993,30 @@ ev_logo:                        ; the white letters cool down
 logo_1: .byte 1, 13, 13, 13, 13
 logo_2: .byte 1, 15, 12, 11, 0
 logo_c: .byte 15, 15, 13, 13, 13
+.else
+ev_logo: tax                    ; 0: the stars begin to twinkle, 1, 2: the question marks come and go
+        bne :+
+        inc star_ink
+        rts
+:       lda ask_ink-1,x
+        ldx #79
+:       sta $d800 + 5 * 40,x
+        dex
+        bpl :-
+        rts
+ask_ink: .byte 1, BASE
+.endif
+.ifdef ARRIVE
+ev_sea: sta hole_ink
+        rts
+ev_dusk: lda #<NIGHT            ; the dark comes back
+        sta zone_goal
+        lda #>NIGHT
+        sta zone_goal+1
+        inc night
+        rts
+ev_scroll: rts
+.else
 ev_sea: tax                     ; A = 0-5: other colours at the horizon
         lda glows,x
         sta glow
@@ -1599,7 +2041,11 @@ ev_sea: tax                     ; A = 0-5: other colours at the horizon
         cpx #16
         bne :-
         rts
+.ifdef FAREWELL
 glows:  .byte 0, 1, 1, 1, 3, 3
+.else
+glows:  .res 6, 0
+.endif
 ev_scroll: sta scrolling
         lda #0
         sta half
@@ -1660,7 +2106,11 @@ zone_away:
         sta zone_pos+1,x
         sta zone_goal+1,x
         rts
+.endif
 ev_rise: sta rise
+        rts
+ev_fade: lda #60
+        sta fade
         rts
 ev_words: lda #64               ; (0 = not yet)
         sta words
@@ -1686,23 +2136,52 @@ ev_glint: sta glints            ; 0: the dragons have landed, 1: sparks
         rts
 
 .segment "CODE"
+.ifdef ARRIVE
+sky_events: .incbin "gen/arrive-events.bin"
+hole_path_y: .incbin "gen/hole-y.bin"
+hole_path_x: .incbin "gen/hole-x.bin"
+.elseif .defined(FAREWELL)
 sky_events: .incbin "gen/sky-events.bin"
+.else
+sky_events: .incbin "gen/look-events.bin"
+.endif
+.ifdef FAREWELL                 ; (what both films in the file END3 have, at the same places: ../common/join.py)
 .segment "STORE"
 pack_3: .incbin "gen/sky-3.pak"
+pack_colours: .incbin "gen/sky-colours.pak"
+pack_sprites: .incbin "gen/sky-sprites.pak"
+        .byte $ff
+.endif
 .segment "STORE2"
+.ifdef ARRIVE
+zones:     .byte 0, 0, 0, 6, 0, 0, 6, 0, 6, 0, 6, 6, 0, 6, 6, 6       ; from the dark to the sky
+        .res 48, 6
+.elseif .defined(FAREWELL)
 logo_rows: .incbin "gen/logo-rows.bin"
 zones:     .incbin "gen/zones.bin"
+.else
+zones:     .incbin "gen/look-zones.bin"
+.endif
 star_bands: .incbin "gen/star-bands.bin"
 movable:     .byte 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 twinkle: .byte 1, 15, 1, 14, 1, 1, 15, 15, 12, 15, 1, 14, 14, 3, 14, 1, 1, 12, 14, 15, 15, 1, 1, 14, 12, 14, 15, 1, 3, 1, 15, 14
          .byte 14, 1, 15, 1, 12, 14, 1, 1, 15, 14, 14, 1, 3, 14, 15, 1
          .res 11, 1              ; (all white)
-row_fade: .byte 6, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
+row_fade: .byte BASE, BASE, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3
 .segment "STORE3"
         .byte $ff               ; (see the end of a1.s)
+.ifdef WORDS
 pack_1: .incbin "gen/sky-1.pak"
+.endif
 .segment "DATA"
+        .byte $ff               ; (the packed data can begin with zeros, and there is a gap in front of it)
+.ifdef ARRIVE
+pack_2: .incbin "gen/arrive-2.pak"
+.elseif .defined(FAREWELL)
 pack_2: .incbin "gen/sky-2.pak"
+.else
+pack_2: .incbin "gen/look-2.pak"
+.endif
 gleam:  .byte 7, 7, 1, 1, 1, 1, 3, 3
 
 ; --- unpacking what tools/pack.js has packed (endings/common/strong.js) -------------------------------------

@@ -133,7 +133,7 @@ class Vice:
     BORDER_X, BORDER_Y = 32, 36
 
     def __init__(self, prg, labels=None, entry=None, sound=True, raw_audio=None,
-                 warp=True, joyport=2, sid=256, extra=(), timeout=60,
+                 warp=True, joyport=2, sid=256, extra=(), timeout=300,
                  palette=None):
         self.prg = os.path.abspath(prg)         # (a .crt is a cartridge: entry = where the first stop is)
         if not os.path.exists(self.prg):

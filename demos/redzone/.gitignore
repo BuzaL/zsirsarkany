@@ -1,0 +1,3 @@
+# films and disks of the demos: python3 demos/redzone/build.py, film.py
+*.mp4
+*.d64

@@ -14,7 +14,7 @@ ALONE = 1                               ; without the disk's loader
 .ifdef CART
 .include "cart.inc"
 .include "unlang.inc"
-ITEM_LANGUAGES = CL_ITEMS + 8 + 3       ; where the languages' files are listed, see tools/cart.js
+ITEM_LANGUAGES = CL_ITEMS + 8 + 4       ; where the languages' files are listed, see tools/cart.js
 .endif
 .else
 .include "core.inc"

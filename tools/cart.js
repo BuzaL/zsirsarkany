@@ -14,7 +14,7 @@ pieces.push({ name: 'unpacker of the languages', data: file('cart-unlang.bin') }
   { name: 'opening picture', data: [...screen, ...new Array(24).fill(0), ...colour.slice(0, 960)] },
   { name: 'show of the high scores', data: file('cart-show1.bin'), whole: true }, { name: 'show of the high scores', data: file('cart-show2.bin'), whole: true },
   { name: 'films', data: file('film-cart.prg').slice(2), whole: true });
-const TOP = 0x3800, DIRECTORY = (pieces.length + 5) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
+const TOP = 0x3800, DIRECTORY = (pieces.length + 6) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
 // programs: straight copies, whole pages. The file of the game has a hole where other versions keep the picture.
 const game = file('game-cart-raw.prg').slice(2), HOLE = [0x4400, 0x5700], part = (a, b) => game.slice(a - 0x801, b - 0x801); if (part(...HOLE).some((v) => v)) throw new Error('cart.js: the game has something at $4400-$56ff');
 { // sprites: the file holds them column by column, because that packs better (unfold_sprites in src/game/sprites.s puts them in order). Here they can lie as they are
@@ -32,12 +32,12 @@ const parts = []; for (const l of lists) { for (const x of l) { if (x.to + Math.
 const order = pieces.map((x, i) => [x, i]).sort((a, b) => b[0].data.length - a[0].data.length), dir = (i, a, n) => take(i * 4, [a % BANK & 255, 0x80 + (a % BANK >> 8), a / BANK | 0, Math.ceil(n / SLICE)], 'directory');
 for (const [x, i] of order) { const small = x.data.length < 2000; dir(i, place(x.data, x.name, small ? 1 : SLICE, small || x.whole), x.data.length); } dir(pieces.length, TOP, 0x300);
 // the films (docs/BEFEJEZES.md): as on the disk, one behind the other in banks of their own; the last byte of their lines in the directory: blocks of 254 bytes.
-// A film that is not there: the first one in its place
-const FILM_BANK = 16, films = [], filmAt = []; for (const n of [1, 2, 3]) { const f = `${OUT}end${n}.prg`; if (!FILMS.includes(n)) { filmAt.push(filmAt[0]); continue; } const d = [...fs.readFileSync(f)]; filmAt.push([films.length, Math.ceil(d.length / 254)]); films.push(...d, ...new Array(-d.length & 255).fill(0xff)); }
+// A film that is not there: the first one in its place; 4 comes behind the third, or not at all
+const FILM_BANK = 16, films = [], filmAt = []; for (const n of [1, 2, 3, 4]) { const f = `${OUT}end${n}.prg`; if (!FILMS.includes(n)) { filmAt.push(n > 3 ? [0, 0] : filmAt[0]); continue; } const d = [...fs.readFileSync(f)]; filmAt.push([films.length, Math.ceil(d.length / 254)]); films.push(...d, ...new Array(-d.length & 255).fill(0xff)); }
 filmAt.forEach(([p, n], i) => take((pieces.length + 1 + i) * 4, [p % BANK & 255, 0x80 + (p % BANK >> 8), FILM_BANK + (p / BANK | 0), n], 'directory')); 
 // behind them the languages' files as on the disk (tools/langfile.js), for the introduction and the films: a list of such lines, then the files
 const texts = Array.from({ length: num('unlang.inc', 'CL_LANGUAGES') }, (_, i) => file(`l.${String(i + 1).padStart(2, '0')}.prg`)), line = (p, n) => [p % BANK & 255, 0x80 + (p % BANK >> 8), FILM_BANK + (p / BANK | 0), n]; if (films.length % BANK > BANK - 512) while (films.length % BANK) films.push(0xff);
-const list = films.length; films.push(...new Array(texts.length * 4 + 255 & ~255).fill(0xff)); texts.forEach((t, i) => { line(films.length, Math.ceil(t.length / 254)).forEach((v, k) => { films[list + i * 4 + k] = v; }); films.push(...t); }); take((pieces.length + 4) * 4, line(list, 0), 'directory'); const text_bytes = films.length - list;
+const list = films.length; films.push(...new Array(texts.length * 4 + 255 & ~255).fill(0xff)); texts.forEach((t, i) => { line(films.length, Math.ceil(t.length / 254)).forEach((v, k) => { films[list + i * 4 + k] = v; }); films.push(...t); }); take((pieces.length + 5) * 4, line(list, 0), 'directory'); const text_bytes = films.length - list;
 while (films.length % BANK) films.push(0xff);
 
 // ---- the starting program ----

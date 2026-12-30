@@ -39,13 +39,13 @@ def credits():                          # the logo's characters and rows; the le
         rows += [len(r), x] + r
     n = len(ch.of) - 1; print('logo', n, 'characters', len(rows)); LOOK.append(cells); out('logo-rows.bin', bytes(rows)); out('logo-chars.bin', b''.join(g for g, c in ch.of.items() if c != BLANK)); return n
 # ---- the planet: rows 5 to 21 of a multicolour picture ----
-ROWS = 17
+ROWS = 17; OPEN, ROLL = .30, .32         # how far the ring is open, how the planet leans
 def mix(stops):
     lin = linear(PAL); xs = [s[0] for s in stops]; cs = np.array([lin[s[1]] for s in stops]); return lambda k: np.stack([np.interp(k, xs, cs[:, i]) for i in range(3)], -1)
 def world():
-    lin = linear(PAL); belts = mix([(-1, 3), (-.62, 14), (-.40, 3), (-.18, 13), (.02, 1), (.16, 13), (.34, 3), (.52, 14), (.7, 3), (.86, 13), (1, 1)]); rg = mix([(0, 8), (.12, 8), (.3, 7), (.5, 1), (.64, 7), (.8, 8), (1, 9)])
-    img, cover = planet(320, ROWS * 8, 160, ROWS * 4, 52, 1.33, 2.62, .25, -.27, (-.62, .45, .62), lambda h, n: belts(h), rg, lin[6], lin[0] * .8 + lin[6] * .06)
-    return multi_cells(img, None, cover, 6, colours=[0, 1, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15])
+    lin = linear(PAL); belts = mix([(-1, 4), (-.75, 4), (-.55, 10), (-.3, 8), (-.1, 7), (.05, 1), (.2, 7), (.4, 7), (.58, 10), (.72, 4), (1, 4)]); rg = mix([(0, 2), (.15, 10), (.35, 10), (.5, 7), (.62, 7), (.8, 10), (1, 2)])     # the home planet: yellow with a purple cap and a pink and yellow ring, as in the game and in ../a2
+    img, cover = planet(320, ROWS * 8, 160, ROWS * 4, 49, 1.36, 2.35, OPEN, ROLL, (-.75, .35, .55), lambda h, n: belts(h), rg, lin[6], lin[0] * .8 + lin[6] * .06, seed=8)
+    return multi_cells(img, None, cover, 6, colours=[0, 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 15])
 def show(d, c, sky=6):
     full = np.zeros(d.shape, int)
     for y in range(d.shape[0]):
@@ -96,6 +96,6 @@ def strong(name, data):                 # for the unpacker in sky.s
     raw = f'{GEN}/{name}.raw'; open(raw, 'wb').write(data); subprocess.run(['node', ROOT + '/endings/common/strong.js', raw, f'{GEN}/{name}.pak'], check=True); os.remove(raw); print(name, len(data), '->', os.path.getsize(f'{GEN}/{name}.pak'))
 if __name__ == '__main__':
     n = credits(); d, c, bitmap, screen, colour = planet_files(); open(GEN + '/logo.inc', 'w').write(f'; made by sky.py\nLOGO_CHARS = {n}\n'); logo_chars = open(GEN + '/logo-chars.bin', 'rb').read()
-    strong('sky-1', logo_chars + screen + colour); strong('sky-3', bitmap)           # (sky-2: skystory.py)
+    strong('sky-1', logo_chars); strong('sky-colours', screen + colour); strong('sky-3', bitmap)           # (sky-2: skystory.py)
     if len(sys.argv) > 1:
         k = np.vstack([logo(), (np.unpackbits(LOOK[0], axis=1).reshape(7, 40, 8, 4, 2) @ [2, 1]).transpose(0, 2, 1, 3).reshape(56, 160)]); l = PAL[np.array([6, 13, 0, 5])[np.repeat(k, 2, 1)]]; Image.fromarray(np.vstack([l, show(d, c)])).resize((1280, (112 + ROWS * 8) * 4), 0).save(sys.argv[1])

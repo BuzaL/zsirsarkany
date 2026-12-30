@@ -4,10 +4,10 @@ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 import numpy as np, sprites
 from paths import *
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen'); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b))
-EV = {n: i for i, n in enumerate('nothing part boom sound speed paper colour0 colour1 spark light reveal logo sea scroll dusk rise words glint over'.split())}
+EV = {n: i for i, n in enumerate('nothing part boom sound speed paper colour0 colour1 spark light reveal logo sea scroll dusk rise words glint over fade'.split())}
 
 # ---- the tunnel ------------------------------------------------------------------------------
-END = 684                               # the flash: ten bars of the fast part
+END = 689                               # the flash: twelve bars of the tune
 FULL = 132                              # full speed from here on
 t = np.arange(END + 64)
 sx = 206 + 34 * np.sin(t / 61 + .5) + 8 * np.sin(t / 23); sy = 100 + 20 * np.sin(t / 47 + 2) + 7 * np.sin(t / 19)

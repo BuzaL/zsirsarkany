@@ -11,7 +11,7 @@ DISK=file: another disk. Pictures: /tmp/film-*.png"""
 import json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'
 sys.path[:0] = [HERE + '/drive', HERE]
-TWICE = 'twice' in sys.argv; WHAT = (sys.argv[1:] or ['disk'])[0]; FULL = 'full' in sys.argv; ALL, QUICK = (re.search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), re.M)[1].split() for n in ('LANGS', 'QUICK')); LANG = next((a for a in sys.argv[1:] if a in ALL), 'hu'); LAP = 3 if 'lap3' in sys.argv else 2 if 'lap2' in sys.argv else 1; bad = 0
+TWICE = 'twice' in sys.argv; WHAT = (sys.argv[1:] or ['disk'])[0]; FULL = 'full' in sys.argv; ALL, QUICK = (re.search(r'^%s = (.*)' % n, open(ROOT + '/Makefile').read(), re.M)[1].split() for n in ('LANGS', 'ON_SIDE_1')); LANG = next((a for a in sys.argv[1:] if a in ALL), 'hu'); LAP = 3 if 'lap3' in sys.argv else 2 if 'lap2' in sys.argv else 1; bad = 0
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
 labels = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n) if l.startswith('al ')}
@@ -104,14 +104,20 @@ say(m.mem(int(where, 16), len(want)) == want, 'its texts: %s, %d bytes' % (LANG,
 number = ALL.index(LANG)
 say(info[:12] == bytes([LAP, 2, 7, 8]) + score + b'\x34\1\7\x21\0' and info[12] == number and info[13] == 0, 'what it knows: ' + info.hex())
 bundle = m.mem(0x1b0, 0x3d), m.mem(0x200, 0x600); back = lambda: m.mem(0xfffe, 2) == G['irq'].to_bytes(2, 'little') and m.b('state') == 1 and m.mem(0x80d, 3) == RAW[14:17]
-if FULL: m.run({1: 3000, 2: 2000, 3: 1500}[LAP]); m.shot('film')
+if FULL: m.run({1: 3000, 2: 1000, 3: 700}[LAP]); m.shot('film')
 else:
     m.run(30); m.press(8); m.run(5); say(m.mem(0x1ed, 1) == b'\0' and film(), 'fire at once does nothing'); m.run(60); m.shot('film'); m.press(6)
 t = m.time()
 over = lambda: 0x160 <= v.pc < 0x300
-if WHAT != 'browser': n = m.until(over, 6000); say(n < 6000, 'the film is over after %.1f s' % (m.time() - t)); t = m.time()
+part = 1
+while WHAT != 'browser':
+    n = m.until(over, 6000); say(n < 6000, 'the film is over %.1f s later' % (m.time() - t)); t = m.time(); more = m.mem(0x1ed, 1)[0]
+    if more < 50: break                    # (0, 1; or the digit of the film that follows)
+    v.run_until(0x80d); v._advance_to(100, 200); v._advance_to(288, 311); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
+if WHAT == 'browser' and FULL:
+    for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1) == b'\2', 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); part += 1
 if not CART:
-    if WHAT == 'browser': m.until(lambda: m.mem(0x1ed, 1) == b'\1' and m.mem(0xe000, 1) == b'\x4c', 2000)
+    if WHAT == 'browser': m.until(lambda: m.mem(0x1ed, 1) == (b'\0' if FULL else b'\1') and m.mem(0xe000, 1) == b'\x4c', 4000)
     skip = m.mem(0x1ed, 1)[0]; say(skip == (not FULL), 'film_skip = %d' % skip); now = m.mem(0x1b0, 0x3d), m.mem(0x300, 0x500); d = [hex(a + i) for a, x, y in ((0x1b0, now[0], bundle[0]), (0x300, now[1], bundle[1][0x100:])) for i in range(len(x)) if x[i] != y[i]]; say(not d, 'the game\'s bundle: %d bytes are different %s' % (len(d), d[:9]))
 n = m.until(back, 2500); m.run(1); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
 

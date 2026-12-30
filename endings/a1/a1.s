@@ -1,21 +1,34 @@
 ; ---------------------------------------------------------------------------
 ; Ending A1: "A tuloldal", the other side. A film between two laps of the game (docs/BEFEJEZES.md); with ALONE a program of its own.
+; With FAREWELL (endings/bye/bye.s) it is another film, without the tunnel: the name of the game, the credits, the end.
 ; The tunnel: every place of the screen shows the same character all the time; the way of the rings is six phases of
 ; the characters (two banks' worth of switching, no CPU time at all). The CPU moves the middle of the tunnel (a new
 ; screen every second picture, single dots by scrolling) and gives every ring its colour behind the raster beam.
 ; ---------------------------------------------------------------------------
+.ifndef FAREWELL
+.define FILM_TEXT "end-a1-text.bin"
+.endif
 SPLIT_AT = 53                   ; when the time slides go on (the timer then says 39 less, see SLIDE)
 ZONE_AT  = 12                   ; the timer when the last visible dots of a line are being shown
 HAS_FLD = 1
 HAS_LEAVE = 1
 OWN_UNPACK = 1
+.ifdef ARRIVE
+.define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld, do_hole
+.else
 .define MORE_IRQS do_sky_frame, do_star, do_top, do_shade, do_fld
+.endif
 .include "engine.inc"
 .include "song.inc"
 .include "../../src/film/film.inc"
+.ifndef FAREWELL
 .include "copy.inc"
+.endif
 .include "gen/tunnel.inc"
 .include "gen/sky.inc"
+.ifdef ARRIVE
+.include "gen/arrive.inc"
+.endif
 
 .segment "LOADADDR"
         .word $0801
@@ -26,6 +39,8 @@ nextline: .word 0
         .assert * = $080d, lderror, "the film begins at $080d"
 .ifdef ALONE
         jmp alone
+.elseif .defined(ARRIVE)
+        jmp which_one
 .else
         jmp start
 .endif
@@ -98,10 +113,12 @@ start:  sei
         dex
         bne :-
         sta $02
+.ifndef FAREWELL
         lda #$34                ; RAM everywhere
         sta $01
         jsr move
         jsr turn
+.endif
         lda #0                  ; variables
         tax
 :       sta __BSS_RUN__,x
@@ -116,9 +133,14 @@ start:  sei
         sta $01
         inc held                ; the fire that started the film
         jsr steady_timer
+        .ifdef FAREWELL
+        jmp farewell
+        .else
         jmp tunnel
+        .endif
         .import __BSS_RUN__, __BSS_SIZE__, __BSS2_RUN__, __BSS2_SIZE__
 
+.ifndef FAREWELL
 .proc move                      ; whole pages
         ldx #0
 piece:  ldy #0
@@ -241,8 +263,15 @@ sets:   .byte $40, $50, $80, $a8, $d0, $e0
 turned: .byte $48, $58, $a0, $b0, $d8, $e8
 .endproc
 
+.endif
 ; --- the end ----------------------------------------------------------------------------------------
 .segment "CODE2"
+.ifdef ARRIVE
+which_one: lda film_skip        ; the farewell lies in the same file: it comes when a film has asked for this one
+        bne farewell_
+        jmp start
+farewell_: jmp $ffff            ; (../common/join.py knows where)
+.endif
 skip_film: lda frame+1          ; fire: not in the first second
         bne :+
         lda frame
@@ -250,7 +279,12 @@ skip_film: lda frame+1          ; fire: not in the first second
         bcc not_yet
 :       lda #1
         bne leave
-ev_over: lda #0
+ev_over:
+        .ifdef ARRIVE
+        lda #'4'                ; the campfire comes next: END4
+        .else
+        lda #0
+        .endif
 leave:  sei
         sta film_skip
         ldx #FILM_STACK
@@ -269,9 +303,12 @@ not_yet: rts
 
 .segment "CODE"
 scene_frame:                    ; called by the frame's interrupt
+        .ifndef FAREWELL
         lda scene
         beq pair_of_tunnel
+        .endif
         rts
+.ifndef FAREWELL
 pair_of_tunnel:                 ; (what is set here is seen one picture later)
         ldx split_line          ; (its interrupt comes two lines before)
         dex
@@ -334,14 +371,19 @@ new:    lda ready
         sta q_y
         rts
 
+.endif
 scene_logic:
+        .ifndef FAREWELL
         lda scene
         bne :+
         jsr do_flight
         jsr show_dragons
         jmp streaks
-:       rts
+:
+        .endif
+        rts
 
+.ifndef FAREWELL
 .proc streaks                   ; four streaks of light fly out of the middle (sprites 4-7), two in every picture, two steps at a time
         lda frame
         and #1
@@ -458,10 +500,11 @@ put:    sta s_en
 :       rts
 .endproc
 
+.endif
 .segment "CODE2"
 ; --- events -------------------------------------------------------------------------
 event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_speed-1, ev_paper-1, ev_colour0-1, ev_colour1-1, ev_spark-1, ev_light-1
-        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1, ev_over-1
+        .word ev_reveal-1, ev_logo-1, ev_sea-1, ev_scroll-1, ev_dusk-1, ev_rise-1, ev_words-1, ev_glint-1, ev_over-1, ev_fade-1
 ev_nothing:                     ; 1: the end of the list, do not go on
         cmp #1
         bne stay
@@ -472,17 +515,19 @@ ev_nothing:                     ; 1: the end of the list, do not go on
         bcs stay
         dec ev_ptr+1
 stay:   rts
-ev_part: sei                    ; 0: the fast field, 1: the tune for a victory
-        cmp #0
-        beq :+
-        lda #MUSIC_WIN
+ev_part: tax                    ; 0: the vortex (its melody at half speed, it gets faster on the way), 1: the tune for a victory
+        lda tunes,x
+        sei
         jsr music_part
         cli
         rts
-:       lda #BAR_FIELD
-        jsr music_init
-        cli
-        rts
+.ifdef ARRIVE
+tunes:  .byte MUSIC_MENU, MUSIC_VORTEX
+.elseif .defined(FAREWELL)
+tunes:  .byte MUSIC_MENU, MUSIC_MENU
+.else
+tunes:  .byte MUSIC_VORTEX, MUSIC_WIN
+.endif
 ev_boom: sei
         jsr music_boom
         cli
@@ -510,6 +555,7 @@ ev_spark: sta spark
 ev_light: inc cue
         rts
 
+.ifndef FAREWELL
 .proc use_tunnel_poses
         ldx #T_POSES - 1
 :       lda T_POSE_LEFT,x
@@ -885,15 +931,65 @@ ring_:  ldy m_t+1
         bcc ring_
         rts
 .endproc
+.endif
 .include "sky.s"
 .segment "INIT"
+.ifdef FAREWELL
+farewell:                       ; out of the dark into the light
+        lda #11
+        sta $d025
+        lda #1
+        sta $d026
+        sta scene
+        ldx #1
+:       lda iq0_lo,x
+        sta iq_lo,x
+        lda iq0_do,x
+        sta iq_do,x
+        dex
+        bpl :-
+        lda #2
+        sta v_bank
+        sta iq_end
+        lda #$0b
+        sta v_d011
+        lda #1                  ; (the first event is the light)
+        sta ev_wait
+        lda #<(dawn + 1)
+        sta ev_ptr
+        lda #>(dawn + 1)
+        sta ev_ptr+1
+        lda #<irq
+        sta $fffe
+        lda #>irq
+        sta $ffff
+        lda #$ff
+        sta $d019
+        ldx #0
+        jsr iq_arm
+        lda #1
+        sta $d01a
+        cli
+:       lda cue
+        beq :-
+        jmp sky
+; what, how much, pictures until the next one (EV_PART, EV_PAPER, EV_LIGHT)
+.ifdef ARRIVE
+dawn:   .byte 0, EV_PART, 0, 1, EV_LIGHT, 0, 1, 0, 1, 255
+.else
+dawn:   .byte 0, EV_PART, 0, 12, EV_PAPER, 11, 5, EV_PAPER, 12, 5, EV_PAPER, 15, 5, EV_PAPER, 1, 5, EV_LIGHT, 0, 1, 0, 1, 255
+.endif
+.endif
+.ifndef FAREWELL
 streak_first: .byte 3, 9, 13, 6
 streak_wait:  .byte $e8, $ed, $f2, $f7
+.endif
 iq0_lo: .byte 250, 94, 0
 iq0_do: .byte IQ_FRAME, IQ_MUSIC, IQ_SPLIT, 0
 
 .segment "DATA"
         .align 256
+.ifndef FAREWELL
 streak_x: .incbin "gen/streaks.bin", 0, 256
 rings:  .incbin "gen/rings.bin"
 ramps:  .incbin "gen/tunnel-ramps.bin"
@@ -924,9 +1020,23 @@ ring_starts: .incbin "gen/ringplaces.bin", 0, 96 ; (only as long as the tunnel l
 ring_mids: .incbin "gen/ringplaces.bin", 96, 96
 tunnel_way: .incbin "gen/tunnel-way.bin"
 
+.endif
+.ifdef FAREWELL
+.segment "SPRITES"
+        .incbin "gen/tunnel-sprites.bin", 0, 26 * 64    ; (in their place already)
+        .ifdef ARRIVE
+        .assert (* - $4000) / 64 = HOLE, lderror, "the hole's sprites"
+        .incbin "gen/hole.bin"
+        .endif
+        .byte $ff
+.endif
 ; tools/film.js leaves out long rows of zeros, and what lay in the memory before stays there. So no part may begin or end with zeros
 ; that it needs.
 .segment "INIT"
+        .byte $ff
+.segment "CODE2"
+        .byte $ff
+.segment "CODE4"
         .byte $ff
 .segment "STORE"
         .byte $ff
@@ -936,12 +1046,14 @@ tunnel_way: .incbin "gen/tunnel-way.bin"
         .byte $ff
 
 ; --- the texts, one language: tools/film.js puts them here. How many pictures of letters, the pictures, then the lines
+.ifndef ARRIVE
 .segment "TEXT"
 film_text:
 .ifdef ALONE
-        .incbin "end-a1-text.bin"
+        .incbin FILM_TEXT
 .else
         .res $300
+.endif
 .endif
 .ifdef ALONE                    ; to look at it without the game: what the loader would leave
 .segment "ALONE"

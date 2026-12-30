@@ -85,7 +85,7 @@ A `save.s` a 0., 2. és 3. lapot félreteszi, visszakapcsolja a KERNAL-t, törli
 
 ## Szövegek és írások
 
-Egy nyelv: a szövegek sorban, az utolsó betűjükben a 7-es bit 1, a végén a nyelv további betűinek képe, összesen 1020 bájt. A program csak a sorszámukat ismeri (`t_...`). A szalagon ez és az első 19 saját betű `tools/lz.js` szerint tömörítve van. Lemezről a nyelvválasztó már kibontva adja át (`src/langload.s`), a cartridge-ben a játék maga bontja ki. Indításkor a `take_texts` (`texts.s`) a szalagról jöttet kicsomagolja a tartalék magyar szöveg helyére (az élő sprite-ok alá, így később nem foglal helyet), onnan `$0400`-ra másolja, és felépíti a mutatótáblát. Loader nélkül a tartalék szól. A fájl elején 4 bájt jel azt ellenőrzi, hogy ugyanahhoz a játékhoz készült-e.
+Egy nyelv: a szövegek sorban, az utolsó betűjükben a 7-es bit 1, a végén a nyelv további betűinek képe, összesen 1020 bájt. A program csak a sorszámukat ismeri (`t_...`). Lemezről a `src/langload.s`, szalagról a bevezető (`src/intro.s`) már kibontva adja át, a cartridge-ben a játék maga bontja ki. Indításkor a `take_texts` (`texts.s`) felépíti a mutatótáblát. A fájl elején 4 bájt jel azt ellenőrzi, hogy ugyanahhoz a játékhoz készült-e. Ha a `GAME`-et loader nélkül indítják, nincs nyelv: a feliratok üresek.
 
 Hol vannak a betűk, ha egy írásnak sok kell (`assign` a `tools/letters.js`-ben, `letter` és `more_letters` a játékban):
 
@@ -147,10 +147,13 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 - **Átvitel:** egyszerre két bit megy a CLK és a DATA vonalon. Egy szektor 33 csomag, egyenként 8 bájt. Minden csomag közvetlenül egy badline után indul, és a következő előtt véget ér, ezért maradhat bekapcsolva a kép.
 - **Hiba:** a szektor és a fejléc ellenőrző összegét a C64 számolja, így az átvitel hibája is kiderül. A rossz szektort újra kéri. 16 rossz szektor vagy 3 másodperc csend után leállítja a meghajtó programját (ATN), megvárja, amíg az újraindul, és KERNAL LOAD-dal tölt.
 - **Memória töltés közben:** `$CA00-$CE9F` program, `$CF00-$CF6F` táblák, `$A000-$B4FF` a sáv szektorai, `$57-$78` változók, a teljes `$0100-$01FF`. A `$0300-$0313` és `$0375-$07FF` területen a kibontott nyelv vár, ahhoz a játék töltése nem nyúl. Egy fájl legfeljebb `$9FFF`-ig érhet. Sorrend: nyelv, `MENTES` (elhagyható), játék.
-- **Egy fájl a 72 nyelvnek** (`LANGUAGES`, `tools/langpack.js`, leírás: `CARTRIDGE.md`): a választás után a `src/langload.s` kiszámolja, melyik blokkok kellenek (kb. 9 a 140-ből), csak azokat olvassa, és a memóriában kibontja a nyelvet. A fájl az 1-7. sávon van, mögötte a játék (`tools/d64.js`), így egy blokk helye számolható. Ha valaki átmásolta a fájlokat egy másik lemezre, ezt a blokkok láncából észreveszi, és sorban olvas. Választástól a nyitóképig 13,6-14,2 s. KERNAL-lal az egész fájl bejön: valódi, lassú meghajtón ez kb. 70 s-mal több.
+- **Minden nyelvnek egy fájl** (`tools/langfile.js`): benne van a nyelv összes szövege, a játéké, a bevezetőé és a filmeké, tömörítve 7-9 blokk. A neve a sorszáma a `Makefile` `LANGS` sorában: `L.01` a magyar. A `src/langload.s` tölti és bontja ki (közös rész: `src/langtake.inc`); a filmtöltő ugyanebből veszi a film szövegét.
+- **Két oldal:** az 1. oldalon minden ott van, nyelvből a `Makefile` `ON_SIDE_1` sora (magyar, angol) és a `LANG`, az utoljára választott másik. A többi nyelv a 2. oldalon van, a `ZENE` mellett. Ha a nyelv nincs az 1. oldalon, a `src/side.s` forgó lemezt mutat, másodpercenként megnézi a lemezt, és magától megy tovább; RUN/STOP visszavisz a nyelvválasztóba. A bevezető alatt a `src/remember.s` a nyelvet a `LANG` fájlba, a számát a `MENTES`-be írja, blokkonként a régi fölé, ezért legközelebb nem kell fordítani. Írásvédett lemezzel ez kimarad.
+- **A mentett nyelv:** a nyelvválasztó azon áll, és 4 s után magától indul. Bármelyik gomb megállítja.
+- **Fájltípus:** az első program kivételével minden `SEQ` (`src/filetype.inc`), ezért sima `LOAD`-dal nem indítható. A gyorstöltőnek mindegy, a KERNAL a név végén `,S`-t kap.
 - **Önkicsomagoló programok** (`tools/pack.js`, `src/unpack.s`): a `GAME` 3,8 s alatt bomlik ki (régen 5,7), a nyelvválasztó 1,6 s alatt (régen 2,3). A kicsomagoló a csomagolt adat mögött, a RAM tetején fut, a `$0100`-`$07FF` részhez nem nyúl. A formátum a régi, a `src/decrunch.inc` is olvassa: az a rövidebb, lassabb változat a futó programokba. A keresés eredményét a `build/cache` őrzi. A súly (`WEIGHT`) dönt méret és sebesség között: 0 a legkisebb, a játéké 2.
-- **`LOGO` = a `GAME` vége:** a nyitókép nem tömöríthető tovább, ezért nyersen, új blokkon kezdve a `GAME` végén van, és a könyvtárban a `LOGO` név ugyanezekre a blokkokra mutat (20 blokk nyereség). Az `1`-es és a `3`-as zászló a 18. sávon, a könyvtár mellett van (14 blokk). Ezért a lemezen nem szabad VALIDATE-et futtatni (a közös blokkok miatt hibát jelez), sem a `GAME`-et vagy a `LOGO`-t törölni; fájlonként másolva jó marad, csak 20 blokkal több.
-- **40 sáv** (`make FAR=2`): a gyorstöltő és a játék háttértöltője a 36-40. sávot is olvassa (85 blokk, `.d64`: 196 608 bájt). A foglaltsági tábla nem tud róluk, a Commodore saját rendszere sem. Ha valaki csak 35 sávot másolt át, a meghajtó programja 8-9 s után abbahagyja a keresést, és a többi fájl tovább tölthető. Próba: `test/drive/run.py far`.
+- **`LOGO` = a `GAME` vége:** a nyitókép nem tömöríthető tovább, ezért nyersen, új blokkon kezdve a `GAME` végén van, és a könyvtárban a `LOGO` név ugyanezekre a blokkokra mutat (20 blokk nyereség). Ezért a lemezen nem szabad VALIDATE-et futtatni (a közös blokkok miatt hibát jelez), sem a `GAME`-et vagy a `LOGO`-t törölni; fájlonként másolva jó marad, csak 20 blokkal több.
+- **40 sáv:** a gyorstöltő és a játék háttértöltője a 36-40. sávot is olvassa, de a mostani lemezeknek nincs rá szükségük. Próba: `test/drive/run.py far`.
 - **A menü alatt** a meghajtó programja tovább fut, és szektoronként küldi a zászlókat, amikor a képen nincs sprite: sprite és badline alatt a VIC megállítja a processzort, és elcsúszna a bitek időzítése. Ilyenkor a kért szektort akkor is elküldi, ha az egy másik fájllal együtt egyszer már átjött (`$20`-as bit).
 - A böngészős emulátorban nincs meghajtó-processzor, ott azonnal a sima LOAD jön.
 
@@ -168,6 +171,14 @@ A `make undoc` a források másolatát alakítja át (`tools/undoc.js`), az ered
 
 `src/game/input.s`. A billentyűzet mátrixában nincs dióda: három lenyomott gomb egy téglalap sarkain negyediknek is látszik. Z + bal Shift + szóköz például RUN/STOP-nak, ezért a RUN/STOP csak felengedett szóköznél számít. Az 1-es joystick a 0–4. sorok, a 2-es a 0–4. oszlopok gombjainak látszik, ezért két játékosnál a bomba és a megfordulás gombjai az 5–7. sorban vannak úgy, hogy egymást se zavarják. `test/keys.py` mindezt végigpróbálja. A `bomb_hit` és a mögötte lévő `turn_hit` egy képkockáig él, a lenyomás pillanatában.
 
+## Bevezető
+
+Négy lap a játék előtt: a történet, az irányítás, a fegyverek, a tárgyak. `tools/intro.js` rajzolja és tömöríti, `src/intro.s` mutatja; szövegei: `src/texts/intro-xx.txt`, a fegyverek neve és nyila a játékból jön. A program egy része a játék fölött marad (`$E500`-`$FFF9`, `src/introdef.inc`), ezért lapozni töltés és kicsomagolás közben is lehet. Balra-jobbra vagy a kurzorgombok lapoznak, tűz és szóköz előre, RETURN vagy RUN/STOP indít. Magától nem indul el semmi: ha minden bejött, a sárkány zöld lesz, és villog a RETURN jele. Kép az összes lapról: `node tools/intro.js --show MAPPA hu,en`.
+
+Ahol a nyelv sok saját jelet kér (koreai, kínai, japán), a betűk egy része minden lapozáskor újra bekerül a karakterkészletbe.
+
+**Színes keret:** ahol a gép fekete képernyővel bont ki valamit, a keret az épp olvasott bájtok színét mutatja. Lemezről a nyelvválasztó előtt (kb. 1,5 s) és a bevezető után, a nyitókép előtt (kb. 1,2 s); szalagról a nyitókép előtt (1 s). Cartridge-ben nincs ilyen várakozás.
+
 ## Felirat a nyitóképen
 
 A nyelvi fájl végén egy harmadik, külön csomagolt rész van: a játék nevének jelentése 24 betűre középre igazítva (`name` a szövegfájlban, a magyarban üres, ezért ott csupa szóköz: nincs elágazás). `texts.s` a `name_text`-be bontja ki, `picture.s` az alsó keret nyolc sprite-jára írja, mielőtt a kép felülírná a betűket. `sprites_low` és `sprites_top` mondja meg a megszakításnak, melyik keretben látszanak a sprite-ok; `caption` a színt a kép áttűnéséhez igazítja.
@@ -184,8 +195,10 @@ A kép felső fele bitkép (gömb, zászló), az alsó karakter. A botkormányt 
 
 ## Kazetta
 
-Három darab van a szalagon. (1) `src/tape.s`: a KERNAL tölti, lassú, ezért csak a gyors töltőrutin van benne. (2) `src/tape2.s`: a nyitókép és egy nyelv; kirakja a képet a `$C000`-`$FFFF` területre, a szövegeket a helyükre, és visszahívja a töltőrutint. (3) A játék, amíg a kép látszik; a sáv az alsó keretben nő.
+A szalagon ezek vannak: (1) `src/tape.s`: a KERNAL tölti, lassú, ezért csak a gyors töltőrutin van benne. (2) `src/tape2.s`: a nyitókép, a bevezető és a szalag nyelvei; kirakja a képet, és visszahívja a töltőrutint. (3) A játék öt darabban. Az első alatt a kép látszik, és ekkor lehet nyelvet választani. Utána indul a bevezető, és minden darab után magától lapoz egyet (kb. 18 s egy lap). Ha minden bejött, a bevezető úgy működik, mint lemezről.
+
+A nyelveket a `Makefile` elején a `TAPE_LANGS` sor adja meg, egytől négyig. A darabolást a `tools/tap.js` végzi, az első vágás helye a `TAPE_KEEP` (`src/tape.inc`). A szünetek hossza a lapok rajzolásához van mérve: 1,03 s a kép, 0,90 s a bevezető indulása, legfeljebb 0,35 s egy lap.
 
 Egy impulzus egy bit: 224 vagy 408 ciklus, a határ 316. A különbség nagyobb, mint amennyit egy rossz sor és a sprite-ok elvesznek, ezért maradhat bekapcsolva a kép. Az alsó keretet az impulzusra váró ciklus nyitja ki.
 
-A játékból a `TAPE` változat megy a szalagra: nincs benne se nyitókép, se tartalék nyelv, a `$D000`-`$E2DA` terület szabad. A menü a toplistával váltakozik.
+A játékból a `TAPE` változat megy a szalagra: nincs benne nyitókép, a `$D000`-`$E2DA` terület szabad. A menü a toplistával váltakozik.

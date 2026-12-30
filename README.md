@@ -34,7 +34,15 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Nyelvválasztó:** balra-jobbra a földgömb fordul egy másik földrészre, fel-le választasz nyelvet, tűzre indul. A zászlót az egyik sárkány viszi, a másik hozza, alul az ország angol neve látszik. Csak annak a földrésznek a zászlói töltődnek be, amelyiknél állsz, a többi akkor, ha épp nem nyúlsz semmihez. Forgás közben minden más megáll.
 
-**Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig kb. 9 másodperc alatt a nyelv és a játék (sima LOAD-dal ez több perc: ott a `LANGUAGES` fájl egészben jön be). A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
+**Két lemezoldal:** az 1. oldalon van a játék magyarul és angolul, a 2. oldalon a többi 70 nyelv (és a `ZENE`, ami csak a zenét játssza). Ha más nyelvet választasz, egy forgó lemez kéri a 2. oldalt, aztán megint az 1.-t; magától észreveszi, ha megfordítottad, a RUN/STOP visszavisz a nyelvekhez. A választott nyelv az 1. oldalra íródik, ezért legközelebb már nem kell fordítani. Írásvédett lemeznél minden alkalommal kell.
+
+- **Lemezre írás:** a `zsirsarkany.d64` egy sima, 35 sávos lemez 1. oldala, a `zsirsarkany-2.d64` a másik oldalé. Akinek elég a magyar és az angol, annak a 2. oldal nem kell.
+- **VICE:** ha a lemez forog, a 8-as meghajtóba a másik lemezképet kell csatolni.
+- Az 1. oldalon ne futtass `VALIDATE`-et: a `LOGO` és a `GAME` közös blokkokat használ.
+
+**Bevezető:** a játék előtt négy lap: a történet, az irányítás, a fegyverek és a tárgyak. Közben tölt a játék. Balra-jobbra (vagy a kurzorgombokkal) oda-vissza lapozhatsz, a RETURN vagy a RUN/STOP indít.
+
+**Gyorstöltő:** az első programot (13 blokk) még a gép rendes, lassú töltője hozza be. Az saját programot küld az 1541-es meghajtóba, onnantól minden gyorsan jön: a nyelvválasztó, a zászlók, választás után pedig a nyelv, a bevezető és alatta a játék. A kép közben látszik, csík mutatja, hol tart. Ha a meghajtó nem 1541-es, vagy bármi gond van, magától a sima LOAD jön. Piros keret: hiányzó vagy hibás fájl, tűz, szóköz vagy Return újra megpróbálja.
 
 **Gombok egy játékosnál:** joystick a 2-es portban, vagy billentyűk: Z balra, X jobbra, ; (vagy :) fel, / le, szóköz a tűz (a W A S D is jó). Megfordulás: bármelyik Shift. Bomba: B vagy Q, joystick mellett a szóköz is.
 
@@ -83,13 +91,15 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 
 | Fájl | Mi ez |
 |---|---|
-| `build/zsirsarkany.d64` | lemezkép: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
-| `build/zene.prg` | külön program, csak a zenét játssza (nincs a lemezen) |
-| `build/game.prg` | a játék egy fájlban (magát csomagolja ki). Loader nélkül indítva magyarul szól |
-| `build/lang-xx.prg` | egy nyelv szövegei és saját betűi; ebből lesz a szalag, és ebből csomagolja össze a `tools/langpack.js` mind a 72-t |
-| `build/languages.prg` | mind a 72 nyelv egyben: a lemez `LANGUAGES` fájlja (140 blokk a korábbi kb. 300 helyett) |
-| `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba, F1 nyelvválasztó, F3/F5 nyelvváltás, lásd `docs/CARTRIDGE.md` |
-| `build/zsirsarkany.tap` | kazettakép: rövid indító a szokásos formában, utána gyorsítva a nyitókép a nyelvekkel, végül a játék, amíg a kép látszik; az egész szalag kb. 2,5 perc. Töltés közben az 1-4 gomb választ nyelvet (magyar, angol, német, francia). Más nyelvekkel (egytől négyig): `make tape LANGUAGES="es pt"` |
+| `build/zsirsarkany.d64` | a lemez 1. oldala: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
+| `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 70 nyelv és a `ZENE` |
+| `build/zsirsarkany-web.d64` | a két oldal egymás mögött egy fájlban, csak a böngészős változatnak |
+| `build/zene.prg` | külön program, csak a zenét játssza (a 2. oldalon is ott van) |
+| `build/game.prg` | a játék egy fájlban (magát csomagolja ki). A nyelvet a loader adja neki, nélküle üresek a feliratok |
+| `build/lang-xx.prg` | egy nyelv szövegei és saját betűi a játékhoz; a következő kettő ebből készül |
+| `build/l.01.prg` ... `l.72.prg` | egy-egy nyelv minden szövege tömörítve (játék, bevezető, filmek), 7-9 blokk: `tools/langfile.js` |
+| `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba. F1 nyelvválasztó, F3 a kilenc gyors nyelv listája, F5 a következő, F6 (SHIFT + F5) az előző, lásd `docs/CARTRIDGE.md` |
+| `build/zsirsarkany.tap` | kazettakép, 2,5 perc: rövid indító a szokásos formában, utána gyorsítva a nyitókép, a bevezető és a játék. Amíg a kép látszik, a számgombok választanak nyelvet (1 magyar, 2 angol). Más nyelvekkel, egytől négyig: a `TAPE_LANGS` sor a `Makefile` elején, vagy `make tape TAPE_LANGS="es pt"` |
 | `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
 | `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 
@@ -123,6 +133,8 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
 | Nyelvválasztó | `src/globe.s`, adatai: `tools/globe.js`, memória: `cfg/globe.cfg` |
+| A bevezető szövege, rajza | `src/texts/intro-xx.txt`, `tools/intro.js`, a program: `src/intro.s` |
+| Melyik nyelv van az 1. oldalon, a szalagon, a cartridge gyors listáján | `ON_SIDE_1`, `TAPE_LANGS`, `QUICK` a `Makefile`-ban |
 | Memóriatérkép | `cfg/game.cfg` |
 
 Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatához is kell egy-egy oszlop. Ha elfelejted, a fordítás szól.

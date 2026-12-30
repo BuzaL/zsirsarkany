@@ -9,7 +9,9 @@ $(shell mkdir -p build)
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany-2.d64 build/zsirsarkany-web.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
-# those that lie on side 1 of the disk (src/langload.s), and what F5 goes through
+# those that lie on side 1 of the disk, ready at once (src/langload.s); all others are on side 2. Each one takes 6 to 9 blocks there
+ON_SIDE_1 = hu en
+# the short list of the cartridge (F3, F5, F6); tools/langpack.js knows their flags
 QUICK = hu ur en de fr es pl zh ru
 # the languages of the tape, one to four, as they are numbered there; every one makes it about three seconds longer. Just for once: make tape TAPE_LANGS="es pt"
 TAPE_LANGS ?= hu en
@@ -129,8 +131,9 @@ build/top1.prg: build/game-raw.prg
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
 # --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
-# go onto the disk; END1 = A3, END2 = A1, END3 = A2 ---
-FILMS ?= 1 2 3
+# go onto the disk; END1 = A3, END2 = A1, END3 = the arrival, which asks for END4 = A2, which asks for the farewell; that lies in END3, too.
+# Their texts come with the language (tools/langfile.js) ---
+FILMS ?= 1 2 3 4
 build/film-game.inc: build/game.prg tools/film.js
 	node tools/film.js --game game
 build/film-game-cart.inc: build/game-cart-raw.prg tools/film.js
@@ -145,11 +148,17 @@ build/end1.prg: build/end-a3-raw.prg tools/film.js tools/pack.js build/film-game
 	node tools/film.js $@ $< music text=4000,endings/a3/texts
 build/end2.prg: build/film-a1-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a1/texts/*.txt)
 	node tools/film.js $@ $< music text=3d00,endings/a1/texts
-build/end3.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
+build/film-last-raw.prg: endings/common/join.py build/film-arrive-raw.prg build/film-bye-raw.prg
+	python3 endings/common/join.py $@ build/film-arrive-raw.prg build/film-arrive-raw.lbl build/film-bye-raw.prg build/film-bye-raw.lbl
+build/end3.prg: build/film-last-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/bye/texts/*.txt)
+	node tools/film.js $@ $< music text=3d00,endings/bye/texts
+build/end4.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
 	node tools/film.js $@ $< music text=5900,endings/a2/texts
+# (their first tracks on side 1; END4 fills its four tracks to the last block, two blocks are free on the whole side)
+FILM_TRACKS = 20 26 30 1
 FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
 # --- the disk, two sides. Side 1 has everything but the languages: Hungarian and English lie on it ready to use, and a third place for the last other
-# one that was chosen. Side 2: LANGUAGES, and the program that only plays the music. zsirsarkany-web.d64 holds both sides,
+# one that was chosen. Side 2: all the others, one file each, and the program that only plays the music. zsirsarkany-web.d64 holds both sides,
 # for the browser version. All files but the first are SEQ (src/filetype.inc) ---
 build/side.inc: tools/side.js tools/png.js tools/letters.js gfx/font.txt
 	node tools/side.js
@@ -162,17 +171,17 @@ build/langfile.inc: tools/langfile.js tools/filmtext.js tools/pack.js build/intr
 	node tools/langfile.js
 DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/mentes.prg tools/d64.js src/filetype.inc
 # "l.05": the fifth of LANGS
-numbers = $(shell node -p '"$(LANGS)".split(" ").map((l, i) => ["$(QUICK)".split(" ").includes(l), String(i + 1).padStart(2, "0")]).filter((x) => x[0] === $(1)).map((x) => x[1]).join(" ")')
+numbers = $(shell node -p '"$(LANGS)".split(" ").map((l, i) => ["$(ON_SIDE_1)".split(" ").includes(l), String(i + 1).padStart(2, "0")]).filter((x) => x[0] === $(1)).map((x) => x[1]).join(" ")')
 # (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; some small files go where
 # the directory leaves room. What belongs together stands together in the directory; "lang" is the saved language)
-ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole top1 top2 film end1 end2 end3 lang mentes
+ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole top1 top2 film end1 end2 end3 end4 lang mentes
 build/zsirsarkany.d64: $(DISK_FILES)
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
 	node tools/d64.js $@ intro build/intro.prg 6 10
 	node tools/d64.js $@ game build/game.prg 8 pace
 	node tools/d64.js $@ logo build/logo.prg =game
 	node tools/d64.js $@ film build/film.prg 19 5 2
-	set -e; t=20; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$t pace; t=$$((t + 6)); done
+	set -e; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
 	node tools/d64.js $@ side build/side.prg 5 10
 	c1541 -attach $@ -write build/lang.prg "lang,s" $(foreach n,$(call numbers,true),-write build/l.$(n).prg "l.$(n),s") -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
 	node tools/d64.js $@ --order $(ORDER)
@@ -249,29 +258,54 @@ build/end-a1.o: $(FILM_A1) build/end-a1-text.bin
 	ca65 -g -D ALONE=1 -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 --bin-include-dir build -o $@ endings/a1/a1.s
 build/end-a1-raw.prg: build/end-a1.o endings/a1/a1.cfg
 	ld65 -C endings/a1/a1.cfg -o $@ -m build/end-a1.map -Ln build/end-a1-raw.lbl build/end-a1.o $(MUSIC)
-# A2, the same way
-FILM_A2 = endings/a2/a2.s endings/a2/place.s $(wildcard endings/a2/gen/*) $(END_COMMON) src/film/film.inc
+# the farewell: A1's second part as a film of its own (END4, behind A2)
+FILM_BYE = endings/bye/bye.s $(FILM_A1)
+BYE_WITH = -I src -I build -I endings/common -I endings/a1 --bin-include-dir endings/a1 --bin-include-dir build
+build/film-bye.o: $(FILM_BYE)
+	ca65 -g $(BYE_WITH) -o $@ endings/bye/bye.s
+build/film-bye-raw.prg: build/film-bye.o endings/bye/bye.cfg
+	ld65 -C endings/bye/bye.cfg -o $@ -m build/film-bye.map -Ln build/film-bye-raw.lbl build/film-bye.o $(MUSIC)
+build/end-bye-text.bin: endings/common/filmtext.py $(wildcard endings/bye/texts/*.txt)
+	python3 endings/common/filmtext.py $@ endings/bye/texts/hu.txt endings/bye/texts/$(A1_TEXT).txt
+build/end-bye.o: $(FILM_BYE) build/end-bye-text.bin
+	ca65 -g -D ALONE=1 $(BYE_WITH) -o $@ endings/bye/bye.s
+build/end-bye-raw.prg: build/end-bye.o endings/bye/bye.cfg
+	ld65 -C endings/bye/bye.cfg -o $@ -m build/end-bye.map -Ln build/end-bye-raw.lbl build/end-bye.o $(MUSIC)
+# the arrival: the first part of the last film, in front of A2
+FILM_ARRIVE = endings/arrive/arrive.s $(wildcard endings/arrive/gen/*) $(FILM_A1)
+ARRIVE_WITH = -I src -I build -I endings/common -I endings/a1 -I endings/arrive --bin-include-dir endings/a1 --bin-include-dir endings/arrive
+build/film-arrive.o: $(FILM_ARRIVE)
+	ca65 -g $(ARRIVE_WITH) -o $@ endings/arrive/arrive.s
+build/end-arrive.o: $(FILM_ARRIVE)
+	ca65 -g -D ALONE=1 $(ARRIVE_WITH) -o $@ endings/arrive/arrive.s
+build/film-arrive-raw.prg build/end-arrive-raw.prg: build/%-arrive-raw.prg: build/%-arrive.o endings/arrive/arrive.cfg
+	ld65 -C endings/arrive/arrive.cfg -o $@ -m build/$*-arrive.map -Ln build/$*-arrive-raw.lbl $< $(MUSIC)
+# A2, the campfire, the same way; its pictures: gen/sand, the desert (another campfire, among rocks: endings/a2 in commit ff9be90)
+A2_PLACE = sand
+FILM_A2 = endings/a2/a2.s endings/a2/place.s $(wildcard endings/a2/gen/*.* endings/a2/gen/*/*) $(END_COMMON) src/film/film.inc
+A2_WITH = -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 --bin-include-dir build
 build/film-a2.o: $(FILM_A2)
-	ca65 -g -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 -o $@ endings/a2/a2.s
+	ca65 -g $(A2_WITH) -I endings/a2/gen/$(A2_PLACE) --bin-include-dir endings/a2/gen/$(A2_PLACE) -o $@ endings/a2/a2.s
 build/film-a2-raw.prg: build/film-a2.o endings/a2/a2.cfg
 	ld65 -C endings/a2/a2.cfg -o $@ -m build/film-a2.map -Ln build/film-a2-raw.lbl build/film-a2.o $(MUSIC)
 A2_TEXT = hu
 build/end-a2-text.bin: endings/common/filmtext.py $(wildcard endings/a2/texts/*.txt)
 	python3 endings/common/filmtext.py $@ endings/a2/texts/hu.txt endings/a2/texts/$(A2_TEXT).txt
 build/end-a2.o: $(FILM_A2) build/end-a2-text.bin
-	ca65 -g -D ALONE=1 -I src -I build -I endings/common -I endings/a2 --bin-include-dir endings/a2 --bin-include-dir build -o $@ endings/a2/a2.s
+	ca65 -g -D ALONE=1 $(A2_WITH) -I endings/a2/gen/$(A2_PLACE) --bin-include-dir endings/a2/gen/$(A2_PLACE) -o $@ endings/a2/a2.s
 build/end-a2-raw.prg: build/end-a2.o endings/a2/a2.cfg
-	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl build/end-a2.o $(MUSIC)
+	ld65 -C endings/a2/a2.cfg -o $@ -m build/end-a2.map -Ln build/end-a2-raw.lbl $< $(MUSIC)
 build/end-%.prg: build/end-%-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/end-%.d64: build/end-%.prg
 	c1541 -format "ending $*,26" d64 $@ -write $< "ending-$*"
-end-a1 end-a2: end-%: build/end-%.prg build/end-%.d64
+end-a1 end-a2 end-bye end-arrive: end-%: build/end-%.prg build/end-%.d64
 end-pictures:
-	python3 endings/a1/tunnel.py && python3 endings/a1/sprites.py && python3 endings/a1/story.py && python3 endings/a1/sky.py && python3 endings/a1/skystory.py
-	python3 endings/a2/place.py && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
+	python3 endings/a1/tunnel.py && python3 endings/a1/sprites.py && python3 endings/a1/story.py && python3 endings/a1/sky.py && python3 endings/a1/skystory.py && python3 endings/a1/skystory.py look
+	python3 endings/arrive/hole.py && python3 endings/arrive/arrive.py
+	python3 endings/a2/place.py sand && python3 endings/a2/sprites2.py && python3 endings/a2/story2.py
 .PRECIOUS: build/end-%.o build/end-%-raw.prg build/end-%.prg build/end-%.d64
-.PHONY: end-a1 end-a2 end-pictures
+.PHONY: end-a1 end-a2 end-bye end-arrive end-pictures
 
 test: all
 	python3 tools/verify.py

@@ -1,0 +1,15 @@
+# The texts of the farewell (behind the film of lap 3). Order and names as here in every language; 40 long at most, authors 20, last 18: these two, author1 and author2
+# are shown twice as big. last: "the end".
+# marks1, marks2: accents for authors and last, in a row of their own above them: as long as those, an apostrophe over the letter. A language may leave them empty and
+# write its letters with their accents instead; they are a little lower then.
+written = "ÍRTA"
+authors = "BLZ ES CLAUDE"
+story   = "TÖRTÉNET ÉS ÖTLETEK"
+author1 = "BLZ"
+work    = "PROGRAM, RAJZ, HANG"
+author2 = "CLAUDE"
+thanks  = "KÖSZÖNJÜK,"
+flown   = "HOGY VELÜNK REPÜLTÉL!"
+last    = "VEGE"
+marks1  = "    '        "
+marks2  = " '  "

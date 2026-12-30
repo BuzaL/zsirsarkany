@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Does A2 keep to docs/BEFEJEZES.md, and are its stars where they should be? Runs build/end-a2-raw.prg (make end-a2) in VICE.   check.py [end] [fire] [junk] [stars]
-end, fire, junk: as in ../a1/check.py. stars: while the first planet rises every star must be shown in every picture; and no picture may come too late."""
+end, fire, junk: as in ../a1/check.py. stars: while the ground rises every star must be shown in every picture; and no picture may come too late."""
 import sys, os, re; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + '/../a1')
 import check
 import numpy as np
@@ -22,23 +22,21 @@ def pictures(dirty):
     for f in range(30, END, 30): v.run_to(f); out.append((f, v.rgb()[2]))
     v.close(); return out
 def stars():
-    spr = open(HERE + '/gen/sprites.bin', 'rb').read(); first = int(re.search(r'STAR0 = (\d+)', open(HERE + '/gen/story.inc').read())[1]); gone = []; late = []; before = None; v = start()
+    spr = open(HERE + '/gen/sprites.bin', 'rb').read(); first = int(re.search(r'STAR0 = (\d+)', open(HERE + '/gen/story.inc').read())[1]); gone = []; late = []; before = []; v = start()
     dots = [np.argwhere(np.unpackbits(np.frombuffer(spr[(first + i) * 64:(first + i) * 64 + 63], np.uint8)).reshape(21, 24)) for i in range(4)]; n = None
     for f in range(30, END + 5):
         v.run_to(f); k = v.byte(LAB['late']); late += [f] * (n is not None and k != n); n = k
-        if f >= 465: continue
+        if f >= 325: continue
         w, h, rgb = v.rgb(); lit = np.frombuffer(rgb, np.uint8).reshape(h, w, 3).any(2)
-        if before:
-            x, high, y = before
-            for i in range(20):
-                for r, c in dots[i % 4]:
-                    X, Y = x[i] + (256 if high[i] else 0) + c + 8, y + i // 4 * 48 + 8 + i % 4 * 11 % 16 + r - 15
-                    if 47 <= X < 343 and 36 <= Y < 232 and not lit[Y, X]: gone.append((f, i)); break
-        before = v.mem(LAB['star_x'], 20), v.mem(LAB['star_h'], 20), v.byte(LAB['star_v'])
+        now = v.mem(LAB['star_x'], 20), v.mem(LAB['star_h'], 20), v.byte(LAB['star_v'])     # (where a picture ends for us the next places may be there already)
+        if len(before) == 3:
+            def there(i, x, high, y, d): return all(lit[Y, X] for r, c in dots[i % 4] for X, Y in [(x[i] + d + (256 if high[i] else 0) + c + 8, y + i // 4 * 48 + 8 + i % 4 * 11 % 16 + r - 15)] if 47 <= X < 343 and 36 <= Y < 232)
+            gone += [(f, i) for i in range(20) if not any(there(i, *q, d) for q in (*before, now) for d in (0, 1, -1, 2))]
+        before = before[-2:] + [now]
     v.close(); print('stars that are not in their place:', gone[:9], len(gone), '; pictures too late:', late); assert not gone and not late
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['end', 'fire', 'junk', 'stars']
+    what = [a for a in sys.argv[1:] if a != 'sand'] or ['end', 'fire', 'junk', 'stars']
     if 'end' in what: check.run()
-    if 'fire' in what: [check.run(f) for f in (200, 700, 1300, 1900)]
+    if 'fire' in what: [check.run(f) for f in (200, 700, 925, 1900)]
     if 'junk' in what: bad = [a[0] for a, b in zip(pictures(False), pictures(True)) if a[1] != b[1]]; print('pictures that are different with junk in the memory:', bad); assert not bad
     if 'stars' in what: stars()

@@ -1,23 +1,23 @@
 ; ---------------------------------------------------------------------------
 ; Ending A2: "Hazateres", the way home. A film between two laps of the game (docs/BEFEJEZES.md); with ALONE a program of its own.
-; The two pictures and what belongs to them only are in place.s.
-; The whole window is run by one loop that takes exactly one line per round: it writes the sky's colour of the next line
-; and one more register from a script (one entry per line). The script
+; Two small dragons freeze beside a dying star; their parents bring grease until it burns again. The pictures and what belongs to them only are in place.s.
+; While the ground comes into the picture, the whole window is run by one loop that takes exactly one line per round and writes one register from a
+; script (one entry per line). The script
 ;   - keeps the beam from fetching the picture until the line where it shall begin, so it can rise without being copied,
 ;   - changes from letters (rows 0-8) to the picture (rows 9-24),
-;   - gives the sprites new places on the way down (stars, drops of grease).
-; The sky is a table of 456 lines; the descent moves a window over it.
+;   - gives the sprites new places on the way down (stars).
+; When it stands still, one interrupt between letters and picture is enough ("still"), and the main program has time to paint.
 ; ---------------------------------------------------------------------------
 SPLIT_AT = 53                   ; (for parts of the engine that are not used here)
 ZONE_AT  = 12
 LINE_END = 34                   ; second timer: from cycle 51 of a line to cycle 22 of the next one it is not above this
 HAS_LEAVE = 1
 OWN_UNPACK = 1                  ; (nothing is packed here: tools/film.js and the loader do that)
-.define MORE_IRQS do_lines
+.define MORE_IRQS do_lines, do_lower
 .include "engine.inc"
 .include "song.inc"
 .include "../../src/film/film.inc"
-.include "gen/place.inc"
+.include "place.inc"           ; (gen/rock or gen/sand)
 .include "gen/story.inc"
 
 SCREEN  = $5c00
@@ -27,8 +27,9 @@ TOP     = 51                    ; first line of the window
 NOTHING = $2f                   ; a register that does not exist
 LANE    = 47                    ; the lines LANE + 5 * k of the script belong to $d011
 KERNEL  = 45                    ; the loop's interrupt; it starts one line later
-KID     = 4                     ; sprites
-RAIN    = 5
+DROP4   = 4                     ; sprites: from here on stars, then drops of grease
+RAIN    = 5                     ; medals
+SPARKS  = 5                     ; 0-4: sparks, when the parents are in the picture
 .segment "LOADADDR"
         .word $0801
 .segment "EXEHDR"
@@ -48,26 +49,19 @@ down:         .res 2
 down_ptr:     .res 2            ; steps
 down_on:      .res 1
 down_step:    .res 1            ; dots in this picture
-in_space:     .res 1            ; <> 0: the sky is black
 row0:         .res 1            ; line of the first row
 row0_is:      .res 1            ; the one the script has been made for
 script_busy:  .res 1
+still:        .res 1
 logic_busy:   .res 1
-cue:          .res 1
+cue:          .res 1            ; 1: the star flares up, 2: the family is in the picture
+flash_t:      .res 1
+seed:         .res 1
 star_on:      .res 1            ; 0, 1 (bright) - 3 (dark)
 star_v:       .res 1            ; 0-47
 star_t:       .res 1
 star_made:    .res 1            ; the script's star_v
 star_twice:   .res 1
-kid_on:       .res 1
-kid_t:        .res 1
-kid_x:        .res 2
-kid_f:        .res 1
-rain_on:      .res 1
-rain_p:       .res 1            ; 0-51
-rain_front:   .res 1            ; drops above this line only
-rain_tail:    .res 1            ; ... and below this one
-rain_stop:    .res 1
 medal_n:      .res 1            ; medals so far
 medal_t:      .res 1            ; time of the last one
 line_t:       .res 1            ; <> 0: the last line is being written
@@ -76,9 +70,8 @@ last_from:    .res 2
 last_to:      .res 2
 last_at:      .res 1            ; the last line's first column, and how many
 last_wide:    .res 1
-used_n:       .res 1
-drops_down:   .res 1            ; for place.s
-drop_x:       .res 1
+floor:        .res 1
+drops_down:   .res 1            ; for place.s: how many have reached the star
 text_at:      .res 2            ; texts
 glyph_at:     .res 2
 number:       .res 2            ; what is on the medal
@@ -86,18 +79,24 @@ n_t:          .res 4
 place_at:     .res 1            ; column of the number
 r_t:          .res 6
 m_t:          .res 6
-p_t:          .res 12
+p_t:          .res 20
 .import __BSS_LOAD__: absolute, __BSS_SIZE__: absolute
 .segment "BSS"
         .align 256
+black:        .res 256          ; the sky
+keep_off:     .res 256          ; the line that would fetch is 6 after a lane, one after the next lane; an entry may be written at the end of the line before
 sreg:         .res 256          ; the script: which register at the beginning of which line
 sval:         .res 256 + 64     ; (letters' lanes may go beyond the end)
 star_x:       .res 20           ; five bands of four stars
 star_h:       .res 20
-rain_x:       .res 12           ; four drops in three columns
-rain_y:       .res 12
-rain_pic:     .res 3
-used:         .res 48
+throw_t:      .res 4            ; four drops: how long they still fly, 0 = none
+throw_x:      .res 12           ; place: part of a dot, dots, dots / 256
+throw_dx:     .res 8            ; for one picture
+throw_y:      .res 8
+throw_dy:     .res 8
+spark_x:      .res SPARKS
+spark_y:      .res SPARKS
+spark_t:      .res SPARKS
 digit_char:   .res 10
 digits:       .res 4            ; a number as characters, blanks in front
 last_dots:    .res 41 * 8       ; the last line's columns, four dots in each of 8 rows; first an empty one
@@ -121,10 +120,10 @@ start:  sei
         dex
         bne :-
         sta $02
-:       .repeat 7, i            ; the variables
+:       .repeat 9, i            ; the variables
         sta $c200 + i * 256,x
         .endrepeat
-        .assert __BSS_LOAD__ >= $c200 .and __BSS_LOAD__ + __BSS_SIZE__ <= $c900, lderror, "variables"
+        .assert __BSS_LOAD__ >= $c200 .and __BSS_LOAD__ + __BSS_SIZE__ <= $cb00, lderror, "variables"
         inx
         bne :-
         sta shot_mode
@@ -148,8 +147,7 @@ kernel_end = * + 1
         cpx #246
         bcs lines_done
         .endif
-        .ident(.sprintf("sky%d", i)) = * + 1
-        ldy $ffff,x             ; colour of the next line
+        ldy black,x             ; (colour of the next line)
         lda sreg+1,x
         sta .ident(.sprintf("reg%d", i))
         lda sval+1,x
@@ -161,17 +159,13 @@ kernel_end = * + 1
         sta $d02f
         .endrepeat
         jmp kernel
-lines_done:
-        lda rain_on
-        beq :+
-        lda rain_pic            ; the lowest drops may have hit the ground
-        sta SCREEN + $3f8 + RAIN
-        lda rain_pic+1
-        sta SCREEN + $3f9 + RAIN
-        lda rain_pic+2
-        sta SCREEN + $3fa + RAIN
-:       jmp iq_hard
+lines_done: jmp iq_hard
         .assert >do_lines = >lines_done, warning, "the loop crosses a page"
+
+do_lower:                       ; still: the picture begins
+        lda #$3b
+        sta D011
+        jmp iq_hard
 
 scene_frame:                    ; (from the frame's interrupt, when the prepared sprites have been shown)
         lda logic_busy
@@ -184,16 +178,22 @@ scene_frame:                    ; (from the frame's interrupt, when the prepared
         jmp iq_hard
 
 scene_logic:                    ; first the script for the picture that comes, for what has just been shown ...
+        lda still
+        bne :+
         inc script_busy
         jsr script
         dec script_busy
         jsr descend             ; ... then everything moves on
+        jsr move_stars
+:       lda cue
+        bne :+
         jsr do_flight
         jsr show_dragons
-        jsr move_stars
-        jsr move_rain
-        jsr move_kid
-        jsr move_medals
+        jsr move_drops
+        jmp :++
+:       jsr flash
+        jsr move_sparks
+:       jsr move_medals
         jsr write_line
         dec logic_busy
         rts
@@ -243,7 +243,7 @@ quick:  ldy star_made
 new:    lda #NOTHING            ; forget the old one: the stars ...
         ldy star_made
         bpl :+
-        jmp @rain
+        jmp @gone
 :
         .repeat 36, i
         ldx star_lines + i * 48,y
@@ -251,7 +251,7 @@ new:    lda #NOTHING            ; forget the old one: the stars ...
         .endrepeat
         ldx star_twice
         bne :+
-        jmp @rain
+        jmp @gone
 :
         .repeat 36, i
         ldx star_lines + (36 + i) * 48,y
@@ -259,50 +259,14 @@ new:    lda #NOTHING            ; forget the old one: the stars ...
         .endrepeat
         ldx #0
         stx star_twice
-@rain:  ldx #$ff
+@gone:  ldx #$ff
         stx star_made
-        ldx used_n              ; ... and the rain
-        beq gone
-:       ldy used-1,x
-        sta sreg,y
-        dex
-        bne :-
-gone:   stx used_n
         lda star_on
-        beq :+
+        beq other
         ldy star_v
         sty star_made
         jsr star_script
-:       lda rain_on
-        beq other
-        jsr rain_script
-other:  lda in_space            ; the window over the sky
-        beq :+
-        lda #<(sky + 1)
-        ldx #>(sky + 1)
-        bne aim
-:       lda #<(sky + 1 + SKY_HOME)
-        sec
-        sbc down
-        tay
-        lda #>(sky + 1 + SKY_HOME)
-        sbc down+1
-        tax
-        tya
-aim:    .repeat 4, i
-        sta .ident(.sprintf("sky%d", i))
-        stx .ident(.sprintf("sky%d", i)) + 1
-        .endrepeat
-        ldx #250
-        lda in_space
-        bne last
-        lda row0
-        cmp #250 - (HORIZON - TOP + SKY_END)
-        bcs last
-        adc #HORIZON - TOP + SKY_END ; below the horizon there is no sky any more
-        tax
-last:   stx kernel_end
-        lda row0
+other:  lda row0
         cmp row0_is
         beq :+
         jsr lanes
@@ -404,11 +368,9 @@ fill:   .repeat 41, i
         BAND_HIGH (b + 1)
         PUT $10, b * 9 + 8
         .endrepeat
-        lda in_space
-        bne :+
-        rts
-:       sta star_twice
-                                ; while the planet comes the loop may leave out a line (see next_line): everything once more,
+        lda #1
+        sta star_twice
+                                ; while the ground comes the loop may leave out a line (see next_line): everything once more,
                                 ; on lines with another distance from the lines of fetching
         .repeat 4, b
         .repeat 4, i
@@ -425,74 +387,6 @@ fill:   .repeat 41, i
         lda sval,x
         PUT $10, 52 + b * 5 + 4
         .endrepeat
-        rts
-.endproc
-
-.proc rain_script               ; the drops 1-3 of every column
-        ldx #2
-column: stx r_t
-        txa
-        asl
-        clc
-        adc #<(RAIN * 2)
-        sta r_t+1               ; register x
-        lda rain_p
-        clc
-        adc rain_off,x
-        cmp #52
-        bcc :+
-        sbc #52
-        clc
-:       adc #22                 ; the line when the drop above is over
-        sta r_t+2
-        txa
-        clc
-        adc #3
-        tax
-drop:   ldy r_t+2
-        lda first_line,y
-        tay
-        lda rain_x,x
-        sta r_t+3
-        lda r_t+1
-        jsr put
-        lda rain_y,x
-        sta r_t+3
-        lda r_t+1
-        ora #1
-        jsr put
-        lda r_t+2
-        clc
-        adc #52
-        sta r_t+2
-        inx
-        inx
-        inx
-        cpx #12
-        bcc drop
-        ldx r_t
-        dex
-        bpl column
-        rts
-.endproc
-.proc put                       ; A = register, r_t+3 = value, Y = line, or the next free one
-        sta r_t+4
-        bne test
-:       lda next_line,y
-        tay
-test:   lda sreg,y
-        cmp #NOTHING
-        bne :-
-        lda r_t+4
-        sta sreg,y
-        lda r_t+3
-        sta sval,y
-        sty r_t+5
-        ldy used_n
-        lda r_t+5
-        sta used,y
-        inc used_n
-        ldy r_t+5
         rts
 .endproc
 
@@ -541,11 +435,7 @@ place:  lda down+1
 far:    lda #199
 :       clc
         adc #TOP
-        ldx cue                 ; (its place in memory is being filled)
-        cpx #2
-        bcc :+
-        lda #250
-:       sta row0
+        sta row0
         rts
 .endproc
 
@@ -585,42 +475,7 @@ on:
 over:
         .endscope
         .endrepeat
-        lda star_v              ; they go up with the sky
-        sec
-        sbc down_step
-        bcc :+
-        jmp same
-:       ldy #0                  ; the bands change their places
-        ldx #3
-:       lda star_x,x
-        pha
-        lda star_h,x
-        pha
-        dex
-        bpl :-
-        .repeat 16, i
-        lda star_x + 4 + i
-        sta star_x + i
-        lda star_h + 4 + i
-        sta star_h + i
-        .endrepeat
-        ldy #16
-:       pla
-        sta star_h,y
-        pla
-        sta star_x,y
-        iny
-        cpy #20
-        bne :-
-        lda star_v
-        sec
-        sbc down_step
-        clc
-        adc #48
-same:   ldx in_space
-        bne :+                  ; (nothing moves up there)
-        sta star_v
-:       lda s_msb
+        lda s_msb
         and #$0f
         ora star_h
         ora star_h+1
@@ -649,221 +504,242 @@ same:   ldx in_space
         rts
 .endproc
 
-; --- the rain of grease -----------------------------------------------------------------
-.proc move_rain
-        lda rain_on
+; --- grease: it flies from a dragon's mouth to the star ------------------------------------------
+STAR_SX = STAR_X + 24 - 12              ; the drop's sprite when it has arrived
+STAR_SY = STAR_Y + 50 - 14
+ev_throw: tay                           ; A = dragon
+        ldx #3
+:       lda throw_t,x
+        beq :+
+        dex
+        bpl :-
+        rts
+:       lda #FALL + 1
+        sta throw_t,x
+        txa                             ; tables of 2 and 3 bytes
+        asl
+        sta l_t+2
+        lda fly_x+2,y                   ; from its middle
+        clc
+        adc #12
+        sta throw_x+4,x
+        lda fly_x+4,y
+        adc #0
+        sta throw_x+8,x
+        lda #128
+        sta throw_x,x
+        lda fly_y+2,y
+        clc
+        adc #4
+        ldy l_t+2
+        sta throw_y+1,y
+        lda #128
+        sta throw_y,y
+        sec                             ; as far as it is, / 32: * 8 in parts of a dot
+        lda #STAR_SX
+        sbc throw_x+4,x
+        sta l_t
+        lda #0
+        sbc throw_x+8,x
+        .repeat 3
+        asl l_t
+        rol
+        .endrepeat
+        sta throw_dx+1,y
+        lda l_t
+        sta throw_dx,y
+        sec
+        lda #STAR_SY
+        sbc throw_y+1,y
+        sta l_t
+        lda #0
+        sbc #0
+        .repeat 3
+        asl l_t
+        rol
+        .endrepeat
+        sta throw_dy+1,y
+        lda l_t
+        sta throw_dy,y
+        rts
+.proc move_drops
+        lda still
         bne :+
         rts
-:       lda rain_front
-        cmp #254
-        bcs :+
-        adc #2
-        sta rain_front
-:       lda rain_stop
-        beq :+
-        lda rain_tail
-        clc
-        adc #2
-        sta rain_tail
-        cmp #210
-        bcc :+
-        lda #0                  ; it is over
-        sta rain_on
-        lda s_en
-        and #$1f
+:       ldx #3
+each:   lda throw_t,x
+        beq hide
+        dec throw_t,x
+        bne fly
+        inc drops_down                  ; it has arrived
+hide:   lda s_en
+        and not_bit+4,x
         sta s_en
-        rts
-:       lda rain_p
+        jmp next
+fly:    txa
+        asl
+        tay
         clc
-        adc #2
-        cmp #52
-        bcc :+
-        sbc #52
-:       sta rain_p
-        ldx #2
-column: lda rain_p
+        lda throw_x,x
+        adc throw_dx,y
+        sta throw_x,x
+        lda throw_x+4,x
+        adc throw_dx+1,y
+        sta throw_x+4,x
+        sta s_xy + DROP4 * 2,y
+        lda throw_dx+1,y
+        and #$80
+        beq :+
+        lda #$ff
+:       adc throw_x+8,x
+        sta throw_x+8,x
+        beq :+
+        lda s_msb
+        ora bit_of+4,x
+        bne :++
+:       lda s_msb
+        and not_bit+4,x
+:       sta s_msb
         clc
-        adc rain_off,x
-        cmp #52
-        bcc :+
-        sbc #52
-:       sta l_t
-        cmp #2
-        bcs :+
-        lda rain_x+6,x          ; a new one on top
-        sta rain_x+9,x
-        lda rain_x+3,x
-        sta rain_x+6,x
-        lda rain_x,x
-        sta rain_x+3,x
-        jsr new_drop
-:       stx l_t+1
-        lda #DROP
-        sta rain_pic,x
-        txa
-        clc
-        adc #9
-        tay                     ; the lowest first
+        lda throw_y,y
+        adc throw_dy,y
+        sta throw_y,y
+        lda throw_y+1,y
+        adc throw_dy+1,y
+        sta throw_y+1,y
+        sta l_t
+        sty l_t+1
+        ldy throw_t,x                   ; and higher in the middle of its way
         lda l_t
-        clc
-        adc #156
-drop:   sta l_t+2
-        cmp rain_front
-        bcs hidden
-        cmp rain_tail
-        bcs :+
-hidden: lda #255
-        bne have
-:       cmp rain_ground,x
-        bcc have
-        sbc rain_ground,x       ; it has arrived: drops jump up
-        cmp #2
-        bcs :+
-        pha
-        inc drops_down          ; (two lines per picture: this happens once)
-        lda rain_x,y
-        sta drop_x
-        pla
-:       cmp #12
-        bcs hidden
-        lsr
-        lsr
-        lsr
-        clc
-        adc #SPLASH0
-        sta rain_pic,x
-        lda rain_ground,x
-have:   sta rain_y,y
-        dey
-        dey
-        dey
-        bmi :+
-        lda l_t+2
         sec
-        sbc #52
-        jmp drop
-:       lda #DROP
-        sta s_pic+RAIN,x
+        sbc HUMP,y
+        ldy l_t+1
+        sta s_xy + DROP4 * 2 + 1,y
+        lda #DROP
+        sta s_pic+DROP4,x
         lda #7
-        sta s_col+RAIN,x
+        sta s_col+DROP4,x
+        lda s_en
+        ora bit_of+4,x
+        sta s_en
+next:   dex
+        bmi :+
+        jmp each
+:       rts
+.endproc
+
+; --- the star flares up: everything is white, meanwhile place.s brings the other picture; then the sky gets dark again ----------
+.proc flash
+        ldx flash_t
+        beq out
+        cpx #12
+        bcc :+
+        lda cue                         ; not before the picture is there
+        cmp #2
+        bne wait
+:       inc flash_t
+wait:   lda flash_colour-1,x
+        cpx #12
+        bcs sky
+        sta $d020
+        rts
+sky:    sta $d021
+        lda #0
+        sta $d020
+        lda #$1b
+        sta v_d011
+        cpx #FLASH_LEN
+        bne out
+        lda #0
+        sta flash_t
+out:    rts
+.endproc
+flash_colour: .byte 1,1,1,1,1,1,1,1,1,1,1, 1,1,7,7,7,10,10,10,8,8,8,2,2,2,9,9,9,0
+FLASH_LEN = * - flash_colour
+
+; --- sparks over the fire -------------------------------------------------------------------------------
+.proc random                            ; keeps X, Y
+        lda seed
+        asl
+        bcc :+
+        eor #$1d
+:       sta seed
+        rts
+.endproc
+.proc move_sparks
+        ldx #SPARKS - 1
+each:   lda spark_t,x
+        bne alive
+        jsr random                      ; a new one, sooner or later
+        cmp #24
+        bcs hide
+        and #15
+        asl
+        adc #STAR_X + 24 - 12 - 15
+        sta spark_x,x
+        lda #STAR_Y + 50 - 26
+        sta spark_y,x
+        jsr random
+        and #15
+        adc #34
+        sta spark_t,x
+alive:  dec spark_t,x
+        lda spark_t,x
+        lsr
+        lsr
+        lsr
+        tay
+        lda spark_colour,y
+        sta s_col,x
+        txa                             ; two speeds
+        lsr
+        lda #<-1
+        bcc :+
+        lda pictures
+        lsr
+        lda #<-1
+        bcc :+
+        lda #<-2
+:       clc
+        adc spark_y,x
+        sta spark_y,x
+        lda spark_t,x                   ; to and fro
+        clc
+        adc bit_of,x
+        and #15
+        tay
+        lda sway,y
+        clc
+        adc spark_x,x
+        sta l_t
         txa
         asl
         tay
-        lda rain_x,x
-        sta s_xy + RAIN * 2,y
-        lda rain_y,x
-        sta s_xy + RAIN * 2 + 1,y
-        dex
-        bmi :+
-        jmp column
-:       lda s_msb
-        and #$1f
-        ora #$80
-        sta s_msb
-        lda s_en
-        ora #$e0
-        sta s_en
-        rts
-new_drop: ldy rain_seed
-        iny
-        tya
-        and #15
-        sta rain_seed
-        tay
-        lda chance,y            ; 0-79
-        clc
-        adc rain_left,x
-        sta rain_x,x
-        rts
-rain_seed: .byte 0
-.endproc
-
-; --- the small dragon ----------------------------------------------------------------------
-.proc move_kid
-        lda kid_on
-        bne :+
-        rts
-:       lda #3
-        sta s_col+KID
-        lda s_en
-        ora #1 << KID
-        sta s_en
-        inc kid_t
-        lda kid_on
-        cmp #2
-        beq there
-        lda kid_f               ; it runs, three dots in two pictures
-        eor #1
-        sta kid_f
-        clc
-        adc #1
-        sta l_t
-        lda kid_x
-        sec
-        sbc l_t
-        sta kid_x
-        bcs :+
-        dec kid_x+1
-:       lda kid_t
-        lsr
-        lsr
+        lda l_t
+        sta s_xy,y
+        lda spark_y,x
+        sta s_xy+1,y
+        txa
         and #3
-        tay
-        lda run_pics,y
-        sta s_pic+KID
-        ldy #0                  ; hops
-        lda kid_t
-:       cmp #12
-        bcc :+
-        sbc #12
-        bcs :-
-:       tay
-        lda kid_t               ; the meadow goes down to the left
-        cmp #KID_DOWN
-        bcc :+
-        lda #KID_DOWN
-:       lsr
-        lsr
-        lsr
         clc
-        adc #GROUND - KID_DOWN / 8
-        sec
-        sbc RUN_HOP,y
-        sta s_xy + KID * 2 + 1
-        lda kid_x+1
-        bne place
-        lda kid_x
-        cmp #KID_TO
-        bcs place
-        inc kid_on
-        lda #0
-        sta kid_t
-place:  lda kid_x
-        sta s_xy + KID * 2
-        lda kid_x+1
-        beq :+
-        lda s_msb
-        ora #1 << KID
-        bne :++
+        adc #STAR0
+        sta s_pic,x
+        lda s_en
+        ora bit_of,x
+        sta s_en
+        jmp next
+hide:   lda s_en
+        and not_bit,x
+        sta s_en
+next:   dex
+        bmi :+
+        jmp each
 :       lda s_msb
-        and #<~(1 << KID)
-:       sta s_msb
+        and #$e0
+        sta s_msb
         rts
-there:  ldy kid_t
-        cpy #UP_LEN
-        bcc :+
-        ldy #0
-        sty kid_t
-:       lda #GROUND
-        sec
-        sbc UP_HOP,y
-        sta s_xy + KID * 2 + 1
-        lda #KID_UP
-        cpy #18
-        bcc :+
-        lda #KID_FRONT
-:       sta s_pic+KID
-        rts
+sway:   .byte 0,1,1,2,2,2,1,1,0,<-1,<-1,<-2,<-2,<-2,<-1,<-1
+spark_colour: .byte 9,2,8,10,7,1,1
 .endproc
 
 ; --- medals: they fall, bounce, get a name and a number that counts up -------------------------
@@ -1207,8 +1083,8 @@ done:   rts
 .endproc
 
 ; --- events ------------------------------------------------------------------------------------
-event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_colour0-1, ev_colour1-1, ev_cue-1, ev_drop-1, ev_stars-1, ev_nothing-1
-        .word ev_kid-1, ev_rain-1, ev_medal-1, ev_line-1, ev_over-1
+event_table: .word ev_nothing-1, ev_part-1, ev_boom-1, ev_sound-1, ev_colour0-1, ev_colour1-1, ev_flare-1, ev_drop-1, ev_stars-1, ev_still-1
+        .word ev_throw-1, ev_medal-1, ev_line-1, ev_floor-1, ev_over-1
 back_:  lda ev_ptr              ; this event again
         sec
         sbc #3
@@ -1239,27 +1115,33 @@ ev_colour0: sta fly_col
         rts
 ev_colour1: sta fly_col+1
         rts
-ev_cue: inc cue
-        rts
-ev_drop: tax                    ; 1: the planet comes, 2: down to it
-        lda #<drop
-        ldy #>drop
-        dex
-        beq :+
-        stx down+1              ; (SKY_HOME is more than 255)
-        lda #0
-        sta in_space
-        lda #<SKY_HOME
-        sta down
-        lda #<(drop + DROP2)
-        ldy #>(drop + DROP2)
-:       sta down_ptr
-        sty down_ptr+1
+ev_drop: lda #<drop             ; the ground comes
+        sta down_ptr
+        lda #>drop
+        sta down_ptr+1
         lda #0
         sta down_f
         inc down_on
         rts
-        .assert SKY_HOME > 255 .and SKY_HOME < 512, error
+ev_still: lda #115              ; it is there: no more script
+        sta iq_lo+2
+        lda #IQ_MORE + 1
+        sta iq_do+2
+        lda #$1b
+        sta v_d011
+        inc still
+        rts
+ev_flare: lda #$0b
+        sta v_d011
+        lda #1
+        sta cue
+        sta flash_t
+        lda #0
+        sta s_en
+        sta s_msb
+        lda #$e0                ; sparks are fine, medals have three colours
+        sta $d01c
+        rts
 ev_stars: sta star_on
         cmp #0
         bne :+
@@ -1272,18 +1154,6 @@ ev_stars: sta star_on
         lda #$ff                ; from now on all sprites have three colours
         sta $d01c
 :       rts
-ev_kid: sta kid_on
-        lda #<KID_FROM
-        sta kid_x
-        lda #>KID_FROM
-        sta kid_x+1
-        rts
-ev_rain: cmp #0
-        beq :+
-        sta rain_on
-        rts
-:       inc rain_stop
-        rts
 ev_medal: tax
         inx
         stx medal_n
@@ -1311,11 +1181,11 @@ ev_medal: tax
         lda #0                  ; (one byte)
 :       cmp #>10000
         bcc set
-        bne high
+        bne toobig
         ldy number
         cpy #<10000
         bcc set
-high:   lda #<9999              ; there is room for four digits
+toobig: lda #<9999              ; there is room for four digits
         sta number
         lda #>9999
 set:    sta number+1
@@ -1328,6 +1198,8 @@ set:    sta number+1
         lda s_en
         ora bit_of+RAIN,x
         sta s_en
+        rts
+ev_floor: sta floor
         rts
 ev_line: sta line_t
         lda #<last_dots
@@ -1358,7 +1230,7 @@ skip_film: lda frame+1          ; fire: not in the first second
         bcc not_yet
 :       lda #1
         bne leave
-ev_over: lda #0
+ev_over: lda #'3'               ; the farewell comes next: it lies in END3, too
 leave:  sei
         sta film_skip
         ldx #FILM_STACK
@@ -1380,6 +1252,7 @@ not_yet: rts
 
 ; --- the main program ----------------------------------------------------------------------------
 .proc home
+        jsr place_first         ; (moves something away from the place of the characters)
         ldx #0
         txa
 :       sta SCREEN,x            ; no letters
@@ -1401,6 +1274,12 @@ not_yet: rts
         sta CHARS + 8 + 256,x
         lda #NOTHING
         sta sreg,x
+        txa
+        clc
+        adc #254
+        and #7
+        ora #$18
+        sta keep_off,x
         lda #0
         sta sval,x
         inx
@@ -1421,8 +1300,34 @@ not_yet: rts
         bcc :-
         lda #0
         sta $7fff               ; what the chip shows when it has nothing to show
-        jsr place_first
         jsr texts
+        ldx #sky_far - sky_at - 1 ; some stars that stand still, in the rows of letters
+:       ldy sky_at,x
+        txa
+        and #1
+        clc
+        adc #STAR_CHAR
+        sta SCREEN,y
+        lda #1
+        sta $d800,y
+        dex
+        bpl :-
+        ldx #sky_end - sky_far - 1
+:       ldy sky_far,x
+        txa
+        and #1
+        clc
+        adc #STAR_CHAR
+        sta SCREEN + 256,y
+        lda #1
+        sta $d800 + 256,y
+        dex
+        bpl :-
+        ldx #15
+:       lda star_chars,x
+        sta CHARS + STAR_CHAR * 8,x
+        dex
+        bpl :-
         ldx #19
 :       lda stars,x
         asl
@@ -1437,20 +1342,14 @@ not_yet: rts
 :       sta star_h,x
         dex
         bpl :--
-        ldx #11
-:       lda rain_drops,x
-        sta rain_x,x
-        lda #255
-        sta rain_y,x
-        dex
-        bpl :-
         lda #20
         sta star_v
         lda #178
         sta down
         lda #TOP + 178
         sta row0
-        inc in_space
+        lda #$5b
+        sta seed
         lda #$ff
         sta star_made
         lda #4
@@ -1506,13 +1405,7 @@ not_yet: rts
         lda #1
         sta $d01a
         cli
-wait:   lda cue
-        beq wait
-        jsr place_change
-        lda #0
-        sta cue
-live:   jsr place_live
-        jmp live
+        jmp place_live
 .endproc
 
 .segment "INIT"
@@ -1600,22 +1493,6 @@ column_on: lda last_to
 
 .segment "DATA"
         .align 256
-keep_off:                       ; the line that would fetch is 6 after a lane, one after the next lane; an entry may be written at the end of the line before
-        .repeat 256, i
-        .byte ((i + 254) & 7) | $18
-        .endrepeat
-; For the rain: the next free line, and the first one from a line on. Not the lanes, and not the second line after a line of
-; fetching: when there are sprites on a line of fetching, too, the loop comes too late for it and leaves it out.
-.define TAKEN(l) ((l) .mod 5 = LANE .mod 5 .or (l) .mod 8 = (TOP + 2) .mod 8)
-.macro FREE_FROM l
-        .if .not TAKEN(l)
-        .byte <(l)
-        .elseif .not TAKEN(l + 1)
-        .byte <(l + 1)
-        .else
-        .byte <(l + 2)
-        .endif
-.endmacro
 lane_of: .repeat 256 - TOP, i    ; for row0 = TOP + i: number of the first lane from line row0 - 6 on
         .byte (TOP + i - 6 - LANE + 4 + 5) / 5 - 1
         .endrepeat
@@ -1625,29 +1502,19 @@ fill_at: .repeat 48, i
 lane_line: .repeat 42, i
         .byte <(LANE + 5 * i)
         .endrepeat
-next_line: .repeat 256, i
-        FREE_FROM i + 1
-        .endrepeat
-first_line: .repeat 256, i      ; (the loop's first round carries out the entry of line KERNEL + 2)
-        .if i < KERNEL + 2
-        FREE_FROM KERNEL + 2
-        .else
-        FREE_FROM i
-        .endif
-        .endrepeat
 star_lines: .incbin "gen/starlines.bin"
-sky:    .incbin "gen/sky.bin"
-        .res 80, 7              ; (as below the horizon)
 irq_line: .byte 255, 8, KERNEL
 irq_do:   .byte IQ_FRAME, IQ_MUSIC, IQ_MORE
 star_ink: .byte 11, 12, 15, 1,  11, 11, 12, 15,  11, 11, 11, 12
 stars:  .byte 20, 150, 90, 61,  133, 40, 12, 170,  75, 101, 160, 20,  168, 9, 57, 120,  44, 128, 110, 84
-rain_off:  .byte 0, 17, 34
-chance: .byte 11, 64, 37, 78, 22, 50, 5, 70, 31, 57, 17, 74, 43, 2, 60, 27
-run_pics: .byte KID_RUN0, KID_RUN1, KID_RUN2, KID_RUN1
 medal_x:  .byte 56, 160, <264
+STAR_CHAR = 72                  ; (letters are 1-64)
+star_chars: .byte 0, 0, 0, $10, 0, 0, 0, 0,  0, 0, $08, $1c, $08, 0, 0, 0
 middle_of: .byte 7, 20, 33      ; the medals' columns
 count_what: .byte film_rocks - FILM_INFO, film_falls - FILM_INFO, film_grease - FILM_INFO
+sky_at:  .byte SKY_ROWS
+sky_far: .byte SKY_FAR
+sky_end:
 drop:   .incbin "gen/drop.bin"
 event_list: .incbin "gen/events.bin"
 .segment "SPRITES"
