@@ -175,8 +175,7 @@ row_:   stx count
         txa
         asl
         adc #TABLE_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         ldx count
         lda place_colour,x
         sta tmp+1
@@ -258,7 +257,7 @@ times_9: .byte 0, 9, 18, 27, 36
         lda table_mode
         jsr show_table
         jsr cart_hole                   ; that was its place
-        jmp leave
+        beq leave   ; always
 .elseif .not .defined(TAPE)
         lda disk_have                   ; is the show there?
         eor #FILE_TABLE
@@ -292,11 +291,9 @@ times_9: .byte 0, 9, 18, 27, 36
         bne :+
         jsr idle_long
         bcc out
-:       jsr menu_open
-out:    jmp frame_done
-waits:  lda pressed                     ; it stays until a button is pressed, F7 or RUN/STOP
-        ora pressed+1
-        and #16
+:       jmp menu_open
+out:    rts
+waits:  jsr fire_hit                    ; it stays until a button is pressed, F7 or RUN/STOP
         ora f7_hit
         ora stop_key
         bne leave
@@ -311,9 +308,7 @@ waits:  lda pressed                     ; it stays until a button is pressed, F7
 leave:  lda table_mode
         beq :-
         jmp to_menu
-edit:   lda pressed                     ; a joystick can only say yes
-        ora pressed+1
-        and #16
+edit:   jsr fire_hit                    ; a joystick can only say yes
         bne done
         lda table_at                    ; X = which letter, Y = its place in the table
         tax
@@ -364,11 +359,13 @@ done:   lda #0
         cmp #TYPE_STOP + 1
         bne :+
         jmp to_menu
-:       jsr save_game
+:
 .ifndef TAPE
-        jsr table_wanted
+        jsr save_game
+        jmp table_wanted
+.else
+        jmp save_game
 .endif
-        jmp frame_done
 .else
         jmp to_menu
 .endif

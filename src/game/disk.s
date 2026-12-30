@@ -195,7 +195,7 @@ waiting: bit BUS
         jmp patience
 :       lda #33
         sta disk_part
-        lda #0
+        txa
         sta disk_sum
         inc disk_state
         rts
@@ -317,7 +317,7 @@ written: dex
         jsr disk_answers
         bcc :+
         jmp disk_lost
-:       lda #0
+:       tya
         sta disk_save
         lda disk_file
         cmp #FILE_SAVED
@@ -417,7 +417,7 @@ revive: lda #REST                       ; or is it back? (The DOS does not liste
         lda #1
         sta disk_alive
         rts
-:       lda #0                          ; no: "words" for the DOS
+:       tya
         sta disk_place
         sta disk_next
         lda #PATIENCE
@@ -485,7 +485,7 @@ edge:   txa
         rts
 over:   lda #AGAIN_SOON                 ; the drive is busy now, and then our program should answer
         sta disk_pause
-        lda #0
+        txa
         sta disk_state
         rts
 not_yet: bne nobody
@@ -570,7 +570,7 @@ bit_:   tya                             ; CLK low and the bit ...
 nobody: lda #1
         sec
         rts
-taken:  clc
+taken:
         rts
 .endproc
 .segment "LATE2"
@@ -779,7 +779,7 @@ ATN_LO   = $08
         jsr disk_delay
         lda #BANK
         sta BUS
-        lda #0
+        txa
         sta disk_dying
         lda #1
         sta disk_left
@@ -821,7 +821,7 @@ out:    rts
         jsr disk_delay
         lda #40
         sta disk_wait
-:       lda #0
+:       txa
         sta $90
         lda save_device
         jsr K_LISTEN
@@ -898,7 +898,7 @@ out:    rts
         sta $dd05
         lda #$19
         sta $dd0e
-        lda #0
+        txa
         jsr K_LOAD
         bcs :+                          ; not there: it is tried again
         lda disk_want

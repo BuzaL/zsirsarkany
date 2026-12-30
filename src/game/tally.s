@@ -133,7 +133,7 @@ all:    lda frame                       ; the better ones shine: one row after t
         bcs button
         tax
         jsr tally_numbers
-        jmp button
+        bmi button   ; always
 text:   lda frame                       ; the last line: what has happened, what the button does, a new high score
         and #$38
         bne button
@@ -181,9 +181,7 @@ button: lda calm_time
         beq :+
         ldy #2
         jmp table_open                  ; which goes on to the menu
-:       pla                             ; (calm_frame has called this)
-        pla
-        jmp to_menu
+:       jmp to_menu
 .endproc
 .segment "RODATA"
 tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
@@ -200,7 +198,7 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
         tax
         dex                             ; --- what it is about ---
         bne :+
-        jmp dust
+        beq dust   ; always
 :       ldy first_slot
         lda icon_x,y
         sta tmp+1
@@ -210,7 +208,7 @@ tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
         beq medium
         dex
         bne :+
-        jmp big
+        beq big   ; always
 :
         ldx #5*SLOTS + 1                ; falls: a burst
         lda #K_GREASE
@@ -231,20 +229,15 @@ medium: ldx #2*SLOTS + 1
         lda #K_MED1
         jsr one
         lda #BAND_TOP + 10*8 + 4 - 9
-place:  sta r_y,x
-        sta r_cy,x
-        rts
+place:  jmp set_height
 one:    sta new_kind                    ; it stands still in slot X
         jsr set_kind
         lda #15                         ; always grey, whatever colour they had in the round
         sta r_col,x
-        lda #0
+        jsr still
         sta r_vl,x
         sta r_vh,x
         sta r_xl,x
-        sta r_wob,x
-        sta r_wobv,x
-        sta r_amp,x
         lda tmp+1
         clc
         adc #6
@@ -253,20 +246,17 @@ one:    sta new_kind                    ; it stands still in slot X
 dust:   ldx #1                          ; three pebbles
 :       stx count
         lda dust_row,x
-        tax
-        jsr row_pointers
+        jsr row_a
         ldx count
         ldy first_slot
         beq @one
         inx
         inx
 @one:   ldy dust_col,x
-        lda #CH_PEBBLE
-        sta (p),y
-        sta (bk),y
         lda #15
-        sta (r),y
-        sta (bc),y
+        sta plain
+        lda #CH_PEBBLE
+        jsr put_both
         ldx count
         dex
         bpl :-
@@ -275,7 +265,7 @@ big:    lda #BAND_TOP + 3*BAND_H + FIRST_Y
         sta tmp
         lda tmp+1
         sta save_x
-        lda #0
+        txa
         sta tmp+1                       ; it does not move
         sta band
         sta count
@@ -327,7 +317,7 @@ one_head:
         and #1
         tay
         lda tally_inks,y
-        sta tmp
+        sta plain
         tya
         asl
         asl
@@ -342,27 +332,20 @@ one_head:
 two:    jsr row_pointers
         ldy column
         lda tmp+1
-        jsr cell
+        jsr put_both
         iny
         lda tmp+1
         clc
         adc #2
-        jsr cell
+        jsr put_both
         inc tmp+1
-        rts
-cell:   sta (p),y
-        sta (bk),y
-        lda tmp
-        sta (r),y
-        sta (bc),y
         rts
 .endproc
 
 .proc tally_numbers                     ; the numbers of row X (1-5)
         stx along_from
         lda tally_rows,x
-        tax
-        jsr row_pointers
+        jsr row_a
         lda players
         asl
         sta along                       ; columns to do
@@ -498,11 +481,7 @@ digit:  clc
         ldx shift
         bne :+
         txa                             ; no 0 in front
-:       sta (p),y
-        sta (bk),y
-        lda plain
-        sta (r),y
-        sta (bc),y
+:       jsr put_both
         iny
         rts
 .endproc

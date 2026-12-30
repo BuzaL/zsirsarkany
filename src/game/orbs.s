@@ -250,7 +250,7 @@ not_mine:
         jsr steer
 flies:  jsr orb_bend
         bcs orb_end
-        clc
+
         lda ob_frac,x
         adc ob_vl,x
         sta ob_frac,x
@@ -282,7 +282,7 @@ flies:  jsr orb_bend
         adc #6                          ; so far outside that its tail has gone, too
         cmp #40 + 12
         bcs gone
-        jmp orb_draw
+        bcc orb_draw   ; always
 gone:   jmp orb_free
 .endproc
 .proc orb_bend                          ; the hole pulls orb X; carry set: swallowed
@@ -291,10 +291,8 @@ gone:   jmp orb_free
         lda ob_col,x
         sec
         sbc hole_mid
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #14
+        jsr positive
+        cmp #14
         bcs free
         sta tmp
         lda ob_row,x
@@ -377,8 +375,7 @@ row:    ldy shape
         lda #99                         ; outside: nothing of it is drawn
         sta column
         lda #24
-:       tax
-        jsr row_pointers
+:       jsr row_a
         ldy column
 cell:   ldx shape
         inc shape
@@ -490,7 +487,7 @@ next:   dex
 hit:    txa
         pha
         tya
-        clc
+
         adc #W_ROCKET
         sta shot_weapon
         lda tmp
@@ -530,7 +527,7 @@ shoot:  pla                             ; the orb: the first three are those of 
         jsr orb_ring
         stx save_x
 ends:   jsr orb_end
-        jmp flies_on
+        beq flies_on   ; always
 pierces:
         lda hit_kind
         cmp #K_BIG
@@ -700,7 +697,7 @@ lines:  lda r_cy,y
         bcc yes
         cmp tmp
         rts
-yes:    clc
+yes:
         rts
 no:     sec
         rts

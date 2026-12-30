@@ -16,21 +16,14 @@ HOLE_MIDDLE = 141               ; ship_y at the height of the hole
 
 .segment "CODE"
 .proc ships_reset                       ; both dragons to their starting places
+        lda #0                          ; ship_xl ... flicked lie one behind the other
+        ldx #flicked + 1 - ship_xl
+        .assert flicked + 1 - ship_xl = 29, error, "ships_reset: the order in vars.s"
+:       sta ship_xl,x
+        dex
+        bpl :-
         ldx #1
-next:   lda #0
-        sta ship_xl,x
-        sta ship_yl,x
-        sta speed_lo,x
-        sta speed_lo+2,x
-        sta speed_hi,x
-        sta speed_hi+2,x
-        sta ship_mode,x
-        sta ship_time,x
-        sta face,x
-        sta turning,x
-        sta flicked,x
-        sta flick_time,x
-        lda #SHIP_MIN_X
+next:   lda #SHIP_MIN_X
         sta ship_xh,x
         lda #0
         sta shield,x
@@ -96,26 +89,11 @@ same:   lda tmp+1
         rts
 .endproc
 
-.macro wanted speed, minus, plus        ; from two joystick bits of player X
-        lda #0
-        sta tmp
-        sta tmp+1
-        lda input,x
-        and #plus
-        beq :+
-        lda #<(speed)
-        sta tmp
-        lda #>(speed)
-        sta tmp+1
-:       lda input,x
-        and #minus
-        beq :+
-        lda #<(-(speed))
-        sta tmp
-        lda #>(-(speed))
-        sta tmp+1
-:
-.endmacro
+; the speed that two bits of the joystick ask for: 0, minus (1), plus (2), both: minus, as always
+.assert <SHIP_SPEED_X = <SHIP_SPEED_Y, error, "want_lo is for both"
+want_lo: .lobytes 0, -SHIP_SPEED_X, SHIP_SPEED_X, -SHIP_SPEED_X
+want_x:  .hibytes 0, -SHIP_SPEED_X, SHIP_SPEED_X, -SHIP_SPEED_X
+want_y:  .hibytes 0, -SHIP_SPEED_Y, SHIP_SPEED_Y, -SHIP_SPEED_Y
 
 .proc ships_update
         lda #0
@@ -180,13 +158,27 @@ flying_one:
         lda part
         cmp #HOLE_PART
         bcs near_hole
-:       wanted SHIP_SPEED_X, 4, 8
+:       lda input,x                     ; left 4, right 8
+        lsr
+        lsr
+        and #3
+        tay
+        lda want_lo,y
+        sta tmp
+        lda want_x,y
+        sta tmp+1
         jmp speed_set
 near_hole:                              ; only the way it looks it is strong enough
         jsr hole_speed
 speed_set:
         jsr chase
-        wanted SHIP_SPEED_Y, 1, 2
+        lda input,x                     ; up 1, down 2
+        and #3
+        tay
+        lda want_lo,y
+        sta tmp
+        lda want_y,y
+        sta tmp+1
         inx
         inx
         jsr chase
@@ -459,7 +451,7 @@ eighth: beq :++                         ; signed A / 8, but at least one step
         bne :++
 :       lda #TALLY_Y
 :       sec
-        jmp fall_in::home_y
+        bcs fall_in::home_y   ; always
 win_y:  .byte 90, 170
 .endproc
 .segment "CODE3"
@@ -600,13 +592,7 @@ paint:  sta so_col,y
 :       lda #0
 :       clc
         adc ship_y,x
-        sta so_y,y
-        sta so_y+1,y
-        lda #0
-        jsr place_sprite
-        iny
-        lda #12
-        jsr place_sprite
+        jsr both_halves
         lda first_slot
         ora turning,x
         bne done
@@ -762,10 +748,10 @@ near:   jmp there
         txa
         pha
         jsr target
-        look_behind                     ; interrupts look after themselves
+        jsr behind                      ; interrupts look after themselves
         lda tmp+3
         jsr copy_dragon
-        look_front
+        jsr front_again
         pla
         tax
 there:  ldy pic_y
@@ -806,46 +792,11 @@ target: txa                             ; X + 256 * Y = address of sprite SPR_LI
 :       rts
 .endproc
 
-.proc crash                             ; both halves blow up
-        lda ship_time,x
-        lsr
-        lsr
-        lsr
-        cmp #EXPLOSION_FRAMES
-        bcc :+
-        lda #M_HIDDEN
-        sta ship_mode,x
-        rts
-:       jsr first_sprite
-        pha
-        lda ship_time,x
-        lsr
-        lsr
-        lsr
-        clc
-        adc #SPR_EXPLOSION
-        sta so_ptr,y
-        sta so_ptr+1,y
-        pla
-        lda #7
-        sta so_col,y
-        lda ship_colour,x
-        sta so_col+1,y
-        lda ship_y,x
-        sta so_y,y
-        sta so_y+1,y
-        lda #0
-        jsr place_sprite
-        iny
-        lda #12
-        jmp place_sprite
-.endproc
-
 .proc eaten                             ; one sprite, spinning and shrinking
         lda ship_time,x
         cmp #64
         bcc :+
-        lda #M_HIDDEN
+gone:   lda #M_HIDDEN
         sta ship_mode,x
         rts
 :       jsr first_sprite
@@ -861,9 +812,15 @@ target: txa                             ; X + 256 * Y = address of sprite SPR_LI
         adc #DR_SWALLOW
         jsr show_picture
         lda ship_time,x
-        tax
+        cmp #32                         ; the second half of the way is the first one backwards, on the other side
+        bcc :+
+        eor #63
+:       tax
         lda orbit_x,x
-        cmp #$80
+        bcc :+
+        eor #$ff
+        adc #0                          ; carry is set: minus as much
+:       cmp #$80
         ror
         clc
         adc #6
@@ -874,6 +831,35 @@ target: txa                             ; X + 256 * Y = address of sprite SPR_LI
         adc ship_y,x
         sta so_y,y
         pla
+        jmp place_sprite
+.endproc
+
+.proc crash                             ; both halves blow up
+        lda ship_time,x
+        lsr
+        lsr
+        lsr
+        cmp #EXPLOSION_FRAMES
+        bcs eaten::gone
+        adc #SPR_EXPLOSION              ; carry is clear
+        pha
+        jsr first_sprite
+        pla
+        sta so_ptr,y
+        sta so_ptr+1,y
+        lda #7
+        sta so_col,y
+        lda ship_colour,x
+        sta so_col+1,y
+        lda ship_y,x
+.endproc                                ; falls through
+.proc both_halves                       ; sprites Y and Y + 1 side by side at line A
+        sta so_y,y
+        sta so_y+1,y
+        lda #0
+        jsr place_sprite
+        iny
+        lda #12
         jmp place_sprite
 .endproc
 
@@ -946,7 +932,7 @@ protect:
 heal:   lda m_heal
         sta tmp
         ldy player
-        clc
+
         adc hp,y
         cmp #HP_MAX
         bcc :+
@@ -997,7 +983,7 @@ show:   rts
         cmp hole_x
         bcc no
         lda ship_y,x                    ; only near its height
-        sec
+
         sbc #HOLE_MIDDLE - 26
         cmp #52
         bcc eat

@@ -175,7 +175,7 @@ chips_again:                            ; (also src/film/kernel.s)
         sta $dc02
         sta $d015
         sta $d019
-        lda #0
+        txa
         sta $dc03
         lda #$1f
         sta $d418

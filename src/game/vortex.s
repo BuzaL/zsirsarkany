@@ -207,8 +207,7 @@ out:    rts
         lda bar_ink - 1,x
         sta COLOURS + WAIT_ROW*40 - WAIT_LEFT,y
 still:  jmp update_others
-go:     jsr play_on
-        jmp frame_done
+go:     jmp play_on
 menu:   jmp to_menu
 .endproc
 .segment "CODE"
@@ -245,8 +244,7 @@ SIGN_H   = 8
 row_:   lda tmp
         clc
         adc #SIGN_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         lda tmp
         asl
         tax
@@ -581,8 +579,7 @@ cells:  ldy #VX_W - 1
         jmp again
 :       rts
 at_column:                              ; p, r = column vx_col of row X, tmp = the colour of its stars; keeps X
-        ldy row_layer,x
-        lda layer_colour,y
+        lda row_colour,x
         sta tmp
         lda row_lo,x
         clc
@@ -765,14 +762,7 @@ moved:  lda pending
 :
         lda r_link,x
         beq done
-        lda r_dir,x                     ; both copies alike: what changes here
-        asl
-        txa
-        bcs :+
-        adc #SLOTS
-        bcc :++
-:       sbc #SLOTS
-:       tay
+        jsr other_band                  ; both copies alike: what changes here
         lda r_xl,x
         sta r_xl,y
         lda r_xh,x
@@ -788,13 +778,7 @@ moved:  lda pending
         sta r_amp,y
 done:   jmp skip
 over:   lda tmp+2                       ; X = where it lives now
-        asl
-        txa
-        bcs :+
-        adc #SLOTS
-        bcc :++
-:       sbc #SLOTS
-:       tay
+        jsr other_band::with
         pla
         sta r_wob,y
         jmp skip

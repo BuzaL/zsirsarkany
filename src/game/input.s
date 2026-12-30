@@ -161,9 +161,7 @@ two:    lda #$ef
         jsr keys_down
         and #$40                        ; @
         sta turn_hit+1
-edges:  lda #$ff
-        sta $dc00
-        ldx #3                          ; bomb_hit and turn_hit: only the moment it goes down counts
+edges:  ldx #3                          ; bomb_hit and turn_hit: only the moment it goes down counts
 :       lda bomb_hit,x
         tay
         eor bomb_key,x
@@ -259,6 +257,10 @@ out:    rts
 out:    rts
 .endproc
 .segment "CODE"
+random_64:                              ; 0 to 63
+        jsr random
+        and #$3f
+        rts
 ; 8-bit random number in A; keeps X and Y
 .proc random
         inc rnd

@@ -33,8 +33,11 @@ CHARGE_HEAT     = 11                                                            
 w_ink:          .byte ink_fire - beam_colour, 0, ink_ice - beam_colour, ink_gun - beam_colour, ink_laser - beam_colour, ink_wave - beam_colour
 .segment "RODATA"
 ; colours from the tip backwards
+;                    -  small med1 med2 big quarters              copy boom grease shield bomb: the first three colours of the fire (1 = F_ITEM)
+k_flags:        .byte 0, $c0,  $c0, $c0, $c0,$c0,$c0,$c0,          0,   0
 beam_colour:
-ink_fire:       .byte 1,1,1,7,7,7,7,8,8,10,8,2,2
+ink_fire:       .byte F_ITEM,F_ITEM,F_ITEM,7,7,7,7,8,8,10,8,2,2
+k_span:         .byte 1, SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, 0,0,0,0, 0, EXPLOSION_FRAMES     ; and 1, 1, 1
 ink_ice:        .byte 1,1,1,3,3,3,3,14,14,3,14,6,6
 ink_gun:        .byte 1,7,0,0,1,7,0,0,1,7,0,0           ; three shots and nothing between them
 ink_laser:      .byte 1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,3,14,14,6,6
@@ -108,7 +111,7 @@ cone:   lda blast_step                  ; one ring at a time
         lsr
         sta blast_row
         lda #8
-        ldx #8
+        tax
         jsr small_ring
         lda #2
         jsr boom

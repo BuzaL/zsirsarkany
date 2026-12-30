@@ -82,17 +82,17 @@ F_HURTS  = $80
 F_SHOT   = $40
 F_ITEM   = $01
 ;                    -  small med1 med2 big quarters              copy boom grease shield bomb
-k_flags:        .byte 0, $c0,  $c0, $c0, $c0,$c0,$c0,$c0,          0,   0,   F_ITEM, F_ITEM, F_ITEM
 k_base:         .byte 0, SPR_SMALL, SPR_MEDIUM1, SPR_MEDIUM2, 0,0,0,0, 0, SPR_EXPLOSION, SPR_GREASE, SPR_SHIELD, SPR_BOMB
-k_span:         .byte 1, SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, 0,0,0,0, 0, EXPLOSION_FRAMES, 1, 1, 1
 k_wobble:       .byte 0, 32,   0,   0,   0,0,0,0,                  0,   0,   32, 32, 32  ; what keeps its height has r_wob = r_wobv = 0
 ; hit boxes: left edge and width in 2-pixel units, top and height in lines
 k_left:         .byte 0, 3,    2,   2,   4, 0, 4, 0,                0,   0,   2, 2, 2
 k_width:        .byte 0, 6,    8,   8,   8, 8, 8, 8,                0,   0,   9, 9, 9
 k_top:          .byte 0, 1,    2,   2,   5, 5, 0, 0,                0,   0,   0, 0, 0
 k_height:       .byte 0, 10,   15,  15,  16,16,16,16,              0,   0,   14, 13, 14
-k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM, 0,0,0,0, 0, 0, <SCORE_ITEM, <SCORE_ITEM, <SCORE_ITEM
-k_score_hi:     .byte 0, >SCORE_SMALL, >SCORE_MEDIUM, >SCORE_MEDIUM, 0,0,0,0, 0, 0, >SCORE_ITEM, >SCORE_ITEM, >SCORE_ITEM
+        .assert (>SCORE_SMALL) + (>SCORE_MEDIUM) + (<SCORE_ITEM) = 0 && >SCORE_ITEM = 1, error, "the next three tables share their zeros"
+k_score_lo:     .byte 0, <SCORE_SMALL, <SCORE_MEDIUM, <SCORE_MEDIUM     ; and nine zeros
+k_score_hi:     .byte 0, 0, 0, 0                                        ; and six zeros, then 1, 1, 1 for the items
+setting_kind:   .byte 0,0,0,0,0,0, 1,1,1,1, 0,0           ; 1: helps the player, so a high step means little of it (settings.s)
 k_damage:       .byte 0, 0,    1,   1,   2, 2, 2, 2,                0,   0,   0, 0, 0 ; line of df_damage
 .segment "LATE2"
 ; Every part of the song takes eight neighbours of these: grey and brown, blue and violet, green, red.

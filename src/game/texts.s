@@ -215,7 +215,7 @@ next:   txa                             ; p = its character
         bne @row
         lda tmp
         lsr                             ; carry: 7 rows
-        lda #0
+        tya
         bcs @top
         lda (q),y
 @top:   sta (p),y

@@ -54,9 +54,7 @@ free:   jsr random
         asl
         adc #50                         ; height in sprite lines
         sta pb_y,x
-        lda row_layer,y
-        tay
-        lda layer_colour,y
+        lda row_colour,y
         sta pb_sky,x
         jsr random
         and #$1f                        ; half a pixel to one and a half per frame
@@ -149,9 +147,7 @@ hits:   txa                             ; every fourth frame is enough for that
         bne skip
         jsr pebble_hits
         bcc skip
-gone:   jsr wipe_pebble
-        lda #0
-        sta pb_on,x
+gone:   jsr drop_pebble
 skip:   dex
         bpl next
         rts
@@ -192,6 +188,12 @@ colour: ldy pb_at,x                     ; (wipe_pebble has left p and r)
 :       jmp draw
 .endproc
 
+.proc drop_pebble                       ; pebble X is gone; keeps X, leaves its row in p and r
+        jsr wipe_pebble
+        lda #0
+        sta pb_on,x
+        rts
+.endproc
 .proc wipe_pebble                       ; keeps X, leaves its row in p and r
         lda pb_lo,x
         sta p
@@ -252,9 +254,7 @@ next:   lda pb_on,x
         sbc pb_at,x
         cmp #2
         bcs no
-        jsr wipe_pebble
-        lda #0
-        sta pb_on,x
+        jsr drop_pebble
         jsr tally_dust
         lda tmp
         pha

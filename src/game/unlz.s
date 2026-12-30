@@ -25,7 +25,7 @@ end_of_part:
         lda lz_src+1
         sta lz_from+1
         txa
-        clc
+
         adc lz_src
         sta lz_src
         bcc run

@@ -29,8 +29,10 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .segment "BOOTCODE"
         jmp start
 ; --- one turn per frame ----------------------------------------------------------------
-main:   lda ready                       ; wait until the last frame is on screen
-        bne main
+main:   ldx #$ff                        ; whoever left something on the stack: gone
+        txs
+:       lda ready                       ; wait until the last frame is on screen
+        bne :-
         lda front
         eor #32
         sta back
@@ -38,21 +40,7 @@ main:   lda ready                       ; wait until the last frame is on screen
 .ifdef CART
         jsr cart_keys
 .endif
-        ldx state
-        lda state_hi,x
-        pha
-        lda state_lo,x
-        pha
-        rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
-.ifndef TAPE
-          .lobytes load_frame-1
-.endif
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
-.ifndef TAPE
-          .hibytes load_frame-1
-.endif
-
+        jsr to_state
 frame_done:
         inc ready                       ; the frame is complete
 turn_done:
@@ -61,6 +49,23 @@ turn_done:
         lda $d011
         sta busy+1
         jmp main
+.segment "CODE3"
+to_state:
+        ldx state
+        lda state_hi,x
+        pha
+        lda state_lo,x
+        pha
+        rts                             ; to the state's routine, which comes back to frame_done with an rts
+.segment "BOOTCODE"
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .lobytes load_frame-1
+.endif
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .hibytes load_frame-1
+.endif
 
 .assert * <= $0858, error, "OLDBOOT (cfg/game.cfg) must begin behind this"
 .segment "CHARSET"
@@ -248,11 +253,17 @@ clear:  sta $7a00,x
 .proc menu_music                        ; goes round until the game starts
         jsr take_shape
         lda #MUSIC_MENU
+.endproc                                ; falls through
+play_part:                              ; the tune A
         sei
         jsr music_part
         cli
         rts
-.endproc
+fire_hit:                               ; Z clear: a button has gone down
+        lda pressed
+        ora pressed+1
+        and #16
+        rts
 
 .proc to_menu                           ; from the game or the end screen
         jsr hide_all
@@ -386,13 +397,13 @@ clear:  sta $7a00,x
         cmp #VORTEX
         beq :+
         jsr planet_start
-        jmp :++
+        bne :++   ; always
 :       jsr vortex_start
 :
         lda back_part
         bne :+
         jsr stage_music
-        jmp :++
+        bpl :++   ; always
 :       lda stage
         sei
         jsr music_continue
@@ -432,7 +443,7 @@ next:   dex
         lda ship_mode,x
         bne next
         jsr bomb_fire
-        jmp next
+        bpl next   ; always
 done:   rts
 .endproc
 
@@ -486,7 +497,7 @@ done:   rts
         lda state
         cmp #S_PLAY
         beq :+
-        jmp frame_done
+        rts
 :       jsr ships_update
         jsr big_spawn
         lda #1
@@ -563,9 +574,7 @@ out:    jmp turn_done
 .proc give_up                           ; RUN/STOP: the game ends here, with the table of the round and, if it is good enough,
         jsr front_stop                  ; a name in the high scores. Once more RUN/STOP: straight to the menu
         lda #MUSIC_SAD
-        sei
-        jsr music_part
-        cli
+        jsr play_part
         ldx #1
 next:   lda ship_mode,x
         cmp #M_HIDDEN
@@ -580,8 +589,7 @@ next:   lda ship_mode,x
         inx
         stx stop_wait
         lda #SCENE_TALLY
-        jsr calm_start
-        jmp frame_done
+        jmp calm_start
 .endproc
 .segment "CODE"
 

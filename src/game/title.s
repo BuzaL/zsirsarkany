@@ -90,7 +90,7 @@ out:    rts
         lda #PLANET_GONE
         sta planet_at
         jsr choose_weapons
-        lda #<(CHARSET + DYN*8)
+
         ldx #>(CHARSET + DYN*8)
         jsr logo_draw
         jsr more_letters                ; over the map, which is no longer needed
@@ -355,14 +355,12 @@ out:    rts
         ldy along
         iny
         iny
+        lda arrow_colour - 1,x
+        sta plain
         txa
         clc
         adc #CH_ARROW - 1
-        sta (p),y
-        sta (bk),y
-        lda arrow_colour - 1,x
-        sta (r),y
-        sta (bc),y
+        jsr put_both
 out:    rts
 .endproc
 .segment "EXTRA"
@@ -548,8 +546,7 @@ show_something:                         ; in turns: the table and the picture
         lsr
 .ifdef CART
         bcs :+
-        jsr picture_open
-        jmp frame_done
+        jmp picture_open
 .endif
 .ifndef TAPE
         bcs @table
@@ -561,8 +558,7 @@ show_something:                         ; in turns: the table and the picture
         .assert FILE_LOGO = 0, error, "FILE_LOGO"
         bne @later
         sta disk_want                   ; (A = 0: if the show has been wanted in vain, nothing may begin to come now)
-        jsr picture_open
-        jmp frame_done
+        jmp picture_open
 @later: dec shows
         bcc :+                          ; always
 @table: jsr table_fetch                 ; (else it has been on its way since the menu came)
@@ -573,8 +569,7 @@ show_something:                         ; in turns: the table and the picture
         ldy #0
 open_table:
         ldx #$80
-        jsr table_open
-        jmp frame_done
+        jmp table_open
 .proc title_frame
         jsr take_shape
         jsr f7_note
@@ -587,35 +582,25 @@ open_table:
         cmp #FADE_FRAMES / 2
         bne move
         jsr hud_colour_reset
-        jmp move
+        bmi move   ; always
 leaving:
         jsr anybody
         beq :+
-        jsr menu_open                   ; somebody is back
-        jmp frame_done
+        jmp menu_open                   ; somebody is back
 :       lda fade
         beq show_something
         and #15
         bne :+
         jsr hud_darken
-:       jmp float
+:       bne float   ; always
 steady: jsr anybody
         bne :+
         jsr idle_long
         bcc :+
         ldx #1                          ; nobody there: the picture again
         jsr fade_start
-        ldx #1                          ; the dragons fly away
-@away:  lda ship_mode,x
-        cmp #M_DEMO
-        bne @next
-        lda #M_ESCAPE
-        sta ship_mode,x
-        lda #0
-        sta ship_time,x
-@next:  dex
-        bpl @away
-        jmp float
+        jsr dragons_away                ; the dragons fly away
+        bmi float   ; always
 :       lda #t_start
         ldx #START_LINE
         jsr blinks
@@ -656,14 +641,11 @@ float:  jsr beams_update
         jmp f7_table
 :       lda space_hit
         beq :+
-        jsr settings_open
-        jmp frame_done
-:       lda pressed
-        ora pressed+1
-        and #16
+        jmp settings_open
+:       jsr fire_hit
         beq out
-        jsr new_game
-out:    jmp frame_done
+        bne new_game   ; always
+out:    rts
 .endproc
 
 .segment "EXTRA"
@@ -703,6 +685,20 @@ f7_table:                               ; somebody wants to see the table
         dex
         bpl :-
         jmp play_start
+.endproc
+
+.proc dragons_away                      ; those that hover in the menu leave it
+        ldx #1
+:       lda ship_mode,x
+        cmp #M_DEMO
+        bne :+
+        lda #M_ESCAPE
+        sta ship_mode,x
+        lda #0
+        sta ship_time,x
+:       dex
+        bpl :--
+        rts
 .endproc
 
 .proc new_score

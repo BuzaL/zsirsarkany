@@ -1048,11 +1048,9 @@ nod_hi:       .repeat NODS, i
         sta pc+1
         ldx ln
         ldy line_row,x
-        ldx row_layer-1,y               ; stars again, above ...
-        lda layer_colour,x
+        lda row_colour-1,y              ; stars again, above ...
         sta tmp
-        ldx row_layer+2,y               ; ... and below
-        lda layer_colour,x
+        lda row_colour+2,y              ; ... and below
         sta tmp+1
         lda #0
         tay
@@ -1710,8 +1708,7 @@ out:    rts
         sta p+1
         stx save
         ldy sp_row,x
-        ldx row_layer,y
-        lda layer_colour,x
+        lda row_colour,y
         ldx save
         ldy #0
         sta (p),y

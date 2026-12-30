@@ -23,8 +23,7 @@ slide_way:    .res 1            ; 0 = to the left
 .segment "BSS"
 .segment "RODATA"
 setting_max:  .byte 4,4,4,4,4,4,4,4, 3, 4,4,4
-setting_kind: .byte 0,0,0,0,0,0, 1,1,1,1, 0,0           ; 1: helps the player, so a high step means little of it
-.assert setting_kind - setting_max = SETTINGS && * - setting_kind = SETTINGS, error, "one entry per setting, please"
+.assert * - setting_max = SETTINGS, error, "one entry per setting, please"
 set_rows:     .byte 6,7,8,9,10,11,  13,14,15,16,  18,19     ; rocks, help, the rest. Above them: what draw_item draws
 .assert * - set_rows = SETTINGS, error, "one row per line, please"
 step_colour:  .byte 5, 13, 7, 8, 10
@@ -193,6 +192,8 @@ next:   stx count
         pla
         ldx #SET_POINTS
         jsr row_pointers
+        lda #15
+        sta plain
         ldy #SET_VALUE
         lda m_factor
         lsr
@@ -204,11 +205,7 @@ next:   stx count
         and #15
 digit:  clc
         adc #CH_0
-        sta (p),y
-        sta (bk),y
-        lda #15
-        sta (r),y
-        sta (bc),y
+        jsr put_both
         iny
         rts
 .endproc
@@ -216,8 +213,7 @@ digit:  clc
 .proc step_boxes                        ; line X: as many full boxes as there is of it
         ldx count
         lda set_rows,x
-        tax
-        jsr row_pointers
+        jsr row_a
         ldx count
         lda edit,x
         sta tmp+1
@@ -227,7 +223,7 @@ digit:  clc
         sta tmp+2
         ldy tmp+1
         lda step_colour,y
-        sta tmp+3
+        sta plain
         cpx #DAMAGE_SETTING             ; none at all: no full box
         bne :+
         tya
@@ -244,11 +240,7 @@ box:    lda #CH_BOX + 1
         beq full
         bcs put
 full:   lda #CH_BOX
-put:    sta (p),y
-        sta (bk),y
-        lda tmp+3
-        sta (r),y
-        sta (bc),y
+put:    jsr put_both
         iny
         inx
         cpx tmp+2
@@ -277,18 +269,9 @@ put:    sta (p),y
         sta state
         lda #0
         sta set_line
-        ldx #1                          ; the dragons make room
-:       lda ship_mode,x
-        cmp #M_HIDDEN
-        beq :+
-        lda #M_ESCAPE
-        sta ship_mode,x
-        lda #0
-        sta ship_time,x
-:       dex
-        bpl :--
+        jsr dragons_away                ; the dragons make room
         jsr beams_clear                 ; (a shot from the menu may still be flying)
-        lda #0
+
         sta blast_step
         jsr page_hidden
         jsr settings_draw
@@ -339,7 +322,6 @@ row:    stx save_x
         lda slide_way
         bne right
         lda p                           ; --- to the left ---
-        ora #0
         clc
         adc #SLIDE_STEP
         sta q
@@ -360,7 +342,7 @@ row:    stx save_x
         sbc tmp
         jsr new_from
         ldy #40 - SLIDE_STEP
-:       jsr one
+:       jsr restore_cell
         iny
         cpy #40
         bne :-
@@ -386,12 +368,12 @@ right:  lda p                           ; --- to the right ---
         sbc #SLIDE_STEP
         jsr new_from
         ldy #SLIDE_STEP - 1
-:       jsr one
+:       jsr restore_cell
         dey
         bpl :-
         bmi next
 clean:  ldy #39                         ; the last step: no lost stars
-:       jsr one
+:       jsr restore_cell
         dey
         bpl :-
 next:   ldx save_x
@@ -400,11 +382,6 @@ next:   ldx save_x
         bcc :+
         jmp row
 :       rts
-one:    lda (bk),y
-        sta (p),y
-        lda (bc),y
-        sta (r),y
-        rts
 far:    lda q                           ; u = the colours at q
         sta u
         lda q+1
@@ -439,8 +416,7 @@ new_from:                               ; the still picture's pointers move by A
         jsr slide_step
 others:  jsr ships_update
         jsr rocks_update
-        jsr stars_update
-        jmp frame_done
+        jmp stars_update
 :       lda stop_key
         ora space_hit
         bne back
@@ -452,15 +428,12 @@ others:  jsr ships_update
 :       txa
         ldx #BACK_ROW
         jsr blinks
-        lda pressed
-        ora pressed+1
-        and #16
+        jsr fire_hit
         beq no_fire
-        jsr new_game
-        jmp frame_done
+        jmp new_game
 back:   jsr save_game
         jsr settings_close
-        jmp move
+        bne move   ; always
 no_fire:
         jsr menu_stick
         sta moved

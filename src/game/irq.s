@@ -144,9 +144,12 @@ no_split:
         jmp irq_done
 
 show_hud:
+        ldx #SPR_HUD
         .repeat 8, i
-        lda #SPR_HUD + i
-        sta SPR_PTR + i
+        stx SPR_PTR + i
+        .if i < 7
+        inx
+        .endif
         .endrepeat
         jmp irq_done
 ships:

@@ -42,7 +42,6 @@ pair_slot: .byte 0, 2 * SLOTS, 4 * SLOTS
 :       sta r_kind,x
         dex
         bpl :-
-        lda #0
         ldx #2
 :       sta big_flash,x
         dex
@@ -312,7 +311,7 @@ up_linked:
         sta r_kind,x
         sec
         rts
-turn:   lda #0
+turn:   tya
         sec
         sbc r_dir,x
         sta r_dir,x
@@ -335,15 +334,7 @@ no:     rts
         sta pending
         lda r_kind,x
         beq no
-        ldy #SLOTS
-        lda r_dir,x
-        bpl :+
-        ldy #<-SLOTS
-:       sty tmp
-        txa
-        clc
-        adc tmp
-        tay
+        jsr other_band
         lda r_kind,y
         bne no
         jsr copy_rock
@@ -355,6 +346,17 @@ no:     rts
         rts
 .endproc
 
+.proc other_band                        ; Y = the slot of rock X in the other one of its two bands. Keeps X
+        lda r_dir,x
+with:   asl
+        txa
+        bcs :+
+        adc #SLOTS
+        bcc :++                         ; always
+:       sbc #SLOTS
+:       tay
+        rts
+.endproc
 .proc copy_rock                         ; X to Y: all the fields of a rock from r_xl to r_dir. Keeps X and Y
         txa
         pha
@@ -498,23 +500,18 @@ alive:
         sec
         sbc r_cy,x
         sta tmp
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #MAGNET_Y
+        jsr positive
+        cmp #MAGNET_Y
 reach_y = * - 1                         ; (see magnet_range)
         bcs near
         sta tmp+2
         lda ship_xh,y
-        clc
         adc #6
         sec
         sbc r_xh,x
         sta tmp+1
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #MAGNET_X
+        jsr positive
+        cmp #MAGNET_X
 reach_x = * - 1
         bcs near
         stx magnet
@@ -563,14 +560,7 @@ level:  lda #0                          ; nobody else moves it up or down
         sta r_wobv,x
         pla
         beq done
-        lda r_dir,x                     ; the other copy: the same
-        asl
-        txa
-        bcs :+
-        adc #SLOTS
-        bcc :++
-:       sbc #SLOTS
-:       tay
+        jsr other_band                  ; the other copy: the same
         jsr copy_rock
         lda r_kind,x                    ; has the other band taken over?
         bne done
@@ -591,7 +581,7 @@ let_go: cpx magnet                      ; out of reach
         sta r_wob,x
         rts
 two:    pha
-        jmp level
+        bne level   ; always
 .endproc
 
 ; Rock X has been hit while two bands held it: keep the better one of the two. X = the slot kept
@@ -622,15 +612,7 @@ other:  tay
         tya
         tax
         bpl clean
-here:   txa                             ; free the copy
-        ldy r_dir,x
-        bmi :+
-        clc
-        adc #SLOTS
-        bne :++
-:       sec
-        sbc #SLOTS
-:       tay
+here:   jsr other_band                  ; free the copy
         lda #K_FREE
         sta r_kind,y
         sta r_link,y
@@ -646,8 +628,7 @@ clean:  lda #0
         cmp r_y,x
         bcc :+
         lda r_y,x
-:       sta r_y,x
-        sta r_cy,x
+:       jmp set_height
 done:   rts
 .endproc
 
@@ -817,11 +798,7 @@ kind:   sta new_kind
         jsr random
         cmp lv_aim,x
         bcs any
-        lda frame                       ; the band of one of the dragons
-        and first_slot
-        tay
-        lda ship_y,y
-        sec
+        jsr some_height                 ; the band of one of the dragons
         sbc #BAND_TOP - 8
         ldy #$ff
         sec
@@ -882,12 +859,21 @@ no:     rts
         lda slot_top,x
         clc
         adc #FIRST_Y + 4
+.endproc                                ; falls through
+.proc set_height                        ; A = the height of rock X
         sta r_y,x
         sta r_cy,x
         rts
 .endproc
 
 ; Hard mode: every 1-3 seconds a rock that aims at a dragon.
+some_height:                            ; A = height of one of the dragons, carry set
+        lda frame
+        and first_slot
+        tay
+        lda ship_y,y
+        sec
+        rts
 .proc hunters                           ; once per 32nd note
         lda m_hunter
         beq no
@@ -922,11 +908,7 @@ found:  jsr make_rock
         sta r_vh,x
 :       lda #10                         ; it looks angry
         sta r_col,x
-        lda frame                       ; which dragon?
-        and first_slot
-        tay
-        lda ship_y,y
-        sec
+        jsr some_height                 ; which dragon?
         sbc r_y,x
         ldy #1
         bcs :+
@@ -991,7 +973,7 @@ found:  clc
         bcc :+
         lda #0                          ; from behind, slowly at first
         sta r_xh,x
-        sec
+
         sbc r_vl,x
         sta r_vl,x
         lda #0
@@ -1052,8 +1034,7 @@ out:    rts
         ldy stage
         dey
         bne :+
-        jsr random
-        and #SPREAD_SPEED
+        jsr random_64
 :       jsr faster
         lda tempo_push                  ; as much faster as the song
         jsr faster
@@ -1068,6 +1049,7 @@ out:    rts
 .endproc                                ; falls through
 .proc faster                            ; rock X flies to the left faster by A; keeps X, Y
         clc
+plus:                                   ; (here with the carry as it is)
         adc r_vl,x
         sta r_vl,x
         bcc :+
@@ -1082,6 +1064,17 @@ out:    rts
         sta r_ptr,x
         lda k_span,y
         sta r_span,x
+        rts
+.endproc
+.proc still                             ; slot X: nothing of it floats, turns or flies at an angle. A = 0 then, keeps X, Y
+        lda #0
+        sta r_amp,x
+        sta r_wob,x
+        sta r_wobv,x
+        sta r_frame,x
+        sta r_spin,x
+        sta r_dir,x
+        sta r_link,x
         rts
 .endproc
 
@@ -1104,16 +1097,13 @@ out:    rts
         tya
         sta r_kind,x
         jsr set_pictures
+        jsr still
         lda k_wobble,y
         sta r_amp,x
-        lda #0
-        sta r_frame,x
-        sta r_spin,x
         lda slot_top,x
         clc
         adc #FIRST_Y
-        sta r_y,x
-        sta r_cy,x
+        jsr set_height
         jsr random
         sta r_wob,x
         jsr random
@@ -1146,9 +1136,6 @@ out:    rts
         bcc :+
         lda #10
 :       sta r_col,x
-        lda #0
-        sta r_dir,x
-        sta r_link,x
         rts
 .endproc
 
@@ -1189,18 +1176,17 @@ no:     rts
         ldy tmp
         sta big_col,y
         sta tmp+3
-        lda pair_slot,y
-        clc
-        adc first_slot
-        tax
+        dex                             ; the first of the four again
+        dex
+        dex
+        dex
         jsr random
         and #15                         ; it keeps this height
         clc
         adc slot_top,x
         adc #FIRST_Y
         sta tmp                         ; upper quarters
-        jsr random
-        and #$3f
+        jsr random_64
         adc #$70
         clc
         adc tempo_push
@@ -1214,12 +1200,7 @@ no:     rts
         bcs :+
         lda #$f0                        ; or not
         sta tmp+1
-:       ldx pair_slot,y
-        txa
-        clc
-        adc first_slot
-        tax
-        jsr random
+:       jsr random
         and #$3f
         adc #$30
         sta tmp+2                       ; turning speed
@@ -1270,16 +1251,9 @@ quarter:                                ; count = 0-3, X = slot
         bpl :+
         lda #BIG_FRAMES * 4 - 4
 :       sta r_step,x
-        lda #0
+        jsr still
         sta r_xl,x
-        sta r_amp,x
-        sta r_wob,x
-        sta r_wobv,x
-        sta r_frame,x
-        sta r_spin,x
         sta r_vh,x
-        sta r_dir,x
-        sta r_link,x
         lda tmp+1
         sta r_vl,x
         lda tmp+2
@@ -1292,9 +1266,7 @@ quarter:                                ; count = 0-3, X = slot
         lda tmp
         clc
         adc quarter_y,y
-        sta r_y,x
-        sta r_cy,x
-        rts
+        jmp set_height
 quarter_x: .byte X_RIGHT, X_RIGHT+12, X_RIGHT, X_RIGHT+12
 quarter_y: .byte 0, 0, 21, 21
 .endproc
@@ -1340,7 +1312,7 @@ between:      .repeat 64, i           ; fills the gaps between the bits, two pla
 touched:      .res (SHIP_MAX_Y - SHIP_MIN_Y) / 2 + 1  ; dragon's height / 2 -> bands its hit box touches
 .assert SHIP_MIN_Y & 1 = 0, error, "SHIP_MIN_Y must be even"
 
-.segment "LATE2"
+.segment "BOOT3"                        ; (only at the start: star_table goes on with it)
 .macro height value                     ; as an index, kept within the table
         .if (value) < SHIP_MIN_Y
         .byte 0
@@ -1560,7 +1532,6 @@ beside: sbc #8                          ; (4 or 12 while a row of the gun is in 
         bcs no_beam
         sta column
         lda r_cy,x                      ; tmp = top, tmp+1 = bottom
-        clc
         adc k_top,y
         sta tmp
         adc k_height,y
@@ -1577,7 +1548,7 @@ beside: sbc #8                          ; (4 or 12 while a row of the gun is in 
         cmp tmp
         bcc :+
         lda #i
-        jmp shot
+        bcs shot   ; always
 :
         .endrepeat
         ldy r_kind,x
@@ -1632,16 +1603,13 @@ touches:
         lda k_flags,y
         lsr
         bcs take
+        ldy player                      ; (it blinks: nothing happens)
+        lda safe,y
+        bne no
+        ldy r_kind,x
         lda k_damage,y
         tay
         lda m_damage,y
-        ldy player
-        pha
-        lda safe,y
-        beq :+
-        pla
-        jmp no
-:       pla
         jsr ship_hit
         ldy r_kind,x
         jsr tally_met
@@ -1654,7 +1622,7 @@ touches:
         lda #1
         jsr boom
         jsr explode
-        pla
+taken:  pla
         tax
 :       lda #1
         sta tmp+3
@@ -1663,11 +1631,7 @@ take:   txa
         pha
         jsr unlink
         jsr take_item
-        pla
-        tax
-        lda #1
-        sta tmp+3
-        rts
+        jmp taken
 no:     lda #0
         sta tmp+3
         rts
@@ -1710,15 +1674,7 @@ no:     lda #0
 :
         lda #K_SMALL                    ; the rest flies on, a little faster
         sta new_kind
-        lda r_vl,x
-        pha
-        lda r_vh,x
-        pha
-        jsr set_kind
-        pla
-        sta r_vh,x
-        pla
-        sta r_vl,x
+        jsr set_kind                    ; (leaves the speed alone)
         lda #$30
         jmp faster
 big:    jsr slot_pair
@@ -1737,7 +1693,7 @@ big:    jsr slot_pair
         jsr paint_big
         lda #SFX_CLANK
         sta sound
-        jmp back_x
+        bne back_x   ; always
 :       jsr big_break
 back_x: pla
         tax
@@ -1804,24 +1760,16 @@ none:   rts
         bcs :+
         sta r_y,x
         lda slot_top,x
-        clc
+
         adc #FIRST_Y + 3
         cmp r_y,x
         bcc :+
         lda r_y,x
-:       sta r_y,x
-        sta r_cy,x
+:       jsr set_height
         lda #K_BOOM
         sta r_kind,x
         jsr burst_pictures
-        lda #0
-        sta r_frame,x
-        sta r_spin,x
-        sta r_amp,x
-        sta r_wob,x
-        sta r_wobv,x
-        sta r_dir,x
-        sta r_link,x
+        jsr still
         lda #$88
         sta r_spinv,x
         lda #7
@@ -1878,8 +1826,6 @@ piece:  lda r_kind,x
         clc
         adc #K_MED1
         sta new_kind
-        lda r_vl,x
-        pha
         jsr set_kind
         lda r_xh,x
         clc
@@ -1887,13 +1833,8 @@ piece:  lda r_kind,x
         cmp #X_GONE
         bcs :+
         sta r_xh,x
-:       pla
-        sta tmp
-        jsr random
+:       jsr random
         and #$3f
-        adc tmp
-        sta r_vl,x
-        bcc left
-        inc r_vh,x
+        jmp faster::plus
 left:   rts
 .endproc

@@ -151,7 +151,7 @@ go:     rom_on
         bpl :-
         rts
 .endproc
-.segment "CODE2"
+.segment "BOOT2"                        ; (cart_language unpacks a language over it, so that has to be the end)
 .proc cart_begin                        ; everything else has its first value; no interrupts yet
         lda #$ff
         sta fkeys
@@ -165,9 +165,7 @@ go:     rom_on
         lda RECORD + REC_SHOT           ; (an older version left anything there)
         and #1
         sta set_shot
-no:     lda RECORD + REC_LANGUAGE
-        jsr cart_language
-        lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
+no:     lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
         sta $dd0e
         sta $dd05
         lda #8
@@ -176,8 +174,10 @@ no:     lda RECORD + REC_LANGUAGE
         sta $dd0d
         lda #$19
         sta $dd0e
-        rts
+        lda RECORD + REC_LANGUAGE
+        jmp cart_language
 .endproc
+.segment "CODE2"
 
 .proc cart_language                     ; language A: its texts and letters
         pha
@@ -265,7 +265,7 @@ look:   lda #$ff
         inx
         cpx #SHORT_COUNT
         bcc :+
-        ldx #0
+        tax
 :       jmp cart_switch
 back:   dex
         bmi last
@@ -319,25 +319,7 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         pla
         cmp #S_PICTURE
         bne kept
-        ldx #0                          ; the picture lies where the letters belong, see menu_open
-:       .repeat 4, i
-        lda FIXED_CHARS + i*$100,x
-        sta CHARSET + i*$100,x
-        sta CHARSET + $800 + i*$100,x
-        sta CHARSET + $1000 + i*$100,x
-        sta CHARSET + $1800 + i*$100,x
-        .endrepeat
-        lda #0
-        sta FIXED_CHARS,x
-        sta FIXED_CHARS + $100,x
-        inx
-        bne :-
-        lda #$ff
-        ldx #3
-:       sta live_id,x
-        sta live_old,x
-        dex
-        bpl :-
+        jsr letters_back                ; the picture lies where the letters belong
 kept:   lda #S_TITLE                    ; (0)
         sta state
         sta page_slide
@@ -363,7 +345,7 @@ kept:   lda #S_TITLE                    ; (0)
         lda state
         pha
         jsr cart_dark
-        ldx #0                          ; find the country
+
         ldy new_line
         beq found
 :       lda short_names,x
@@ -381,7 +363,7 @@ found:  stx tmp
         bcc :-
         sty tmp+1
         lda #40
-        sec
+
         sbc tmp+1
         lsr
         tay
@@ -417,11 +399,9 @@ found:  stx tmp
         cmp #S_PICTURE
         beq :+
         jsr menu_open
-        jmp on
+        beq on   ; always
 :       jsr picture_open
-on:     ldx #$ff                        ; (cart_keys does not come back)
-        txs
-        jmp frame_done
+on:     jmp frame_done                  ; (cart_keys does not come back)
 put:    and #$7f                        ; A to column Y; the letters have the numbers of ASCII
         cmp #' '
         bne :+
@@ -453,6 +433,7 @@ LIST_ROW  = 4
 LIST_OWN  = 9
 LIST_LAND = 20
 .segment "CODE"
+.segment "CODE2"
 .proc cart_list
         jsr cart_dark
         ldx #OWN_LETTERS * 8 - 1
@@ -569,9 +550,7 @@ down:   ldx new_line
 leave:  lda RECORD + REC_LANGUAGE       ; as it was
         jsr cart_language
         jsr menu_open
-        ldx #$ff                        ; (cart_keys does not come back)
-        txs
-        jmp frame_done
+        jmp frame_done                  ; (cart_keys does not come back)
 row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
         pha
         txa
@@ -579,8 +558,7 @@ row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
         tya
         asl
         adc #LIST_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         pla
         tax
         pla
@@ -589,6 +567,7 @@ row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
 digit_col: .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $f7, $ef
 digit_row: .byte $01, $08, $01, $08, $01, $08, $01, $08, $01
 .endproc
+.segment "CODE"
         own_list
 .segment "CODE2"
 

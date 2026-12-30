@@ -7,13 +7,13 @@ HOLE_Y    = 98                  ; the hole's middle, pixels from the top of the 
 BEND      = 9000                ; strength of the hole's pull on beams
 
 .segment "RODATA"
-beam_base:  .repeat NUM_BEAMS, i
-            .byte i * 40
-            .endrepeat
+beam_base   = row_lo                    ; 0, 40, 80, 120
+.assert <SCREEN = 0, error, "beam_base"
 ; how much the slope changes per column, by the distance from the hole's middle in columns
 bend_lo:    .repeat 40, i
             .byte <(BEND / (i*i + 10))
             .endrepeat
+bar_lines:  .byte 10                    ; (hud.s; it goes on with the first five of these: 3, 3, 2, 1, 1)
 bend_hi:    .repeat 40, i
             .if BEND / (i*i + 10) > 255
             .byte >(BEND / (i*i + 10))
@@ -302,12 +302,7 @@ next_cell:
 .endproc
 
 .proc wipe_column                       ; a beam's cell in "column" at "height" goes; X = save_x afterwards
-        lda height
-        lsr
-        lsr
-        lsr
-        tax
-        jsr row_pointers
+        jsr row_of_height
         ldy column
         jsr restore_cell
         lda height
@@ -411,11 +406,7 @@ back_x: ldx laser_rock
 .proc move_straight                     ; X = save_x = beam, path_at is set
         lda bm_yh,x
         sta height
-        lsr
-        lsr
-        lsr
-        tax
-        jsr row_pointers
+        jsr row_of_height
         ldx save_x
         lda height
         and #7
@@ -426,7 +417,6 @@ back_x: ldx laser_rock
         bpl :+
         lda #$c8
 :       sta back1
-        sta back2
         ; --- the tip flies on ---
         lda #BEAM_STEP
         sta count
@@ -495,12 +485,7 @@ next_tip:
         cmp #PLANET_ROWS * 8 + 3
         bcs :+
         jsr beam_on_planet
-        lda height
-        lsr
-        lsr
-        lsr
-        tax
-        jsr row_pointers
+        jsr row_of_height
         ldx save_x
 :
         ; --- the tail leaves ---
@@ -556,7 +541,18 @@ next_tail:
 :       clc
         adc beam_ink
         sta count
-        ldy bm_head,x
+        jsr dye
+        lda tmp
+        cmp #10
+        bcc done
+        lda r                           ; the same one row further down
+        adc #39
+        sta r
+        bcc :+
+        inc r+1
+:       jsr dye
+done:   rts
+dye:    ldy bm_head,x                   ; X = save_x
         ldx beam_ink
 colour: cpy #40
         bcs back1
@@ -567,29 +563,7 @@ back1:  dey
         inx
         cpx count
         bne colour
-        lda tmp
-        cmp #10
-        bcc done
-        lda r                           ; the same one row further down
-        adc #39
-        sta r
-        sta bk
-        bcc :+
-        inc r+1
-        inc bk+1
-:       ldx save_x
-        ldy bm_head,x
-        ldx beam_ink
-colour2: cpy #40
-        bcs back2
-        lda beam_colour,x
-        beq back2
-        sta (r),y
-back2:  dey
-        inx
-        cpx count
-        bne colour2
-done:   ldx save_x
+        ldx save_x
         rts
 .endproc
 .assert BEAM_STEP = 4, error, "move_straight multiplies by 4"
@@ -676,7 +650,6 @@ cell:   ldy column
         cpy #40
         bcs skip
         tya
-        clc
         adc path_at
         tax
         lda bm_path,x
@@ -729,7 +702,7 @@ mix:    tax                             ; q = the planet's character
 line:   cpx #6                          ; outside of the beam: the planet
         bcs sky
         lda beam_lines,x
-        jmp put
+        bcc put   ; always
 sky:    lda (q),y
 put:    sta (u),y
         dex
@@ -765,6 +738,14 @@ keep:   ldx #0
         rts
 .endproc
 
+.proc put_both                          ; character A in colour "plain" at column Y, on the screen and in the still picture. Keeps X, Y
+        sta (p),y
+        sta (bk),y
+        lda plain
+        sta (r),y
+        sta (bc),y
+        rts
+.endproc
 .proc restore_cell                      ; the still picture back at column Y
         lda (bk),y
         sta (p),y

@@ -45,7 +45,7 @@ front_short: .byte FRONT_SHORT
         adc front_short,y
 :       cmp front_x
         bcc same
-        jmp survived
+        bcs survived   ; always
 same:   ldx players                     ; who is behind it?
 next:   dex
         bmi done
@@ -70,7 +70,6 @@ next:   dex
         lda ship_mode,x
         bne next
         inc saved_count
-        lda #<SCORE_SAVED
         sta tmp
         lda #>SCORE_SAVED
         jsr add_score
@@ -92,7 +91,7 @@ done:   rts
         beq :+
         lda #0
         sta front_on
-        jmp front_wipe
+        beq front_wipe   ; always
 :       rts
 .endproc
 

@@ -55,9 +55,7 @@ zone_shapes:                    ; the haze: dots spread evenly, 36, 27, 19, 13, 
               .byte 8, 128, 42, 128, 10, 128, 42, 128,  4, 32, 0, 66, 0, 9, 32, 128,  128, 0, 16, 2, 0, 64, 8, 0
               .byte 33, 64, 130, 24, 152, 0, 65, 20,  33, 64, 154, 60, 188, 24, 65, 20,  33, 80, 190, 62, 252, 60, 73, 20,  49, 90, 190, 126, 255, 60, 91, 28
 .assert * - zone_shapes = ZONE_CHARS * 8, error, "eight bytes for each character, please"
-sky:          .repeat 25, i     ; the colour of the stars in each row
-              .byte (.strat(ROW_LAYERS, i) = '0') * 11 + (.strat(ROW_LAYERS, i) = '1') * 12 + (.strat(ROW_LAYERS, i) = '2') * 1
-              .endrepeat
+sky           = row_colour      ; the colour of the stars in each row
 
 .proc zone_frame
         lda zone_step                   ; first the characters, one in each frame, as soon as the hole has its last size
@@ -140,7 +138,7 @@ filled: lda ready
         bcc old
         bne fresh
         lda spark_col,x                 ; it goes out: the haze again
-        sec
+
         sbc front_col
         bcc gone
         tay
@@ -368,7 +366,7 @@ haze_:  tya                             ; the haze: from set to set two lines hi
         cpy tmp
         bpl haze_1
         rts
-haze_1: jmp haze_
+haze_1: bpl haze_   ; always
 sparks: lda zone_shapes,y
         .repeat 4, s
         sta CHARSET + s*$800 + ZC*8,y

@@ -119,12 +119,6 @@ done:   rts
         sta q+1
         ldx #0
         jsr hud_text
-        lda #<midline
-        sta q
-        lda #>midline
-        sta q+1
-        ldx #24
-        jsr hud_text
         jsr front_again
         ldx #t_lowline
         jsr text_from
@@ -169,7 +163,7 @@ done:   rts
 .proc tens                              ; number A + 1: Y = its tens, A = the character of the last digit
         clc
         adc #1
-        ldy #$ff
+of:     ldy #$ff
         sec
 :       iny
         sbc #10
@@ -306,7 +300,7 @@ done:   rts
 bar_first:      .byte 3 * 3,   0 * 3, 12 * 3                            ; upper line of the frame, as a byte in the sprite
 bar_last:       .byte 16 * 3,  6 * 3, 18 * 3                            ; lower line
 bar_fill:       .byte 5 * 3,   2 * 3, 14 * 3,    18 * 3,  8 * 3, 20 * 3 ; first line of the grease
-bar_lines:      .byte 10,      3,     3,         2,       1,     1      ; and how many
+.assert bend_hi - bar_lines = 1 && BEND_NEAR = 6 && BEND / 14 / 256 = 2, error, "bar_lines (beam.s): 10, 3, 3, 2, 1, 1"
 filled:         .byte $00, $c0, $f0, $fc, $ff
 .segment "CODE"
 .proc draw_bars                         ; all of them, as they are now
@@ -427,11 +421,15 @@ next:   ldy bomb_place,x
         lda #$ff
 :       sta tmp+2
         stx tmp+3
+        ldy #7 * 3
         ldx #7
-line:   ldy times3,x
+line:
         lda CHARSET + CH_BOMB*8,x
         and tmp+2
         sta (q),y
+        dey
+        dey
+        dey
         dex
         bpl line
         ldx tmp+3
@@ -439,10 +437,6 @@ line:   ldy times3,x
         bpl next
 keep_x: ldx #0
         rts
-.pushseg
-.segment "RODATA"
-times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
-.popseg
 .endproc
 
 .proc clock_reset
@@ -537,12 +531,7 @@ limit:  .byte 10, 10, 6, 10
         ldx #HP_TEMPO
         jsr one_digit
         pla
-        ldy #$ff
-        sec
-:       iny
-        sbc #10
-        bcs :-
-        adc #CH_0 + 10
+        jsr tens::of
         ldx #HP_TEMPO+2
         jsr hud_put
         tya
@@ -565,7 +554,7 @@ topline: .repeat 6
         .byte CH_0                      ; the score
         .endrepeat
         .res 14
-        .byte CH_0, CH_COLON, CH_0, CH_0 | $80      ; and the time
+        .byte CH_0, CH_COLON, CH_0, CH_0            ; and the time. hud_draw goes on with the lower line
 midline: .byte CH_R, CH_DOT, CH_0, 0, CH_L, CH_DOT, CH_0, 0, CH_0, CH_0, CH_0, CH_B, CH_P, CH_M, $80
 
 .segment "CODE3"

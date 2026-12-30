@@ -114,11 +114,7 @@ no:     rts
         beq no
         cmp #ME
         bne lanes
-        lda frame                       ; which dragon?
-        and first_slot
-        tay
-        lda ship_y,y
-        sec
+        jsr some_height                 ; which dragon?
         sbc #BAND_TOP - 8
         ldx #1
 :       sbc #BAND_H                     ; 1, 2, 4 ... for its lane
@@ -130,7 +126,7 @@ no:     rts
         pla
         jmp :-
 :       txa
-        jmp ready_
+        bcc ready_   ; always
 lanes:  bit wave_flip
         bpl ready_
         ldx #BANDS                      ; upside down
@@ -158,10 +154,7 @@ lane:   sty band
         jsr with_song
         lda wave_colour
         sta r_col,x
-        lda #0
-        sta r_amp,x
-        sta r_wob,x
-        sta r_wobv,x
+        jsr still
         sta r_xl,x
 next:   ldy band
         dey
@@ -183,8 +176,7 @@ new:    lda #WAVE_PAUSE                      ; time to breathe
 :       sta wave_kind
         jsr rock_colour
         sta wave_colour
-        jsr random                      ; 2 pixels per frame and more
-        and #$3f
+        jsr random_64                   ; 2 pixels per frame and more
         and m_speed
         adc m_extra
         clc
@@ -254,8 +246,7 @@ row:    lda #12 - HOLE3_H/2 + HOLE3_H
         sbc hole_rows
         tax
         jsr row_pointers
-        ldy row_layer,x
-        lda layer_colour,y
+        lda row_colour,x
         sta tmp
         lda p                           ; from now on Y counts its own columns
         clc
@@ -284,7 +275,7 @@ row:    lda #12 - HOLE3_H/2 + HOLE3_H
         lda tmp
         sta (r),y
         sta (bc),y
-        lda #HOLE3_W
+        tya
 :       tay
         dey
         bmi done
@@ -426,7 +417,8 @@ up:     sbc tmp+2
         adc #12                         ; its own middle
         sec
         sbc hole_x
-positive:
+.endproc                                ; falls through
+.proc positive                          ; what a subtraction has left (carry clear: less than 0) without its sign; the carry stays
         bcs :+                          ; (what is less than 0 leaves the carry clear)
         eor #$ff
         adc #1
@@ -436,7 +428,7 @@ positive:
         lda ship_y,x
         sec
         sbc hole_high
-        jmp hole_side::positive
+        jmp positive
 .endproc
 .proc around_hole                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_wait

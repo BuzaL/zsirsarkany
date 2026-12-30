@@ -11,10 +11,9 @@ row_hi:  .repeat 25, i
 ; every row of the playfield has one star layer: 0 far, 1 middle, 2 near
 ; (one digit a row: stars.s picks them out while the program is assembled)
 .define ROW_LAYERS "1010201002101020010201010"
-row_layer: .repeat .strlen(ROW_LAYERS), i
-         .byte .strat(ROW_LAYERS, i) - '0'
+row_colour: .repeat .strlen(ROW_LAYERS), i     ; and this is the colour of its stars
+         .byte (.strat(ROW_LAYERS, i) = '0') * 11 + (.strat(ROW_LAYERS, i) = '1') * 12 + (.strat(ROW_LAYERS, i) = '2') * 1
          .endrepeat
-layer_colour: .byte 11, 12, 1
 
 .segment "CODE"
 ; print text (number) at row, column, colour: the numbers go into a table
@@ -128,6 +127,12 @@ row:    jsr clear_row
         bpl row
         rts
 .endproc
+row_of_height:                          ; the same for the row in which line "height" lies
+        lda height
+        lsr
+        lsr
+        lsr
+row_a:  tax                             ; the same for row A
 row_pointers:                           ; p = first character of row X, and the others
         jsr set_row
 .proc other_pointers                    ; from p: r = colours, bk and bc = the still picture. Keeps X, Y
@@ -157,8 +162,7 @@ row_pointers:                           ; p = first character of row X, and the 
 
 .proc clear_row                         ; X = row
         jsr row_pointers
-        ldy row_layer,x
-        lda layer_colour,y
+        lda row_colour,x
         sta tmp
         ldy #39
 :       lda #0
