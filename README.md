@@ -2,9 +2,9 @@
 
 C64 source of an AI-generated C64 game, co-created with me.
 
-A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, five stages, a black hole, its own music and 72 language files. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
+A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, five stages in three rounds, a black hole, three films, its own music and 72 languages. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
 
-- **Play:** `release/zsirsarkany.d64` (disk) or `release/zsirsarkany.tap` (tape, in Hungarian, English, German and French), in VICE or on a real machine.
+- **Play:** `release/zsirsarkany.d64` (side 1 of the disk; `zsirsarkany-2.d64` is side 2, only needed for languages other than Hungarian, English, German and French), `release/zsirsarkany.crt` (EasyFlash cartridge) or `release/zsirsarkany.tap` (tape, in Hungarian and English), in VICE.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
 - **History:** the tags v1, v2 ... are the versions, each with its own disk in `release/`.
 

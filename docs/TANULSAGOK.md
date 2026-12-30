@@ -299,3 +299,37 @@ Javítás: Egy alaptempó van az egész pályára, és csak a gyorsítás emeli,
 **69. Némelyik fegyverrel egy helyben állva, végig lőve is nyerni lehetett.** *(mérés robottal, v33)*  
 Ok: A fegyvereket csak egyféle, jól mozgó robottal mértük, így nem látszott, hogy némelyik állva, végig lőve is nyer.  
 Javítás: Háromféle játékos (mozog, állva okosan lő, állva végig lő) és háromféle ügyesség mérése, és abból hangolva a hőt és a lövések idejét.
+
+## 2026. 12. 29-30.: filmek, bevezető, két lemezoldal, 72 nyelv
+
+**70. A fekete lyuknál szemét töltötte ki az egész képet.** *(felhasználó, v33)*  
+Ok: A toplista-műsor második fele a tartalék betűkészletek helyére töltődik. Ha közben indult a játék, az üres karakter helyén ott maradt egy darabja, és ezeket a készleteket csak a lyuk használja.  
+Javítás: A kör eleje mindig rendbe teszi a készleteket. A `test/leftsets.py` mind a négy pillanatot kipróbálja.
+
+**71. Négy szürke pont villogott a kép alján.** *(felhasználó, v33)*  
+Ok: A C64C képchipje (8565) szürke pontot rajzol, valahányszor a program a keret színét írja, akkor is, ha a szín nem változik. A játék minden képkockában beírta. Mi csak a régi géppel teszteltünk, az nem csinál ilyet.  
+Javítás: A keret színét csak változáskor írja. A tesztekben a `-model c64c` is szerepel.
+
+**72. Az 5. pályán a tempó nulláról számolt újra.** *(felhasználó, v33)*  
+Ok: 255 ütés fölött a szám már nem fér el egy bájton, és a túlcsordulás elveszett.  
+Javítás: A számolás visszaadja az átvitelt is.
+
+**73. Az „Örök láng” 45 nyelven elvesztette a képét.** *(felhasználó, hollandul, v33)*  
+Ok: A fordítás csak azt kapta meg, mit csinál a beállítás, azt nem, hogy kép van a nevében. Így lett belőle „non-stop” és „halhatatlan sárkány”.  
+Javítás: Mind a 72 nyelvet soronként összevetettük a magyarral és az angollal, 148 javítás lett belőle. A szövegek mellé mindig oda kell írni, mi benne a játék.
+
+**74. A búcsúfilm szomáliul örökre fehér maradt.** *(automata teszt, 72 nyelv, v33)*  
+Ok: Egy időzítés a kép egy nem létező sorára várt, ha épp a legutolsó sorokban indult. A szöveg hosszán múlt, mikor indul.  
+Javítás: Az utolsó sorokból a következő kép elejére vár. Mind a 312 sorral kipróbáltuk.
+
+**75. A „végig lőve” mérés mást mutatott minden alkalommal.** *(mérés, v33)*  
+Ok: A futások nem voltak függetlenek: ugyanabból a pillanatból indultak, csak a robot volt más. Ezért látszott pontosnak egy véletlen eredmény.  
+Javítás: Minden futás külön kör az elejétől, és mindegyik fegyver ugyanazokat a köröket kapja. Így már ötven futásból is megbízható a sorrend.
+
+**76. A toplista-műsor az első koppanásnál megállt.** *(automata teszt, v33)*  
+Ok: Helyhiány miatt egy rutin olyan memóriába került, amit a műsor indulás után felülír.  
+Javítás: Oda csak az az egyszeri előkészítés kerülhet, ami már lefutott.
+
+**77. A vörös zónánál minden ötödik képkocka késett.** *(mérés, v33)*  
+Ok: Sok apróság együtt: üres helyek a sprite-osztásban, összehasonlítások sora, fölösleges másolás.  
+Javítás: Egy friss szem végigmérte rutinonként: a késés 20%-ról 6%-ra csökkent, a játék és a látvány ugyanaz maradt.

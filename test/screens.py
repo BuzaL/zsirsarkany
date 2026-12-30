@@ -176,6 +176,7 @@ def saving(look):                                         # it stands there only
     for _ in range(600):
         for _ in range(500): g.L.step()
         if m[0xcc00 + 24 * 40 + 20] & 15 == 1 and (m[row:row + 40] > 16).sum() >= 3:
+            for _ in range(400): g.L.step()               # (perhaps only its first letters stood there)
             p = np.array([[number(','.join(str(v) for v in m[0x4000 + int(c) * 8:0x4008 + int(c) * 8])) for c in m[row:row + 40]]], np.uint64); f = find(t, {None: p})
             if not f or f[0][1] != look.place('saving', t): look.wrong('saving', f'"{t.text}" is not there, or in the wrong place: {f}')
             break

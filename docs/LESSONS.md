@@ -299,3 +299,37 @@ Fix: One tempo for the whole stage, and only the speeding up raises it, a little
 **69. With some weapons one could win standing still and shooting all the time.** *(measured with a robot, v33)*  
 Cause: The weapons had been measured with one kind of player only, one who moves well.  
 Fix: Three ways of playing (moving, standing and shooting with care, standing and shooting all the time) and three levels of skill, and the heat and the pauses tuned by them.
+
+## 2026-12-29/30: films, introduction, two sides of the disk, 72 languages
+
+**70. At the black hole the whole picture was full of rubbish.** *(the player, v33)*  
+Cause: The second half of the high score show is loaded to where the spare character sets lie. When a game began meanwhile, a piece of it stayed in place of the blank character, and only the hole uses these sets.  
+Fix: The beginning of a round always puts the sets in order. `test/leftsets.py` tries all four moments.
+
+**71. Four grey dots blinked at the bottom of the picture.** *(the player, v33)*  
+Cause: The video chip of the C64C (8565) draws a grey dot whenever the program writes the border colour, even the same one. The game wrote it in every frame. We had only tested with the older machine, which does not do that.  
+Fix: The border colour is written only when it changes. The tests know `-model c64c`, too.
+
+**72. In the fifth stage the tempo began again at zero.** *(the player, v33)*  
+Cause: Above 255 beats the number does not fit into one byte, and the carry got lost.  
+Fix: The calculation gives back the carry as well.
+
+**73. "Eternal flame" lost its picture in 45 languages.** *(the player, in Dutch, v33)*  
+Cause: The translation had been told what the setting does, but not that its name is a picture. So it became "non-stop" and "immortal dragon".  
+Fix: All 72 languages were compared line by line with the Hungarian and the English, which gave 148 corrections. Always write next to a text what the joke is.
+
+**74. The farewell film stayed white for ever in Somali.** *(automatic test of 72 languages, v33)*  
+Cause: A timer waited for a raster line that does not exist, if it was set in the very last lines of the picture. When that happened depended on the length of the text.  
+Fix: From the last lines it waits for the next picture. Tried with all 312 lines.
+
+**75. The measurement of the weapons said something else every time.** *(measurement, v33)*  
+Cause: The runs were not independent: they began at the same moment, only the robot differed. So a chance result looked exact.  
+Fix: Every run is a round of its own from the start, and all weapons get the same rounds.
+
+**76. The high score show stopped at the first blow.** *(automatic test, v33)*  
+Cause: For lack of room a routine had moved to memory that the show overwrites after its start.  
+Fix: Only set-up code that has already run may lie there.
+
+**77. At the red zone every fifth frame came late.** *(measurement, v33)*  
+Cause: Many small things together: empty places in the sprite multiplexer, a chain of comparisons, needless copies.  
+Fix: Somebody with fresh eyes measured it routine by routine: 20% late frames became 6%, with the same game and the same picture.
