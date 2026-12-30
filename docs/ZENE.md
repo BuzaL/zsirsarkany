@@ -59,14 +59,68 @@ A harmadik pályán a folytatás után csak a `music_scale`-t kell újra beáll�
 
 | Dal | Hossz |
 |---|---|
-| 1., 4. pálya | felvezető 18 s, lyuk 51 s-nál, vége 69 s |
-| 2. pálya | 13,5 s, 46,5 s, 65 s |
-| 3. pálya, könnyű: 185-ről 275-re | 20 s, 69 s, 77 s |
-| 3. pálya, normál: 190-ről 325-re | 19 s, 63 s, 70 s |
-| 3. pálya, nehéz: 230-ról 366-ra | 16 s, 54 s, 61 s |
-| 5. pálya: 195-ről 352-re | 54 s |
+| 1., 4. pálya | felvezető 18 s, lyuk 51 s-nál, zuhanás 69 s-nál |
+| 2. pálya | 13,5 s, 46,5 s, 64,5 s |
+| 3. pálya, könnyű: 185-ről 275-re | 20 s, 69 s, 81 s |
+| 3. pálya, normál: 190-ről 325-re | 19 s, 63 s, 73 s |
+| 3. pálya, nehéz: 230-ról 366-ra | 16 s, 54 s, 63 s |
+| 5. pálya: 195-ről 352-re | zuhanás 54 s-nál |
+| zuhanás és utána a csend | 3,4 s |
 | szomorú | 38 s, körbe |
+| győzelem | kiáltás 3,5 s, utána díszmenet 21 s, körbe |
+| menü | 40 s, körbe |
+| nyelvválasztó (`src/tune.s`) | 31 s, körbe |
 
-## A `.sid` fájl dalai
+## Minden dal úgy, ahogy a játékban: `src/music/tour.s`
 
-1, 2 = első két pálya; 3, 4, 5 = harmadik pálya könnyű, normál, nehéz módban; 6 = örvény; 7 = szomorú; 8 = győzelem; 9 = menü.
+A `.sid` fájlok és a zeneprogram közös része. `tune_start` elindít egy dalt úgy, ahogy a játék (a 3. pályánál a gyorsítással és a kétszer játszott mezővel), `tune_step` lép egyet, és átvitellel jelzi, ha egy kör véget ért. A 3. pálya tempója a játék saját sora: `src/game/faster.s`. A nyelvválasztó zenéjének külön kis lejátszója van (`src/tune.s`), az is itt van.
+
+A szomorú, a győzelmi és a menüzene magától soha nem ér véget, a játék vált róluk. Aki mást épít a lejátszóra, annak is ezt kell tennie: a régi zeneprogram ezért ragadt be a szomorú zenébe (a pálya után magától az jön, és körbejár).
+
+## SID-lejátszóba
+
+    make sid              # build/sid-release/ és benne zsirsarkany-sid.zip
+    make sid MP3=mp3      # MP3-ak is, kb. 9 MB (kell hozzá a webc64/build/core.so)
+
+| Fájl | Mi ez |
+|---|---|
+| `zsirsarkany.sid` | minden dal. 1-5 = a pályák (a 3. normál módban), 6 = fekete lyuk, 7 = szomorú, 8 = győzelem, 9 = menü, 10 = nyelvválasztó, 11, 12 = a 3. pálya könnyű és nehéz módban. Ugyanezek a számok a zeneprogram gombjai |
+| `01-palya-1.sid` ... `12-palya-3-nehez.sid` | ugyanazok egyenként. Ami a játékban körbejár, két kör után 4 s alatt elhalkul |
+| `Songlengths.md5` | a hosszak a HVSC formátumában (a teljes fájl MD5-je, ezredmásodpercek) |
+| `SONGLENGTHS/*.ssl` | a hosszak a 1541 Ultimate-nek: dalonként perc és másodperc BCD-ben. Ezt nem tudtuk igazi gépen kipróbálni |
+| `README.txt` | lista hosszakkal, magyarul és angolul |
+
+A pályák zenéje mindkét fajta fájlban a zuhanás és a csend után véget ér, a körbejárók csak az egyenkénti fájlokban. A vége után egy fájl sem ír többet a SID-be, így a hosszakat nem ismerő lejátszó is észreveszi. A fejléc: PSID v2NG, PAL, 6581, a CIA időzítője hívja másodpercenként 100-szor; a változók a fájlon belül vannak. Fej és hosszak: `src/music/sidheader.s`, `tools/sidrelease.py`. A mérésekhez külön fájl készül, `build/player.sid` (`src/music/measure.s`), abban más a számozás és állandó a 3. pálya tempója.
+
+## A zeneprogram (`ZENE`, `src/main.s`)
+
+`LOAD"ZENE",8`, majd `RUN`; saját lemezen: `build/zene.d64` (`make build/zene.d64`), ott `MUSIC` a neve. Magától végigmegy mindenen, a játék sorrendjében: nyelvválasztó, öt pálya, fekete lyuk, szomorú, győzelem, menü. A menü ismétlődik.
+
+| Gomb | Mit csinál |
+|---|---|
+| 0-9 | egyenesen egy dalra: 0 nyelvválasztó, 1-5 a pályák, 6 fekete lyuk, 7 szomorú, 8 győzelem, 9 menü |
+| + - | következő, előző (a zene oldalán a kurzorgombok is) |
+| F1 F3 F5 | a 3. pálya könnyű, normál, nehéz módban |
+| P | szünet |
+| M | zene ki és be: nélküle csak a hangok szólnak |
+| L | magyar vagy angol |
+| F7 | a másik oldal: zene vagy hangok |
+| SZÓKÖZ | a zene oldalán elölről; a hangoknál az 1. sárkány lő, nyomva tartva a fegyver ütemében |
+| RETURN | a hangoknál a 2. sárkány lő |
+| kurzorgombok | a hangoknál fegyvert választanak (SHIFT-tel visszafelé) |
+| C | PREMIX vagy CLASSIC lövéshang |
+| Q W E B | kis, közepes, nagy kő robbanása, vákuumbomba |
+| H G S K N T U | sérülés, zsírcsepp, pajzs, kavics, túlmelegedés (és koppanás a nagy kövön), visszaszámlálás, menü |
+| X V | elnyeli a lyuk (zuhanás, csend, szomorú); győzelem |
+
+A tizenkét fegyver közül tizenegynek ugyanaz a hangja, csak az üteme más; a két sárkányé különbözik. A tűzkúp közepes robbanásként szól. Így van a játékban is.
+
+A hangokat ugyanazok a sorok indítják, mint a játékban (`src/game/sounds.s`, a megszakítás közepe). A nevek, színek, ütemek a játék forrásaiból jönnek (`tools/musicprog.js`), a két oldal és a gombok is ott vannak leírva.
+
+## Próbák
+
+    make test-music                  # a következő három együtt, kb. 10 perc (előtte: make -C webc64 build/core.so)
+    python3 test/music.py            # minden dal .sid-je írásról írásra ugyanaz-e, mint a futó játék zenéje
+    python3 test/musicprog.py        # a zeneprogram: minden dal végig, minden hang mindkét módban, minden gomb, véletlen gombok
+    python3 test/sidfiles.py         # a .sid fájlok: fejléc, hosszak, csend a végük után, 6581 és 8580
+    python3 tools/verify_tunes.py    # a lejátszó: minden hang a kottához képest

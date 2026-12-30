@@ -3,7 +3,9 @@
 Az MP3-ak egyforma hangosak, hogy könnyű legyen összehasonlítani őket; a játékban a szomorú zene kb. 3 dB-lel halkabb a többinél.
 Gépi mérés alapján készültek (hangmagasság, hangerő, tempó), füllel még senki nem hallotta őket.
 
-Minden dal egy fájlban: `zsirsarkany.sid`. 1, 2 = első két pálya; 3, 4, 5 = harmadik pálya könnyű, normál, nehéz módban; 6 = ötödik pálya; 7 = szomorú; 8 = győzelem; 9 = menü.
+Minden dal egy fájlban, úgy, ahogy a játékban szól: `zsirsarkany.sid`. 1-5 = a pályák; 6 = fekete lyuk; 7 = szomorú; 8 = győzelem; 9 = menü; 10 = nyelvválasztó; 11, 12 = harmadik pálya könnyű és nehéz módban. Egyenként, hosszakkal és MP3-ban: `make sid MP3=mp3` (`docs/ZENE.md`).
+
+A lenti MP3-ak közül a 3. pályáé állandó tempójú próbafelvétel, a játékban közben is gyorsul.
 
 | MP3 | Mi ez |
 |---|---|

@@ -126,8 +126,9 @@ build/tour.o: src/music/tour.s src/tune.s src/game/faster.s src/config.inc build
 build/zsirsarkany.sid: $(MUSIC) build/tour.o src/music/sidheader.s cfg/sid.cfg
 	ca65 -g -I src -I build -o build/sidheader.o src/music/sidheader.s
 	ld65 -C cfg/sid.cfg -o $@ -Ln build/zsirsarkany.lbl build/sidheader.o $(MUSIC) build/tour.o
-sid: build/zsirsarkany.sid
+sid: build/zsirsarkany.sid build/zene.d64
 	python3 tools/sidrelease.py $(MP3)
+	cp build/zene.d64 build/sid-release/
 .PHONY: sid
 # the music program: src/main.s; one PRG that unpacks itself. On its own disk: make build/zene.d64
 build/musicprog.inc: tools/musicprog.js tools/letters.js tools/lz.js $(SONG) build/gfx.inc build/globe.inc src/texts/hu.txt src/texts/en.txt $(addprefix src/game/,weapons.s title.s level.s vars.s faster.s)
@@ -342,6 +343,12 @@ end-pictures:
 
 test: all build/player.sid
 	python3 tools/verify.py
+# the .sid files and the music program against the game itself (about ten minutes)
+test-music: all sid
+	python3 test/music.py
+	python3 test/musicprog.py
+	python3 test/sidfiles.py
+.PHONY: test-music
 run: all
 	x64sc -sidenginemodel 256 -autostart build/zsirsarkany.d64
 clean:

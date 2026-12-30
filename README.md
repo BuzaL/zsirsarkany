@@ -5,6 +5,7 @@ C64 source of an AI-generated C64 game, co-created with me.
 A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, five stages in three rounds, a black hole, three films, its own music and 72 languages. Everything that the machine runs is in this repository: game, music player, fast loader, tape loader, and an emulator that plays the game in a browser (`webc64/`).
 
 - **Play:** `release/zsirsarkany.d64` (side 1 of the disk; `zsirsarkany-2.d64` is side 2, only needed for languages other than Hungarian, English, German and French), `release/zsirsarkany.crt` (EasyFlash cartridge) or `release/zsirsarkany.tap` (tape, in Hungarian and English), in VICE.
+- **Music:** `make sid` writes `build/sid-release/` for SID players: all twelve tunes in one file and one by one, with their lengths (`Songlengths.md5`, README in English). `build/zene.prg`, also on side 2 of the disk, plays every tune and every sound of the game; L switches it to English, keys: 0-9 tunes, + and - step, P pause, M music off, F7 the page with the sounds.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
 - **History:** the tags v1, v2 ... are the versions, each with its own disk in `release/`.
 
@@ -96,14 +97,15 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | `build/zsirsarkany.d64` | a lemez 1. oldala: `LOAD"*",8,1` majd `RUN`, a loaderben nyelvet lehet választani. A nagy képeket menet közben tölti és a háttérben ment, lásd `docs/HATTERTOLTES.md` |
 | `build/zsirsarkany-2.d64` | a lemez 2. oldala: a többi 68 nyelv és a `ZENE` |
 | `build/zsirsarkany-web.d64` | a két oldal egymás mögött egy fájlban, csak a böngészős változatnak |
-| `build/zene.prg` | külön program, csak a zenét játssza (a 2. oldalon is ott van) |
+| `build/zene.prg` | külön program (a 2. oldalon is ott van): a játék minden zenéje végig, magától, és egy másik oldalon minden hangja. Gombok: `docs/ZENE.md`. Saját lemezen: `make build/zene.d64` |
 | `build/game.prg` | a játék egy fájlban (magát csomagolja ki). A nyelvet a loader adja neki, nélküle üresek a feliratok |
 | `build/lang-xx.prg` | egy nyelv szövegei és saját betűi a játékhoz; a következő kettő ebből készül |
 | `build/l.01.prg` ... `l.72.prg` | egy-egy nyelv minden szövege tömörítve (játék, bevezető, filmek), 7-9 blokk: `tools/langfile.js` |
 | `build/zsirsarkany.crt` | cartridge (EasyFlash), `make cart`: minden nyelv, mentés a flash ROM-ba. F1 nyelvválasztó, F3 a kilenc gyors nyelv listája, F5 a következő, F6 (SHIFT + F5) az előző, lásd `docs/CARTRIDGE.md` |
 | `build/zsirsarkany.tap` | kazettakép, 2,5 perc: rövid indító a szokásos formában, utána gyorsítva a nyitókép, a bevezető és a játék. Amíg a kép látszik, a számgombok választanak nyelvet (1 magyar, 2 angol). Más nyelvekkel, egytől négyig: a `TAPE_LANGS` sor a `Makefile` elején, vagy `make tape TAPE_LANGS="es pt"` |
-| `build/zsirsarkany.sid` | a zene SID-lejátszóba: 1, 2 = az első két pálya, 3-5 = a harmadik könnyű, normál, nehéz módban, 6 = az örvény, 7 = szomorú, 8 = győzelem, 9 = menü |
-| `out/*.sid`, `out/*.mp3` | a pályák zenéje és a robbanások (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
+| `build/zsirsarkany.sid` | minden zene SID-lejátszóba: 1-5 = a pályák, 6 = fekete lyuk, 7 = szomorú, 8 = győzelem, 9 = menü, 10 = nyelvválasztó, 11, 12 = a harmadik pálya könnyű és nehéz módban |
+| `build/sid-release/` | `make sid`: ugyanez egyenként is, a végükön elhallgató fájlokban, hosszakkal (`Songlengths.md5`), egy zipben; `make sid MP3=mp3`: MP3-ban is |
+| `out/*.sid`, `out/*.mp3` | a robbanások változatai, régi felvételek (`python3 tools/variants.py` készíti), leírás: `out/valtozatok.md` |
 
 ## Mit hol lehet átírni?
 
@@ -130,8 +132,9 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 | Választható sárkányszínek | `dragon_colours` a `src/game/title.s` elején, a nevük a szövegfájlokban |
 | **Melyik robbanás szól** | `src/config.inc` eleje: `EXPLOSIONS`, 1, 2 vagy 3 |
 | Melyik pályán melyik felvezető szól | `SONGS` a `tools/song.js` elején |
-| Mennyivel gyorsabb a harmadik pálya | `fast_scale` (a kezdő tempó) és `faster_bar` (ütemenként ennyivel több) a `src/game/stages.s`-ben |
+| Mennyivel gyorsabb a harmadik pálya | `fast_scale` (a kezdő tempó) és `faster_bar` (ütemenként ennyivel több) a `src/game/faster.s`-ben |
 | Hangok, akkordok, tempó | `tools/song/1-leadin.js`, `1-slow.js`, `2-fast.js`, `3-hole.js`, `4-sad.js`, `5-win.js`, `6-menu.js`, `7-vortex.js`; dobminta: `tools/song.js` |
+| A zeneprogram feliratai, oldalai, gombjai | `tools/musicprog.js`, a program: `src/main.s` |
 | Hangszínek, szűrő, vibrato, lövéshang, robbanások | `src/music/instruments.s` |
 | Gyorstöltő: a C64 része, a meghajtó része | `src/fastload.s`, `src/drive1541.s`, memória: `cfg/loader.cfg` |
 | Nyelvválasztó | `src/globe.s`, adatai: `tools/globe.js`, memória: `cfg/globe.cfg` |
@@ -152,9 +155,11 @@ A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. G
     make          # minden: játék, zeneprogram, .sid, .d64
     make run      # indítás VICE-ban
     make test     # a zene lemérése emulált 6581-en
+    make sid      # zenék SID-lejátszóba: build/sid-release/
+    make test-music   # a .sid fájlok és a zeneprogram a játékhoz mérve
     make cart     # cartridge: build/zsirsarkany.crt
     make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
-    python3 tools/variants.py        # a pályák zenéje és a robbanások: out/*.sid és .mp3
+    python3 tools/variants.py        # a robbanások változatai: out/*.sid és .mp3
     python3 tools/verify_tunes.py    # minden dal ellenőrzése hangról hangra, folytatás minden szakasztól
     python3 tools/verify_shots.py 5  # a lézerhangok a leggyorsabb zenében (szám nélkül: az első pályán)
     python3 tools/verify_booms.py    # a robbanások: külön, zenében, egymás ellen
