@@ -85,12 +85,13 @@ done:   rts
         lda #$34                        ; the dragons end up behind the I/O chips
         sta $01
         ldx #0
-        .assert __BEHIND_SIZE__ <= $500 && __BEHIND2_SIZE__ + __BEHIND3_SIZE__ <= $400 && __BEHIND3_LOAD__ - __BEHIND2_LOAD__ = __BEHIND3_RUN__ - __BEHIND2_RUN__, lderror, "one more page, please"
+        .assert __BEHIND_SIZE__ <= $500 && __BEHIND3_LOAD__ - __BEHIND2_LOAD__ = __BEHIND3_RUN__ - __BEHIND2_RUN__, lderror, "one more page, please"
+.ifdef CART                             ; (tools/cart.js has unfolded them already; whole pages, so what lies behind them comes later)
+        move_pages __DRAGONS_LOAD__, __DRAGONS_RUN__, 6
+.endif
         move_pages __BEHIND_LOAD__, __BEHIND_RUN__, 5
         jsr behind_code
-.ifdef CART                             ; (tools/cart.js has unfolded them already)
-        move_pages __DRAGONS_LOAD__, __DRAGONS_RUN__, 8
-.else
+.ifndef CART
         jsr unfold_sprites
 .endif
         ldx #0
@@ -107,6 +108,10 @@ done:   rts
 .endproc
 .segment "BOOT2"
 .proc behind_code                       ; whole pages are more than there is: before everything that comes behind it
-        move_pages __BEHIND2_LOAD__, __BEHIND2_RUN__, 4         ; and the next segment, which lies behind it in both places
-        rts
+        move_pages __BEHIND2_LOAD__, __BEHIND2_RUN__, 6         ; and the next segments, which lie behind it in both places
+.ifndef CART
+        .assert __SHAPE_A1_SIZE__ <= $200, lderror, "one more page, please"
+        move_pages __SHAPE_A1_LOAD__, __SHAPE_A1_RUN__, 2         ; (the last one)
+.endif
+        jmp make_mirror
 .endproc

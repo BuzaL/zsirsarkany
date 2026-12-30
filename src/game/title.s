@@ -576,6 +576,7 @@ open_table:
         jsr table_open
         jmp frame_done
 .proc title_frame
+        jsr take_shape
         jsr f7_note
         lda fade
         beq steady

@@ -433,6 +433,7 @@ new_from:                               ; the still picture's pointers move by A
 
 ; --- every frame --------------------------------------------------------------------------
 .proc settings_frame
+        jsr take_shape
         lda page_slide
         beq :+
         jsr slide_step

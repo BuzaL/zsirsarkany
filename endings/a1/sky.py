@@ -84,7 +84,7 @@ def pictures():
     full = sprites.full; boom = [np.vectorize(lambda c: {0: 0, 11: 1, 1: 3}.get(c, 2))(q[:, ::2]) for q in sheet('explosion', 24, 21, 6)]; turn = [np.vectorize(lambda c: {0: 0, 11: 1, 1: 3}.get(c, 2))(q[:, ::2]) for q in sheet('dragon-turn', 48, 21, 5)]
     star = [add(stars(n)) for n in (0, 1)]
     for t in range(3): two(f'R{t}', full(t, 0))
-    def size(n, wing): w, h = [(19, 15), (15, 12), (12, 9), (9, 7), (6, 5)][n]; two(f'R{"abcde"[n]}{wing}', scaled(full(2 * wing, 0)[:19], w, h, 24 if w > 12 else 12, 21))
+    def size(n, wing): w, h = [(19, 15), (15, 12), (12, 9), (9, 7), (6, 5)][n]; two(f'R{"abcde"[n]}{wing}', scaled(full(2 * wing if w > 12 else 0, 0)[:19], w, h, 24 if w > 12 else 12, 21))
     for n in range(5): size(n, 0); size(n, 1) if n < 3 else None
     for n, k in enumerate((1, 3)): two(f'puff{n}', boom[k])
     glints = [add(glint(n)) for n in (1, 2)]

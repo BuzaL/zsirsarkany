@@ -12,8 +12,8 @@ def until(f, n=9000):
     while not f() and n: g.run_frames(1); n -= 1
 def check(when):
     global bad
-    for n in ('BEHIND', 'BEHIND2', 'BEHIND3'):
-        l, r, s = (AT['__%s_%s__' % (n, k)] for k in ('LOAD', 'RUN', 'SIZE')); d = [hex(r + i) for i in range(s) if g.ram[r + i] != file(l + i)]
+    for n in ('BEHIND', 'BEHIND2', 'BEHIND3', 'SHAPE_A1', 'SHAPE_A2', 'SHAPE_B1', 'SHAPE_B2', 'SHAPE_B3', 'SHAPE_C1', 'SHAPE_C2'):
+        l, r, s = (AT['__%s_%s__' % (n, k)] for k in ('LOAD', 'RUN', 'SIZE')); d = [hex(r + i) for i in range(s) if g.ram[r + i] != file(l + i) and not AT['copy_dragon'] <= r + i < AT['copy_dragon_end']]
         if d: bad += 1; print('WRONG', when, n, d[:8])
     for a in range(0x1020, AT['patterns']):       # (the player changes some of its own instructions: the same ones each time)
         if g.ram[a] != file(a): seen.setdefault(a, when)

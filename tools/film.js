@@ -28,9 +28,7 @@ if (cmd === '--game') {
     if (lowest > 0xe000) throw new Error('film.js: GAME cannot be unpacked below $E000'); def('PACKED_SIZE', size); def('GAME_BLOCKS', Math.ceil((p('__PACKED_LOAD__') - 0x801 + 2 + size) / 254)); } // places in the file GAME
   def('LANGUAGE_MARK', 0); out[out.length - 1] = `.macro language_mark\n        .byte ${[...fs.readFileSync('build/reserve.bin').subarray(0, 4)]}\n.endmacro`;
   def('G_ASIDE', 0x4800 + DYN * 8); def('CH_SLOT', number('build/gfx.inc', 'CH_SLOT')); def('LETTER_SLOTS', number('build/gfx.inc', 'LETTER_SLOTS')); def('LANGUAGES', LANGS.length); fs.writeFileSync(`build/film-${n}.inc`, out.join('\n') + '\n');
-  // four pictures of the dragon, put together from the columns in which the game's file holds them (src/game/sprites.s): three tails, the head
-  const packed = fs.readFileSync('build/dragons.bin'), pics = Buffer.alloc(32 * 64 + 64); let p = 0; for (const [, first, count, step] of fs.readFileSync('build/pictures.s', 'utf8').matchAll(/\.byte <\(DRAGON_DATA \+ (\d+)\), >\(\w+ \+ \d+\), (\d+), (\d+)/g)) for (let c = 0; c < 3; c++) for (let i = 0; i < +count; i++) for (let y = 0; y < 21; y++) pics[+first + i * step + y * 3 + c] = packed[p++];
-  fs.writeFileSync('build/film-dragon.bin', pics.subarray(0, 256)); return;
+  return;
 }
 // ---- a film ----
 const alone = cmd === '--alone', target = alone ? args.shift() : cmd, [input, ...options] = args, raw = fs.readFileSync(input), start = raw.readUInt16LE(0), data = Buffer.concat([Buffer.alloc(start), raw.subarray(2)]), music = options.includes('music'), text = options.map((o) => /^text=\$?(?:0x)?(\w+),(.+)$/.exec(o)).find((m) => m);

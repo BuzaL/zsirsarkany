@@ -14,11 +14,11 @@ pieces.push({ name: 'unpacker of the languages', data: file('cart-unlang.bin') }
   { name: 'opening picture', data: [...screen, ...new Array(24).fill(0), ...colour.slice(0, 960)] },
   { name: 'show of the high scores', data: file('cart-show1.bin'), whole: true }, { name: 'show of the high scores', data: file('cart-show2.bin'), whole: true },
   { name: 'films', data: file('film-cart.prg').slice(2), whole: true }, { name: 'red zone', data: file('cart-zone.bin') });
-const TOP = 0x3800, DIRECTORY = (pieces.length + 6) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
+const TOP = 0x3800, DIRECTORY = (pieces.length + 9) * 4; take(0, new Array(DIRECTORY).fill(0), 'directory'); take(TOP, new Array(0x800).fill(0), 'starting program');
 // programs: straight copies, whole pages. The file of the game has a hole where other versions keep the picture.
 const game = file('game-cart-raw.prg').slice(2), HOLE = [0x4400, 0x5700], part = (a, b) => game.slice(a - 0x801, b - 0x801); if (part(...HOLE).some((v) => v)) throw new Error('cart.js: the game has something at $4400-$56ff');
 { // sprites: the file holds them column by column, because that packs better (unfold_sprites in src/game/sprites.s puts them in order). Here they can lie as they are
-  const lbl = fs.readFileSync(OUT + 'game-cart.map', 'utf8'), load = { DRAGON_DATA: 0xc500, SPRITE_DATA: 0x6400 }, groups = [...fs.readFileSync(OUT + 'pictures.s', 'utf8').matchAll(/\.byte <\((\w+) \+ (\d+)\), >\(\w+ \+ \d+\), (\d+), (\d+)/g)]; if (!groups.length || !/DRAGONS +00D000/.test(lbl) || !/SPRITES +006400/.test(lbl)) throw new Error('cart.js: sprites?');
+  const lbl = fs.readFileSync(OUT + 'game-cart.map', 'utf8'), load = { DRAGON_DATA: 0xc500, SPRITE_DATA: 0x6400 }, groups = [...fs.readFileSync(OUT + 'pictures.s', 'utf8').matchAll(/\.byte <\((\w+) \+ (\d+)\), >\(\w+ \+ \d+\), (\d+), (\d+)/g)]; if (!groups.length || !/DRAGONS +00D100/.test(lbl) || !/SPRITES +006400/.test(lbl)) throw new Error('cart.js: sprites?');
   const from = { DRAGON_DATA: file('dragons.bin'), SPRITE_DATA: file('sprites.bin') }, p = { DRAGON_DATA: 0, SPRITE_DATA: 0 }; for (const n of Object.keys(from)) { const a = load[n] - 0x801; if (from[n].some((v, i) => game[a + i] !== v)) throw new Error('cart.js: the sprites are not at their place'); for (let i = 0; i < from[n].length; i++) game[a + i] = 0; }
   for (const [, n, first, count, step] of groups) for (let c = 0; c < 3; c++) for (let i = 0; i < +count; i++) for (let y = 0; y < 21; y++) game[load[n] - 0x801 + +first + i * step + y * 3 + c] = from[n][p[n]++]; }
 const flags = [1, 2, 3, 4, 5, 6].flatMap((n) => file(`flag-${n}.prg`).slice(2)), PACKS = 0xa300;
@@ -31,6 +31,7 @@ const place = (data, name, align, whole) => { let best = null; for (const [a, b]
 const parts = []; for (const l of lists) { for (const x of l) { if (x.to + Math.ceil(x.data.length / 256) * 256 > 0xd000) throw new Error('cart.js: too long'); const a = place(x.data, x.name, 256); parts.push(a / BANK | 0, 0x80 + (a % BANK >> 8), x.to & 255, x.to >> 8, Math.ceil(x.data.length / 256)); } parts.push(255); }
 const order = pieces.map((x, i) => [x, i]).sort((a, b) => b[0].data.length - a[0].data.length), dir = (i, a, n) => take(i * 4, [a % BANK & 255, 0x80 + (a % BANK >> 8), a / BANK | 0, Math.ceil(n / SLICE)], 'directory');
 for (const [x, i] of order) { const small = x.data.length < 2000; dir(i, place(x.data, x.name, small ? 1 : SLICE, small || x.whole), x.data.length); } dir(pieces.length, TOP, 0x300);
+[0, 1, 2].forEach((k) => { const d = file(`shape-${k}.bin`); dir(pieces.length + 6 + k, place(d, 'dragons', 1, true), d.length); }); // behind the lines of the films and the texts, see below
 // the films (docs/BEFEJEZES.md): as on the disk, one behind the other in banks of their own; the last byte of their lines in the directory: blocks of 254 bytes.
 // A film that is not there: the first one in its place; 4 comes behind the third, or not at all
 const LANGS = /^LANGS = (.*)/m.exec(fs.readFileSync('Makefile', 'utf8'))[1].trim().split(' ');

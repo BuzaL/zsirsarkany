@@ -18,8 +18,8 @@ ggggkkkgggk.
 .ggggggggggg
 ..gggggggggg
 ..gggggggggw
-...ggggwkwwk
-.....ggwkwwk
+...ggggwwkww
+.....ggwwkww
 ...ggg.wwkww
 ...gg...wkw.
 ............
@@ -40,8 +40,8 @@ ggggggggkkk.
 .ggggggggggg
 ..gggggggggg
 ..gggggggggw
-...ggggwkwwk
-.....ggwkwwk
+...ggggwwkww
+.....ggwwkww
 ...ggg.wwkww
 ...gg...wkw.
 ............
@@ -62,8 +62,8 @@ ggg.........
 .gggggggggkg
 ..ggggggkggg
 ..gggggkgkgw
-...ggggggkwk
-....ggkggwwk
+...ggggggkww
+....ggkggkww
 ...ggkggkkww
 ...gg..gkkw.
 ............

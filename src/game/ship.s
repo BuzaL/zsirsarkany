@@ -656,10 +656,10 @@ flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
         cmp #3
         bne @step
         lda #1
-@step:  asl
+@step:  clc
         adc #DR_SAD
         sta tmp
-        adc #1
+        ora #MIRRORED
         sta tmp+1
         rts
 :       lda turning,x
@@ -682,11 +682,9 @@ flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
         bne mid
         lda #2
 mid:    tay
-:       tya
-        clc
-        adc #DR_TURN
+:       lda turn_half,y
         sta tmp
-        adc #1
+        lda turn_half+1,y
         sta tmp+1
         ldy tmp+2
         rts
@@ -702,23 +700,22 @@ straight:
         sta tmp
         lda beam_pause,x
         cmp #5 
-        lda #DR_HEAD_R
+        lda #DR_HEAD
         adc #0                          ; + 1: open mouth
         sta tmp+1
         lda face,x
         beq :+
         lda tmp                         ; looks left: the head is the left half
+        ora #MIRRORED
         pha
         lda tmp+1
-        clc
-        adc #DR_HEAD_L - DR_HEAD_R
+        ora #MIRRORED
         sta tmp
         pla
-        clc
-        adc #DR_TAIL_L - DR_TAIL_R
         sta tmp+1
 :       rts
-wing:   .byte DR_TAIL_R, DR_TAIL_R+1, DR_TAIL_R+2, DR_TAIL_R+1
+turn_half: .byte DR_HALF_L, DR_HALF_R, DR_FRONT, DR_FRONT | MIRRORED, DR_HALF_R | MIRRORED, DR_HALF_L | MIRRORED
+wing:   .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_TAIL1
 .endproc
 
 ; Picture A into sprite Y. Every half of every dragon has two sprites: one on screen, and
@@ -753,49 +750,15 @@ near:   jmp there
         sta live_id,x
         cpy tmp+3
         beq there
-        lsr                             ; from = DRAGONS + 64 * picture
-        lsr
-        clc
-        adc #>DRAGON_DATA
-        sta from+2
-        lda tmp+3
-        ror
-        ror
-        ror
-        and #$c0
-        clc
-        adc #<DRAGON_DATA
-        sta from+1
-        bcc :+
-        inc from+2
-:       jsr target
-        lda from+1                      ; three bytes per turn, in three parts; the last two rows are empty anyway
-        ora #19                         ; (a picture begins at a multiple of 64)
-        sta from2+1
-        eor #19 ^ 38
-        sta from3+1
-        lda from+2
-        sta from2+2
-        sta from3+2
-        lda to+1
-        ora #19
-        sta to2+1
-        eor #19 ^ 38
-        sta to3+1
-        lda to+2
-        sta to2+2
-        sta to3+2
+        txa
+        pha
+        jsr target
         look_behind                     ; interrupts look after themselves
-        ldy #18
-from:   lda $ffff,y
-to:     sta $ffff,y
-from2:  lda $ffff,y
-to2:    sta $ffff,y
-from3:  lda $ffff,y
-to3:    sta $ffff,y
-        dey
-        bpl from
+        lda tmp+3
+        jsr copy_dragon
         look_front
+        pla
+        tax
 there:  ldy pic_y
         txa
         asl
@@ -805,23 +768,22 @@ there:  ldy pic_y
         sta so_ptr,y
         ldx tmp+2
         rts
-target: txa                             ; to = address of sprite SPR_LIVE + 2 * X + shown
+target: txa                             ; X + 256 * Y = address of sprite SPR_LIVE + 2 * X + shown
         asl
         ora live_shown,x
         clc
         adc #SPR_LIVE
-        sta to+1
-        lda #0
-        lsr to+1
-        ror
-        lsr to+1
-        ror
         pha
-        lda to+1
-        ora #$40                        ; the VIC's bank begins at $4000
-        sta to+2
+        ror
+        ror
+        ror
+        and #$c0
+        tax
         pla
-        sta to+1
+        lsr
+        lsr
+        ora #$40                        ; the VIC's bank begins at $4000
+        tay
         rts
 .endproc
 

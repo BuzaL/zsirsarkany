@@ -22,7 +22,7 @@ def sizes(put, side, list_):
     """smaller and smaller; size n of the list becomes pose side + 'a', 'b' .. + wing"""
     for n, (w, h) in enumerate(list_):
         for wing in (0, 1):
-            p = scaled(full(0 if wing == 0 else 2, 0)[:19], w, h)
+            p = scaled(full(0 if wing == 0 or w < 10 else 2, 0)[:19], w, h)    # (nobody sees the wings of the smallest ones)
             box = 24 if w > 12 else 12; b = np.zeros((21, box), int); oy, ox = (21 - h) // 2, (box - w) // 2; b[oy:oy + h, ox:ox + w] = p; put(f'{side}{"abcdefgh"[n]}{wing}', b)
 def streak(angle, length, thick=1.0):
     a = angle * np.pi / 8; y, x = np.mgrid[0:21, 0:24]; dx, dy = x - 11.5, y - 10; u = dx * np.cos(a) + dy * np.sin(a); v = -dx * np.sin(a) + dy * np.cos(a)

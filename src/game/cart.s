@@ -17,6 +17,7 @@ ITEM_SHOW1   = CL_ITEMS + 4             ; the show of the high scores (show.s), 
 ITEM_SHOW2   = CL_ITEMS + 5
 ITEM_FILM    = CL_ITEMS + 6             ; the film loader; the films follow the driver (src/film/kernel.s)
 ITEM_ZONE    = CL_ITEMS + 7             ; the red zone (zone.s)
+ITEM_SHAPES  = CL_ITEMS + 15            ; the three dragons (shapes.s); behind the films and the texts
 ITEM_EAPI    = CL_ITEMS + 8
 SLICE        = 64                       ; bytes that are copied without a pause
 SLICE_LINES  = 19                       ; and the raster lines that this takes, badlines included

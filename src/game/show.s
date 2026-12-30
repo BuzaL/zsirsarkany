@@ -61,6 +61,11 @@ NOD_DATA = OUR_SET + CH_NOD * 8
 SPR_LETTER = ($5000 - CHARSET) / 64 ; the letters as sprites: five of them here,
 SPR_SIXTH  = ($4400 - CHARSET) / 64 ; and one there
 SPR_DRAGON = SPR_LIVE           ; tails, heads, turning round: 16 pictures as in DRAGONS
+S_TAIL_R = 0                    ; dragon_pics puts them there: as they were, both sides
+S_HEAD_R = 3
+S_TAIL_L = 5
+S_HEAD_L = 8
+S_TURN   = 10
 SPR_FIRE   = SPR_DRAGON + 16    ; and six of the fire, see tools/show.js
 .assert SPR_FIRE = SPR_HUD + 8, error, "SPR_LIVE and SPR_HUD must follow each other"
 TO_COLOURS = (>SCREEN) ^ (>COLOURS)
@@ -3185,19 +3190,19 @@ shows_l:  lda dr_xh
         beq :+
         lda tmp+1
         clc
-        adc #SPR_DRAGON + DR_HEAD_L
+        adc #SPR_DRAGON + S_HEAD_L
         jsr piece
         lda tmp+2
         clc
-        adc #SPR_DRAGON + DR_TAIL_L
+        adc #SPR_DRAGON + S_TAIL_L
         jmp :++
 :       lda tmp+2
         clc
-        adc #SPR_DRAGON + DR_TAIL_R
+        adc #SPR_DRAGON + S_TAIL_R
         jsr piece
         lda tmp+1
         clc
-        adc #SPR_DRAGON + DR_HEAD_R
+        adc #SPR_DRAGON + S_HEAD_R
 :       ldx #1
         jsr piece
         ; --- the fire ---
@@ -3283,7 +3288,7 @@ turns:  jsr flip_fire
         sec
         adc #4
 :       clc
-        adc #SPR_DRAGON + DR_TURN
+        adc #SPR_DRAGON + S_TURN
         sta tmp+1
         lda dr_xh
         sta cx
@@ -3686,7 +3691,7 @@ FIRST_REST = 30
 ; ---------------------------------------------------------------------------
 GAP = 26                                ; lines from one picture of a sprite to its next: 21 and the time for the change
 NEAR = 37                               ; so near they are kept apart already
-.segment "SHOWC"                        ; (jsr behind first)
+.segment "SHOWC"                        ; (jsr behind first; it lies where the dragon was unpacked, take_shape brings that back)
 .proc hs_build
         ldx #1                          ; nearly sorted already
 sort:   lda order,x
@@ -4106,12 +4111,13 @@ IDLE_TIME = MENU_FRAMES                 ; 15 seconds
 GAME_TIME = 2000                        ; 40 after a game
 .proc show_table
         pha
+        jsr take_shape
         jsr blank                       ; dark; the game's interrupts go on with the music
         jsr clear_field                 ; (into the copy of the still picture, too)
         lda #1
         jsr stars_speed
         ldx #0                          ; the pieces to their places; first what lies where our characters will be
-        .assert __SHOWB_SIZE__ > $700 && __SHOWC_SIZE__ > $100 && __SHOWC_SIZE__ < $200, lderror, "another number of pages, please"
+        .assert __SHOWB_SIZE__ > $700, lderror, "another number of pages, please"
         move_pages __SHOWB_LOAD__, __SHOWB_RUN__, 7
 :       lda __SHOWB_LOAD__ + $700,x     ; (no further: variables follow)
         sta __SHOWB_RUN__ + $700,x
@@ -4120,22 +4126,14 @@ GAME_TIME = 2000                        ; 40 after a game
         bne :-
         ldx #0
         jsr behind
+        jsr show_dragon
+        .assert __SHOWC_SIZE__ > $100 && __SHOWC_SIZE__ < $200, lderror, "another number of pages, please"
+        ldx #0
 :       lda __SHOWC_LOAD__,x
         sta __SHOWC_RUN__,x
-        lda __DRAGONS_RUN__,x           ; the dragon
-        sta CHARSET + SPR_DRAGON * 64,x
-        lda __DRAGONS_RUN__ + $100,x
-        sta CHARSET + SPR_DRAGON * 64 + $100,x
-        lda __DRAGONS_RUN__ + $200,x
-        sta CHARSET + SPR_DRAGON * 64 + $200,x
-        lda __DRAGONS_RUN__ + $300,x
-        sta CHARSET + SPR_DRAGON * 64 + $300,x
-        inx
-        bne :-
-:       lda __SHOWC_LOAD__ + $100,x
+        lda __SHOWC_LOAD__ + $100,x     ; (a little more than there is)
         sta __SHOWC_RUN__ + $100,x
         inx
-        cpx #<(__SHOWC_SIZE__)
         bne :-
         jsr front_again
         ldx #<__SHOWD3_SIZE__ - 1

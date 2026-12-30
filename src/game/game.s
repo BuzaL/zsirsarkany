@@ -14,6 +14,9 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .import __BEHIND2_LOAD__, __BEHIND2_RUN__, __BEHIND2_SIZE__, __BEHIND3_LOAD__, __BEHIND3_RUN__, __BEHIND3_SIZE__
 .import music_bar, music_tick, music_section, music_continue, music_scale, music_again, music_speed
 .import __NEAR_RUN__, __NEAR_SIZE__
+.ifndef CART
+.import __SHAPE_A1_LOAD__, __SHAPE_A1_RUN__, __SHAPE_A1_SIZE__
+.endif
 .import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
@@ -84,6 +87,7 @@ DRAGON_DATA:
 .include "ship.s"
 .include "picture.s"
 .include "sprites.s"
+.include "shapes.s"
 .include "unlz.s"
 .include "stages.s"
 .include "hole.s"
@@ -243,6 +247,7 @@ clear:  sta $7a00,x
 
 .segment "CODE"
 .proc menu_music                        ; goes round until the game starts
+        jsr take_shape
         lda #MUSIC_MENU
         sei
         jsr music_part

@@ -34,8 +34,8 @@ ggggggkkkggkwwkkggwkkgg.
 .ggggggggg.gwkwkwkwkwkwk
 ..gggggggg.gggggggggggg.
 ..gggggggww.kgwwwwwwwg..
-...ggggwkwwk.kkkkkkkk...
-.....ggwkwwkw...........
+...ggggwwkww.kkkkkkkk...
+.....ggwwkwww...........
 ...ggg.wwkww............
 ...gg...wkw.............
 """
@@ -58,8 +58,8 @@ A_FACE = """
 .....gwwwwww
 ......kkkkkk
 .......gwwkw
-.......gwkww
-......gg.wkw
+.......gwwkw
+.......gwwkw
 """
 A_SAD = """
 .....w......
@@ -300,10 +300,15 @@ k.g...
 ..k...
 """)])}
 HALF = {'A': A_HALF, 'B': B_HALF, 'C': C_HALF}; FACE = {'A': A_FACE, 'B': B_FACE, 'C': C_FACE}; SAD = {'A': A_SAD, 'B': B_SAD, 'C': C_SAD}; TEARS = {'A': (11, 13, 16), 'B': (10, 12, 15), 'C': (11, 13, 16)}
+SMALL = {'B': [('HEAD0', 11, 2, 'g'), ('HALF', 17, 11, 'w'), ('HEAD0', 16, 0, '.'), ('HEAD0', 11, 11, 'k'), ('HEAD1', 9, 7, 'g')], 'C': [('HALF', 2, 11, '.'), ('TAIL2', 6, 1, '.'), ('HALF', 14, 10, 'g'), ('SAD1', 13, 6, 'g')]}
 def all_of(n):
     f = getattr(z, n); s = [f(w, 0) for w in range(3)]; o = {f'TAIL{w}': s[w][:, :12] for w in range(3)}; o['HEAD0'] = s[0][:, 12:]; o['HEAD1'] = f(1, 1)[:, 12:]
-    make, level, sad = WINGS[n]; o['HALF'] = half(HALF[n]); o['FRONT'] = front(make(*level), FACE[n]); o['BACKHALF'] = o['HALF'][:, ::-1]
+    make, level, sad = WINGS[n]; h = half(HALF[n]); h[:, :8] = s[1][:, :8]; o['HALF'] = h                    # the body stays as it is, only the head turns (and it packs better)
+    o['FRONT'] = front(make(*level), FACE[n]); o['BACKHALF'] = o['HALF'][:, ::-1]
     for k in range(3): o[f'SAD{k}'] = front(make(*sad[k]), SAD[n], k == 2, TEARS[n][k])
+    for k, y, x, c in SMALL.get(n, ()): o[k][y, x] = z.N[c]                      # single dots that nobody misses and that cost two bytes and more each
+    o['BACKHALF'] = o['HALF'][:, ::-1]
+    for k in range(3): o[f'SAD{k}'][:, 12:] = o[f'SAD{k}'][:, 11::-1]
     return o
 def write(n):
     o = all_of(n); d = f'{HERE}/{n}'; os.makedirs(d, exist_ok=True); line = lambda r: ''.join('.kgw'[v] for v in r); head = lambda f: open(f'{HERE}/../../../gfx/{f}').read().split('@')[0]

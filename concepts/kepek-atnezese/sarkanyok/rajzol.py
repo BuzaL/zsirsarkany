@@ -42,12 +42,12 @@ TIP = 'g   \ngg  \nggg \n gg \n gg '                   # the point of the tail
 def stripes(d,x0,x1,y0,y1,step=2,ph=0):        # dark lines on the white belly
     for y in range(y0,y1):
         for x in range(x0,x1):
-            if d[y,x]==3 and (x-(y+ph)//2)%step==0: d[y,x]=1
+            if d[y,x]==3 and (x%step==0 if ph is None else (x-(y+ph)//2)%step==0): d[y,x]=1
     return d
 def A(w,o):
     a=Art(); tail(a,[(2.5,12,.9),(6,15,1.2),(13,13.6,3.6),(20,13.4,4.6),(26,11.8,3.6),(29,8,3)],[(3,12),(2,10),(4,12)])
     a.limb('w',(12,17,.4),(18,18,1.6),(25,16.4,1.8),(29,13,1)); a.limb('g',(13,17,1.1),(9,19.3,.9),(6,19,.6))
-    wing(a,((12,11.5),(23,10)),[[(14,.4),(6,1),(2.5,7.5)],[(11,3),(2,4.5),(2.5,10.5)],[(16,20.8),(8.5,20.6),(5,15)]][w]); d=stripes(a.dots(),5,12,15,21,3)
+    wing(a,((12,11.5),(23,10)),[[(14,.4),(6,1),(2.5,7.5)],[(11,3),(2,4.5),(2.5,10.5)],[(16,20.8),(8.5,20.6),(5,15)]][w]); d=stripes(a.dots(),5,12,15,21,3,None)
     put(d,0,6,TIP); return join(d,R("""
 ww..........
 .www..w.....
