@@ -14,7 +14,7 @@ class Game(Core):
     def __init__(self):
         super().__init__(ROOT + '/build/zsirsarkany-web.d64'); self.buf = np.zeros((4000, 2), np.uint32); self.log = []
         self.run(400); self.first = self.log[:]; self.tap(16); self.until(lambda: self.b('state') == 4 and not self.b('fade')); self.run(30); self.tap(16); self.until(lambda: self.b('state') == 0 and self.b('idle'))
-        for n in ('sfx_play', 'music_shot', 'music_boom'): self.ram[AT[n]] = RTS      # only the music
+        for n in ('sfx_play', 'weapon_shot', 'music_boom'): self.ram[AT[n]] = RTS      # only the music
         self.ram[AT['vortex_eats']:AT['vortex_eats'] + 2] = [0x38, RTS]                        # sec, rts: never
     def b(self, n): return int(self.ram[AT[n]])
     def run(self, n=1):

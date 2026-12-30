@@ -222,7 +222,20 @@ speed_set:
         cpy #CHARGE_FULL
         bcs :+
         inc charge,x
+        .if ::SOUND_CHARGING
+        tya
+        ora beam_pause,x
+        ora hot,x
+        bne :+
+        txa                             ; it begins, and that is heard
+        tay
+        lda #SOUND_CHARGING
+        jsr shot_sound
+        ldx player
+        bpl :+                          ; always
+        .else
         bcc :+                          ; always
+        .endif
 let_go: lda charge,x
         beq :+
         lda #16

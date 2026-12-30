@@ -5,7 +5,9 @@
 .include "../config.inc"
 .include "gfx.inc"
 .include "settings.inc"
-.import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
+.include "gamesounds.inc"         ; the weapons' sounds: tools/sounds/choose.py
+.include "../music/weapon-vars.inc"
+.import music_init, music_play, sfx_play, weapon_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .if .defined(CART) || (!.defined(TAPE))
 WITH_PICTURE = 1                ; from tape it comes before the game

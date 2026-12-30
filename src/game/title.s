@@ -532,8 +532,9 @@ set:
         lda #SFX_MENU
         cpx #SHOT_ITEM
         bne :+
-        lda #1
-        sta shots
+        ldy weapon
+        iny
+        sty shots
         lda #$ff
 :       sta sound
         rts

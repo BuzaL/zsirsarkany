@@ -57,13 +57,14 @@ WAVE_HIGH       = 12
         bcc :+
         jsr orbs_fire
         bcs no
-        bcc fired
+        lda tmp+2                       ; the kind of orb: a charged ball has another sound than a tap
+        adc #W_ROCKET                   ; (carry is clear)
+        bcc :++                         ; always
 :       jsr fire_beam
         bcs no
-fired:
-        lda shots
-        ora shot_bit,y
-        sta shots
+        lda weapon,y
+:       adc #1                          ; (carry is clear)
+        jsr shot_sound
 heat_up:
         ldx weapon,y
         lda w_pause,x
@@ -93,7 +94,6 @@ heat_up:
         lda #HEAT_FULL
 :       sta heat,y
 no:     rts
-shot_bit: .byte 1, 2
 
 cone:   lda blast_step                  ; one ring at a time
         bne no
@@ -113,10 +113,16 @@ cone:   lda blast_step                  ; one ring at a time
         lda #8
         tax
         jsr small_ring
+        .if ::WS_OLD_CONE               ; as it was: like a rock
         lda #2
         jsr boom
+        .else
+        lda #W_CONE + 1
+        jsr shot_sound
+        .endif
         jmp heat_up
 .endproc
+
 
 .proc small_ring                        ; a weapon's ring: A = size, X = colour of its glow; place and side are set
         sta blast_size

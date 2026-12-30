@@ -113,7 +113,7 @@ back:         .res 1
 ready:        .res 1            ; a finished frame waits for its turn
 frame:        .res 1
 sound:        .res 1            ; effect wanted, $ff = none
-shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
+shots:        .res 1            ; number of the sound of a shot, + $80 for the second dragon; 0 = none
 booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big, 8 = a vacuum bomb
 won:          .res 1            ; 1 = somebody has got away, the victory tune plays
 charset_bits: .res 1
