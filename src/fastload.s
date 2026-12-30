@@ -42,12 +42,12 @@ MAX_BAD = 16                    ; that many damaged sectors, then the KERNAL may
 F_MENU = 0                      ; the first job is these two, the last one
 F_SAVE = 1                      ; ... these two
 F_GAME = 2
-F_FLAGS = 3                     ; one for each continent
-F_INTRO = 9                     ; the introduction (intro.s), may be missing
-F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, HOLE, TOP1, TOP2, VORT
+F_INTRO = 3                     ; the introduction (intro.s), may be missing
+F_FLAGS = 4                     ; one for each continent
+F_LOGO = 10                     ; these the game loads by itself (src/game/disk.s): LOGO, BLACK HOLE, HIGH SCORES-1, -2, STAGE-5
 FILES = 15
 PICTURES = FILES - F_LOGO
-FLAGS_END = 9
+FLAGS_END = 10
 LANGS_SLOW = $9003              ; where the menu has its own way of loading the language with the KERNAL
 
 .segment "SPARE" : absolute
@@ -65,6 +65,7 @@ device: .res 1
 fast:   .res 1
 language: .res 1                ; the number of the chosen one, for the introduction
 langs_todo: .res 1              ; <> 0: that has to be done, when the drive does not run our program
+language_letters: .res 5        ; how its file is called behind LANGUAGE-, for the film loader where the KERNAL loads (src/film/kernel.s)
 .segment "ZP2" : zeropage       ; BASIC's scratch area, the KERNAL does not need it
 sum:    .res 1
 count:  .res 1
@@ -108,8 +109,7 @@ stage2: ldx #$ff
         stx bad                         ; introduction reads the save file's before it writes it
         ldx #$ff
         stx arrived
-        lda load_from
-        cmp #F_MENU
+        lda first_t + F_MENU
         beq :+
         lda #0
         sta track                       ; (none)
@@ -445,12 +445,12 @@ bar_dots: sta BAR + 8,x
 :       ldx load_from
 @file:  stx now
         clc
-        lda name_at,x
-        adc #<names
+        lda own_at,x
+        adc #<own_names
         tay
-        lda name_length,x
+        lda own_length,x
         pha
-        lda #>names
+        lda #>own_names
         adc #0
         sta ptr+1
         pla
@@ -476,12 +476,17 @@ bar_dots: sta BAR + 8,x
         bne @file
 @done:  lda load_from
         cmp #F_SAVE
-        bne :++
+        bne :+++
         lda $dd0e                       ; has the KERNAL needed less than 65 ms for the whole game? Then it is an emulator that
         and #1                          ; answers LOAD itself, and the game may load whenever it likes
         beq :+
         lda #'F'
 :       sta HANDOVER + PICTURES * 2 + 1
+        ldx #4                          ; (the KERNAL does not need its vectors any more)
+:       lda language_letters,x
+        sta HANDOVER,x
+        dex
+        bpl :-
 :       jmp leave
 failed: lda #2                          ; red border: not found, or damaged. Fire, space or
         sta $d020                       ; return tries again
@@ -743,7 +748,24 @@ bar_one: sta BAR,x
         bne bar_step
 bar_done: rts
 
-; --- look the files up in the directory, count their blocks ---
+; the KERNAL's way needs these when this program's lower part has long been written over
+own_names:
+own_menu:  .byte "MENU", FILE_SUFFIX
+own_save:  .byte "SAVED", FILE_SUFFIX
+own_game:  .byte "GAME", FILE_SUFFIX
+own_intro: .byte "INTRO", FILE_SUFFIX
+own_end:
+own_at:     .byte 0, own_save - own_names, own_game - own_names, own_intro - own_names
+own_length: .byte own_save - own_menu, own_game - own_save, own_intro - own_game, own_end - own_intro
+        .assert F_MENU = 0 && F_SAVE = 1 && F_GAME = 2 && F_INTRO = 3, error, "own_names"
+HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
+dots:   .byte CH_DOT
+from_lo: .lobytes $0801 - 3, $0334 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
+from_hi: .hibytes $0801 - 3, $0334 - 3, $0801 - 3
+
+; ===========================================================================
+.segment "CODE"
+; --- look the files up in the directory, count their blocks. This is needed only once, before anything is loaded over it ---
 find_files:
         lda #0
         sta first_t + F_SAVE
@@ -788,7 +810,7 @@ find_files:
         ldx part                        ; not there
         lda #0
         sta blocks,x
-        cpx #F_FLAGS                    ; the flags and the saved file may be missing
+        cpx #F_INTRO                    ; the introduction, the flags and the saved file may be missing
         bcs @one_less
         cpx #F_SAVE
         beq @one_less
@@ -809,33 +831,26 @@ find_files:
         jmp @file
 :       rts
 
-names:  .byte "MENU", FILE_SUFFIX
-name_save: .byte "MENTES", FILE_SUFFIX
-name_game: .byte "GAME", FILE_SUFFIX
-name_flags:
-        .repeat FLAGS_END - F_FLAGS, i
-        .byte "F.", '1' + i, FILE_SUFFIX
+names:
+name_0:  .byte "MENU,"
+name_1:  .byte "SAVED,"
+name_2:  .byte "GAME,"
+name_3:  .byte "INTRO,"
+name_4:  .byte "FLAGS-N.AMERICA,"               ; the continents of gfx/languages.txt, from west to east
+name_5:  .byte "FLAGS-S.AMERICA,"
+name_6:  .byte "FLAGS-EUROPE,"
+name_7:  .byte "FLAGS-AFRICA,"
+name_8:  .byte "FLAGS-ASIA,"
+name_9:  .byte "FLAGS-OCEANIA,"
+name_10: .byte "LOGO,"
+name_11: .byte "BLACK HOLE,"
+name_12: .byte "HIGH SCORES-1,"
+name_13: .byte "HIGH SCORES-2,"
+name_14: .byte "STAGE-5,"
+        .assert * - names < 256, error, "too many names"
+name_at: .repeat FILES, i
+        .byte .ident(.sprintf("name_%d", i)) - names
         .endrepeat
-name_intro: .byte "INTRO", FILE_SUFFIX
-name_logo: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "VORT", FILE_SUFFIX
-        .assert * - names < 256, error
-name_at: .byte 0, name_save - names, name_game - names
-        .repeat FLAGS_END - F_FLAGS, i
-        .byte name_flags - names + 5 * i
-        .endrepeat
-        .byte name_intro - names
-        .repeat PICTURES, i
-        .byte name_logo - names + 6 * i
-        .endrepeat
-name_length: .byte 6, 8, 6, 5, 5, 5, 5, 5, 5, 7
-        .assert F_INTRO = 9, error, "name_length"
-HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
-dots:   .byte CH_DOT
-from_lo: .lobytes $0801 - 3, $0334 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
-from_hi: .hibytes $0801 - 3, $0334 - 3, $0801 - 3
-
-; ===========================================================================
-.segment "CODE"
 .import __STAGE2_LOAD__, __STAGE2_RUN__, __STAGE2_SIZE__
 .import __DRV_LOAD__
 .import __DRVBOOT_LOAD__, __DRVBOOT_RUN__, __DRVBOOT_SIZE__
@@ -844,14 +859,18 @@ BOOT_LEN = 96
 
 fast_start:
         ldx #0
-@move:  .repeat 6, i
-        lda __STAGE2_LOAD__ + i*$100,x
-        sta __STAGE2_RUN__ + i*$100,x
-        .endrepeat
+        ldy #6
+@move:  lda __STAGE2_LOAD__,x
+@to:    sta __STAGE2_RUN__,x
         inx
+        bne @move
+        inc @move + 2
+        inc @to + 2
+        dey
         bne @move
         stx fast
         stx langs_todo
+        stx first_t + F_MENU            ; the directory has not been read yet
         lda #F_MENU                     ; the first job: the menu, what was saved, and where the flags are
         sta load_from
         lda #F_SAVE
@@ -862,28 +881,7 @@ fast_start:
         ldx #8
 :       stx device
 
-        ldx #0                          ; characters for the bar: 0 to 8 columns lit
-        ldy #0
-@glyph: lda #$ff
-        sta FONT + CH_BAR*8,y
-        sta FONT + CH_BAR*8 + 7,y
-        lda columns,x
-        .repeat 6, i
-        sta FONT + CH_BAR*8 + 1 + i,y
-        .endrepeat
-        tya
-        clc
-        adc #8
-        tay
-        inx
-        cpx #9
-        bne @glyph
-        ldx #BAR_LEN - 1
-        lda #7
-@paint: sta COLOURS + (BAR - SCREEN),x
-        dex
-        bpl @paint
-
+        jsr bar_characters
         ldy #>$1802                     ; is this a 1541? The direction registers of its two
                                         ; port chips say so, whatever its ROM is
         jsr peek
@@ -965,6 +963,30 @@ fast_start:
         bne @wait
         beq @lost
 
+.segment "HEAD"                         ; (there is room)
+bar_characters:
+        ldx #0                          ; characters for the bar: 0 to 8 columns lit
+        ldy #0
+@glyph: lda #$ff
+        sta FONT + CH_BAR*8,y
+        sta FONT + CH_BAR*8 + 7,y
+        lda columns,x
+        .repeat 6, i
+        sta FONT + CH_BAR*8 + 1 + i,y
+        .endrepeat
+        tya
+        clc
+        adc #8
+        tay
+        inx
+        cpx #9
+        bne @glyph
+        ldx #BAR_LEN - 1
+        lda #7
+@paint: sta COLOURS + (BAR - SCREEN),x
+        dex
+        bpl @paint
+        rts
 command:                                ; "M-" A, address Y/X to channel 15
         sta q
         stx q+1
@@ -1009,4 +1031,5 @@ peek:   lda #'R'                        ; the drive's memory at $xx02
         pla
 @none:  rts
 
+.segment "CODE"
 columns: .byte 0, $80, $c0, $e0, $f0, $f8, $fc, $fe, $ff

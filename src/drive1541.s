@@ -103,10 +103,9 @@ sent:   .res 32                 ; sectors of this track the C64 has already
 
 ; ---- the rest ----
 .segment "DRV"
-drive:  lda #$08                        ; busy
-        sta BUS
-        ldx #$ff
+drive:  ldx #$ff
         txs
+        jsr busy                        ; motor and LED on
         inx
         stx trk
         lda $22
@@ -115,9 +114,6 @@ drive:  lda #$08                        ; busy
 @known: sta cur
         lda #$ee                        ; read, byte ready sets the V flag
         sta CA2_CB2
-        lda HEAD
-        ora #$0c                        ; motor and LED on
-        sta HEAD
         ldx #15                         ; the table: every GCR code in its six positions
 @code:  lda gcr,x
         lsr
@@ -174,17 +170,12 @@ next_command:
         bne :+
         jmp write
 :
-        lda #$08                        ; $ff: motor and LED off until the next command. Busy, for a moment
-        sta BUS
+        jsr busy                        ; $ff: motor and LED off until the next command. Busy, for a moment
         jsr motor_off
         beq next_command                ; (always)
-:       lda HEAD
-        ora #$0c
-        sta HEAD
-        jsr getbyte
+:       jsr getbyte
         sta need
-        lda #$08
-        sta BUS                         ; busy
+        jsr busy
         cpx trk
         beq @same
         stx trk
@@ -415,6 +406,12 @@ seek:   lda cur
         eor HEAD
         sta HEAD
         rts
+busy:   lda #$08                        ; and motor and LED on. Keeps X and Y
+        sta BUS
+        lda HEAD
+        ora #$0c
+        sta HEAD
+        rts
 motor_off:                              ; and the LED
         lda HEAD
         and #$f3
@@ -528,10 +525,7 @@ sent_all:
 WRITTEN = $0600                 ; 256 of them, the rest in RESTOF: the reading tables are not in use now
 RESTOF  = $00
 HEADER  = RESTOF + 325 - 256
-write:  lda HEAD
-        ora #$0c
-        sta HEAD
-        jsr getbyte
+write:  jsr getbyte
         sta trk
         ldx #0
 :       jsr getbyte
@@ -543,8 +537,7 @@ write:  lda HEAD
         inx
         cpx #325 - 256 + 5
         bne :-
-        lda #$08                        ; busy
-        sta BUS
+        jsr busy
         jsr seek
 @find:  jsr sync
         ldx #0

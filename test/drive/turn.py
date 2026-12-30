@@ -55,11 +55,11 @@ def start(name, way, port):
         if v.byte('language_no') != want: facts.append('language number %d' % v.byte('language_no'))
         if any(v.mem(a, len(d), 'ram') != d for a, d in language(name) if a == 0x400): facts.append('wrong texts')
     finally: l.close(); m.s and m.s.close()
-    f = files(RW); own = files(SIDES[0]); kept = f['LANG'][1]; wanted = open('%s/l.%02d.prg' % (BUILD, want + 1), 'rb').read()
+    f = files(RW); own = files(SIDES[0]); kept = f['LANGUAGE-LAST'][1]; wanted = open('%s/language-%s.prg' % (BUILD, name), 'rb').read()
     if way == 'locked': return facts + (['something was written'] if f != before else [])
-    if f['MENTES'][1][2] != want: facts.append('MENTES has the number %d' % f['MENTES'][1][2])
-    if name not in QUICK and kept[:len(wanted)] != wanted: facts.append('LANG is wrong')
-    broken = [n for n in own if n not in ('LANG', 'MENTES') and f[n] != own[n]]
+    if f['SAVED'][1][2] != want: facts.append('SAVED has the number %d' % f['SAVED'][1][2])
+    if name not in QUICK and kept[:len(wanted)] != wanted: facts.append('LANGUAGE-LAST is wrong')
+    broken = [n for n in own if n not in ('LANGUAGE-LAST', 'SAVED') and f[n] != own[n]]
     return facts + (['damaged files: %s' % broken] if broken else [])
 
 if __name__ == '__main__':

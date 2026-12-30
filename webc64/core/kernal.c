@@ -113,14 +113,14 @@ static int load_file(int o, int to, u16 *start) {
     o = sector_at(more, image[o + 1]); }
   return 0;
 }
-/* SAVE keeps one file beside the disk image: the page puts it into the browser's memory and back (player.js) */
+/* SAVE keeps one file beside the disk image: the page puts it into the browser's memory and back (player.js). Its name without the type (",S") */
 #define KEPT 512
 static u8 kept[KEPT], kept_name[16]; static int kept_size, kept_len, kept_count;
 static void do_save(void) {
   int len = ram[0xb7], at = ram[0xbb] | ram[0xbc] << 8, k = 0, from = ram[A] | ram[(u8)(A + 1)] << 8, end = X | Y << 8, n = 2;
   fC = 1; ram[0x90] = 0; if (ram[0xba] < 8 || !len) { A = ram[0xba] < 8 ? 9 : 8; return; }
   if (end - from <= 0 || end - from > KEPT - 2) { A = 7; return; }
-  for (int i = 0; i < len && k < 16; i++) { kept_name[k++] = bus_read(at + i); if (kept_name[k - 1] == ':') k = 0; }
+  for (int i = 0; i < len && k < 16; i++) { u8 c = bus_read(at + i); if (c == ',') break; kept_name[k++] = c; if (c == ':') k = 0; }
   kept_len = k; kept[0] = from; kept[1] = from >> 8; while (from < end) kept[n++] = bus_read(from++);
   kept_size = n; kept_count++; A = 0; fC = 0;
 }
@@ -130,7 +130,7 @@ static void do_load(void) {
   fC = 1; ram[0x90] = 0;
   if (A) { ram[0x90] = 0x10; A = 28; return; }                              /* VERIFY: not here */
   if (!k) { A = 8; return; }
-  if (kept_size && k == kept_len && !memcmp(name, kept_name, k)) {          /* saved before: that one */
+  if (kept_size && (k == kept_len || k > kept_len && name[kept_len] == ',') && !memcmp(name, kept_name, kept_len)) {          /* saved before: that one */
     int to = ram[0xb9] ? kept[0] | kept[1] << 8 : X | Y << 8, i = 2; while (i < kept_size) store(to++, kept[i++]);
     ram[0x90] = 0x40; ram[0xae] = X = to; ram[0xaf] = Y = to >> 8; A = 0; fC = 0; return; }
   int o = is_disk ? find_file(name, k) : -1; if (o < 0) { A = 4; return; }   /* file not found */

@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
 ; What the next start should know, written to the disk by our program in the drive, block by block over the old ones: the language's file to
-; LANG if it came from the other side (so nobody has to turn the disk again), and its number to MENTES (so the menu begins with it). Included by intro.s;
+; LANGUAGE-LAST if it came from the other side (so nobody has to turn the disk again), and its number to SAVED (so the menu begins with it). Included by intro.s;
 ; the page is on the screen meanwhile. On a write protected disk nothing happens. The language loader (src/langload.s) is still in memory.
 ; ---------------------------------------------------------------------------
 OUT     = $3600                         ; 325 + 5 bytes
@@ -24,7 +24,7 @@ remember:
         stx @stack + 1
         lda #0
         sta langs_errors
-        ldx #name_lang - langs_names    ; one that lies on this side?
+        jsr name_it                     ; one that lies on this side?
         jsr find_file
         bcc @number
         ldx #name_saved - langs_names

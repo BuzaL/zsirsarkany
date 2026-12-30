@@ -1,5 +1,5 @@
 ; ---------------------------------------------------------------------------
-; Keeps the table of high scores and the player's own settings on the disk, in the file MENTES. The
+; Keeps the table of high scores and the player's own settings on the disk, in the file SAVED. The
 ; loader puts it at SAVED before the game starts. Writing needs the KERNAL: its variables
 ; (pages 0, 2 and 3) are ours while the game runs, so ours are put aside for that time.
 ; Nothing happens when the program did not come from a disk drive.
@@ -23,7 +23,7 @@ unsaved:      .res 1            ; <> 0: there is something new to save
 .segment "RODATA"
 save_magic:   .byte "ZS", SETTINGS         ; on the disk the number of the language stands in place of the first one
 save_wipe:    .byte "S0:"
-save_name:    .byte "MENTES", FILE_SUFFIX
+save_name:    .byte "SAVED", FILE_SUFFIX
 SAVE_NAME_LEN = * - save_name
 
 .segment "BOOT2"

@@ -63,7 +63,7 @@ API(keys_scanned) int keys_scanned(void) { int s = scan; scan = 0; return s; }  
 API(kept_file) u8 *kept_file(void) { return kept; }           /* what the program has saved, address first */
 API(kept_length) int kept_length(void) { return kept_size; }
 API(kept_changes) int kept_changes(void) { return kept_count; }
-API(kept_restore) void kept_restore(int size) { static const u8 n[] = "MENTES"; for (kept_len = 0; n[kept_len]; kept_len++) kept_name[kept_len] = n[kept_len]; kept_size = size; }
+API(kept_restore) void kept_restore(int size) { static const u8 n[] = "SAVED"; for (kept_len = 0; n[kept_len]; kept_len++) kept_name[kept_len] = n[kept_len]; kept_size = size; }
 API(audio_buffer) f32 *audio_buffer(void) { return sid_out; }
 API(audio_take) int audio_take(void) { int n = sid_out_n; sid_out_n = 0; return n; }
 API(audio_rate) void audio_rate(f32 hz) { sid_set_rate(hz); }

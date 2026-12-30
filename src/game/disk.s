@@ -422,17 +422,17 @@ burst:  ldx #DATA_LO | BANK
         sta disk_dying
         sta disk_left
         sta table_half
+        ldx #FILE_COUNT * 2             ; (where the KERNAL loads it is something else, for the film loader)
+:       lda HANDOVER,x
+        sta disk_known,x
+        dex
+        bpl :-
         lda HANDOVER + FILE_COUNT * 2 + 1
         cmp #'B'
         bne no
         lda HANDOVER + FILE_COUNT * 2 + 2
         cmp #'G'
         bne no
-        ldx #FILE_COUNT * 2
-:       lda HANDOVER,x
-        sta disk_known,x
-        dex
-        bpl :-
         lda HANDOVER + FILE_COUNT * 2 + 3
         sta disk_file_t
         lda HANDOVER + FILE_COUNT * 2 + 4
@@ -535,7 +535,18 @@ out:    rts
 
 K_LOAD = $ffd5
 .segment "RODATA"                       ; (not behind the KERNAL, which reads them)
-file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX, "TOP2", FILE_SUFFIX, "VORT", FILE_SUFFIX, "ZONE", FILE_SUFFIX, "FILM", FILE_SUFFIX
+file_names:                             ; in the order of FILE_LOGO ...
+name_0: .byte "LOGO", FILE_SUFFIX
+name_1: .byte "BLACK HOLE", FILE_SUFFIX
+name_2: .byte "HIGH SCORES-1", FILE_SUFFIX
+name_3: .byte "HIGH SCORES-2", FILE_SUFFIX
+name_4: .byte "STAGE-5", FILE_SUFFIX
+name_5: .byte "RED ZONE", FILE_SUFFIX
+name_6: .byte "FILM LOADER", FILE_SUFFIX
+name_7:
+file_at: .repeat 8, i
+        .byte .ident(.sprintf("name_%d", i)) - file_names
+        .endrepeat
 .segment "CODE2"
 .proc disk_fetch                        ; A = FILE_...
         ldx disk_alive
@@ -561,15 +572,17 @@ file_names: .byte "LOGO", FILE_SUFFIX, "HOLE", FILE_SUFFIX, "TOP1", FILE_SUFFIX,
         tay
         ldx save_device
         jsr K_SETLFS
-        lda disk_want                   ; (carry stays clear)
-        asl
-        adc disk_want
-        asl
+        ldy disk_want
+        lda file_at,y
+        clc
         adc #<file_names
         tax
-        lda #6
+        lda file_at + 1,y
+        sec
+        sbc file_at,y
         ldy #>file_names
-        bcc :+
+        cpx #<file_names
+        bcs :+
         iny
 :
         jsr K_SETNAM

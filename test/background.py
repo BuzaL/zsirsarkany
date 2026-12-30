@@ -38,7 +38,7 @@ if 'vortex' in sys.argv:                        # the dragon with its bar until 
     while waits() and len(long) < 1500:
         v.run_frames(1); long.append(bar())
         if len(long) in (40, 300, 500): shot('bar-%d' % len(long))
-    full = max(long); say(there('VORT') and v.byte('disk_have') == 4, 'its program is there after %.1f s' % ((v.clock() - t) / CPU_HZ)); say(16 < full <= 23 and all(b >= a for a, b in zip(long[:-2], long[1:-2])), 'the bar has grown to %d characters' % full)
+    full = max(long); say(there('STAGE-5') and v.byte('disk_have') == 4, 'its program is there after %.1f s' % ((v.clock() - t) / CPU_HZ)); say(16 < full <= 23 and all(b >= a for a, b in zip(long[:-2], long[1:-2])), 'the bar has grown to %d characters' % full)
     v.run_frames(10); say(v.byte('music_bar') < 9 and v.byte('state') == 1, 'the round begins with its song'); n = until(lambda: v.byte('hole_shown') < 4, 1000); shot('vortex')
     say(v.byte('stage') == 4 and v.byte('hole_shown') < 4, 'the hole is on the screen %.1f s later' % (n / 50.12)); leave(); t = v.clock(); choose(); n = until(lambda: not waits(), 1500); say(n < 1500 and v.byte('stage') == 4, 'once more (the table of the high scores was wanted meanwhile): it begins after %.1f s' % ((v.clock() - t) / CPU_HZ))
     leave(); v.poke('disk_have', b'\0'); choose(); v.run_frames(60); say(waits(), 'the bar again'); stop('load_frame'); n = until(menu, 600); say(menu(), 'RUN/STOP: the menu'); shot('stopped')
@@ -56,7 +56,7 @@ if 'f7' in sys.argv:                            # the show is not thrown away wh
     v.run_frames(60); f7('title_frame'); v.run_frames(50); fire(); until(menu, 500); say(v.byte('disk_want') == 2, 'F7 meanwhile: the show again, and it is not thrown away'); until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500, lambda: v.poke('idle', b'\1\0')); f7('title_frame'); n = until(show, 100); say(show(), 'F7 when it is there: after %d frames' % n); v.run_frames(100); fire(); until(menu, 500); say(v.byte('disk_want') == 0, 'then the picture')
     n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'which comes'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 robot.start(v, players); until(lambda: v.byte('state') == 1 and v.byte(1) == 0x35 and v.byte(0xd01a, 'io') & 1 and v.byte('music_bar') < 9, 4000); lost = v.byte('lost')
-n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('HOLE'), 'the hole came while playing: %.1f s, late frames %d' % (n * 2 / 50.12, v.byte('lost') - lost & 255))
+n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('BLACK HOLE'), 'the hole came while playing: %.1f s, late frames %d' % (n * 2 / 50.12, v.byte('lost') - lost & 255))
 if KERNAL: say(v.byte('disk_alive') == 0, 'by the KERNAL'); until(lambda: v.byte('music_bar') >= robot.HOLE + 12, 3000, play); shot('kernal'); say(v.byte('hole_shown') < 4, 'the hole is on the screen: size %d in bar %d, state %d' % (v.byte('hole_shown'), v.byte('music_bar'), v.byte('state'))); l.close(); sys.exit(bad > 0)
 v.run_frames(20); say(not motor(), 'the motor is off')
 def bar(b): return lambda: v.byte('music_bar') >= b or v.byte('state') != 1
@@ -78,13 +78,13 @@ else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
 shot('menu')
 show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'
-n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('TOP1') and v.mem(0x4f00, len(F['TOP2'][1]) - 2, 'ram') == F['TOP2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
+n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
 until(show, 3000); v.run_frames(300); shot('table'); say(show(), 'and it is shown'); until(lambda: not show(), 1500); until(lambda: v.byte('state') == 0, 100)
 n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'the picture is back: %.1f s after the menu' % (n / 50.12))
 n = until(lambda: v.byte('state') == 4, 3000); v.run_frames(100); shot('logo'); say(v.byte('state') == 4, 'and shown after %.1f s' % (n / 50.12))
 v.joy(16); v.run_frames(8); v.joy(0); until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400); v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)
-n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('HOLE'), 'second game: the hole again'); 
-l.close(); d = files(COPY); same = [n for n in d if d[n] != F[n]]; say(same == ['MENTES'] and len(d) == len(F), 'files that have changed on the disk: ' + ', '.join(same)); m = d['MENTES'][1]
+n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('BLACK HOLE'), 'second game: the hole again'); 
+l.close(); d = files(COPY); same = [n for n in d if d[n] != F[n]]; say(same == ['SAVED'] and len(d) == len(F), 'files that have changed on the disk: ' + ', '.join(same)); m = d['SAVED'][1]
 say(len(m) == 67 and m[:5] == bytes([0x34, 3, 0, 0x53, 12]) and m[2 + 19:2 + 64].find(bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03') in range(0, 45, 9), 'and it holds the new score')
-a, b = open(COPY, 'rb').read(), open(drive.DISK, 'rb').read(); t, s = d['MENTES'][0][0]; say(all(a[i] == b[i] for i in range(len(b)) if not AT(t, s) <= i < AT(t, s) + 256), 'nothing else is different')
+a, b = open(COPY, 'rb').read(), open(drive.DISK, 'rb').read(); t, s = d['SAVED'][0][0]; say(all(a[i] == b[i] for i in range(len(b)) if not AT(t, s) <= i < AT(t, s) + 256), 'nothing else is different')
 l = Load(disk=COPY, wait=170); v = l.v; l.choose(); l.finish(20); v.labels = L; v.run_frames(400); say(v.mem('table', 5) == bytes([L_A + ord(c) - 65 for c in 'PROBA']), 'loaded again: the score is in the table'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)

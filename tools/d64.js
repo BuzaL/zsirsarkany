@@ -7,7 +7,7 @@
 //   Beyond track 35 the image gets 40 tracks (196608 bytes). Commodore's DOS does not know them, so they are in no table of free blocks; our
 //   loaders do not mind. Who copies only 35 tracks loses what is there and nothing else.
 //   Beyond track 40, up to 44: only for the browser version, whose LOAD does not care; no drive and not VICE.
-//   TRACK 18: what the directory leaves free there, except for four blocks of it (32 files).
+//   TRACK 18: what the directory leaves free there, except for four blocks of it (32 files); what does not fit goes on in the tracks beside it.
 //   node tools/d64.js IMAGE NAME FILE =OTHER    a second name for the end of the file OTHER, which has to be the same as FILE
 //   node tools/d64.js IMAGE --order NAME NAME ...    these files are listed in this order; a name that is not there does not matter. The blocks stay
 // All files become SEQ (src/filetype.inc). Everything else on the disk is written by c1541, before and after this.
@@ -36,8 +36,8 @@ if (first[0] === '=') { // follow the other file to its last blocks
     used.add(best[0]); chain.push([t, best[0]]); ready = Math.max(ask + best[1] + time, idle); }
   console.log(`${name}: about ${(ready / 1000).toFixed(1)} s`);
 } else {
-  const special = +first === DIR, round = special || skew === 'round'; for (let t = +first, s = special ? 2 : 0; chain.length < blocks; t++) { if (t === DIR && !special) t++; if (t > LAST || special && t > DIR) throw new Error(`d64.js: no room for ${name}`);
-    const used = new Set(round ? [...Array(per(t)).keys()].filter((k) => special && KEEP.includes(k) || !free(t, k)) : []); s %= per(t); while (used.size < per(t) && chain.length < blocks) { while (used.has(s)) s = (s + 1) % per(t); used.add(s); chain.push([t, s]); s = (s + step) % per(t); } s = +skew ? s + +skew : 0; }
+  const special = +first === DIR, round = special || skew === 'round'; for (let k = 0, t = +first, s = special ? 2 : 0; chain.length < blocks; t = special ? DIR + (++k & 1 ? -(k + 1 >> 1) : k >> 1) : t + 1) { if (t === DIR && !special) t++; if (t > LAST || k > 20) throw new Error(`d64.js: no room for ${name}`);
+    const used = new Set(round ? [...Array(per(t)).keys()].filter((k) => t === DIR && KEEP.includes(k) || !free(t, k)) : []); s %= per(t); while (used.size < per(t) && chain.length < blocks) { while (used.has(s)) s = (s + 1) % per(t); used.add(s); chain.push([t, s]); s = (s + step) % per(t); } s = +skew ? s + +skew : 0; }
 }
 if (first[0] !== '=') {
   if (chain[blocks - 1][0] > 35 && d.length < at(LAST + 1, 0)) d = Buffer.concat([d, Buffer.alloc(at(LAST + 1, 0) - d.length)]);

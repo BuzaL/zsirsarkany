@@ -12,6 +12,9 @@ bad_count = 0
 def say(ok, text):
     global bad_count; bad_count += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
 
+FLAGS = ['FLAGS-' + n for n in ('N.AMERICA', 'S.AMERICA', 'EUROPE', 'AFRICA', 'ASIA', 'OCEANIA')]
+SOURCES = {'ZSIRSARKANY': 'loader', 'FAST START': 'start', 'BLACK HOLE': 'hole', 'RED ZONE': 'zone', 'STAGE-5': 'vort', 'HIGH SCORES-1': 'top1', 'HIGH SCORES-2': 'top2', 'FILM LOADER': 'film', 'DISK SIDE': 'side', 'SAVED': 'mentes',
+           **{'FILM-%d' % k: 'end%d' % k for k in (1, 2, 3, 4)}, **{n: 'flag-%d' % (k + 1) for k, n in enumerate(FLAGS)}}           # name on the disk -> build/NAME.prg
 READY = 170                             # frames until the stand-in drive has finished its reset
 
 def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
@@ -33,9 +36,9 @@ def run(what, seconds=12, expect_fast=1, hook=None, want=True, **kw):
 def languages():
     f = files(DISK); print('blocks:', {k: len(v[0]) for k, v in f.items()})
     for n, (chain, data) in f.items():
-        src = {'ZSIRSARKANY': 'loader'}.get(n, n.lower().replace('f.', 'flag-') if n[1] == '.' else n.lower())
+        src = SOURCES.get(n) or n.lower()
         want = open('%s/%s.prg' % (BUILD, src), 'rb').read()
-        if n in ('HOLE', 'VORT'): want = want[:2] + data[2:4] + want[4:]      # (where the next file begins: tools/zoneat.js)
+        if n in ('BLACK HOLE', 'STAGE-5'): want = want[:2] + data[2:4] + want[4:]      # (where the next file begins: tools/zoneat.js)
         if want != data: say(False, n + ' differs on the disk')
     for i, n in enumerate(LANGS): run('language ' + n, line=i)
 
@@ -45,7 +48,7 @@ def repeat(n=30):
                          for k in range(n) for w in [random.randrange(312, 312 * 11)]]
     t = [x for x in t if x]; print('%d runs: %.2f to %.2f s, mean %.2f' % (len(t), min(t), max(t), sum(t) / len(t)))
 
-MENU = ['-write', BUILD + '/menu.prg', 'menu,s', '-write', BUILD + '/intro.prg', 'intro,s', '-write', BUILD + '/l.01.prg', 'l.01,s'] + [x for n in '123456' for x in ('-write', '%s/flag-%s.prg' % (BUILD, n), 'f.%s,s' % n)]
+MENU = ['-write', BUILD + '/menu.prg', 'menu,s', '-write', BUILD + '/intro.prg', 'intro,s', '-write', BUILD + '/languages.prg', 'languages,s'] + [x for k, n in enumerate(FLAGS) for x in ('-write', '%s/flag-%d.prg' % (BUILD, k + 1), n.lower() + ',s')]
 def placed(blocks):
     """the same disk with other files first, so that GAME lies on other tracks, and the others too"""
     out = '%s/at%d.d64' % (WORK, blocks); fill = WORK + '/fill'; open(fill, 'wb').write(bytes([1, 8]) + bytes(254 * blocks - 100))
@@ -112,7 +115,7 @@ def damage():
     t, s = files(DISK)['GAME'][0][30]
     run('sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=480, want=False)
     run('sector %d/%d without a header' % (t, s), disk=damaged(t, s, 2, 'header'), seconds=480, want=False)
-    t, s = files(DISK)['L.01'][0][1]; run('the language\'s sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=480, want=False)
+    t, s = files(DISK)['LANGUAGES'][0][1]; run('the language\'s sector %d/%d damaged on the disk' % (t, s), disk=damaged(t, s, 5, 'data'), seconds=480, want=False)
 
 def changed_stub(name, old, new):
     r = bytearray(open(stub(), 'rb').read()); i = r.index(old); r[i:i + len(old)] = new
@@ -121,7 +124,7 @@ def changed_stub(name, old, new):
 def fallback():
     import play
     fs = WORK + '/fs'; os.makedirs(fs, exist_ok=True)
-    for f, n in [('game', 'game'), ('menu', 'menu'), ('intro', 'intro'), ('l.01', 'l.01')] + [('flag-' + k, 'f.' + k) for k in '123456']: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
+    for f, n in [('game', 'game'), ('menu', 'menu'), ('intro', 'intro'), ('languages', 'languages')] + [('flag-%d' % (k + 1), n.lower()) for k, n in enumerate(FLAGS)]: open(fs + '/' + n, 'wb').write(open('%s/%s.prg' % (BUILD, f), 'rb').read())
     for rom, t in ((None, 'corrected open-roms'), (play.ROMS + '/kernal_generic.rom', 'open-roms as they are')):
         run('bus device without a drive, ' + t, true=False, expect_fast=0, seconds=480, rom=rom, extra=['-iecdevice8', '-device8', '1', '-fs8', fs])
     run('KERNAL that cannot send commands', expect_fast=0, seconds=480, rom=play.ROMS + '/kernal_generic.rom')

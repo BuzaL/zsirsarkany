@@ -1,11 +1,14 @@
 // One file for each language, with everything that is written in it: node tools/langfile.js      (docs/JATEKMOTOR.md)
-//   build/lang-*.prg (tools/texts.js), build/intro-texts.json (tools/intro.js), endings/*/texts -> build/l.01.prg ... (the numbers follow LANGS in
-//   the Makefile), build/lang.prg (the place of the saved one, empty), build/langfile.inc
+//   build/lang-*.prg (tools/texts.js), build/intro-texts.json (tools/intro.js), endings/*/texts -> build/languages.prg (ON_SIDE_1 in the Makefile: the
+//   first ones of LANGS, all in one file), build/language-xx.prg (each one: the disk takes the others, the cartridge all), build/language-last.prg (the place of the saved one, empty), build/langfile.inc
 // The file: its address; number, check byte (all bytes together with it are 0, SEED at the beginning), length of what follows; 48 bytes of offset
 // classes, the packed bytes (tools/pack.js). src/langload.s unpacks it for the game and the introduction, src/film/kernel.s for a film. Unpacked:
 // what the game wants of it (its places: src/langload.s), then from TEXTS_AT on where the texts of the introduction and of the films begin, and these.
+// LANGUAGES is the same with several of them behind each other (crunchChain in tools/pack.js): each one points back into those in front of it, which
+// saves 8 of 28 blocks; Hungarian, the first one, needs no more blocks than it would alone. Who wants number k reads and unpacks 0 to k, so that k comes to
+// the usual place, and the others lie in front of it. Its first byte: how many + $80. Its check byte is 0; those of the parts are in langfile.inc.
 'use strict';
-const fs = require('fs'), { crunch, encode } = require('./pack.js'), { unpack } = require('./lz.js'), { block } = require('./filmtext.js');
+const fs = require('fs'), { crunch, encode, crunchChain, classBytes } = require('./pack.js'), { unpack } = require('./lz.js'), { block } = require('./filmtext.js');
 const LANGS = /^LANGS = (.*)/m.exec(fs.readFileSync('Makefile', 'utf8'))[1].trim().split(' '), QUICK = /^ON_SIDE_1 = (.*)/m.exec(fs.readFileSync('Makefile', 'utf8'))[1].trim().split(' ');
 const AT = 0x7000, RAW = 0x2800, SEED = 0x5a, HEAD = 4, FILMS = ['a3', 'a1', 'bye', 'a2'].map((n) => `endings/${n}/texts`), word = (v) => [v & 255, v >> 8], intro = JSON.parse(fs.readFileSync('build/intro-texts.json', 'utf8'));
 const own = (l) => { const b = [...fs.readFileSync(`build/lang-${l}.prg`)].slice(2), parts = []; let p = 4; for (let k = 0; k < 3; k++) { const o = []; let t; while ((t = b[p++])) { if (t < 0x40) for (; t; t--) o.push(b[p++]); else { const d = b[p++]; for (let i = t - 0x7d; i; i--) o.push(o[o.length - d]); } } parts.push(o); }
@@ -16,10 +19,26 @@ const file_of = (raw, i) => { const plan = crunch(raw), sets = [plan.long, plan.
 const tape_file = (l) => { const game = own(l), t = intro[l]; return file_of(Buffer.from([...game, ...word(game.length + 10), 0, 0, 0, 0, 0, 0, 0, 0, ...t]), LANGS.indexOf(l)).slice(2); };
 module.exports = { tape_file };
 if (require.main !== module) return;
-let most = 0, biggest = 0; const sizes = [];
+let most = 0, biggest = 0; const sizes = [], raws = [], FIRST = QUICK.length; if (LANGS.slice(0, FIRST).join() !== QUICK.join()) throw new Error('langfile.js: ON_SIDE_1 has to be the beginning of LANGS (Makefile)');
 LANGS.forEach((l, i) => { const game = own(l), more = [intro[l], ...FILMS.map((f) => block(f, l))]; let at = game.length + 2 * more.length; const starts = more.map((b) => { at += b.length; return word(at - b.length); }).flat(), raw = Buffer.from([...game, ...starts, ...more.flat()]);
-  const file = file_of(raw, i); most = Math.max(most, raw.length); biggest = Math.max(biggest, file.length); sizes.push(Math.ceil(file.length / 254)); fs.writeFileSync(`build/l.${String(i + 1).padStart(2, '0')}.prg`, Buffer.from(file)); });
-const blocks = Math.ceil(biggest / 254); fs.writeFileSync('build/lang.prg', Buffer.from([...word(AT), 255, ...new Array(blocks * 254 - 3).fill(0)]));
+  most = Math.max(most, raw.length); if (i < FIRST) raws.push(raw);
+  const file = file_of(raw, i); biggest = Math.max(biggest, file.length); sizes.push(Math.ceil(file.length / 254)); fs.writeFileSync(`build/language-${l}.prg`, Buffer.from(file)); });
+const chain = crunchChain(raws), together = [0x80 + FIRST, 0, ...word(48 + chain.packed.length), ...classBytes(chain), ...chain.packed], need = chain.ends.map((e) => HEAD + 48 + e); fs.writeFileSync('build/languages.prg', Buffer.from([...word(AT), ...together]));
+const check = need.map((n) => together.slice(0, n).reduce((a, b) => a ^ b, 0)), front = raws.map((_, k) => raws.slice(0, k).reduce((n, r) => n + r.length, 0)), four = need.map((n) => Math.ceil((n + 2) / 254)), list = (n, a) => `${n}: .byte ${a}\n`;
+const blocks = Math.ceil(biggest / 254); fs.writeFileSync('build/language-last.prg', Buffer.from([...word(AT), 255, ...new Array(blocks * 254 - 3).fill(0)]));
 if (RAW + most > 0x3600) throw new Error(`langfile.js: ${most} bytes are too many`);
-fs.writeFileSync('build/langfile.inc', `; generated by tools/langfile.js\nLANG_AT = ${AT}                    ; a language's file: number, check byte, length (2), 48 bytes of offset classes, the packed bytes\nLANG_SEED = ${SEED}\nLANG_HEAD = ${HEAD}\nLANG_BLOCKS = ${blocks}                    ; at most\n.ifdef TAPE\nLANG_RAW = $5000                    ; unpacked: for the game,\n.else\nLANG_RAW = ${RAW}\n.endif\nTEXTS_AT = ${own(LANGS[0]).length}                    ; from here on where the texts of the introduction and of the films 1 to 4 (END1 ...) begin (two bytes each)\nLANG_RAW_MOST = ${most}\n`);
-const sum = (f) => LANGS.reduce((n, l, i) => n + (f(l) ? sizes[i] : 0), 0); console.log(`languages: one of ${Math.min(...sizes)} to ${blocks} blocks; ${sum((l) => QUICK.includes(l))} blocks for the ${QUICK.length} on side 1, ${sum((l) => !QUICK.includes(l))} for the others; unpacked up to ${most} bytes`);
+fs.writeFileSync('build/langfile.inc', `; generated by tools/langfile.js\nLANG_AT = ${AT}                    ; a language's file: number, check byte, length (2), 48 bytes of offset classes, the packed bytes\nLANG_SEED = ${SEED}\nLANG_HEAD = ${HEAD}\nLANG_BLOCKS = ${blocks}                    ; at most\n.ifdef TAPE\nLANG_RAW = $5000                    ; unpacked: for the game,\n.else\nLANG_RAW = ${RAW}\n.endif\nTEXTS_AT = ${own(LANGS[0]).length}                    ; from here on where the texts of the introduction and of the films 1 to 4 (END1 ...) begin (two bytes each)\nLANG_RAW_MOST = ${most}
+LANGS_TOGETHER = ${FIRST}                  ; the first ones of all lie in LANGUAGES
+TOGETHER_BLOCKS = ${four[FIRST - 1]}
+TOGETHER_FRONT = ${front[FIRST - 1]}                ; so many bytes of others are unpacked in front of the last one
+; for each of them: how many blocks and bytes of the file it needs (without its address), all these bytes together, what is unpacked in front of it
+.macro together_tables
+${list('tg_blocks', four)}${list('tg_size_lo', need.map((n) => n & 255))}${list('tg_size_hi', need.map((n) => n >> 8))}${list('tg_check', check)}.endmacro
+.macro together_front
+${list('front_lo', front.map((n) => n & 255))}${list('front_hi', front.map((n) => n >> 8))}.endmacro
+; the names of the others: LANGUAGE- and two letters; the two that have more (NAME_LONG_1, _2) end with -BR and -TW
+.macro name_letters
+        .byte ${LANGS.slice(FIRST).map((l) => `"${l.slice(0, 2).toUpperCase()}"`).join(', ')}
+.endmacro
+${LANGS.filter((l) => l.length > 2).map((l, i) => { if (l.slice(3) !== ['br', 'tw'][i] || i > 1) throw new Error('langfile.js: a name for ' + l); return `NAME_LONG_${i + 1} = ${LANGS.indexOf(l)}\n`; }).join('')}`);
+console.log(`languages: ${QUICK.join(' ')} together ${Math.ceil((together.length + 2) / 254)} blocks (they need ${four}); the others ${Math.min(...sizes)} to ${blocks} blocks each, ${sizes.slice(FIRST).reduce((a, b) => a + b)} in all; unpacked up to ${most} bytes`);

@@ -13,7 +13,7 @@ film_rocks    = FILM_INFO + 7   ; rocks and pebbles shot in this lap, both drago
 film_falls    = FILM_INFO + 9   ; how often a dragon has fallen
 film_grease   = FILM_INFO + 10  ; drops of grease eaten, 16 bits
 film_language = FILM_INFO + 12  ; number in the Makefile's list LANGS: 0 = Hungarian, 1 = English
-film_skip     = FILM_INFO + 13  ; how the player left the last film: 1 = with fire. '3', '4': END3, END4 shall come instead of the game.
+film_skip     = FILM_INFO + 13  ; how the player left the last film: 1 = with fire. '3', '4': FILM-3, FILM-4 shall come instead of the game.
                                 ; When a film begins: 0, or if another one has asked for it: 2, the loader's music
                                 ; (MUSIC_MENU) is on and may go on: set the volume, call music_play; 3, there is none
 FILM_KERNEL = $e000             ; $E000-$F2FF: the loader, while anything is being loaded

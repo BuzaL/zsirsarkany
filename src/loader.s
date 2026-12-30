@@ -16,7 +16,8 @@ q       = $fd
 
 .segment "LOADADDR"
         .word $0801
-.segment "CODE"
+.segment "HEAD"                         ; the first block of the file. Blocks 2 to 5 are the drive's program (src/drive1541.s): a drive that has lost
+                                        ; it reads it from there by itself (src/game/disk.s)
         .word next, 2026
         .byte $9e, "2061", 0            ; SYS 2061
 next:   .word 0
@@ -49,5 +50,6 @@ start:  lda #0
         bpl :-
         jmp fast_start
         loader_texts
+.segment "CODE"
 font:   .incbin "loaderfont.bin"
         .include "fastload.s"

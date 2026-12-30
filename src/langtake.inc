@@ -1,7 +1,33 @@
 ; Unpacks a language (src/langload.s for the disk, src/intro.s for tape and cartridge). Needs: langs_number, the language that is wanted; place
 ; (2 bytes) and take_zp (12) in the zero page
 ; --- the file at LANG_AT: unpacked, and to where the game looks. Carry: that is another language, or it is broken ---
-take:   lda LANG_AT
+; (disk only) or LANGUAGES, which holds the first ones together: so much of it as this one needs. See tools/langfile.js
+take:
+.ifdef STAGE_2
+        ldy langs_number
+        cpy #LANGS_TOGETHER
+        bcs @alone
+        lda LANG_AT
+        cmp #$80 | LANGS_TOGETHER
+        bne @bad
+        lda tg_check,y
+        sta @check + 1
+        lda #<LANG_RAW                  ; the ones in front of it come in front of its place
+        sec
+        sbc tg_front_lo,y
+        sta take_to + 1
+        lda #>LANG_RAW
+        sbc tg_front_hi,y
+        sta take_to + 5
+        sty take_left
+        ldx tg_size_hi,y
+        lda tg_size_lo,y
+        tay
+        lda #0
+        beq @size                       ; always
+@alone:
+.endif
+        lda LANG_AT
         cmp langs_number
         beq :+
 @bad:   sec
@@ -9,14 +35,31 @@ take:   lda LANG_AT
 :       lda LANG_AT + 3                 ; its length: a file that has broken off may have anything there
         cmp #>(LANG_BLOCKS * 254) + 1
         bcs @bad
-        lda #<LANG_AT                   ; all bytes together with the check byte
+.ifdef STAGE_2
+        lda #0
+        sta @check + 1
+        sta take_left
+        lda #<LANG_RAW
+        sta take_to + 1
+        lda #>LANG_RAW
+        sta take_to + 5
+.endif
+        ldx LANG_AT + 3
+        lda LANG_AT + 2                 ; and its head
+        clc
+        adc #LANG_HEAD
+        tay
+        bcc :+
+        inx
+:       lda #LANG_SEED
+@size:  sty @end + 1                    ; X, Y: so many bytes, all of them together with the check byte give 0
+        pha
+        lda #<LANG_AT
         sta place
         lda #>LANG_AT
         sta place+1
-        ldx LANG_AT + 3
         ldy #0
-        tya
-        eor #LANG_SEED
+        pla
         cpx #0
         beq :++
 :       eor (place),y
@@ -26,27 +69,16 @@ take:   lda LANG_AT
         dex
         bne :-
 :       sta @sum + 1
-        lda LANG_AT + 2                 ; what is left, and the head
-        clc
-        adc #LANG_HEAD
-        sta @end + 1
-        lda #0                          ; (one page more, perhaps)
-        adc #0
-        tax
-@rest:  cpx #0
-        bne @more
-@end:   cpy #0
-        beq @all
-@more:  lda (place),y
+@rest:
+@end:   cpy #0                          ; what is left
+        beq @sum
+        lda (place),y
         eor @sum + 1
         sta @sum + 1
         iny
-        bne @rest
-        inc place+1
-        dex
-        jmp @rest
-@all:
+        bne @rest                       ; always
 @sum:   lda #0
+@check: cmp #0
         bne @bad
         jsr take_unpack
         lda langs_number
@@ -94,7 +126,7 @@ class  = take_zp + 11
         sta src
         lda #>(LANG_AT + LANG_HEAD + 48)
         sta src + 1
-        lda #<LANG_RAW
+to_:    lda #<LANG_RAW
         sta dst
         lda #>LANG_RAW
         sta dst + 1
@@ -102,7 +134,15 @@ class  = take_zp + 11
         sta bitbuf
         ldy #0
         decrunch_main
+.ifdef STAGE_2
+finish: dec left                        ; (in LANGUAGES) another one behind it?
+        bmi :+
+        jmp after_match
+:       rts
+left:   .byte 0
+.else
 finish: rts
+.endif
         decrunch_subs
 copy_literals = copy
 getbyte: lda (src),y
@@ -114,4 +154,11 @@ getbyte: lda (src),y
 offset_width = LANG_AT + LANG_HEAD
 offset_lo    = offset_width + 16
 offset_hi    = offset_width + 32
-
+.ifdef STAGE_2
+take_to   = take_unpack::to_
+take_left = take_unpack::left
+together_tables
+together_front
+tg_front_lo = front_lo
+tg_front_hi = front_hi
+.endif

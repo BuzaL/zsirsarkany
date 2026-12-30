@@ -154,8 +154,8 @@ function findMatches(data) {
 // Shortest path through the image. Each position keeps the SLOTS cheapest
 // ways to get there per state (after a match / after a literal run), all with
 // different last offsets, because a dearer path may own a better one.
-// "longest": of a match, "weight": what a token costs besides its bits
-function parse(data, matches, long, short, longest, weight) {
+// "longest": of a match, "weight": what a token costs besides its bits. "begin": only from there on, what lies before is known already
+function parse(data, matches, long, short, longest, weight, begin = 0) {
   const n = data.length;
   const K = SLOTS;
   const make = () => ({
@@ -204,8 +204,8 @@ function parse(data, matches, long, short, longest, weight) {
     return l < max && jump > max ? max : jump;
   };
 
-  afterMatch.cost[0] = 0;
-  for (let i = 0; i < n; i++) {
+  afterMatch.cost.fill(0, begin * K, begin * K + 1);
+  for (let i = begin; i < n; i++) {
     let cheapest = 0x7fffffff, cheapestFrom = 0;
     for (let s = i * K; s < (i + 1) * K; s++) {
       const m = afterMatch.cost[s];
@@ -241,7 +241,7 @@ function parse(data, matches, long, short, longest, weight) {
     let min = 2;
     const e = matches.first[i] + matches.count[i];
     for (let m = matches.first[i]; m < e; m++) {
-      tryNew(matches.offs[m], min, matches.lens[m]);
+      tryNew(matches.offs[m], min, Math.min(matches.lens[m], n - i));
       min = matches.lens[m] + 1;
     }
     const o = matches.repair[i];
@@ -256,7 +256,7 @@ function parse(data, matches, long, short, longest, weight) {
   }
   const bits = table.cost[slot];
   const tokens = [];
-  while (slot >= K) {
+  while (slot >= (begin + 1) * K) {
     const size = table.size[slot], from = table.from[slot];
     const pos = Math.floor(slot / K) - size;
     if (table === afterLiteral) {
@@ -333,8 +333,7 @@ class Writer {
   }
 }
 
-function encode(data, { tokens, long, short }) {
-  const out = new Writer();
+function encode(data, { tokens, long, short }, out = new Writer()) {
   for (const t of tokens) {
     if (t.type === 'literals') {
       out.bit(0);
@@ -554,7 +553,24 @@ function crunchTogether(list) {
   }
   return best;
 }
+// Several pieces behind each other: each may point back into all that were unpacked before it, and has its own end mark; the bits go on without a
+// gap. So the first k of them can be unpacked without the rest. -> { long, short, packed, ends: [bytes that the first 1, 2 ... need] }
+function crunchChain(list) {
+  const data = Buffer.concat(list.map((d) => Buffer.from(d))), matches = findMatches(data), stops = []; let at = 0;
+  for (const d of list) stops.push([at, at += d.length]);
+  let long = makeClasses(LONG_BITS, FIRST_LONG), short = makeClasses(SHORT_BITS, FIRST_SHORT), best = null;
+  for (let pass = 0; pass < PASSES; pass++) {
+    const plans = stops.map(([a, b]) => parse(data.subarray(0, b), matches, long, short, 65535, 0, a)), out = new Writer(), ends = plans.map((p) => (encode(data, { ...p, long, short }, out), out.bytes.length));
+    if (best && out.bytes.length >= best.packed.length) break;
+    best = { long, short, packed: Buffer.from(out.bytes), ends };
+    const longSeen = new Float64Array(data.length + 1), shortSeen = new Float64Array(data.length + 1);
+    let shortMax = 1;
+    for (const p of plans) for (const t of p.tokens) if (t.type === 'match') { if (t.size > 2) longSeen[t.offset]++; else { shortSeen[t.offset]++; shortMax = Math.max(shortMax, t.offset); } }
+    long = bestClasses(LONG_BITS, longSeen, Math.max(1, data.length - 1)); short = bestClasses(SHORT_BITS, shortSeen, shortMax);
+  }
+  return best;
+}
 // The offset classes as src/decrunch.inc wants them, 48 bytes
 const classBytes = ({ long, short }) => { const c = [long, short], b = c.flatMap((x) => x.bases.map((v) => v & 0xffff)); return [...c.flatMap((x) => x.widths.map((w) => (w >= 8 ? 0x80 | (w - 8) : w))), ...b.map((v) => v & 255), ...b.map((v) => v >> 8)]; };
 
-module.exports = { pack, crunch, encode, crunchTogether, classBytes };
+module.exports = { pack, crunch, encode, crunchTogether, crunchChain, classBytes };

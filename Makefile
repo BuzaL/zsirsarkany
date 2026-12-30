@@ -11,7 +11,7 @@ $(shell mkdir -p build)
 all: build/game-raw.prg build/zene.prg build/zsirsarkany.sid build/zsirsarkany.d64 build/zsirsarkany-2.d64 build/zsirsarkany-web.d64 build/zsirsarkany.tap
 
 # --- the game; the first language is built in, all of them become small files on the disk ---
-# those that lie on side 1 of the disk, ready at once (src/langload.s); all others are on side 2. Each one takes 6 to 9 blocks there
+# those that lie on side 1 of the disk, together in one file (src/langload.s): the first ones of LANGS; all others are on side 2, one file of 6 to 9 blocks each
 ON_SIDE_1 = hu en de fr
 # the short list of the cartridge (F3, F5, F6); tools/langpack.js knows their flags
 QUICK = hu ur en de fr es pl zh ru
@@ -159,7 +159,7 @@ build/top1.prg: build/game-raw.prg
 build/top2.prg: build/game-raw.prg
 	printf '\000\117' | cat - build/show2.bin > $@
 # --- the films between the laps (docs/BEFEJEZES.md): their loader, then each film's program as one file for it. Those that are there
-# go onto the disk; END1 = A3, END2 = A1, END3 = the arrival, which asks for END4 = A2, which asks for the farewell; that lies in END3, too.
+# go onto the disk as FILM-1 ... (build/end1.prg ...); 1 = A3, 2 = A1, 3 = the arrival, which asks for 4 = A2, which asks for the farewell; that lies in 3, too.
 # Their texts come with the language (tools/langfile.js) ---
 build/film-game.inc: build/game.prg tools/film.js
 	node tools/film.js --game game
@@ -181,41 +181,49 @@ build/end3.prg: build/film-last-raw.prg tools/film.js tools/pack.js build/film-g
 	node tools/film.js $@ $< music text=3d00,endings/bye/texts
 build/end4.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
 	node tools/film.js $@ $< music text=5900,endings/a2/texts
-# (their first tracks on side 1; END4 fills its four tracks to the last block)
+# (their first tracks on side 1; FILM-4 fills its four tracks to the last block)
 FILM_TRACKS = 20 26 30 1
 FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
-# --- the disk, two sides. Side 1 has everything but the languages: Hungarian and English lie on it ready to use, and a third place for the last other
+# --- the disk, two sides. Side 1 has everything but the languages: the first four lie on it ready to use, and there is a place for the last other
 # one that was chosen. Side 2: all the others, one file each, and the program that only plays the music. zsirsarkany-web.d64 holds both sides,
-# for the browser version. All files but the first are SEQ (src/filetype.inc) ---
+# for the browser version. The first two files of side 1 and the music are programs that BASIC can start; all others are SEQ (src/filetype.inc).
+# The names: a hyphen where there are several of a kind ---
 build/side.inc: tools/side.js tools/png.js tools/letters.js gfx/font.txt
 	node tools/side.js
 build/side.prg: build/langfile.inc src/side.s src/ready.inc src/introdef.inc src/filetype.inc build/side.inc build/langcore.inc cfg/side.cfg
 	ca65 -g -I src -I build -o build/side.o src/side.s
 	ld65 -C cfg/side.cfg -o $@ -m build/side.map -Ln build/side.lbl build/side.o
-# one file for each language, with the texts of the game, of the introduction and of the films (tools/langfile.js)
+# "FAST START": the game with the language of the last time, without the language menu
+build/start.prg: src/start.s src/start.inc cfg/start.cfg
+	ca65 -I src -o build/start.o src/start.s
+	ld65 -C cfg/start.cfg -o $@ build/start.o
+# one file for each language, with the texts of the game, of the introduction and of the films, and the first four together (tools/langfile.js)
 build/intro-texts.json: build/intro.inc ;
 build/langfile.inc: tools/langfile.js tools/filmtext.js tools/pack.js build/intro.inc build/languages.bin $(wildcard endings/*/texts/*.txt)
 	node tools/langfile.js
-DISK_FILES = $(FILM_FILES) build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js src/filetype.inc
-# "l.05": the fifth of LANGS
-numbers = $(shell node -p '"$(LANGS)".split(" ").map((l, i) => ["$(ON_SIDE_1)".split(" ").includes(l), String(i + 1).padStart(2, "0")]).filter((x) => x[0] === $(1)).map((x) => x[1]).join(" ")')
-# (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; some small files go where
-# the directory leaves room: the languages of side 1, while they fit (14 blocks). What belongs together stands together in the directory; "lang" is the saved language)
-ORDER = zsirsarkany menu f.1 f.2 f.3 f.4 f.5 f.6 $(foreach n,$(call numbers,true),l.$(n)) side intro game logo hole zone vort top1 top2 film end1 end2 end3 end4 lang mentes
+DISK_FILES = $(FILM_FILES) build/start.prg build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js src/filetype.inc
+CONTINENTS = n.america s.america europe africa asia oceania
+SIDE_2 = $(filter-out $(ON_SIDE_1),$(LANGS))
+D64 = node tools/d64.js $@
+# (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; the languages begin beside
+# the directory, where the head is when they are chosen. The directory shows first what can be started, then the rest in the order of its use)
+ORDER = "zsirsarkany" "fast start" "menu" $(CONTINENTS:%="flags-%") "languages" "language-last" "disk side" "intro" "game" "logo" "black hole" "red zone" "stage-5" \
+  "high scores-1" "high scores-2" "film loader" "film-1" "film-2" "film-3" "film-4" "saved"
 build/zsirsarkany.d64: $(DISK_FILES)
 	c1541 -format "zsirsarkany,26" d64 $@ -write build/loader.prg "zsirsarkany"
-	node tools/d64.js $@ intro build/intro.prg 6 10
-	node tools/d64.js $@ game build/game.prg 8 pace
-	node tools/d64.js $@ logo build/logo.prg =game
-	node tools/d64.js $@ film build/film.prg 19 5 2
-	set -e; for n in $(FILMS); do node tools/d64.js $@ end$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
-	node tools/d64.js $@ side build/side.prg 5 10 round
-	set -e; for n in $(call numbers,true); do node tools/d64.js $@ l.$$n build/l.$$n.prg 18 4 2> /dev/null || c1541 -attach $@ -write build/l.$$n.prg "l.$$n,s"; done
-	c1541 -attach $@ -write build/lang.prg "lang,s" -write build/menu.prg "menu,s" $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "f.$(n),s") -write build/mentes.prg "mentes,s" -write build/hole.prg "hole,s" -write build/zone.prg "zone,s" -write build/vort.prg "vort,s" -write build/top1.prg "top1,s" -write build/top2.prg "top2,s"
+	$(D64) intro build/intro.prg 6 10
+	$(D64) game build/game.prg 8 pace
+	$(D64) logo build/logo.prg =game
+	$(D64) "film loader" build/film.prg 19 5 2
+	set -e; for n in $(FILMS); do $(D64) film-$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
+	$(D64) "disk side" build/side.prg 5 10 round
+	$(D64) languages build/languages.prg 18 6
+	c1541 -attach $@ -write build/start.prg "fast start" -write build/language-last.prg "language-last,s" -write build/menu.prg "menu,s" -write build/mentes.prg "saved,s" -write build/hole.prg "black hole,s" -write build/zone.prg "red zone,s" -write build/vort.prg "stage-5,s" -write build/top1.prg "high scores-1,s" -write build/top2.prg "high scores-2,s" \
+	  $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flags-$(word $(n),$(CONTINENTS)),s")
 	node tools/zoneat.js $@
-	node tools/d64.js $@ --order $(ORDER)
+	$(D64) --order $(ORDER)
 build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg
-	c1541 -format "zsirsarkany 2,2b" d64 $@ $(foreach n,$(call numbers,false),-write build/l.$(n).prg "l.$(n),s") -write build/zene.prg "zene"
+	c1541 -format "zsirsarkany 2,2b" d64 $@ -write build/zene.prg "music" $(foreach l,$(SIDE_2),-write build/language-$(l).prg "language-$(l),s")
 # both sides in one file, for the browser version
 build/zsirsarkany-web.d64: build/zsirsarkany.d64 build/zsirsarkany-2.d64
 	cat $^ > $@

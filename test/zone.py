@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The red zone (src/game/zone.s) in VICE: it has to come from the disk (or the cartridge) while the round goes on, and the hole again for the next one.
-    python3 test/zone.py [disk | cart | browser | bad]      browser: LOAD takes no time (webc64/build/core.so has to be there); bad: a disk on which HOLE names a wrong place for ZONE, as after copying the files one by one"""
+    python3 test/zone.py [disk | cart | browser | bad]      browser: LOAD takes no time (webc64/build/core.so has to be there); bad: a disk on which BLACK HOLE names a wrong place for RED ZONE, as after copying the files one by one"""
 import os, sys, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'; WHAT = (sys.argv[1:] or ['disk'])[0]; sys.path[:0] = [HERE + '/drive', HERE]; bad = 0
 def say(ok, text):
@@ -27,7 +27,7 @@ elif WHAT == 'browser':
 else:
     import drive; from drive import *
     disk = WORK + '/zone.d64'; shutil.copy(drive.DISK, disk); G = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + 'game.lbl')}
-    if WHAT == 'bad':                                # another file's place: TOP1
+    if WHAT == 'bad':                                # another file's place: HIGH SCORES-1
         d = bytearray(open(disk, 'rb').read()); at = lambda t, s: (sum(21 if k < 18 else 19 if k < 25 else 18 if k < 31 else 17 for k in range(1, t)) + s) * 256
         def find(n):
             t, s = 18, 1
@@ -36,9 +36,9 @@ else:
                 for e in range(o, o + 256, 32):
                     if d[e + 5:e + 21].rstrip(b'\xa0') == n: return d[e + 3], d[e + 4]
                 t, s = d[o], d[o + 1]
-        (t, s), n = find(b'HOLE'), 2
+        (t, s), n = find(b'BLACK HOLE'), 2
         while n >= 254: o = at(t, s); t, s = d[o], d[o + 1]; n -= 254
-        o = at(t, s) + 2 + n; d[o:o + 2] = bytes(find(b'TOP1')); open(disk, 'wb').write(d)
+        o = at(t, s) + 2 + n; d[o:o + 2] = bytes(find(b'HIGH SCORES-1')); open(disk, 'wb').write(d)
     l = Load(disk=disk, wait=170); v = l.v; l.choose(); l.finish(25); v.labels = load_labels(B + 'game.lbl'); v.frame = 0; robot.start(v, 1, False)
 b = v.byte; here = (lambda: b('zone_here') == 1) if WHAT == 'cart' else (lambda: b('disk_have') == 5 and b('zone_magic') == 0x5a); hole = open(B + ('cart-hole.bin' if WHAT == 'cart' else 'hole.bin'), 'rb').read()
 def over():                                          # the round is over. (Not only for a moment: during a LOAD our variables lie elsewhere, see kernal_begin)

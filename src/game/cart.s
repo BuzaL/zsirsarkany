@@ -604,7 +604,7 @@ digit_row: .byte $01, $08, $01, $08, $01, $08, $01, $08, $01
         bpl :-
         lda set_shot
         sta RECORD + REC_SHOT
-        ldx #2                          ; as in the file MENTES, see save.s
+        ldx #2                          ; as in the file SAVED, see save.s
 :       lda save_magic,x
         sta RECORD + REC_SAVED,x
         lda high,x

@@ -3187,19 +3187,23 @@ slow_load:                              ; the flags of continent X
         stx pack
         lda #3
         sta state,x
-        txa
-        clc
-        adc #'1'
-        sta pack_name+2
         lda base_lo,x
         sta place_lo,x
         lda base_hi,x
         sta place_hi,x
         lda #$37
         sta $01
-        lda #5
-        ldx #<pack_name
-        ldy #>pack_name
+        lda pack_name_at,x
+        clc
+        adc #<pack_names
+        sta q
+        lda #0
+        adc #>pack_names
+        tay
+        lda pack_name_at+1,x
+        sec
+        sbc pack_name_at,x
+        ldx q
         jsr $ffbd                       ; SETNAM
         lda #1
         ldx device
@@ -3222,7 +3226,15 @@ slow_load:                              ; the flags of continent X
         sta $dc0d
         lda $dc0d
         rts
-pack_name: .byte "F.1", FILE_SUFFIX
+pack_names:                             ; as in src/fastload.s
+pack_1: .byte "FLAGS-N.AMERICA", FILE_SUFFIX
+pack_2: .byte "FLAGS-S.AMERICA", FILE_SUFFIX
+pack_3: .byte "FLAGS-EUROPE", FILE_SUFFIX
+pack_4: .byte "FLAGS-AFRICA", FILE_SUFFIX
+pack_5: .byte "FLAGS-ASIA", FILE_SUFFIX
+pack_6: .byte "FLAGS-OCEANIA", FILE_SUFFIX
+pack_7:
+pack_name_at: .byte 0, pack_2 - pack_names, pack_3 - pack_names, pack_4 - pack_names, pack_5 - pack_names, pack_6 - pack_names, pack_7 - pack_names
 .endif
 
 ; ===========================================================================
@@ -3302,7 +3314,7 @@ finish: lda #1
 .endif
 
 .ifndef CART
-; --- the language of the last time (its number is the first byte of MENTES): the menu begins there, and goes on by itself after some seconds
+; --- the language of the last time (its number is the first byte of SAVED): the menu begins there, and goes on by itself after some seconds
 ; if nobody touches anything ---
 SAVED = $0334
 AS_BEFORE = 200                         ; frames

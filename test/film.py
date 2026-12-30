@@ -59,7 +59,7 @@ if WHAT in ('disk', 'gone'):
     drive.BUILD = B[:-1]; drive.DISK = os.environ.get('DISK') or B + 'zsirsarkany.d64'
     import robot
     if LANG not in QUICK:
-        chain = drive.files(drive.DISK)['LANG'][0]; d = bytearray(open(drive.DISK, 'rb').read()); new = open(B + 'l.%02d.prg' % (ALL.index(LANG) + 1), 'rb').read()
+        chain = drive.files(drive.DISK)['LANGUAGE-LAST'][0]; d = bytearray(open(drive.DISK, 'rb').read()); new = open(B + 'language-%s.prg' % LANG, 'rb').read()
         for i, (t, s) in enumerate(chain): part = new[i * 254:i * 254 + 254]; o = drive.AT(t, s) + 2; d[o:o + len(part)] = part
         drive.DISK = drive.WORK + '/film.d64'; open(drive.DISK, 'wb').write(d); drive.LANGS = QUICK + [LANG]
     m = VICE(); l = Load(disk=drive.DISK, wait=170, line=drive.LANGS.index(LANG)); m.v = v = l.v; l.choose(); print('      loaded in %.1f s' % l.finish(25)); v.labels = G; v.frame = 0; robot.start(v, 1, False)

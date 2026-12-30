@@ -1,9 +1,10 @@
 ; ---------------------------------------------------------------------------
 ; Loads the language that has been chosen in src/globe.s: one packed file with everything that is written in it (tools/langfile.js). It unpacks
 ; it, puts the game's part where the game looks for it, and leaves the rest at LANG_RAW for the introduction (src/intro.s).
-; Where can the file be? "L.07" is the seventh of LANGS in the Makefile: the ones in QUICK lie on side 1 of the disk, the others on side 2.
-; "LANG" on side 1 is the last one that came from side 2, so nobody has to turn the disk each time (src/remember.s writes it). When both are
-; missing, SIDE is loaded, asks for the other side and goes on from here (src/side.s).
+; Where can the file be? The first languages (ON_SIDE_1 in the Makefile) lie together in LANGUAGES on side 1 of the disk, of which only the beginning is
+; read, up to the one that is wanted. The others lie on side 2, one file each: LANGUAGE-JA. LANGUAGE-LAST on side 1 is the last one that came from there,
+; so nobody has to turn the disk each time (src/remember.s writes it). When it is another one, DISK SIDE is loaded, asks for the other side and goes on
+; from here (src/side.s).
 ; With our program in the drive (langs_fast) block after block, else the KERNAL loads the file (langs_slow).
 ;
 ; This part waits behind the I/O chips until it is needed; then nothing of the menu is needed any more, and it goes to LANGS_RUN.
@@ -15,7 +16,7 @@ unused_place = $0100
 .include "langfile.inc"
 .include "langplace.inc"
 STAGE_2 = 1                             ; (src/langtake.inc)
-.assert LANG_AT + LANG_BLOCKS * 254 <= LANGS_RUN && LANG_RAW + LANG_RAW_MOST <= LANG_AT - 2, error, "the language files are too long"
+.assert LANG_AT + LANG_BLOCKS * 254 <= LANGS_RUN && LANG_AT + TOGETHER_BLOCKS * 254 <= LANGS_RUN && LANG_RAW - TOGETHER_FRONT >= $0801 && LANG_RAW + LANG_RAW_MOST <= LANG_AT - 2, error, "the language files are too long"
 .segment "ZP" : zeropage
 ; places that the menu no longer uses
 place  = from                           ; and "to"
@@ -106,22 +107,46 @@ take_slowly:
         cli
         rts
 
-name_it:                                ; X = the name of the language's file
-        lda langs_number                ; + 1, two digits
-        ldx #'0' - 1
-        sec
-:       inx
-        sbc #10
-        bcs :-
-        adc #'0' + 10 + 1
-        cmp #'9' + 1
-        bcc :+
-        lda #'0'
+name_it:                                ; X = the name of the file with the language that is wanted
+        lda langs_number
+        ldx #name_first - langs_names
+        cmp #LANGS_TOGETHER
+        bcc @out
+        ldy #0                          ; most have two letters ...
+        cmp #NAME_LONG_1
+        beq :+
+        ldy #name_tw - name_br
+        cmp #NAME_LONG_2
+        beq :+
+        ldy #name_end - name_br
+:       ldx #0                          ; ... two have more
+:       lda name_br,y
+        sta name_lang + 11,x
+        iny
         inx
-:       stx name_lang + 2
-        sta name_lang + 3
+        cpx #6
+        bne :-
+        lda langs_number
+        asl
+        tay
+        lda name_table - 2 * LANGS_TOGETHER,y
+        sta name_lang + 9
+        lda name_table - 2 * LANGS_TOGETHER + 1,y
+        sta name_lang + 10
+        ldx #4                          ; for the film loader, where the KERNAL loads (src/film/kernel.s)
+:       lda name_lang + 9,x
+        cmp #','
+        bne :+
+        lda #0
+:       sta language_letters,x
+        dex
+        bpl :--
         ldx #name_lang - langs_names
-        rts
+@out:   rts
+name_br:  .byte "-BR", FILE_SUFFIX, 0
+name_tw:  .byte "-TW", FILE_SUFFIX, 0
+name_end: .byte FILE_SUFFIX, 0, 0, 0, 0
+name_table: name_letters
 langs_load:                             ; file X to its address, by the KERNAL ($01 = $37). Carry: not there, or not complete
         txa
         clc
@@ -185,6 +210,12 @@ find_file:
         sta langs_t
         lda BLOCK + 5 + 4,x
         sta langs_s
+        lda #$ff                        ; all of it
+        cpy #name_first - langs_names + 9
+        bne :+
+        ldy langs_number                ; but of LANGUAGES only what is needed
+        lda tg_blocks,y
+:       sta langs_blocks
         clc
         rts
 @next:  lda entry_at
@@ -240,17 +271,21 @@ read_file:
         inc dest+1
 :       ldx BLOCK + 6
         lda BLOCK + 5
+        beq @done
+        dec langs_blocks
         bne @block
-        rts
+@done:  rts
 langs_t: .byte 0
 langs_s: .byte 0
+langs_blocks: .byte 0
 name_from: .byte 0
 entry_at: .byte 0
 from_index: .byte 0
 langs_names:
-name_lang:  .byte "L.01", FILE_SUFFIX, 0, 0
-name_saved: .byte "LANG", FILE_SUFFIX, 0
-name_side:  .byte "SIDE", FILE_SUFFIX, 0
+name_lang:  .byte "LANGUAGE-JA", FILE_SUFFIX, 0, 0, 0, 0
+name_first: .byte "LANGUAGES", FILE_SUFFIX, 0
+name_saved: .byte "LANGUAGE-LAST", FILE_SUFFIX, 0
+name_side:  .byte "DISK SIDE", FILE_SUFFIX, 0
 
 ; --- one sector, as "ask", "stream" and "sector_here" of the menu do it ---------------------------------------------------------------
 .proc langs_sector

@@ -56,8 +56,15 @@ DAMAGED  = $80
 FILM_ENTRY = $080d                      ; every film's
 TEXT_LONGEST = 768                      ; the texts of a film (tools/filmtext.js)
 ENGLISH  = 1                            ; for a language that is not there
+.ifdef CART
+TEXT_RAW = LANG_RAW                     ; the unpacked language
+.else
+TEXT_RAW = $5e00                        ; the same; the other ones of LANGUAGES come in front of it, above the music that plays. A film that LOAD brings at
+                                        ; once begins behind it, and all films want their texts below it
+.assert TEXT_RAW - TOGETHER_FRONT >= $2500 && TEXT_RAW + LANG_RAW_MOST <= $6c00, error, "TEXT_RAW: no room"
+.endif
 THIS_ONE = $20                          ; and no other sector
-SAVE_SIZE = 65                          ; of the file MENTES
+SAVE_SIZE = 65                          ; of the file SAVED
 TRIES    = 10                           ; damaged blocks until we give up, if we still can
 DRAGON_Y = 147                          ; the first line whose sprites take cycles; no burst may lie there
 QUIET_1  = DRAGON_Y - 8                 ; from here ... (a burst begins in line 139 at the latest, and only who sees 138 is sure to see 139)
@@ -112,13 +119,14 @@ dragons:  .res 1
 star_col: .res STARS
 star_dot: .res STARS
 stack:    .res 1
-files:    .res 9                        ; track, sector and length of the film, of GAME and of this file
-languages = SCREEN + 1000               ; (cleared with it) track and sector of L.02 (English), LANG (the saved one) and of the language's own file
+files     = SCREEN + 1000               ; (cleared with it) track, sector and length of the film, of GAME, of this file, of LANGUAGES and LANGUAGE-LAST
+        .assert files + 5 * 3 <= SCREEN + $3f8, error, "there are the sprites' pictures"
 digit:    .res 1
 sum:      .res 1
 colours:  .res 2
 vectors:  .res 6
 fails:    .res 1
+which_text: .res 1                      ; its number in LANGUAGES, 0 for a file of its own
 chain:    .res 1                        ; <> 0: the digit of the film that comes behind the last one
 homeward: .res 1                        ; 1 = the game is being loaded, not a film
 kept_at:  .res 1
@@ -212,7 +220,7 @@ more:   php                             ; that was the last one of its block
 .proc unpack                            ; to dst; the RAM is visible everywhere, only "more" and the interrupts need the chips
         lda #$80
         sta bitbuf
-        lda #$34
+go_on:  lda #$34                        ; (another one behind it)
         sta $01
         ldy #0
         decrunch_main
@@ -476,8 +484,8 @@ home:   ldx #5
         lda #0
         sta tune_on                     ; (it comes over the music)
         sta $d418
-again:  ldx #<(slow_names + 6)
-        jsr slow_load
+again:  ldx #name_game - names
+        jsr load_named
         bcs again
         cli
         ldx #47
@@ -848,6 +856,36 @@ star_first: .byte 3, 30, 17, 9, 36, 22, 12, 28, 6, 33, 19, 25, 1, 14, 38, 21
 row_lo:     star_rows .lobytes
 row_hi:     star_rows .hibytes
 
+.ifndef CART
+.segment "CODE"
+.proc load_named                        ; the file with this name (names + X), by the KERNAL. Carry set: not there. Y = 0
+        ldy #0
+:       lda names,x                     ; (the KERNAL's ROM lies over it)
+        beq :+
+        sta slow_buffer,y
+        inx
+        iny
+        bne :-
+:       lda #','
+        sta slow_buffer,y
+        lda #'S'
+        sta slow_buffer + 1,y
+        .assert FILE_TYPE = $81, error, "SEQ files, please"
+        iny
+        iny
+        tya
+        ldx #<slow_buffer
+        jmp slow_load
+.endproc
+.segment "RODATA"
+names:                                  ; "directory" looks for the first five
+name_film:  .byte "FILM-"
+name_digit: .byte "1", 0
+name_game:  .byte "GAME", 0, "FILM LOADER", 0
+name_first: .byte "LANGUAGES", 0
+name_last:  .byte "LANGUAGE-LAST", 0
+name_own:   .byte "LANGUAGE-", 0, 0, 0, 0, 0, 0
+.endif
 ; Up to here the way back needs this file: it does not load the rest again (FILM_HALF)
 HALF_END:
 .segment "EARLY"
@@ -893,6 +931,11 @@ HALF_END:
         lda G_disk_alive
         sta fast
         bne @fast
+        ldx #4                          ; the letters of the language's file: SLOWTAIL comes over them. (Here nobody goes back to the game)
+:       lda G_disk_known,x
+        sta HANDOVER_AT,x
+        dex
+        bpl :-
         ldx #<(__SLOWREADER_SIZE__)     ; (before the screen comes to where they lie)
 :       lda __SLOWREADER_LOAD__ - 1,x
         sta __SLOWREADER_RUN__ - 1,x
@@ -1011,9 +1054,7 @@ at:     ldx #$fc                        ; the line that from_at points to
         bcs :-
 :       adc #'1'
         sta digit
-look:   sta names + 3
-        lda G_language_no
-        jsr name_language
+look:   sta name_digit
         jsr directory
         bcs no_film
         lda files
@@ -1075,12 +1116,11 @@ no_film: sei
         jmp G_quiet_start
 .endproc
 
+.segment "OVER"
 .proc chain_in                          ; the film "chain" behind another one. If it is not there: the game
-        sta names + 3
+        sta name_digit
         sta digit
         dec homeward
-        lda film_language
-        jsr name_language
         lda fast
         beq slow
         lda #<(FILM_KERNEL - 4)         ; the reader changes itself: ready for the end of this film
@@ -1106,6 +1146,7 @@ slow:   sei
 none:   inc homeward
         jmp film_out::home
 .endproc
+.segment "ONCE"
 
 
 .proc slow_in                           ; the whole film at once
@@ -1117,8 +1158,6 @@ none:   inc homeward
         sta slow_device + 1
         lda #1
         sta total
-        lda film_language
-        jsr name_language
         jsr texts_by_kernal
         lda FILM_INFO
         sec
@@ -1160,11 +1199,29 @@ slow_here = slow_in::here
         lda #4 + LANG_HEAD
         sta place
         jsr classes
-        lda #<LANG_RAW
+.ifdef CART
+        lda #<TEXT_RAW
         sta dst
-        lda #>LANG_RAW
+        lda #>TEXT_RAW
         sta dst + 1
         jmp unpack
+.else
+        ldx which_text
+        lda #<TEXT_RAW                  ; LANGUAGES: the ones in front of it, too
+        sec
+        sbc front_lo,x
+        sta dst
+        lda #>TEXT_RAW
+        sbc front_hi,x
+        sta dst + 1
+        jsr unpack
+:       dec which_text
+        bmi :+
+        jsr unpack::go_on
+        jmp :-
+:       rts
+together_front
+.endif
 .endproc
 ; ================================================================ the film's file, see tools/film.js
 .proc show
@@ -1186,12 +1243,12 @@ slow_here = slow_in::here
         lda digit                       ; "1", "2", "3"
         asl
         tax
-        lda LANG_RAW + TEXTS_AT + 2 - 2 * '1',x
+        lda TEXT_RAW + TEXTS_AT + 2 - 2 * '1',x
         clc
-        adc #<LANG_RAW
+        adc #<TEXT_RAW
         sta from
-        lda LANG_RAW + TEXTS_AT + 3 - 2 * '1',x
-        adc #>LANG_RAW
+        lda TEXT_RAW + TEXTS_AT + 3 - 2 * '1',x
+        adc #>TEXT_RAW
         sta from + 1
         ldx #>TEXT_LONGEST
         .assert <TEXT_LONGEST = 0, error, "whole pages"
@@ -1227,53 +1284,43 @@ done:   lda #<FILM_ENTRY
 .endproc
 
 .ifndef CART
-; --- the language's file (tools/langfile.js): its texts for the films, unpacked to LANG_RAW. Its own one, the saved one if it is that, or English.
+; --- the language's file (tools/langfile.js): its texts for the films, unpacked to TEXT_RAW. The first languages lie together in LANGUAGES; of the
+; others the last one that was chosen is on this side (LANGUAGE-LAST). If it is another one: English.
 ; This is moved to the place of the dragon's pictures as soon as the screen opens ---
 .segment "OVER"
-.proc name_language                     ; the name of the own file of language A, as in src/langload.s
-        ldx #'0' - 1
-        sec
-:       inx
-        sbc #10
-        bcs :-
-        adc #'0' + 10 + 1
-        cmp #'9' + 1
-        bcc :+
-        lda #'0'
-        inx
-:       stx name_own + 2
-        sta name_own + 3
-        rts
-.endproc
 .proc forget                            ; the drive may hold a block that nobody needs
         lda trk
         beq :+
         jmp receive_again
 :       rts
 .endproc
-.proc texts_from_disk
-        ldx #4
-        jsr try
-        beq found
-        ldx #2
-        jsr try
-        beq found
+.proc is_first                          ; carry clear: it lies in LANGUAGES. which_text is right then, else 0
+        ldx film_language
+        cpx #LANGS_TOGETHER
+        bcc :+
         ldx #0
+:       stx which_text
+        rts
+.endproc
+.proc texts_from_disk
+        jsr is_first
+        bcc first
+        ldx #12                         ; LANGUAGE-LAST
         jsr try
-        lda languages
-        bne found
-        jmp text_none
+        beq found
+        ldx #ENGLISH
+        stx which_text
+first:  ldx #9
+        jsr try
+        lda files + 9
+        beq text_none
 found:  jmp text_take
-try:    lda languages,x
+try:    stx n
+        lda files,x
         beq no
-        stx n
         jsr forget
         ldx n
-        lda languages,x
-        sta trk
-        lda languages + 1,x
-        sta sct
-        jsr open_block
+        jsr open_file
         bcs no
         jsr getbyte                     ; which one is it?
         cmp film_language               ; Z: it is the right one
@@ -1281,33 +1328,41 @@ try:    lda languages,x
 no:     lda #1
         rts
 .endproc
+.proc text_none                         ; no letters, no texts
+        lda #0
+        tax
+:       sta TEXT_RAW + TEXTS_AT,x
+        inx
+        bne :-
+        rts
+.endproc
 .proc texts_by_kernal
+        jsr is_first
+        bcc first
+        ldx #4                          ; its own file: LANGUAGE- and what the loader has handed over
+:       lda HANDOVER_AT,x
+        sta name_own + 9,x
+        dex
+        bpl :-
         ldx #name_own - names
         jsr try
         beq found
-        ldx #16                         ; "LANG"
+        ldx #name_last - names
         jsr try
         beq found
-        ldx #12
+        ldx #ENGLISH
+        stx which_text
+first:  ldx #name_first - names
         jsr try
         lda n
-        bne found
-        jmp text_none                   ; not even that one is there
+        beq text_none                   ; not even that one is there
 found:  lda #<(LANG_AT - 2)             ; (as if its address were there)
         sta from_at
         lda #>(LANG_AT - 2)
         sta from_at + 1
         jsr memory_block
         jmp text_take
-try:    ldy #0
-:       lda names,x
-        sta slow_names,y
-        inx
-        iny
-        cpy #4
-        bne :-
-        ldx #<slow_names
-        jsr slow_load
+try:    jsr load_named
         lda #0
         sta n
         bcs no
@@ -1318,27 +1373,14 @@ try:    ldy #0
 no:     lda #1
         rts
 .endproc
-.proc load_film                         ; END and the digit, by the KERNAL
-        ldx #2
-:       lda names,x                     ; "END"
-        sta slow_names,x
-        dex
-        bpl :-
-        lda digit
-        sta slow_names + 3
-        ldx #<slow_names
-        jmp slow_load
-.endproc
-.proc text_none                         ; no letters, no texts
-        lda #0
-        tax
-:       sta LANG_RAW + TEXTS_AT,x
-        inx
-        bne :-
-        rts
-.endproc
 .segment "ONCE"
-; --- the directory: films, GAME and this file --- carry set: the drive does not answer
+.proc load_film                         ; FILM- and the digit, by the KERNAL
+        lda digit
+        sta name_digit
+        ldx #name_film - names
+        jmp load_named
+.endproc
+; --- the directory: films, GAME, this file and those of the languages --- carry set: the drive does not answer
 .proc directory
         lda #0
         sta files
@@ -1357,49 +1399,38 @@ entry_: sta place
         lda BUFFER + 2,y
         cmp #FILE_TYPE
         bne next
-        lda BUFFER + 9,y                ; four letters?
-        cmp #$a0
-        bne next
-        ldx #0
-name:   stx n
-        ldy place
+        ldx #0                          ; the names; n: three bytes for each file
+        stx n
+name:   ldy place
 :       lda names,x
+        beq ends
         cmp BUFFER + 5,y
         bne other
         iny
         inx
-        txa
-        and #3
-        bne :-
+        bne :-                          ; always
+ends:   lda BUFFER + 5,y
+        cmp #$a0
+        bne other
         ldy place
-        lda n
-        cmp #12
-        bcc film
-        lsr                             ; 12, 16, 20 -> 0, 2, 4
-        tax
-        lda BUFFER + 3,y
-        sta languages - 6,x
-        lda BUFFER + 4,y
-        sta languages - 5,x
-        jmp other
-film:                                   ; 0, 4, 8 -> 0, 3, 6
-        lsr
-        lsr
-        eor #$ff
-        sec
-        adc n
-        tax
+        ldx n
         lda BUFFER + 3,y
         sta files,x
         lda BUFFER + 4,y
         sta files + 1,x
         lda BUFFER + 30,y
         sta files + 2,x
-other:  lda n
+        bcs next                        ; always
+other:  lda names,x                     ; to the next name
+        beq :+
+        inx
+        bne other
+:       inx
+        lda n
         clc
-        adc #4
-        tax
-        cpx #24
+        adc #3
+        sta n
+        cmp #5 * 3
         bne name
 next:   lda place
         clc
@@ -1414,10 +1445,6 @@ next:   lda place
 :       clc
 out:    rts
 .endproc
-names:  .byte "END1GAMEFILM"
-        .byte "L.0", '1' + ENGLISH
-        .byte "LANG"
-name_own: .byte "L.01"
 
 
 .endif
@@ -1928,10 +1955,11 @@ enough: cmp #>(HALF_END + 255)          ; (what comes behind that only for anoth
 ; ================================================================ page 2 where the KERNAL loads in no time
 .segment "SLOWREADER"
         jmp slow_over
-; the file whose name begins at X; carry set: not there
+; the file whose name begins at X (in page 2) and has A letters; carry set: not there
 slow_load:
         sei
         stx slow_name + 1
+        sta slow_length + 1
         ldx #31
 :       lda $0314,x                     ; the KERNAL's vectors lie there
         sta slow_kept,x
@@ -1946,9 +1974,10 @@ slow_load:
         ldy #1                          ; to the address in the file
 slow_device: ldx #8
         jsr $ffba                       ; SETLFS
-        lda #6
-slow_name: ldx #<slow_names
-        ldy #>slow_names
+slow_length: lda #0
+slow_name: ldx #<slow_kernel
+        ldy #>slow_kernel
+        .assert >slow_kernel = >slow_buffer, error, "both in page 2"
         jsr $ffbd                       ; SETNAM
         lda #0
         jsr $ffd5                       ; LOAD
@@ -1956,8 +1985,10 @@ slow_name: ldx #<slow_names
         lda #$35
         sta $01
         jmp slow_loaded
-slow_names: .byte "END1", FILE_SUFFIX, "GAME", FILE_SUFFIX, "FILM", FILE_SUFFIX
+slow_kernel: .byte "FILM LOADER", FILE_SUFFIX
+SLOW_KERNEL = * - slow_kernel
 slow_kept = $02a7                       ; (the KERNAL does not use these)
+slow_buffer = slow_kept + 32            ; the longest name: 16 letters
 .segment "SLOWTAIL"
 slow_loaded:
         ldx #31
@@ -1976,7 +2007,8 @@ slow_over: sei
         lda #$0b
         sta $d011
 :
-        ldx #<(slow_names + 12)
+        ldx #<slow_kernel
+        lda #SLOW_KERNEL
         jsr slow_load
         bcs :-
         jmp FILM_KERNEL + 3
