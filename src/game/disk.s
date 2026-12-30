@@ -87,6 +87,8 @@ disk_next:  .res 2              ; track and sector of the block after this one
 disk_sum:   .res 1
 disk_byte:  .res 1
 
+no_loader = disk_known + FILE_COUNT * 2 ; (the disk's ID, which only our program in the drive needs)
+
 .segment "CODE2"
 .proc disk_frame                        ; called by the interrupt at DISK_LINE; may use A, X and Y
         ldx disk_state
@@ -754,7 +756,10 @@ burst_there:
 no:     cmp #'F'                        ; the KERNAL has loaded the game in no time
         bne :+
         inc disk_fast
-:       rts
+:       and #<~1                        ; "F" or "G": the loader has been here, so there is a disk that can be waited for. Else somebody has started
+        eor #'F'                        ; GAME alone
+        sta no_loader
+        rts
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -853,7 +858,9 @@ file_at: .repeat 8, i
         sta disk_want
         lda save_device
         cmp #8
-        bcc out
+        bcs :+
+out:    rts
+:
         ldx disk_fast                   ; no time to read anything
         bne :+
         ldx #24
@@ -899,9 +906,10 @@ file_at: .repeat 8, i
         lda $dd0e
         and #1                          ; still running?
         sta disk_fast
-:       rol disk_missing
-        jmp kernal_end
-out:    rts
+:       lda no_loader                   ; (then a round begins without its hole)
+        bne :+
+        rol disk_missing
+:       jmp kernal_end
 .endproc
 
 ; ---------------------------------------------------------------------------

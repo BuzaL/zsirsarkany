@@ -41,7 +41,7 @@ Semmi nem visz vissza a menübe, és semmi nem áll meg örökre (`disk_missing`
 - **Kivett lemez:** a programunk a meghajtóban marad, 8-9 s után feladja a keresést, a játék pedig időnként újra kér.
 - **Reset, ki- és bekapcsolás:** a programunk elveszett. Minden parancs után „foglalt” jelnek kell jönnie a CLK vonalon (`disk_answers`); a reset utáni DOS ezt nem adja, ebből vesszük észre (`LOST`). Ekkor a `revive` a megszakításból, képkockánként egy bájttal két DOS-parancsot küld: `I0`, aztán egy `M-E`, amelynek 34 bájtos programja a parancspufferben fut. Ez beolvassa a `FAST START` blokkját (18. sáv, 2. szektor), annak második fele pedig a `ZSIRSARKANY` 2-5. blokkjából visszahozza a meghajtóprogramot (`src/start.s`; hogy ezek hol vannak, azt a `tools/zoneat.js` írja bele). Kb. 6 s, a zene és a kép közben megy.
 - **Film alatt** ez nincs meg: ha ott resetelik a meghajtót, a filmtöltő piros kerettel megáll.
-- Meghajtó nélkül vagy a programunkat nem futtató meghajtónál (`disk_alive` = 0) a KERNAL próbálkozik 5 s-onként.
+- A programunkat nem futtató meghajtónál (`disk_alive` = 0) a KERNAL próbálkozik 5 s-onként. Ha a játékot a betöltő nélkül indították (`build/game.prg` magában, `no_loader`), nincs mire várni: a kör lyuk nélkül megy, az 5. pálya a menübe visz.
 
 ## Két meghajtó, 1571, 1581
 
@@ -61,4 +61,4 @@ Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változa
 
 `python3 test/zone.py [disk|cart|browser|bad]`: a vörös zóna; `python3 test/film.py disk lap3 full`: a játék vége a teljes zárófilmmel.
 
-`python3 test/nodisk.py [hole due zone vortex film menu save other moments] [plain reset off]`: a lemez kivétele és visszatétele minden töltésnél, közben magára hagyott, resetelt vagy kikapcsolt meghajtóval; `other`: idegen lemezre semmi nem íródik; `moments`: a kivétel és a reset épp egy blokk olvasása vagy írása közben. `python3 test/calm.py`: a magára hagyott menü minden fájlt egyszer tölt. Az 1571 és a KERNAL-os eset a saját pót-ROM-unkkal megy (`test/drive`).
+`python3 test/nodisk.py [hole due zone vortex film menu save other moments slow] [plain reset off]`: a lemez kivétele és visszatétele minden töltésnél, közben magára hagyott, resetelt vagy kikapcsolt meghajtóval; `other`: idegen lemezre semmi nem íródik; `moments`: a kivétel és a reset épp egy blokk olvasása vagy írása közben. `python3 test/calm.py`: a magára hagyott menü minden fájlt egyszer tölt. Az 1571 és a KERNAL-os eset a saját pót-ROM-unkkal megy (`test/drive`).

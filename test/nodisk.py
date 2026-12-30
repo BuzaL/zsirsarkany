@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The disk is taken out while the game goes on, and put back: in VICE with a true 1541 (test/drive). The drive is left alone, reset or switched off meanwhile.
-    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments] [plain | reset | off]       default: all of them, all three ways
+    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments | slow] [plain | reset | off]       default: all of them, all three ways
 hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: show and picture;
 save: a new high score while there is no disk; other: another disk is put in: nothing may be loaded from it or written to it.
+slow: a drive that does not run our program, and the game alone, without a loader or a disk: that one must not wait.
 moments: out for a second or for eight, another disk, or a reset, just while something is loaded or written; then a round with its hole and a new score ("at=save 5": only that).
 PICTURES=DIR: photographs of what the player sees"""
 import os, shutil, socket, sys, threading, time
@@ -11,7 +12,7 @@ import drive
 drive.BUILD = BUILD; drive.DISK = BUILD + '/zsirsarkany.d64'
 from drive import *
 import robot
-PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other', 'moments'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
+PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other', 'moments', 'slow'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
 L_A = int(__import__('re').search(r'^CH_0 = (\d+)', open(BUILD + '/gfx.inc').read(), 8)[1]) - 26
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
@@ -28,10 +29,10 @@ class Monitor:                                  # VICE's text monitor: it can ch
         for l in lines: self.s.sendall((l + '\n').encode()); time.sleep(.5)
         self.s.sendall(b'x\n'); time.sleep(.2)
 class Machine:
-    def __init__(self, disk=None):
+    def __init__(self, disk=None, seconds=20, **kw):
         with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
         self.disk = disk or WORK + '/nodisk.d64'; disk or shutil.copy(drive.DISK, self.disk)
-        self.l = l = Load(disk=self.disk, rw=True, wait=170, extra=('-remotemonitor', '-remotemonitoraddress', 'ip4://127.0.0.1:%d' % port)); self.v = v = l.v; v.timeout = 60; self.m = Monitor(port); l.choose(); assert l.finish(20); v.labels = L; v.frame = 0; self.b = v.byte; self.pilot = robot.Robot(v)
+        self.l = l = Load(disk=self.disk, rw=True, wait=170, extra=('-remotemonitor', '-remotemonitoraddress', 'ip4://127.0.0.1:%d' % port), **kw); self.v = v = l.v; v.timeout = 60; self.m = Monitor(port); l.choose(); assert l.finish(seconds); v.labels = L; v.frame = 0; self.b = v.byte; self.pilot = robot.Robot(v)
     def close(self): self.m.s and self.m.s.close(); self.l.close()
     def until(self, f, limit, each=lambda: None):
         n = 0
@@ -110,6 +111,19 @@ def other(way):
     for name, disk in (('side 2', side2), ('an empty disk', empty), ('other files', same)):
         before = open(disk, 'rb').read(); m = Machine(); v = m.v; m.to_menu(); m.begin(1); v.run_frames(50); m.out(way); new_score(m, 'WEG'); leave(m); m.back(way, disk); v.run_frames(2500); m.m.do('detach 8'); say(open(disk, 'rb').read() == before, f'other: {name}: nothing is written to it')
         v.run_frames(100); t = v.clock(); m.back(way); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      then our disk: written after {(v.clock() - t) / CPU_HZ:.1f} s'); m.close()
+def slow(way):
+    if way != 'plain': return
+    b = open(drive.stub(), 'rb').read(); deaf = WORK + '/deaf.bin'; open(deaf, 'wb').write(b.replace(b'\x6c\x52\x00', b'\x60\xea\xea')); m = Machine(stubrom=deaf, seconds=400); v = m.v; m.to_menu(); say(m.b('disk_alive') == 0 and not m.b('disk_fast'), 'slow: the KERNAL loads'); m.out(way); m.fire(); m.until(lambda: sign(m), 3000); v.run_frames(300)
+    say(waits(m) and m.b('disk_missing'), '      no disk when the round begins: it waits'); s, ok = comes_back(m, way, lambda: m.b('state') == 1, 3000); say(ok and m.b('disk_have') == 1, f'      the round begins {s:.1f} s after the disk is back'); m.close()
+    sys.path.insert(0, os.path.dirname(BUILD) + '/webc64/test'); from native import Core
+    for name in ('game-raw.prg', 'game.prg'):
+        g = Core(BUILD + '/' + name); b = lambda n: int(g.ram[L[n]])
+        def until(f, limit):
+            while not f() and limit: g.run_frames(1); limit -= 1
+            return limit > 0
+        ok = until(lambda: b('state') == 4 and not b('fade'), 2000); g.run_frames(30); g.L.joy_raw(2, 16); g.run_frames(6); g.L.joy_raw(2, 0); until(lambda: b('state') == 0 and b('idle'), 900); g.run_frames(30); g.L.joy_raw(2, 16); g.run_frames(6); g.L.joy_raw(2, 0); ok = until(lambda: b('state') == 1, 300)
+        for k in range(3000): g.ram[L['safe']] = 64; g.ram[L['hp']] = 40; g.run_frames(1)
+        say(ok and b('state') == 1 and b('music_bar') > 41, f'      {name} alone: the round goes on without a hole, bar {b("music_bar")}')
 def moments(way):
     if way != 'plain': return
     side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)

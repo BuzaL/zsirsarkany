@@ -476,12 +476,11 @@ bar_dots: sta BAR + 8,x
         bne @file
 @done:  lda load_from
         cmp #F_SAVE
-        bne :+++
+        bne :++
         lda $dd0e                       ; has the KERNAL needed less than 65 ms for the whole game? Then it is an emulator that
-        and #1                          ; answers LOAD itself, and the game may load whenever it likes
-        beq :+
-        lda #'F'
-:       sta HANDOVER + PICTURES * 2 + 1
+        and #1                          ; answers LOAD itself, and the game may load whenever it likes: "F", else "G"
+        eor #'G'
+        sta HANDOVER + PICTURES * 2 + 1
         ldx #4                          ; (the KERNAL does not need its vectors any more)
 :       lda language_letters,x
         sta HANDOVER,x
