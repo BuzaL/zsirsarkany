@@ -32,6 +32,16 @@ LAST_S   = 91                   ; first line of the planet when it has risen: wh
 .else
 LAST_S   = 112
 .endif
+; the picture with which the sky begins; test/ends.py says whether another one is as good
+.ifndef SKY_AT
+.ifdef ARRIVE
+SKY_AT   = 26
+.elseif .defined(FAREWELL)
+SKY_AT   = 75
+.else
+SKY_AT   = 705
+.endif
+.endif
 SEA      = 261                   ; (above it, from line 250 on, the horizon gets brighter)
 
 .segment "ZEROPAGE"
@@ -1330,11 +1340,13 @@ first:  stx s_t
         sta $d01c
         lda #$fc                ; the second dragon and the stars are behind the letters
         sta $d01b
+:       lda frame               ; always with the same picture, however long all that has taken: stars, dragons and the sky's edges meet as they have been tried
+        cmp #<SKY_AT
+        bne :-
         sei
         lda #2
         sta scene
-        lda #2                  ; a list with nothing but the frame and the music
-        sta iq_strict
+        sta iq_strict           ; a list with nothing but the frame and the music
         sta iq_end
         lda #0
         sta iq_hi+1
