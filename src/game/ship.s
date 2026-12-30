@@ -13,7 +13,6 @@ M_SAD    = 7                    ; the round is lost: looks at us, flaps slowly, 
 WIN_X    = 40                   ; where it does that
 TURN_STEP = TURN_FRAMES / 3
 HOLE_MIDDLE = 141               ; ship_y at the height of the hole
-FLAME_BACK = 10                 ; the flame starts this far behind (2-pixel units)
 
 .segment "CODE"
 .proc ships_reset                       ; both dragons to their starting places
@@ -614,7 +613,10 @@ paint:  sta so_col,y
         lda ship_mode,x
         cmp #M_SAD                      ; it does not feel like fire
         beq done
-        lda so_y,y                      ; the flame
+        lda so_y,y                      ; the flame: out of the end of this dragon, wherever that is
+        ldy shape_here
+        clc
+        adc flame_down,y
         sta so_y
         lda face,x
         asl
@@ -632,14 +634,21 @@ paint:  sta so_col,y
         tay
         lda flame_colour,y
         sta so_col
-        ldy face,x
+        lda face,x
+        beq :+
+        lda #3
+:       clc
+        adc shape_here
+        tay
         lda flame_x,y
         ldy #0
         jmp place_sprite
 done:   rts
 flame_colour: .byte 7, 8, 10, 7
 shield_colour: .byte 3, 14
-flame_x: .byte <-FLAME_BACK, 12 + FLAME_BACK
+; for the three shapes (shapes.s): how far behind the tail its sprite begins, in 2-pixel units, to the right, then to the left; lines further down
+flame_x: .byte <-10, <-9, <-10, 12 + 10, 12 + 9, 12 + 10
+flame_down: .byte 1, 1, 4
 .endproc
 
 ; tmp, tmp+1 = pictures of the left and right half of dragon X; keeps X and Y

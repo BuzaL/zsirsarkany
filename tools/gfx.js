@@ -57,7 +57,7 @@ dragons.push(...SHAPE.map(() => new Array(64).fill(0)));           // (their pla
   for (let f = 0; f < N; f++) { const a = f * 0.7, s = 1 / (0.62 * (1 - f / (N + 1))), px = []; for (let y = 0; y < 21; y++) { const row = []; for (let i = 0; i < 12; i++) { const x = (i * 2 + 1 - 12) * s, yy = (y - 10) * s; row.push(pix(x * Math.cos(a) + yy * Math.sin(a), -x * Math.sin(a) + yy * Math.cos(a))); } px.push(row); } list.push(px); }
   dragon('SWALLOW', list); def('SWALLOW_FRAMES', N); }
 def('DRAGON_FRAMES', dragons.length); 
-const flame = (left) => (X, y) => { const f = X >> 8, x = left ? 23 - (X & 255) : X & 255, len = 9 + [3, 11][f], d = (23 - x) / len, wy = Math.abs(y - 12.5 + Math.sin(x * 0.7 + f * 2) * d * 1.4); return d <= 1 && wy < 3.6 * (1 - d) ** 0.7 && (d < 0.35 || (x + y + f) % 3); };
+const fire = require('./flame.js'), flame = (left) => (X, y) => fire(X >> 8)(left ? 23 - (X & 255) : X & 255, y);
 here('FLAME'); for (const left of [false, true]) for (let f = 0; f < 2; f++) addHires((x, y) => flame(left)(x + f * 256, y)); // two to the right, two to the left
 here('GREASE'); png.sprites(SHEETS + 'grease.png', 1).forEach(addSprite);
 { // a glint runs over the drop, from the upper left to the lower right: which dots of its own colour are white in each of five steps. One byte for each: 4 * place in the sprite + which dot of that byte

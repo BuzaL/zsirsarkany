@@ -480,7 +480,7 @@ show_top:                               ; the eight sprites above
 lens_x: .byte 176, 0, 224, 0, <272, 0, <320
 top_picture: .byte 227, 224, 228, 230, 231, 236, 237, 238
 top_colour:  .byte 5, 5, 7, 8, 8, 0, 0, 0
-top_place:   .byte <256,0, 232,0, 211,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
+top_place:   .byte <256,0, 232,0, 212,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
 top_msb:     .byte 0
 top_on:      .byte 0
 top_big_x:   .byte $18
@@ -1893,6 +1893,7 @@ dragons:
         sbc #8
         sta top_place+1
         sta top_place+3
+        adc #0                          ; (carry is set) the flame one line further down, where the body ends
         sta top_place+5
         lda top
         clc
