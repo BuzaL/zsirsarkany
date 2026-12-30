@@ -10,10 +10,10 @@
 ;   0  waveform, with bit 0 set (gate); + 8: strike the envelope again; + 4 ring, + 2 sync with the melody's voice; 0 = the end
 ;   1  how many calls (10 ms)
 ;   2  pitch, high byte; 0 = go on from where it is
-;   3  what is added to the pitch with every call, signed, 1/16 of the unit of byte 2
+;   3  what is added to the pitch with every call, signed, 1/16 of the unit of byte 2; its two digits have changed places
 ;   4  added to byte 2 ...
 ;   5  ... in those calls whose number has one of these bits set, counted from the end: 1 every other call, 2 two and two, 4, 8
-;   6  pulse width: high digit (8 = square), low digit: what is added with every call, 1/16 of that
+;   6  pulse width: low digit (8 = square), high digit: what is added with every call, 1/16 of that
 ;   7  loudness: high digit; low digit: one level softer after so many calls, 0 = it stays
 ; (Loudness can only go down within a piece, or go up with a strike: the chip knows nothing else.)
 ; ---------------------------------------------------------------------------
@@ -33,7 +33,8 @@ ws_dl:      .res 1
 ws_dh:      .res 1
 ws_alt:     .res 1
 ws_mask:    .res 1
-ws_pw:      .res 1
+ws_pwl:     .res 1
+ws_pwh:     .res 1
 ws_sweep:   .res 1
 ws_loud:    .res 1
 ws_fade:    .res 1
@@ -53,6 +54,7 @@ ws_wait:    .res 1
         stx ws_low
         ldx #0
         stx prog+1
+        stx ws_wave                     ; (not begun yet)
         inx
         stx ws_left                     ; the first piece begins with the next call
         lda shot_mode
@@ -80,6 +82,8 @@ out:    rts
         rts
 ours:   jsr ws_move
         bcc out                         ; it is over
+        ldx ws_wave
+        beq later
         lda ws_loud
         ldx shot_mix
         beq :+
@@ -107,20 +111,14 @@ least:  lda #MIXED_LEAST
         sta SID+7+1
         lda ws_pl
         sta SID+7
-        lda ws_pw
-        asl
-        asl
-        asl
-        asl
+        lda ws_pwl
         sta SID+7+2
-        lda ws_pw
-        lsr
-        lsr
-        lsr
-        lsr
+        lda ws_pwh
         sta SID+7+3
         stx SID+7+4
         sec
+        rts
+later:  clc
 out:    rts
 .endproc
 
@@ -135,22 +133,30 @@ out:    rts
         adc ws_dh
         sta ws_ph
         clc
-        lda ws_pw
+        lda ws_pwl
         adc ws_sweep
-        sta ws_pw
-        lda ws_fade
+        sta ws_pwl
+        bcc :+
+        inc ws_pwh
+:       lda ws_fade
         beq :+
         dec ws_wait
         bne :+
         sta ws_wait
         lda ws_loud
         beq :+
-        sbc #$10 - 1                    ; (carry is clear, or a pulse width went round: no harm)
+        sbc #$10 - 1                    ; (carry is clear, or set by the pulse width: no harm)
         and #$f0
         sta ws_loud
 :       sec
         rts
-piece:  lda ws_at
+piece:  lda acc+1                       ; not in the same call as a step of the notes, that would take too long. (They never come in two
+        cmp rate+1                      ; calls one after the other. After an overflow the sum is less than what was added)
+        bcs :+
+        inc ws_left
+        sec
+        rts
+:       lda ws_at
         sta ZP_PTR
         clc
         adc #8
@@ -182,20 +188,21 @@ piece:  lda ws_at
         lda #0
         sta ws_pl
 :       iny
-        ldx #0                          ; 1/16: signed, 16 bits
         lda (ZP_PTR),y
-        bpl :+
-        ldx #$0f
-:       stx ws_dh
-        .repeat 4
-        asl
-        rol ws_dh
-        .endrepeat
+        tax
+        and #$f0
         sta ws_dl
+        txa
+        and #$0f
+        cmp #8
+        bcc :+
+        ora #$f0
+:       sta ws_dh
         iny
         lda (ZP_PTR),y
+        beq :+
         jsr lower
-        sta ws_alt
+:       sta ws_alt
         iny
         lda (ZP_PTR),y
         sta ws_mask
@@ -203,10 +210,12 @@ piece:  lda ws_at
         lda (ZP_PTR),y
         tax
         and #$0f
-        sta ws_sweep
+        sta ws_pwh
         txa
         and #$f0
-        sta ws_pw
+        sta ws_sweep
+        lda #0
+        sta ws_pwl
         iny
         lda (ZP_PTR),y
         tax

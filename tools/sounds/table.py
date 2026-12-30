@@ -80,7 +80,7 @@ def code(pieces):
     out = []
     for wave, calls, pitch, slope, alt, mask, pulse, loud in pieces:
         assert 0 < calls < 256 and 0 <= pitch < 256 and -128 <= slope < 128 and 0 <= alt < 256 and pitch + alt < 512, (wave, calls, pitch, slope)
-        out += [wave, calls, pitch, slope & 255, alt, mask, pulse, loud]
+        swap = lambda b: (b & 15) << 4 | b >> 4 & 15; out += [wave, calls, pitch, swap(slope), alt, mask, swap(pulse), loud]
     level = (loud >> 4) - (calls // (loud & 15) if loud & 15 else 0); assert level <= 9, f'ends too loud, that clicks: {level}, {pieces}'
     return bytes(out + [0])
 def every():                                       # name of the label -> bytes

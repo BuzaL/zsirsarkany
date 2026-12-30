@@ -15,14 +15,14 @@ STUB = """.import music_init, music_play, music_part, music_shot, music_boom, we
 """
 def build():
     os.makedirs(W, exist_ok=True); open(ROOT + '/build/weaponsounds.inc', 'w').write(table.text()); open(W + '/stub.s', 'w').write(STUB)
-    open(W + '/r.cfg', 'w').write('MEMORY { M: start = $10DA, size = $3000, file = %O; V: start = $CF00, size = $0100; }\nSEGMENTS { MUSICENTRY: load = M, type = rw; MUSIC: load = M, type = rw; MUSICMORE: load = M, type = rw; WEAPONSOUND: load = M, type = rw; MUSICVAR: load = V, type = bss; }\n')
+    open(W + '/r.cfg', 'w').write('MEMORY { M: start = $10D7, size = $3000, file = %O; V: start = $CF00, size = $0100; }\nSEGMENTS { MUSICENTRY: load = M, type = rw; MUSIC: load = M, type = rw; MUSICMORE: load = M, type = rw; WEAPONSOUND: load = M, type = rw; MUSICVAR: load = V, type = bss; }\n')
     run = lambda *a: subprocess.run(a, check=True, cwd=ROOT)
     run('ca65', '-g', '-D', 'WEAPON_SOUNDS', '-I', 'src', '-I', 'build', '-o', W + '/player.o', 'src/music/player.s'); run('ca65', '-g', '-I', 'build', '-o', W + '/stub.o', W + '/stub.s')
     run('ld65', '-C', W + '/r.cfg', '-Ln', W + '/r.lbl', '-o', W + '/r.bin', W + '/player.o', 'build/instruments.o', 'build/data.o', W + '/stub.o')
 class Player:
     def __init__(self):
         self.lab = {l.split()[2][1:]: int(l.split()[1], 16) for l in open(W + '/r.lbl')}; b = open(W + '/r.bin', 'rb').read()
-        ram = [0] * 65536; ram[0x10da:0x10da + len(b)] = b; self.m = MPU(); self.mem = self.m.memory = Memory(ram); self.quiet = False; self.cycles = []
+        ram = [0] * 65536; ram[0x10d7:0x10d7 + len(b)] = b; self.m = MPU(); self.mem = self.m.memory = Memory(ram); self.quiet = False; self.cycles = []
     def call(self, name, a=0, x=0, y=0):
         m = self.m; m.pc = self.lab[name]; m.a, m.x, m.y = a, x, y; m.sp = 0xfd; list.__setitem__(self.mem, slice(0x1fe, 0x200), [0xfe, 0xff]); c = m.processorCycles
         while m.pc != 0xffff: m.step()
@@ -45,9 +45,18 @@ class Chip:                                                                    #
     def step(self, writes):
         for r, v in writes: self.L.sid_direct(r, v); self.L.sid_run(8)
         self.L.sid_run(9828 - 8 * len(writes)); return self.take()
+KEPT = {}
+def begun(tune, mix, skip, scale=0):                                            # a player that has already gone so far (kept: the way there takes time)
+    k = tune, mix, skip, scale; p = Player()
+    if k not in KEPT:
+        p.start(tune, mix); p.poke('music_scale', scale)
+        for _ in range(skip): p.step()
+        KEPT[k] = list(p.mem)
+    list.__setitem__(p.mem, slice(0, 65536), KEPT[k]); p.quiet = tune is None; p.cycles = []; p.mem.log = []; return p
 def audio(calls, events, tune=None, mix=0, skip=0):                             # events: {call: [(name, dragon), ...]}
-    p, c = Player(), Chip(); out = [c.step(p.start(tune, mix))]
-    for k in range(skip): c.step(p.step())
+    c = Chip()
+    if skip: p = begun(tune, mix, skip); out = [c.step([(r, p.mem[0xd400 + r]) for r in range(25)])]
+    else: p = Player(); out = [c.step(p.start(tune, mix))]
     for k in range(calls):
         w = []
         for e in events.get(k, []): p.shot(*e); w += p.mem.log; p.mem.log = []

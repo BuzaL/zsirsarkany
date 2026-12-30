@@ -142,6 +142,9 @@ sid_ofs: .byte 0, 7, 14
         sta music_again
         sta env
         sta shot_mix
+        .ifdef WEAPON_SOUNDS
+        sta ws_left
+        .endif
         sta fx_pos
         sta fx_pos+1
         sta fx_strike
