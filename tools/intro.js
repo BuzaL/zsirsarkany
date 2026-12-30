@@ -20,17 +20,58 @@ const ship = blocks('gfx/ship.txt'), small = blocks('gfx/small.txt');
 // A sprite of double pixels as fine pixels: body and white are lit, the dark outline is not; "eye": white inside a cell of its own colour
 const fine = (r, x, y) => { const c = (r[y] || '')[x >> 1]; return c === 'g' || c === 'w'; };
 const hole = (n) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4); return picture(n, n, (x, y) => p.lit(x, y, 0), (cx, cy) => p.colour(cx, cy)); };
-const planet = () => { const p = png.cells(SHEETS + 'planet.png', 9, 5); return picture(9, 5, (x, y) => p.lit(x, y), (cx, cy) => p.row(cy)); };
-// The dragon, finer than the sprite: stairs at its edge are smoothed, the belly gets stripes and the eye a dark ring.
-const dragonPixels = (() => { const r = Array.from({ length: 21 }, (_, y) => ship.TAIL1[y] + ship.HEAD1[y]), at = (x, y) => (r[y] || '')[x] || '.', on = (x, y) => 'gw'.includes(at(x, y));
-  return (x, y) => { const X = x >> 1, right = x & 1, c = at(X, y); if (!on(X, y)) return false;
-    if (y > 14 && X < 13 && c === 'g' && (at(X - 1, y) === 'w' || at(X + 1, y) === 'w')) return false;                                    // belly
-    if (c === 'g' && y > 4 && y < 11 && (right ? at(X + 1, y) : at(X - 1, y)) === 'w') return false;                                      // beside the eye
-    if (c === 'g' && y > 4 && y < 11 && (at(X, y + 1) === 'w' || at(X, y - 1) === 'w')) return false;
-    const s = right ? 1 : -1; if (!on(X + s, y) && on(X, y - 1) !== on(X, y + 1) && c === 'g') return false; return true; }; })();
-const dragon = picture(6, 3, dragonPixels);
-// The same, 15 lines high instead of 19, so that it fits into two rows
-const low = picture(6, 2, (x, y) => dragonPixels(x, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17][y] ?? 20));
+const planet = () => { const p = png.cells(SHEETS + 'planet.png', 9, 5); const n = (cx, cy) => { let k = 0; for (let i = 0; i < 64; i++) if (p.lit(cx * 8 + i % 8, cy * 8 + (i >> 3))) k++; return k; }; // (single dots in a cell are not worth a character)
+  return picture(9, 5, (x, y) => p.lit(x, y) && n(x >> 3, y >> 3) > 3, (cx, cy) => p.row(cy)); };
+// The dragon, finer than the sprite and with the colours of the big pictures: white horns, eyes and belly and a yellow wing. A cell has one colour, so
+// what is white lies in cells of its own: the horns in 3,0, the eyes in 4,1, the belly in 1,2 and 2,2.
+const DRAWN = `
+.......##...............##......................
+......####....##........####....................
+.....######...###........####..#................
+.....##.####.#.###........####.##.######........
+....###.###.##.####........#####.########.......
+....######.####.####........####.#########......
+........###.####.####........###.##########.....
+............#####.#####.......##.###########....
+##...................###..######..####..#####...
+###..........###########.######..######..#####..
+###......###############.######.###..###.######.
+.###..#########################.###..###.######.
+.##############################.###..###.####.#.
+..#############################.########.#######
+...############################..######..#######
+.....###########################..####..########
+.........#######################################
+.........####.#####.##########..................
+..........####.#####.####.#####.##.##.##.##.##.#
+...........####.#####.#...######################
+............####.####......####################.
+..............###.##.........################...
+................................................
+................................................`.trim().split('\n');
+const face = (list) => (x, y) => (list[y] || '')[x] === '#';
+const dragon = picture(6, 3, (x, y) => face(DRAWN)(x, y), (cx, cy) => (cy === 0 ? (cx < 3 ? YELLOW : cx === 3 ? WHITE : undefined) : cy === 1 ? (cx === 4 ? WHITE : undefined) : cx === 1 || cx === 2 ? WHITE : undefined));
+dragon.own = true;
+// The same, 15 lines high instead of 19, so that it fits into two rows; only horns and eyes are white
+const LOW = `
+.........##.............##......................
+.......#####...##.......####......####..........
+......######.#.###.......####....######.........
+.....###.###.##.###........##...###..###.###....
+.........###.###.###............###..###.#####..
+##..........####.####...........###..###.####.#.
+###............##.#####..........######..#######
+.##.........############..........####..########
+.###....########################################
+..##############################................
+...##############################.##.##.##.##.##
+....####################.#######################
+.....#######.##.##.#####..#####################.
+....##..####.##.##.####.....################....
+...##.....##.##.##.##...........................
+................................................`.trim().split('\n');
+const low = picture(6, 2, face(LOW), (cx, cy) => ((cx === 3 || cx === 4) && !cy ? WHITE : undefined));
+low.own = true;
 const mirrored = (p) => ({ w: p.w, h: p.h, cells: p.cells.map((r) => [...r].reverse().map((c) => ({ c: c.c, g: c.g.split(',').map((v) => { let o = 0; for (let i = 0; i < 8; i++) o |= ((v >> i) & 1) << (7 - i); return o; }).join() }))) });
 const cut = (p, x, y, w, h) => ({ w, h, cells: p.cells.slice(y, y + h).map((r) => r.slice(x, x + w)) });
 const disc = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) < r, any = (...f) => (x, y) => f.some((g) => g(x, y));
@@ -65,6 +106,32 @@ const guard = drawn(`
 ....#..##..#....
 .....##..##.....
 .......##.......`.trim().split('\n'), () => CYAN);
+// the tub of the letter
+const tub = drawn(`
+................
+.......##.......
+.....#####......
+...########.....
+..##########.#..
+.##############.
+.##############.
+..##.######.###.
+................
+################
+################
+.#####.#######..
+.#####.#######..
+#####...#######.
+####.....######.
+.###.....#####..
+.####...######..
+.#############..
+.#############..
+.#############..
+................
+.#############..
+..###########...
+................`.trim().split('\n'), (cx, cy) => (cy ? LIGHT : YELLOW));
 const rock = (() => { const t = png.sheet(SHEETS + 'rock-medium1.png', 24, 21, 12)[8]; return picture(3, 3, (x, y) => { const c = (t[y] || [])[x] || 0; return c === 1 || (c === 12 && (x + y) % 2 === 0) || (c === 11 && x % 4 === (y % 2) * 2 && (y >> 1) % 1 === 0); }, () => LIGHT); })();
 const cup = picture(2, 2, (x, y) => (y < 8 && x > 3 && x < 12 && Math.abs(x - 7.5) < 4.5 - Math.max(0, y - 5) && !(x === 5 && y < 5)) || (y < 5 && (x === 1 || x === 14) && y > 0) || ((y === 0 || y === 5) && ((x > 1 && x < 4) || (x > 11 && x < 14))) || (y >= 8 && y < 11 && (x === 7 || x === 8)) || (y >= 11 && y < 13 && x > 4 && x < 11) || (y === 13 && x > 2 && x < 13), () => YELLOW);
 const door = picture(2, 2, (x, y) => (x > 5 && x < 15 && (y === 0 || y === 14)) || ((x === 14 || x === 5) && y < 15 && !(x === 5 && y > 3 && y < 11)) || (y > 5 && y < 9 && x > 3 && x < 10) || (x < 5 && Math.abs(y - 7) <= x), () => LIGHT);
@@ -100,12 +167,12 @@ const wrap = (l, k, t, n, first = n) => { const words = WIDE.test(t) && !/ko/.te
 // ---- the pages -------------------------------------------------------------------
 class Page {
   constructor(l, texts, own) { this.l = l; this.own = own; this.t = texts; this.texts = []; this.cells = Array.from({ length: H }, () => Array.from({ length: W }, () => null)); }
-  put(p, x, y, colour) { p.cells.forEach((r, cy) => r.forEach((c, cx) => { const X = x + cx, Y = y + cy; if (X >= 0 && X < W && Y >= 0 && Y < H && c.g !== '0,0,0,0,0,0,0,0') this.cells[Y][X] = { g: c.g, c: (typeof colour === 'function' ? colour(cx, cy) : colour) ?? c.c ?? LIGHT }; })); return this; }
+  put(p, x, y, colour) { p.cells.forEach((r, cy) => r.forEach((c, cx) => { const X = x + cx, Y = y + cy; if (X >= 0 && X < W && Y >= 0 && Y < H && c.g !== '0,0,0,0,0,0,0,0') this.cells[Y][X] = { g: c.g, c: (p.own && c.c) ?? (typeof colour === 'function' ? colour(cx, cy) : colour) ?? c.c ?? LIGHT }; })); return this; }
   text(k, x, y, colour, { align = 'left', wide = 0, line = null, arrow = 0 } = {}) { const g = letters.compose(line === null ? this.l : this.own, k, line ?? this.t[k]), X = align === 'middle' ? x + ((wide - g.length) >> 1) : align === 'right' ? x + wide - g.length : x; this.texts.push({ x: X, y, colour, g, name: line === null ? k : null, column: arrow > 2 ? x - 2 : x - x % 20, arrow }); g.forEach((p, i) => { if (X + i >= 0 && X + i < W) this.cells[y][X + i] = p === '0,0,0,0,0,0,0,0' ? null : { g: p, c: colour, letter: true }; }); return this; }
   arrow(up, x, y) { this.put(up > 0 ? easy : hard, x, y); this.cells[y][x].letter = true; }                          // (the C64 puts it there with the name)
   latin(s, x, y, colour) { [...s].forEach((c, i) => { if (c !== ' ') this.cells[y][x + i] = { g: letters.glyph(c, 'en').join(), c: colour }; }); return this; }
   key(s, x, y, colour = LIGHT) { const w = s.length + 2; this.put(key(w), x, y, colour); return this.latin(s, x + 1, y + 1, WHITE); }
-  stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k > 5 ? 2 : k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
+  stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
   foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(left, 13, 24, n > 0 ? WHITE : DARK).put(right, 25, 24, n < 3 ? WHITE : DARK).put(enter, 28, 23).put(low, 34, 23, DARK); } // back, forward; return: the game
 }
 // A sheet of paper with a folded corner: only its edge is drawn, the letters on it are light on black like all others.
@@ -119,7 +186,7 @@ const story = (l, t, o) => { const p = new Page(l, t, o), [letter, answer] = t.i
   if (n > 11) throw new Error(`intro-${o}.txt: the letter has ${n} lines, 11 are the most`);
   if (size(o, 'intro', answer) > 36) throw new Error(`intro-${o}.txt: the answer has more than 36 letters`);
   p.put(planet(), 0, 0); p.put(hole(8), 31, 0); p.put(dragon, 4, 5, GREEN); p.put(dragon, 12, 2, RED);
-  [[20, 3], [24, 1], [23, 5], [28, 4]].forEach(([x, y]) => p.put(drop, x, y, YELLOW));
+  p.put(tub, 28, 3); [[20, 3], [24, 1], [23, 5]].forEach(([x, y]) => p.put(drop, x, y, YELLOW));
   for (let y = top; y < 22; y++) p.cells[y].fill(null); p.put(sheet(38, h), 1, top);
   let y = top + 1 + (step > 1 ? 0 : (11 - n - air) >> 1); const fold = y; const put = (list, right) => list.forEach((s) => { p.text('intro', 3, y, WHITE, { line: s, align: right ? 'right' : 'left', wide: y < fold + 1 ? 32 : 34 }); y += step; }); // the first line leaves room for the folded corner
   put(body, !far); if (air) y++; put(name, far); if (air > 1) y++; put(ps, !far);                                // (up to six lines with an empty one between them)

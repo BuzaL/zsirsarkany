@@ -1,0 +1,46 @@
+diff --git a/src/fastload.s b/src/fastload.s
+index 4b0e771..0b08352 100644
+--- a/src/fastload.s
++++ b/src/fastload.s
+@@ -864,12 +864,15 @@ fast_start:
+ 
+         ldx #0                          ; characters for the bar: 0 to 8 columns lit
+         ldy #0
+-@glyph: lda #$ff
++@glyph: lda #0                          ; (two empty lines on top: a text may stand right above it)
+         sta FONT + CH_BAR*8,y
++        sta FONT + CH_BAR*8 + 1,y
++        lda #$ff
++        sta FONT + CH_BAR*8 + 2,y
+         sta FONT + CH_BAR*8 + 7,y
+         lda columns,x
+-        .repeat 6, i
+-        sta FONT + CH_BAR*8 + 1 + i,y
++        .repeat 4, i
++        sta FONT + CH_BAR*8 + 3 + i,y
+         .endrepeat
+         tya
+         clc
+diff --git a/src/globe.s b/src/globe.s
+index 4dde9d5..d95096b 100644
+--- a/src/globe.s
++++ b/src/globe.s
+@@ -3445,12 +3445,15 @@ freeze:                                 ; everything becomes characters, so that
+         bne @column
+         ldx #0                          ; characters for the bar: 0 to 8 columns lit
+         ldy #0
+-@glyph: lda #$ff
++@glyph: lda #0                          ; (two empty lines on top, as in fastload.s)
+         sta CHARS + C_BAR*8,y
++        sta CHARS + C_BAR*8 + 1,y
++        lda #$ff
++        sta CHARS + C_BAR*8 + 2,y
+         sta CHARS + C_BAR*8 + 7,y
+         lda lit,x
+-        .repeat 6, i
+-        sta CHARS + C_BAR*8 + 1 + i,y
++        .repeat 4, i
++        sta CHARS + C_BAR*8 + 3 + i,y
+         .endrepeat
+         tya
+         clc
