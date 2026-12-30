@@ -37,9 +37,9 @@ class Game(Core):
             if 0 < self.b('r_kind', i) < 4: self.ram[AT['r_cy'] + i] = self.b('ship_y'); self.ram[AT['r_xh'] + i] = min(self.b('ship_xh') + 8, 170)
 def watch(g, frames, each=lambda: None):                    # the show for so long: frames, late pictures, sprites that found no room, was the dragon there?
     late, n = (g.b('lost'), g.b('dropped')), 0; dragon = False; pic = None; still = longest = 0
-    while n < frames and g.show(): g.run_frames(1); each(); n += 1; now = g.pix.copy(); still = still + 1 if pic is not None and (now == pic).all() else 0; pic = now; longest = max(longest, still); dragon |= g.show() and g.b('dr_state') != 0; late = late if n != 1 else (g.b('lost'), g.b('dropped'))
+    while n < frames and g.show(): g.run_frames(1); each(); n += 1; now = g.pix.copy(); still = still + 1 if pic is not None and (now == pic).all() else 0; pic = now; longest = max(longest, still); dragon |= g.show() and g.b('dr_state') != 0; late = late if n != 1 else (g.b('lost'), g.b('dropped')); end = g.b('lost') if g.show() or n == 1 else end       # (the frame in which the menu takes over again may be late)
     if longest > 25: say(False, f'the show stands still for {longest} frames')
-    return n, g.b('lost') - late[0] & 255, g.b('dropped') - late[1] & 255 if g.show() else 0, dragon
+    return n, end - late[0] & 255, g.b('dropped') - late[1] & 255 if g.show() else 0, dragon
 def round_of(g, stage):                                     # what a new game plays and shows
     g.poke('set_stage', stage); g.until(g.in_menu); g.tap(FIRE); g.until(lambda: g.b('state') == 1); g.until(lambda: g.b('music_bar') < 9); out = []
     for n in range(20): g.until(lambda: False, 30, g.fly); out.append((g.b('music_bar'), g.b('music_section'), g.b('music_tick')))
