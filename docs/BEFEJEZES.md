@@ -45,14 +45,28 @@ A lemezen a nevek: `FILM-1` (A3), `FILM-2` (A1), `FILM-3` (érkezés és búcsú
 
 | Fájl | blokk |
 |---|---|
-| FILM-1 | 101 |
+| FILM-1 | 78 |
 | FILM-2 | 55 |
 | FILM-3 | 51 |
 | FILM-4 | 85 |
 
 A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`. (A tárgyak a tábortűz új elejével most nem férnek be: kb. 260 bájt hiányzik a `FLOOR` szakaszban.)
 
-Az 1. oldalon így **0 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **23 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+
+### Az 1. film (A3) ideje
+
+| Rész | s |
+|---|---|
+| cím | 3,2 |
+| menekül, megáll, fánk, falatok, a maradék, kis böffentés | 41 |
+| „Kicsivel később...” | 2 |
+| a nagy kép: kinyílik 2,4 s alatt, böfögés 3,5 s-nál, „VÉGE?” 6,9 s-nál | 9,6 |
+| összesen | 56 |
+
+A nagy kép az ütemekhez igazodik (egy ütem 88 képkocka): a történet a `finale.s` `tale` listája, a `S_BEAT` várja meg a következő ütemet, fél vagy negyed ütemet. Egy lépés legalább 10 képkockával az ütem előtt érjen oda, különben az ütem egyszer elkerülheti. A csillagok helye, színe és pályája, meg a felhő alakja: `endings/a3/tools/assets.js`; a felhő jobb széle legfeljebb a 303. pont lehet, mert rázáskor addig látszik a kép, és a 72 nyelv leghosszabb szava (hat betű) is elfér benne.
+
+A képeket a `turn.js` és a `squeeze.js` teszi olcsóvá: csak az változik két kép között, ami tényleg más. A `price` náluk egy bájt ára: nagyobb szám = kisebb fájl, durvább kép. A képek újra: `endings/a3/art/render.sh`.
 
 ### Mikor jön, és mi van utána
 
