@@ -46,11 +46,11 @@ A lemezen a nevek: `END1` (A3), `END2` (A1), `END3` (érkezés és búcsú egy f
 | Fájl | blokk |
 |---|---|
 | END1 | 101 |
-| END2 | 60 |
-| END3 | 55 |
-| END4 | 78 |
+| END2 | 55 |
+| END3 | 50 |
+| END4 | 77 |
 
-Az 1. oldalon így **egy blokk sem szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **11 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Mikor jön, és mi van utána
 
@@ -91,3 +91,12 @@ Kazettán, és olyan meghajtónál, ami nem futtatja a gyorstöltőt (SD2IEC, 15
 ## Próba
 
 `python3 test/film.py disk` (igazi 1541), `cart`, `browser`, `gone` (nincs lemez), `disk full mt` (végignézve, máltaiul), `disk twice` (a 2. kör végén újra), `lap2`, `lap3` (a film a 2., 3. kör után; `lap3 full`: a zárófilm mindhárom része). `test/film/demo.sh`: lemez egy apró próbafilmmel. Az utolsó pálya végét a teszt beírja, onnan minden igazi: film, kihagyás, a játék minden bájtja, a következő kör a lyukig.
+
+`python3 test/ends.py`: mind az öt film minden képkockája (másodpercenként 50), szemetet keresve: elszakadt sorok, villanás, fekete kép, eltűnő csillag, hibás betű vagy szín a görgetésben, félbe vágott sprite, elkésett megszakítás. A böngésző magjában futtatja a filmet, ami azt is megmutatja, milyen a kép sprite-ok nélkül. `disk`, `cart`, `browser`: betöltővel, ahogy a játékban van, VICE-ban képpontra ugyanaz-e; `texts all`: a stáblista mind a 72 nyelven a szövegekkel és a betűkkel összevetve; `times`: hány sor kell a 312-ből, és mennyi a tartalék; `starts`: mindegy-e, hol áll a sugár, amikor a film indul. Film változtatása után ezt mindig érdemes futtatni.
+
+## Amire az ég alatti filmeknél figyelni kell
+
+- **Rögzített kezdet.** Az ég mindig ugyanazzal a képkockával indul (`SKY_AT`, `sky.s`), akármeddig tartott az előkészítés. Így a csillagok, a sárkányok és a színhatárok mindig ugyanott találkoznak, lemezen és böngészőben is. Ha itt változik valami, a `test/ends.py` mondja meg, jó-e még.
+- **A regiszterek párban járnak.** Ami `v_...` változóba kerül, az a *következő* képkockán látszik, amit közvetlenül a chipbe írunk, az azonnal. A kettőt keverve egy képkockára félkész kép látszik.
+- **A 247. sor az utolsó.** Itt kér a chip utoljára sort, ezért a képpontok mindig itt érnek véget (`do_open`). A keretet a 248-250. sorban kell nyitva tartani; a 251.-ben már késő, és vele tűnnek el a keretben lévő csillagok is.
+- **`COMMON`.** Az érkezés és a búcsú közös rutinjai ugyanazon a címen vannak, így az `END3`-ban csak egyszer foglalnak helyet. Ezek csak olyan címre hivatkozhatnak, ami mindkettőben ugyanaz.

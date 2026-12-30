@@ -163,6 +163,7 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 ## Próbák (Python, numpy, VICE)
 
     python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
+    python3 test/ends.py             # a filmek minden képkockája: szemét, villanás, elszakadt sor, hibás betű (disk, cart, browser: VICE-szal összevetve)
     python3 test/behind.py           # öt pálya után is bájtra ugyanaz-e a program a memóriában
     python3 test/table.py            # a toplista-műsor: magától, F7, játék után, sokszor egymás után
     python3 test/cart.py             # a cartridge: egy kör, F1/F3/F5/F7, reset, mind a 72 nyelv, mentés (előtte: make cart)

@@ -333,3 +333,19 @@ Javítás: Oda csak az az egyszeri előkészítés kerülhet, ami már lefutott.
 **77. A vörös zónánál minden ötödik képkocka késett.** *(mérés, v33)*  
 Ok: Sok apróság együtt: üres helyek a sprite-osztásban, összehasonlítások sora, fölösleges másolás.  
 Javítás: Egy friss szem végigmérte rutinonként: a késés 20%-ról 6%-ra csökkent, a játék és a látvány ugyanaz maradt.
+
+**78. A búcsúban fekete doboz villant fel tükrözött betűkkel, és néha szemét is.** *(a játékos, v33)*  
+Ok: Több egyforma hiba: néhány regiszter azonnal kapott új értéket, a hozzájuk tartozó többi csak egy képkockával később. Azért nem látta senki, mert a tesztek csak minden 45. képet nézték.  
+Javítás: A `test/ends.py` minden egyes képet megnéz, és tudja, minek kell benne igaznak lennie. A fekete dobozt és még tíz hibát magától talált meg.
+
+**79. Ugyanaz a film az egyik indításkor hibás volt, a másikkor nem.** *(automata teszt, v33)*  
+Ok: Az időzítőt a sugárhoz igazító rutin egy ciklussal később nézett oda, ezért minden második alkalommal minden egy ciklust késett. Az ég is hol előbb, hol később indult, attól függően, meddig tartott a kicsomagolás.  
+Javítás: Eggyel rövidebb utasítás, és az ég rögzített képkockával indul. Így a VICE és a saját magunk képpontra ugyanazt mutatja.
+
+**80. A keretben a csillagok egy-egy képkockára kialudtak.** *(automata teszt, v33)*  
+Ok: A keretet nyitva tartó írás a 250. sor legvégén jött; háromból egyszer ez már a 251. volt, és a keret bezárult.  
+Javítás: Két sorral előbb jön.
+
+**81. A cartridge-ben régi filmek maradtak.** *(automata teszt, v33)*  
+Ok: A Makefile-ban a filmek listája lejjebb állt, mint a szabály, amelyik használta, így a make szerint a cartridge nem függött tőlük.  
+Javítás: A lista az elejére került.

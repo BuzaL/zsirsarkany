@@ -2867,6 +2867,9 @@ FLIGHT: .incbin "gen/arrive-flight.bin"
 .segment "NEWSPRITES"
         .byte $ff
         .incbin "gen/sky-sprites.bin"
+.ifdef ALONE                    ; (in END3 the farewell's flight lies here)
+        .byte $ff
+.endif
 .segment "DATA"
 .elseif .defined(FAREWELL)
 .segment "NEWSPRITES"           ; in their places from the beginning (the $ff: see the end of a1.s). The sprites and the colours are in both programs

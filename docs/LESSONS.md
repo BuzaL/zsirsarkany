@@ -333,3 +333,19 @@ Fix: Only set-up code that has already run may lie there.
 **77. At the red zone every fifth frame came late.** *(measurement, v33)*  
 Cause: Many small things together: empty places in the sprite multiplexer, a chain of comparisons, needless copies.  
 Fix: Somebody with fresh eyes measured it routine by routine: 20% late frames became 6%, with the same game and the same picture.
+
+**78. In the farewell a black box with mirrored letters flashed up, and there was garbage now and then.** *(the player, v33)*  
+Cause: Several of the same kind: some registers were set at once, those that belong to them one picture later. Nobody had seen it because the tests looked at every 45th picture.  
+Fix: `test/ends.py` looks at every single picture and knows what must be true in it. It found the black box and ten more by itself.
+
+**79. The same film had faults on some starts and none on others.** *(automatic test, v33)*  
+Cause: The routine that sets a timer in step with the beam looked one cycle too late, so every second time everything came a cycle later. And the sky began earlier or later, depending on how long the unpacking took.  
+Fix: One instruction shorter, and the sky begins with a fixed picture. Now VICE and our core show the same pictures to the last dot.
+
+**80. Stars in the border went out for single pictures.** *(automatic test, v33)*  
+Cause: The write that keeps the border open came at the very end of line 250; one time in three it was line 251 already, and the border shut.  
+Fix: It comes two lines earlier.
+
+**81. The cartridge kept old films.** *(automatic test, v33)*  
+Cause: In the Makefile the list of films stood below the rule that needed it, so for make the cartridge did not depend on them.  
+Fix: The list stands at the top.
