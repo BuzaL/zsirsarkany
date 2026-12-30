@@ -12,6 +12,8 @@ SPLIT_AT = 53                   ; (for parts of the engine that are not used her
 ZONE_AT  = 12
 LINE_END = 34                   ; second timer: from cycle 51 of a line to cycle 22 of the next one it is not above this
 HAS_LEAVE = 1
+NO_SPLIT = 1
+NO_ZONES = 1
 OWN_UNPACK = 1                  ; (nothing is packed here: tools/film.js and the loader do that)
 .define MORE_IRQS do_lines, do_lower
 .include "engine.inc"

@@ -238,6 +238,14 @@ quick:
         rts
 plain:
 .endif
+.ifdef NO_ZONES                 ; its lists are short, all in front of line 256
+        lda iq_lo,x
+        sta LINE
+        lda D011
+        and #$7f
+        sta D011
+        rts
+.else
         lda iq_strict           ; is it too late for this line? Then as soon as possible
         beq go
         lda D011
@@ -280,6 +288,7 @@ top:    lda #1
         lda D011
         and #$7f
         jmp set
+.endif
 .endproc
 .ifdef HAS_FLD
 iq_arm_quick = iq_arm::quick
@@ -461,6 +470,10 @@ split_now: sty D018
         jmp iq_hard
 .endif
 
+.ifdef NO_ZONES                 ; a film without a sky
+do_open = iq_hard
+do_zone = iq_hard
+.else
 do_open:                        ; between line 248 and 250: the chip misses the end of the picture
 .ifdef HAS_FLD
         lda ridge
@@ -533,6 +546,7 @@ next_:  ldy glow_lines,x        ; the colours change to the horizon's light, lin
 :       jmp iq_hard
 glow_from:  .byte 0, 1, 0, 5
 glow_lines: .byte 0, 1, 3, 1, 0, 3, 14, 3, 0
+.endif
 
 .proc show_pointers
         lda v_bank              ; 2 = $4000, 1 = $8000, 0 = $c000
@@ -562,6 +576,7 @@ put2:   sta $fffc,x
         rts
 .endproc
 
+.ifndef NO_ZONES
 ; --- a zone: 16 lines whose colours change from line to line ------------------
 ; zone_col: one byte per line, the colour of the picture and the border from the line's first dot on. The colours are
 ; written between the end of one line and the beginning of the next: 15 cycles without a dot.
@@ -643,6 +658,8 @@ late:   clc                     ; go on two or three lines later, an even number
         bcc on_line
         jmp iq_hard
 .endproc
+
+.endif
 
 ; --- fire (either port) or space ----------------------------------------------
 .segment "CODE2"
