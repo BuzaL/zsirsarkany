@@ -210,6 +210,7 @@ digit:  clc
         rts
 .endproc
 
+.segment "CODE3"                        ; (room for the sounds, sound.s)
 .proc step_boxes                        ; line X: as many full boxes as there is of it
         ldx count
         lda set_rows,x
@@ -249,6 +250,7 @@ put:    jsr put_both
         rts
 .endproc
 
+.segment "CODE2"
 .proc amount                            ; setting X, A = step -> how much, and back again; keeps X
         ldy setting_kind,x
         beq :+

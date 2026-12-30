@@ -119,6 +119,7 @@ DRAGON_DATA:  .res DR_SWALLOW * 64          ; the chosen dragon, unpacked (shape
 .include "cart.s"
 .endif
 .include "film.s"
+.include "sound.s"
 
 S_TITLE = 0
 S_PLAY  = 1
@@ -447,6 +448,9 @@ next:   dex
 done:   rts
 .endproc
 
+.ifdef CART
+.segment "CODE2"                        ; (room for the sounds, sound.s)
+.endif
 .proc push_rocks                        ; a new bar: when the song gets faster, so does every rock
         ldx bar
         lda #0
@@ -486,6 +490,7 @@ done:   rts
         bpl :--
 done:   rts
 .endproc
+.segment "CODE"
 
 .proc play_frame
         lda stop_key
