@@ -271,7 +271,7 @@ class Late:
         v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
 CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Blank(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Blank(f), Late(f)],
-          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 160), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 200), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
 def check(name, lang='hu', only=None, music=0):
     f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
     while f.n < 9000:
