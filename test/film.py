@@ -156,6 +156,7 @@ if WHAT != 'browser':
     v.joy(0, 1); v.joy(0, 2)
     m.shot('hole'); say(m.b('state') == 1 and m.b('hole_shown') < 4, 'played to bar %d, state %d, the hole is on the screen: size %d, late frames %d' % (m.b('music_bar'), m.b('state'), m.b('hole_shown'), m.b('lost') - lost & 255)); 
     if TWICE:                     # the second lap ends: the same again (without a film of its own the first one comes)
+        if not CART: v.run_until(v.sym('play_frame')); m.poke('disk_want', b'\4'); m.until(lambda: m.b('disk_have') == 4 and not m.b('disk_state'), 900, m.fly)          # (its program, which the end of the last stage needs, and it says where the film loader is)
         m.fly(); m.poke('round', b'\x09'); m.poke('stage', b'\4'); m.poke('lap', b'\1')
         for n in ('scene', 'dim_row', 'dim_step', 'calm_time', 'no_fire', 'won'): m.poke(n, b'\0')
         m.poke('saved_count', b'\2'); m.poke('scene_next', b'\2'); m.poke('ship_mode', b'\6\6'); m.poke('state', b'\3'); m.until(lambda: m.b('scene') == 2, 900); m.until(lambda: CART or m.b('disk_have') == 6, 900); m.run(200)
