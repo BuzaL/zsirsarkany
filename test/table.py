@@ -40,8 +40,8 @@ def round_of(g, stage):                                     # what a new game pl
     g.poke('set_stage', stage); g.until(g.in_menu); g.tap(FIRE); g.until(lambda: g.b('state') == 1); g.until(lambda: g.b('music_bar') < 9); out = []
     for n in range(20): g.until(lambda: False, 30, g.fly); out.append((g.b('music_bar'), g.b('music_section'), g.b('music_tick')))
     return out
-def end(g, points):                                         # the round is lost; answers the question with no; to the table of the round
-    g.poke('score', *points); g.until(lambda: not g.b('flying'), 9000, g.lose); g.until(lambda: g.b('state') == 3 and g.b('scene') == 1); g.run_frames(80); g.key((4, 7)); g.until(lambda: g.b('scene') == 2, 2000); g.run_frames(200)
+def end(g, points):                                         # (while the KERNAL loads something, the zero page is its own: all is 0.) The round is lost; answers the question with no; to the table of the round
+    g.poke('score', *points); g.until(lambda: not g.b('flying') and g.b('state') in (1, 3), 9000, g.lose); g.until(lambda: g.b('state') == 3 and g.b('scene') == 1); g.run_frames(80); g.key((4, 7)); g.until(lambda: g.b('scene') == 2, 2000); g.run_frames(200)
 def main():
     ref = Game(ROOT + '/build/zsirsarkany-web.d64'); ref.menu(); before = ref.code(); tunes = [round_of(ref, 0)]
     ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before | stars(raw, AT['stars_update'])   # the game writes into some of its own instructions
@@ -51,12 +51,14 @@ def main():
         say(not d and not e, f'{when}: the program and the characters are as before {[hex(x) for x in d[:6]]} {[hex(x) for x in e[:6]]}')
     # by itself
     n = g.until(g.show, 1500); n, late, lost, dragon = watch(g, 1000); say(700 < n < 800 and not dragon and not late and not lost, f'by itself: {n / 50.12:.1f} s, no dragon, {late} late, {lost} sprites without a place'); g.until(lambda: b('state') != 6); say(b('state') == 0, 'then the menu'); whole('after it')
-    n = g.until(lambda: b('state') == 4, 1500); say(b('state') == 4, 'then the picture'); g.until(lambda: b('state') == 0, 2000); n = g.until(g.show, 1500); say(g.show(), 'then the show again'); g.run_frames(100); g.key(F7); n = watch(g, 1500)[0]; say(n == 1500, 'F7 while it is there by itself: it stays'); g.tap(FIRE); whole('after that')
+    n = g.until(lambda: b('state') == 4, 1500); say(b('state') == 4, 'then the picture'); g.until(lambda: b('state') == 0, 2000); n = g.until(g.show, 1500); say(g.show(), 'then the show again'); g.run_frames(100); g.key(F7); g.run_frames(8); say(not g.show(), 'F7 while it is there by itself: the menu'); whole('after that'); g.run_frames(100); say(b('state') == 0, 'and only there')
     # F7
     g.key(F7); g.until(g.show, 300); n, late, lost, dragon = watch(g, 3000); say(n == 3000 and dragon and not late and not lost, f'F7: it stays, with the dragon, {late} late, {lost} without a place')
-    for name, leave in (('F7', lambda: g.key(F7)), ('space', lambda: g.key(SPACE)), ('return', lambda: g.key(RETURN)), ('fire', lambda: g.tap(FIRE))):
+    for name, leave in (('F7', lambda: g.key(F7)), ('space', lambda: g.key(SPACE)), ('return', lambda: g.key(RETURN)), ('RUN/STOP', lambda: g.key(STOP)), ('fire', lambda: g.tap(FIRE))):
         if not g.show(): g.until(g.in_menu); g.key(F7); g.until(g.show, 300); g.run_frames(60)
         leave(); g.run_frames(4); say(not g.show(), 'left with ' + name); g.until(g.in_menu, 300); g.run_frames(20); say(b('state') == 0, 'to the menu, and only there')
+    for way in (UP, DOWN, LEFT, RIGHT): g.until(g.in_menu); g.key(F7); g.until(g.show, 300); g.run_frames(60); g.tap(way); say(g.show(), f'joystick {way}: it stays'); g.tap(FIRE)
+    g.until(g.in_menu); g.run_frames(300); say(b('state') == 0 and b('idle') + 256 * b('idle', 1) > 290, 'the menu begins with its full time'); n = g.until(lambda: b('state') == 4, 1500); say(400 < n and b('state') == 4, 'who has just seen the table gets the picture next'); g.until(g.in_menu, 2000)
     whole('after F7')
     # many times, at many moments of a picture
     wrong = 0
@@ -77,7 +79,7 @@ def main():
         def flies(): away[0] |= b('nm_state')
         n, late, lost, dragon = watch(g, 3000, flies); say(1900 < n < 2100 and dragon and not late and not lost, f'the show: {n / 50.12:.0f} s, with the dragon, {late} late, {lost} without a place'); whole('after it'); flown |= away[0]
     say(flown, 'the new name has flown away and come back in one of them (the rocks decide)')
-    n = g.until(g.show, 1500); away[0] = 0; watch(g, 1000, flies); say(away[0], 'by itself: the last name flies')
+    n = g.until(g.show, 4000); away[0] = 0; watch(g, 1000, flies); say(away[0], 'by itself: the last name flies')
 def pictures(out):
     from languages import Game as Raw; import languages; from PIL import Image
     os.makedirs(out, exist_ok=True); langs = os.environ.get('LANGS', '').split() or re.search(r'^LANGS = (.*)', open(f'{ROOT}/Makefile').read(), re.M)[1].split(); all_ = []

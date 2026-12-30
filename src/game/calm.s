@@ -105,7 +105,7 @@ fade_:  jsr beams_update                ; what is still on its way
         bne :+
         lda vx_draw
         beq :+
-        jsr vortex_draw
+        jsr vortex_draw::again          ; (it waits for "ready" itself, which never comes here: the page stood still for ever)
         jmp out
 :       lda dim_step                    ; when the rows are wiped, nothing may draw into them any more
         cmp #DIM_STEPS - 1

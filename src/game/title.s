@@ -401,7 +401,7 @@ REPEAT_GAP = 9
 stick:        .res 1            ; direction being held
 stick_time:   .res 1
 stick_line:   .res 1            ; it has gone up or down; STICK_WAITS: it is still held from before the menu came
-STICK_WAITS = 2
+STICK_WAITS = $80              ; (the others: 1 or 2)
 moved:        .res 1            ; the direction menu_input is working on
 .segment "CODE"
 .proc menu_stick                        ; A = the direction that counts now, or 0
