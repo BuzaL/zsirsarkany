@@ -185,30 +185,7 @@ music:  next_event
         lda #<irq
         sta $fffe
         cli                             ; bands may interrupt the music
-        lda shots                       ; a shot has its own ways of getting into the music
-        beq no_shot
-        lsr shots
-        bcc :+
-        lda #0                          ; the first dragon's
-        jsr music_shot
-:       lsr shots
-        bcc :+
-        lda #1
-        jsr music_shot
-:       lda #0
-        sta shots
-no_shot:
-        lda booms
-        beq :+
-        jsr music_boom
-        lda #0
-        sta booms
-:       lda sound
-        bmi silent
-        jsr sfx_play
-        lda #$ff
-        sta sound
-silent: jsr music_play
+.include "sounds.s"
         sei
         pla
         tay
