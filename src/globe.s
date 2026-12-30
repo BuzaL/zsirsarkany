@@ -41,7 +41,7 @@ SERIAL  = $dd00
 DATA_LO = $20
 
 NEAR    = $0400                 ; the continent next to each point, 32 lines of 64 half bytes
-VIEW    = $3b00                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
+VIEW    = $3b80                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
 ARCS    = $8500                 ; 56 lines of 56 (every 64): column of the map under each point of the globe
 MAP     = $9300                 ; the map, 8 rows in each byte; 8 pages with 128 + 64 columns
 FLAG    = $9b00                 ; the flag being shown, see tools/flags.js

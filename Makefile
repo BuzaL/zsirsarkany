@@ -41,7 +41,7 @@ build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src
 
 # --- the introduction, which is on the screen while the game is loading ---
 INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
-build/intro.inc: src/game/title.s tools/intro.js tools/letters.js tools/pack.js build/gfx.inc build/mentes.prg $(INTRO_TEXTS) $(wildcard gfx/sheets/*.png) gfx/ship.txt gfx/small.txt
+build/intro.inc: src/game/title.s tools/intro.js tools/letters.js tools/pack.js build/gfx.inc build/mentes.prg $(INTRO_TEXTS) $(wildcard gfx/sheets/*.png) gfx/ship.txt gfx/small.txt gfx/keycaps.txt
 	node tools/intro.js
 build/langcore.inc: build/globe-raw.prg tools/core.js
 	node tools/core.js side
