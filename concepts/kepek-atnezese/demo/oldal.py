@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The demo as one page for the browser: oldal.py WEBC64 OUT.html     (WEBC64: a folder webc64 with its build/; the demo in $WORK, see make.py). The page is that of the game, without the buttons and lines that mean nothing here"""
+"""The demo as one page for the browser: oldal.py WEBC64 OUT.html     (WEBC64: a folder webc64 with its build/, as it was at commit 8161b7c: the later build.js wants the labels of the game; the demo in $WORK, see make.py). The page is that of the game, without the buttons and lines that mean nothing here"""
 import os, re, subprocess, sys
 W = os.environ.get('WORK', '/tmp/kepek-demo'); web, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 subprocess.run(['node', web + '/build.js', W + '/kepek-demo.d64', out, '--title', 'Zsírsárkány: a rajzok élőben'], check=True); s = open(out, encoding='utf8').read()
