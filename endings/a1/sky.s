@@ -4,7 +4,7 @@
 ; credits scroll dot by dot; the planet is a multicolour picture that stays where it is in memory: the beam is kept from
 ; fetching it until the line where it shall begin (that is why it can rise without being copied).
 ; With FAREWELL (../bye) and ARRIVE (../arrive, always both) it is another film. ARRIVE: no words, the home planet comes, and a black
-; hole that has lost its way: 3 x 3 sprites, three of them used again twice, exactly under each other.
+; hole that has lost its way: 3 x 2 sprites, three of them used again exactly under each other, over a large black one.
 ; ---------------------------------------------------------------------------
 .ifdef FAREWELL
 .ifndef ARRIVE
@@ -115,6 +115,7 @@ hole_on:      .res 1
 hole_y:       .res 1            ; where it will be; 0 = nowhere
 hole_x:       .res 1            ; halves of a dot
 hole_ink:     .res 1
+hole_low:     .res 1
 landed:       .res 1
 night:        .res 1
 .segment "BSS2"
@@ -1312,8 +1313,9 @@ first:  stx s_t
         lda #0                  ; out of the dark
         sta top_ink
         sta $d025               ; (the hole's black; the dragons' outlines, too)
-        lda #8
         sta hole_ink
+        lda #HOLE_LOW
+        sta hole_low
         lda #1
         sta star_ink
         sta n_ridge             ; a straight edge below, but no light
@@ -1647,6 +1649,12 @@ drag_p: sta $6bf8,x
         bpl :-
         lda s_en
         ora #$e0                ; (sprite 4 stays off: it would take the cycles that do_zone needs)
+        .ifdef ARRIVE
+        ldx hole_on             ; but the hole needs it, and is never as high as that
+        beq :+
+        ora #$10
+:
+        .endif
         sta $d015
         .ifdef WORDS
         lda v_d018
@@ -1760,59 +1768,73 @@ do_hole: txa                    ; X = row, + 4 with the second list
         beq first_row
         ldy h_p,x
         lda h_y,x               ; while the row above is being shown its place can be changed already: the chip looks at it in the last line
+        sta $d009
         sta $d00b
         sta $d00d
-        sta $d00f
 :       cmp LINE                ; its last line; then its dots have been fetched
         beq :+
         bcs :-
 :       nop
         nop
+        sty SCREEN_P + $3fc
+        iny
         sty SCREEN_P + $3fd
         iny
         sty SCREEN_P + $3fe
-        iny
-        sty SCREEN_P + $3ff
+        lda hole_low            ; only the one in the middle gets another colour
+        sta $d02c
         jmp iq_hard
-first_row: lda #$ef             ; many colours, in front of the planet
-        sta $d01c
-        lda #$10
+first_row: lda #0               ; three sprites for the light, behind them the black, twice as large; all in front of the planet
         sta $d01b
+        sta $d02e
         lda h_y,x
+        sta $d009
         sta $d00b
         sta $d00d
         sta $d00f
         ldy h_p,x
+        sty SCREEN_P + $3fc
+        iny
         sty SCREEN_P + $3fd
         iny
         sty SCREEN_P + $3fe
-        iny
-        sty SCREEN_P + $3ff
-        lda hole_ink
-        sta $d02c
-        sta $d02d
-        sta $d02e
-        ldy #0
+        lda #HOLE + HOLE_PHASES * 6
+        sta SCREEN_P + $3ff
+        lda #$80
+        sta $d017
+        sta $d01d
         lda h_x,x
         asl
-        sta $d00a
-        bcc :+
-        ldy #$e0
+        sta $d008
+        ror z_t                 ; (bits 4-7)
+        .repeat 3, i
+        lda h_x,x
         clc
-:       adc #24                 ; the other two: 24 and 48 dots to the right
-        sta $d00c
-        bcc :+
-        ldy #$c0
-        clc
-:       adc #24
-        sta $d00e
-        bcc :+
-        ldy #$80
-:       sty z_t
+        adc #.lobyte(12 + i * 12 - (i / 2) * 30)        ; 24, 48; the black one 12 dots to the right
+        asl
+        sta $d00a + i * 2
+        ror z_t
+        .endrepeat
         lda $d010
-        and #$1f
-        ora z_t
+        and #$0f
+        sta z_t+1
+        lda z_t
+        and #$f0
+        ora z_t+1
         sta $d010
+        lda hole_ink            ; 0: its own colours, else it flashes up in this one
+        bne flash
+        lda #HOLE_LEFT
+        sta $d02b
+        .if HOLE_MID <> HOLE_LEFT
+        lda #HOLE_MID
+        .endif
+        sta $d02c
+        lda #HOLE_RIGHT
+        bne :+                  ; always
+flash:  sta $d02b
+        sta $d02c
+:       sta $d02d
         jmp iq_hard
 .endif
 
@@ -1825,8 +1847,9 @@ do_star:                        ; X = 0-5: the next three groups of stars
         lda #100                ; (this line is over)
 :
         .ifdef ARRIVE
-        ldy #$0f                ; (after the hole)
-        sty $d01c
+        ldy #0                  ; (after the hole)
+        sty $d017
+        sty $d01d
         ldy #$f0
         sty $d01b
         .endif
@@ -2166,7 +2189,7 @@ stay:   dey
         jmp move
 :
         .ifdef ARRIVE
-        ldx #2                  ; the hole: 4 or 5 lines before each of its rows
+        ldx #1                  ; the hole: 4 or 5 lines before each of its two rows, the first one 4 more
 hole_rows: lda #$ff
         ldy hole_y
         beq :+
@@ -2267,7 +2290,7 @@ end:    stx n_end
         rts
 .endproc
 .ifdef ARRIVE
-rows_of: .byte 0, 21, 42
+rows_of: .byte 256 - 4, 21
 ; Where the hole will be when the next list is on, from its path: one place for every two pictures, y (0 = away) and x / 2.
 .proc place_hole
         lda #0
@@ -2292,21 +2315,24 @@ rows_of: .byte 0, 21, 42
         clc
         adc #21
         sta h_y+1,x
-        adc #21
-        sta h_y+2,x
         lda hole_path_x,y
         sta h_x,x
-        lda hole_t              ; two pictures of it
-        and #8
-        beq :+
-        lda #9
-:       clc
+        lda hole_t              ; its pictures, eight frames each
+        lsr
+        lsr
+        lsr
+:       cmp #HOLE_PHASES
+        bcc :+
+        sbc #HOLE_PHASES
+        bcs :-
+:       asl                     ; six sprites each
+        sta h_p,x
+        asl
+        adc h_p,x
         adc #HOLE
         sta h_p,x
         adc #3
         sta h_p+1,x
-        adc #3
-        sta h_p+2,x
         rts
 .endproc
 e_t_first:   .byte 0, 26, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
@@ -2657,6 +2683,10 @@ ask_ink: .byte 1, BASE
 .endif
 .ifdef ARRIVE
 ev_sea: sta hole_ink
+        tax
+        bne :+
+        lda #HOLE_LOW
+:       sta hole_low
         rts
 ev_dusk: lda #<NIGHT            ; the dark comes back
         sta zone_goal

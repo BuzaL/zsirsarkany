@@ -32,6 +32,7 @@ OWN_UNPACK = 1
 .include "gen/sky.inc"
 .ifdef ARRIVE
 .include "gen/arrive.inc"
+.include "gen/hole.inc"
 .endif
 
 .segment "LOADADDR"
@@ -1047,8 +1048,8 @@ tunnel_way: .incbin "gen/tunnel-way.bin"
         .ifdef ARRIVE
         .assert (* - $4000) / 64 = HOLE, lderror, "the hole's sprites"
         .incbin "gen/hole.bin"
+        .byte $ff               ; (not in the farewell: in the file for both, ../common/join.py, the hole lies there and begins with 0)
         .endif
-        .byte $ff
 .endif
 ; tools/film.js leaves out long rows of zeros, and what lay in the memory before stays there. So no part may begin or end with zeros
 ; that it needs.

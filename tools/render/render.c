@@ -4,7 +4,7 @@
  *   render rock NAME SEED RX RY RZ W H CX CY FRAMES TURN OUT
  *   render boom FRAMES OUT
  *   render planet W H OUT
- *   render hole N FRAMES OUT      N = size in characters
+ *   render hole N FRAMES OUT      N = size in characters; 8.5: a little smaller in a picture of 9
  *
  * Rock and boom output, per double-wide pixel: brightness, coverage.
  * Hole output, per pixel: red, green, blue (linear light, 1 = white). Planet: light of the ball, light of the ring, ring in front of the ball.
@@ -255,16 +255,16 @@ static double streaks(double r, double phi, int fr, int F) {
     return s / w;
 }
 static void hole(int argc, char **a) {
-    int N = atoi(a[2]), F = atoi(a[3]), W = N * 8; FILE *f = fopen(a[4], "wb"); (void)argc;
-    double shadow = N * 4 / 2.55, M = shadow / sqrt(27.0);              /* pixels per unit of mass */
-    double inc = 13 * M_PI / 180, roll = -11 * M_PI / 180, rin = 5.6, rout = N * 4 / M * 0.985;
+    double Z = atof(a[2]); int N = (int)ceil(Z), F = atoi(a[3]), W = N * 8; FILE *f = fopen(a[4], "wb"); (void)argc;
+    double shadow = Z * 4 / 2.55, M = shadow / sqrt(27.0);              /* pixels per unit of mass */
+    double inc = 13 * M_PI / 180, roll = -11 * M_PI / 180, rin = 5.6, rout = Z * 4 / M * 0.985;
     enum { S = 5 };
     V nrm = v(sin(-roll) * cos(inc), cos(roll) * cos(inc), sin(inc)), e1 = norm(cross(nrm, v(0, 0, 1))), e2 = cross(nrm, e1);
     float *out = calloc(W * W * 3 * F, 4);
     for (int y = 0; y < W; y++) for (int x = 0; x < W; x++) for (int j = 0; j < S; j++) for (int i = 0; i < S; i++) {
         double px = (x + (i + 0.5) / S - W / 2.0) / M, py = (W / 2.0 - (y + (j + 0.5) / S)) * 1.06 / M;
         V p = v(px, py, 60), d = v(0, 0, -1); double h2 = dot(cross(p, d), cross(p, d)), trans[16]; for (int k = 0; k < F; k++) trans[k] = 1;
-        double edge = clamp((1 - hypot(px, py) / (N * 4 / M)) * 9, 0, 1);       /* nothing is cut off at the frame */
+        double edge = clamp((1 - hypot(px, py) / (Z * 4 / M)) * 9, 0, 1);       /* nothing is cut off at the frame */
         for (int n = 0; n < 4000; n++) {
             double r = len(p); if (r < 2.02 || (r > 62 && n > 5)) break;
             double dt = clamp(r * r * 0.006, 0.02, 0.6); if (r > 25) dt = 1;
