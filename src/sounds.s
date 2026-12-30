@@ -139,7 +139,7 @@ start:  sei
         lda #2
         sta tune_level
         lda #1
-        sta song                        ; the first level's song: the menu's has next to no chords
+        sta song                        ; the first level's song, as in the game
         ldx #32
 :       lda inst_wave,x
         sta wave_kept,x

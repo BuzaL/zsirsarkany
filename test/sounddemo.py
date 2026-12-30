@@ -27,12 +27,12 @@ for mix in ('PREMIX', 'CLASSIC'):
         for v in range(4):
             g.key(str(v)); good = g.b('version', line) == v
             for d, k in enumerate(('space', 'return')):
-                g.ram[AT['heat']:AT['heat'] + 2] = 0; g.ram[AT['hot']:AT['hot'] + 2] = 0; g.down(k); n = 0; was = 0; seen = False; drawn = False
+                g.ram[AT['heat']:AT['heat'] + 2] = 0; g.ram[AT['hot']:AT['hot'] + 2] = 0; g.down(k); n = 0; was = 0; hole = seen = False; drawn = False
                 for f in range(100):
                     if kind == 10 and f == 60: g.down(k, 0)
-                    g.run_frames(1); p = g.b('pause', d); n += p > was; was = p; seen = seen or g.b('ws_left') > 0 and g.b('ws_low') == d; drawn = drawn or (g.ram[0x6000 + 17 * 40 + 7:0x6000 + 22 * 40] >= 17).any()
+                    g.run_frames(1); hole = hole or g.b('music_section') in (4, 5); p = g.b('pause', d); n += p > was; was = p; seen = seen or g.b('ws_left') > 0 and g.b('ws_low') == d; drawn = drawn or (g.ram[0x6000 + 17 * 40 + 7:0x6000 + 22 * 40] >= 17).any()
                     if g.b('heat', d) > 30: g.ram[AT['heat'] + d] = 0; g.ram[AT['hot'] + d] = 0
-                g.down(k, 0); hole = g.b('music_section') in (4, 5); g.run_frames(50)
+                g.down(k, 0); g.run_frames(50)
                 good = good and drawn and (seen == (v > 0)) and (kind == 10 and g.b('charge', d) == 0 or hole or abs(n - 100 / pace) <= 1.3)
                 if not good: print('     ', mix, line, kind, v, d, n, 100 / pace, seen, drawn)
             ok.append(good)
@@ -46,13 +46,19 @@ g.picture('demo-gun'); g.down('space', 0); g.run_frames(200); say(hot == 1 and g
 for _ in range(560): g.run_frames(1); seen.add((g.b('version', 3), g.b('all_on') > 0))
 say({v for v, on in seen if on} == {0, 1, 2, 3} and not g.b('all_on'), 'A: all versions one after the other'); g.key('crsr_down'); g.key('crsr_down'); g.key('1'); g.down('space'); g.run_frames(12); g.picture('demo-plasma'); g.down('space', 0); g.run_frames(80)
 # --- the mixer: what stands in the tables afterwards
-sr = lambda: [int(x) >> 4 for x in g.ram[AT['inst_sr']:AT['inst_sr'] + 33]]; kept = [int(x) >> 4 for x in g.ram[AT['sr_kept']:AT['sr_kept'] + 33]]; mask = lambda: [int(x) for x in g.ram[AT['premix_mask']:AT['premix_mask'] + 4]]; scaled = lambda n, m: max(1, (n * m + 7) // 15) if n else 0
+sys.path.insert(0, ROOT + '/tools/sounds'); import levels
+many = lambda n, k: [int(x) for x in g.ram[AT[n]:AT[n] + k]]; TABLES = ['inst_wave', 'inst_ad', 'inst_sr', 'inst_pwspeed', 'inst_pwbase']; kept = [many(n, 33) for n in ('wave_kept', 'ad_kept', 'sr_kept', 'speed_kept', 'base_kept')]
 def right():
-    m = [g.b('mixer', i) for i in range(7)]; up = m[2] - 11 + g.b('own_level', g.b('line')) - 8; want = [scaled(scaled(n, m[0]), m[1]) if 11 <= i < 22 else scaled(n, m[0]) for i, n in enumerate(kept)]
-    return sr() == want and (g.b('ws_up'), g.b('ws_down')) == (max(0, up) * 16, min(15, max(0, -up)) * 16) and mask() == [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][m[3]] and (g.b('ws_first'), g.b('shot_mode'), g.b('ws_duck'), g.b('ws_tuned'), g.b('ws_grid')) == (int(m[3] == 3), int(m[3] < 4), *m[4:])
+    now = g.b('compare'); m = [15, 10, 9, 2, 0, 0, 0] if now else many('mixer', 7); shot = max(1, min(15, m[2] + (0 if now else g.b('own_level', g.b('line')) - 8))); both = -(-m[0] * m[1] // 15); on = lambda x: 255 * (x > 0)
+    return [many(n, 33) for n in TABLES] == levels.instruments(*kept, *m[:2]) and many('ws_on', 3) == [on(m[0]), on(both), on(m[0])] and g.b('ws_drum') == levels.drum(m[0]) and (not m[2] or many('ws_map', 16) == levels.shot(shot) and g.b('ws_old') == shot << 4 and g.b('ws_ad') == 17 * (shot >= 8)) \
+      and many('premix_mask', 4) == [[1, 0, 0, 0], [1, 0, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0]][m[3]] and (g.b('ws_first'), g.b('shot_mode'), g.b('ws_duck'), g.b('ws_tuned'), g.b('ws_grid')) == (int(m[3] == 3), int(m[3] < 4 and both > 0), *m[4:])
 g.key('f7'); ok = [g.b('page') == 1]; g.picture('demo-mixer')
 for k, p in (('f1', 0), ('f3', 1), ('f5', 2)): g.key(k); ok.append(g.b('preset') == p and right()); g.picture('demo-mixer-now') if p == 0 else 0
-say(all(ok), 'the three presets'); g.key('f1'); ok = [g.ram[AT['ws_old']] == 0x90 and sr() == kept]; g.key('f5')
+say(all(ok), 'the three presets'); g.key('f1'); ok = [g.ram[AT['ws_old']] == 0x90 and [many(n, 33) for n in TABLES] == kept]; g.key('f5')
+g.key('b'); ok += [g.b('compare') == 1 and right() and [many(n, 33) for n in TABLES] == kept and g.b('ws_old') == 0x90]; g.key('b'); ok += [g.b('compare') == 0 and right()]; say(all(ok), 'B: now the game as it is, now his setting')
+g.key('o'); n = [0, 0]
+for k in range(400): g.run_frames(1); n[g.b('loop_at') >= 100] += g.b('fire')
+say(g.b('looping') == 1 and n[0] > 190 and n[1] == 0, f'O: two seconds of shots, two without {n}'); g.key('o')
 for l in range(8):
     top = [15, 15, 15, 4, 1, 1, 1, 16][l]; ok.append(g.b('mix_line') == l)
     for _ in range(18): g.key('crsr_right'); ok.append(right())

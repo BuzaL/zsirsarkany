@@ -432,11 +432,19 @@ control:
         ldx ws_duck
         beq :+
         .endif
+        lsr                     ; a quarter of the cutoff
         lsr
 :
         .endif
         .endif
+        .ifdef WS_LIVE          ; level 0: the filter stays still and nothing goes through, or it would be heard
+        ldx ws_on+2
+        beq :+
+        .endif
         sta SID+$16
+        .ifdef WS_LIVE
+:
+        .endif
         lda env
         lsr
         lsr
@@ -445,7 +453,13 @@ control:
         sec
         adc env
         sta env
+        .ifdef WS_LIVE
+        lda ws_on+2
+        and #4
+        ora #$f0
+        .else
         lda #$f4                ; full resonance, only the bass goes through
+        .endif
         sta SID+$17
         .endif
 done:

@@ -223,6 +223,7 @@ sound:  ldy at_level                    ; every instrument, from what it was
 :       cmp #16
         bcc :+
         sta inst_wave,x                 ; $10, triangle
+        lda base_kept,x
 :       sta inst_pwbase,x
         lda #0
 :       sta inst_pwspeed,x
@@ -524,8 +525,12 @@ how:    stx count
         bpl how
         ldx #2                          ; which preset
 which:  stx count
-        ldy #12
-        cpx preset
+        lda preset
+        ldy compare
+        beq :+
+        lda #0
+:       ldy #12
+        cmp count
         bne :+
         ldy #7
 :       sty ink

@@ -170,7 +170,7 @@ static void run_linked(int at, float zero, float vdc) {
   for (int i = 0; i < 3; i++) { voice_t *o = &vo[i];
     float x = (dac12[waveform(o, &vo[(i + 2) % 3])] - zero) * dac8[o->env] + vdc;
 #ifdef SID_PARTS
-    x = part(i, x - vdc) + vdc;
+    x = part(i, x - vdc) + vdc; if (part_gain[part_of(i)] == 0) { to_mixer[at] += x; continue; }
 #endif
     if (filt_mask >> i & 1) to_filter[at] += x; else if (i < 2 || !v3off) to_mixer[at] += x; }
 }
@@ -185,7 +185,7 @@ HOT void sid_sync(void) {
     for (int i = 0; i < len; i++) { to_filter[i] = fdc; to_mixer[i] = 0; }
     if ((vo[0].ctrl | vo[1].ctrl | vo[2].ctrl) & 14) for (int i = 0; i < len; i++) run_linked(i, zero, vdc);
 #ifdef SID_PARTS
-    else for (int i = 0; i < 3; i++) { static float alone[CHUNK]; float *to = filt_mask >> i & 1 ? to_filter : i < 2 || !v3off ? to_mixer : 0;
+    else for (int i = 0; i < 3; i++) { static float alone[CHUNK]; float *to = filt_mask >> i & 1 && part_gain[part_of(i)] != 0 ? to_filter : i < 2 || !v3off ? to_mixer : 0;   /* (one that is not heard must not move the filter with its offset) */
       memset(alone, 0, sizeof alone); run_voice(&vo[i], len, alone, zero, 0); if (to) for (int k = 0; k < len; k++) to[k] += part(i, alone[k]) + vdc; }
     part_n += len;
 #else

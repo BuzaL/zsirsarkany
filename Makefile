@@ -368,7 +368,7 @@ build/sounds.prg: build/sounds-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d
 build/hangok.d64: build/sounds.prg
 	c1541 -format "zsirsarkany sound,26" d64 $@ -write $< "sounds"
-build/hangok.html: build/sounds.prg $(wildcard tools/sounds/page*) webc64/web/player.js
+build/hangok.html: build/sounds.prg build/parts.wasm build/parts.js $(wildcard tools/sounds/page*) webc64/web/player.js
 	node tools/sounds/page.js $< $@
 build/hangok.mp3: build/sounds.prg $(wildcard tools/sounds/*.py)
 	python3 tools/sounds/recording.py

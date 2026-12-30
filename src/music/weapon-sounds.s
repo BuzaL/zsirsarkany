@@ -21,7 +21,7 @@
 ;   WS_LEVEL    1-15 how loud the sounds are: sustain = (loudness + 4, but not more than 15) * WS_LEVEL / 15, rounded up; below 8 the strike is as
 ;                    short as the chip can. (WS_LIVE: ws_map holds the 16 results)
 ;   WS_FIRST    1    PREMIX: the arpeggio is only heard for the first two calls of its notes, instead of premix_mask
-;   WS_DUCK     1    while a sound lasts the bass goes back: half the cutoff, and half its loudness until its next note
+;   WS_DUCK     1    while a sound lasts the bass goes back: a quarter of the cutoff, and half its loudness until its next note
 ;   WS_TUNED    1    what is no noise begins on the note that the arpeggio plays, in the octave that is nearest to the table's pitch;
 ;                    alt becomes a fifth, the second dragon plays an octave lower
 ;   WS_GRID     1    a sound begins with the next step of the notes (32nd), not at once
