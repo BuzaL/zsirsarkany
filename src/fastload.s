@@ -966,13 +966,17 @@ fast_start:
 bar_characters:
         ldx #0                          ; characters for the bar: 0 to 8 columns lit
         ldy #0
-@glyph: lda #$ff
+@glyph: lda #0                          ; a thin one: it stands close to the text above it and the key below it
         sta FONT + CH_BAR*8,y
+        sta FONT + CH_BAR*8 + 1,y
+        sta FONT + CH_BAR*8 + 6,y
         sta FONT + CH_BAR*8 + 7,y
+        lda #$ff
+        sta FONT + CH_BAR*8 + 2,y
+        sta FONT + CH_BAR*8 + 5,y
         lda columns,x
-        .repeat 6, i
-        sta FONT + CH_BAR*8 + 1 + i,y
-        .endrepeat
+        sta FONT + CH_BAR*8 + 3,y
+        sta FONT + CH_BAR*8 + 4,y
         tya
         clc
         adc #8

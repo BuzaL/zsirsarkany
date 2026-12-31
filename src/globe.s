@@ -3612,13 +3612,17 @@ freeze:                                 ; everything becomes characters, so that
         bne @column
         ldx #0                          ; characters for the bar: 0 to 8 columns lit
         ldy #0
-@glyph: lda #$ff
+@glyph: lda #0                          ; a thin one: it stands close to the text above it and the key below it
         sta CHARS + C_BAR*8,y
+        sta CHARS + C_BAR*8 + 1,y
+        sta CHARS + C_BAR*8 + 6,y
         sta CHARS + C_BAR*8 + 7,y
+        lda #$ff
+        sta CHARS + C_BAR*8 + 2,y
+        sta CHARS + C_BAR*8 + 5,y
         lda lit,x
-        .repeat 6, i
-        sta CHARS + C_BAR*8 + 1 + i,y
-        .endrepeat
+        sta CHARS + C_BAR*8 + 3,y
+        sta CHARS + C_BAR*8 + 4,y
         tya
         clc
         adc #8

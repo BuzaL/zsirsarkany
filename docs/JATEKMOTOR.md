@@ -36,7 +36,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 
 **Túlfutás (2026-12-28):** a sárkányok és a kövek sprite-jai készülnek el először, és rögtön át is adjuk őket (`ready`). Ami utána jön (lövések, találatok, bolygó, csillagok, a lyuk betöltése, kavicsok), csak karaktert és változót ír, ezért átnyúlhat a következő képkockába. Így a könnyű képkockák ideje kisegíti a nehezeket.
 
-**Mi várhat (2026-12-30):** a bolygó, a golyók, a csillagok, a kavicsok és a parázs csak addig kezdődhet el, amíg az átadott sprite-ok még nem látszanak (`no_time_then`: `ready` még nem 0); ami már elkezdődött, átnyúlhat a 249. sor mögé. (Korábban a 8. sorig kezdődhettek.) A csillagok, a golyók és a lyuk forgása nem várhat kétszer egymás után, két sárkánynál a kavicsok pedig egyáltalán nem, különben túl sokszor állnának. A lyuk képének kibontása az alsó keretben is folytatódhat, hogy a következő méret időben ott legyen. Mérve a vörös front alatt (24 kör, ugyanabból az állásból): a képkockák 20%-a helyett 6%-a késik, és a háttér összesen gyakrabban lép, mint előtte (a legnehezebb esetben, a 3. kör 3. pályáján két sárkánnyal a lyuk forgása kb. hetedével, a csillagok és a golyók kb. huszadával ritkábban).
+**Mi várhat (2026-12-30):** a bolygó, a golyók, a csillagok, a kavicsok és a parázs csak addig kezdődhet el, amíg az átadott sprite-ok még nem látszanak (`no_time_then`: `ready` még nem 0); ami már elkezdődött, átnyúlhat a 249. sor mögé. (Korábban a 8. sorig kezdődhettek.) A csillagok, a golyók és a lyuk képének betöltése nem várhat kétszer egymás után, két sárkánynál a kavicsok pedig egyáltalán nem, különben túl sokszor állnának. A lyuk képének kibontása az alsó keretben is folytatódhat, hogy a következő méret időben ott legyen. Mérve a vörös front alatt (24 kör, ugyanabból az állásból): a képkockák 20%-a helyett 6%-a késik, és a háttér összesen gyakrabban lép, mint előtte (a legnehezebb esetben, a 3. kör 3. pályáján két sárkánnyal a lyuk forgása kb. hetedével, a csillagok és a golyók kb. huszadával ritkábban).
 
 **Megszakítások:** ami nem sáv, annak a bejárata az `EXTRA` elején álló ugrótáblában van (`jump_to`, `irq.s`). Egy sávban az üres helyek csak a 0. sort kapják; a képek mutatói utoljára íródnak, mert a sáv harmadik soráig még az előző sáv legalsó kövei látszanak. Amíg a főprogram a hardver mögé néz, a megszakítás másik bejáraton jön (`irq_behind`), így a többinek nem kell a memóriával foglalkoznia.
 
@@ -52,7 +52,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 - Ha kevés az idő, a csillagok is megállnak egy képkockára (`no_time_then`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.
 - Piros vonal (`front.s`): egyetlen karakter 25 példányban, lépésenként csak ezt az egyet kell átrajzolni.
-- Fekete lyuk (`hole.s`): 4 méret, méretenként 4 fázis. A forgás a karakterkészletek váltása, ez nem kerül processzoridőbe; az új méret képkockánként 80 bájtonként töltődik be a háttérben.
+- Fekete lyuk (`hole.s`): 4 méret, méretenként 4 fázis. A forgás a karakterkészletek váltása, ez nem kerül processzoridőbe; az új méret képkockánként 80 bájtonként töltődik be a háttérben. A forgás (`hole_spin`) a sprite-ok átadása előtt lép, ezért minden megjelenő képkockában pontosan egyet, akármennyi idő jut a többire. Az új méret akkor kerül ki, amikor a sugár már elhagyta a lyukat, de még a 249. sor előtt: így a térkép és a karakterek ugyanattól a képtől érvényesek.
 
 ## A dal vezérli
 
@@ -77,7 +77,7 @@ Az átütő golyók (`o_does` = PIERCES) ereje maga a fajta: `o_next` mondja meg
 A `stages.s` a kör számából kapja a pályát (`stage`): 0 bevezető, 1 szórt, 2 hullámok, 3 átrepülő lyuk, utána 1, 2, 3 ismétlődik. A `fall_way` mondja meg, merre zuhannak a kövek (0 sehova, 1 jobbra, 2 balra), ettől függ az is, honnan jönnek és merre szabad fordulni.
 
 - Hullám (`wave_spawn`): egy bájt egy sor kő, bitenként egy sáv; `ME` a sárkány sávja. Minden kő egy hullámban egyforma és egyenesen repül.
-- Az átrepülő lyuk (`hole_moves`) `HOLE_PACE` képkockánként lép egy oszlopot, képkockánként két sora rajzolódik újra. A húzása a távolságtól és a módtól függ (`pull_around`).
+- Az átrepülő lyuk `HOLE_PACE` képkockánként lép egy oszlopot, az órához mérve (`step_due`). A következő helyét három képkocka alatt az állóképbe rajzoljuk (`hole_prepare`), a képernyőre egyben kerül, a képkocka legelején (`hole_moves`), mielőtt a sugár odaér. A húzása a távolságtól és a módtól függ (`pull_around`).
 
 ## Tömörített képek
 

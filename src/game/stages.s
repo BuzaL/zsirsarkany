@@ -12,9 +12,16 @@ STAGES      = 5
 LAPS        = 3                 ; after so many the game is won. Each of them can be chosen on the page of settings
 WAVE_BAR    = 4                 ; first bar with waves
 EARLY_BARS  = 2                 ; stage 3: rocks begin to fall that long before the hole can be seen
-HOLE_PACE   = 13                ; stage 3: frames for one column of the hole's way
+HOLE_PACE   = 15                ; stage 3: frames for one column of the hole's way (with 13 it took 15 or 16, because it was held up)
 HOLE_PULL   = <320              ; stage 3: the higher, the stronger it pulls: this - 3 * m_front
-HOLE_ROWS   = 2                 ; so many of its rows are drawn in one frame
+HOLE_TOP    = 2                 ; stage 3: empty rows above the picture of the largest hole
+HOLE_FULL   = 9                 ; so many of its 14 rows have something in them
+HOLE_ROWS   = 3                 ; so many of them are drawn in one frame, in the still picture
+HOLE_READY  = HOLE_FULL / HOLE_ROWS                             ; frames for all of them
+HOLE_FIRST  = 12 - HOLE3_H/2 + HOLE_TOP                         ; their first row on the screen
+HOLE_BEAM   = HOLE_FIRST*8 + 51 - 60                             ; from this line on there is not enough time to draw them before the beam comes
+HOLE_CELLS  = CHARSET + $800 + (DYN + HOLE3_CHARS)*8 + HOLE_TOP*HOLE3_W ; and in the map (MAPS in hole.s)
+.assert HOLE3_W = 14 && HOLE3_H = 14 && HOLE_FULL = 3 * HOLE_ROWS, error, "another hole: look at hole_moves"
 
 .segment "ZEROPAGE": zeropage
 stage:        .res 1
@@ -193,126 +200,167 @@ wave_row:     .res 1
 
 .segment "LATE"
 ; --- stage 3: the hole on its way --------------------------------------------------------
-.proc hole_moves                        ; every frame
-        lda hole_wait
-        beq no
-        dec hole_wait
-        bne rows
-        lda #HOLE_PACE
-        sta hole_wait
+.proc hole_moves                        ; first of all in every frame: then it is on the screen before the beam comes there, all of it at once
+        lda hole_rows
+        cmp #HOLE_FULL                  ; not before hole_prepare is ready (so it is on its way, too)
+        bne no
+        lda $d012                       ; after a late frame the beam may be on its way through these rows: then in the next frame
+        sbc #HOLE_BEAM                  ; (carry is set)
+        cmp #HOLE_FIRST*8 + 51 + HOLE_FULL*8 - HOLE_BEAM
+        bcc no
+        ldx #HOLE_PACE
+        jsr step_due
+        bcc no
         dec hole_to
+        jsr hole_columns
+        ldx #3
+third:                                  ; rows 0, 3, 6, then 1, 4, 7, then 2, 5, 8
+        .repeat 3, i
+        lda STILL + (HOLE_FIRST + 3*i)*40,y
+        sta SCREEN + (HOLE_FIRST + 3*i)*40,y
+        lda STILL_COLOURS + (HOLE_FIRST + 3*i)*40,y
+        sta COLOURS + (HOLE_FIRST + 3*i)*40,y
+        .endrepeat
+        dey
+        cpy tmp
+        bne third
+        lda tmp+1
+        clc
+        adc #40
+        sta tmp+1
+        tay
+        lda tmp                         ; (it may be 255)
+        adc #40
+        sta tmp
+        dex
+        bne third
+        stx hole_rows
         lda hole_to
-        cmp #<(-HOLE3_W - 1)
+        cmp #<(-HOLE3_W)
         bne :+
-        lda #0                          ; it has gone
-        sta hole_wait
-        lda #$ff
-        sta hole_shown
-        rts
-:       jsr hole_place
-        lda #HOLE3_H
-        sta hole_rows
-rows:   lda hole_rows
-        bne :+
+        stx hole_wait                   ; it has gone
+        dex
+        stx hole_shown
 no:     rts
-:       lda #HOLE_ROWS
-        sta count
-        lda #HOLE3_H                    ; this row of its map
+:       jmp hole_place
+.endproc
+
+.proc hole_prepare                      ; every frame: before the next step the hole is drawn at its next place, a part of it in each frame, only in the
+        lda hole_wait                   ; still picture. Not earlier than necessary: shots bring back what is there
+        beq no
+        lda frame
         sec
-        sbc hole_rows
-        tax
-        ldy h_map_lo+3
-        sty q
-        ldy h_map_hi+3
-        sty q+1
-        beq first
-:       dex
-        bmi first
+        sbc hole_time
+        cmp #HOLE_PACE - HOLE_READY - 1
+        bcc no
+        lda hole_rows
+        cmp #HOLE_FULL
+        bcs no                          ; A = 14 * A: the beginning of this row in its map
+        asl
+        sta tmp
+        asl
+        asl
+        asl
+        sec
+        sbc tmp                         ; (carry stays set)
+        sbc hole_to                     ; Y will be a column of the screen, so the map begins that much further left
+        clc
+        adc #41                         ; (40 - its next column = 1 ... 54, with the rows no more than 138)
+        clc
+        adc #<(HOLE_CELLS - 40)
+        sta q
+        sta u
+        lda #>(HOLE_CELLS - 40)
+        adc #0
+        sta q+1
+        adc #8                          ; the colours: in the next character set
+        sta u+1
+        lda #HOLE_ROWS
+        sta count
+        dec hole_to                     ; (only in here)
+row:    jsr hole_row
         lda q
         clc
         adc #HOLE3_W
         sta q
-        bcc :-
-        inc q+1
-        bne :-
-first:  lda q
         sta u
-        lda q+1
+        bcc :+
+        inc q+1
+        inc u+1
+:       inc hole_rows
+        dec count
+        bne row
+        inc hole_to
+no:     rts
+.endproc
+
+
+.segment "HOLECODE"                     ; (nobody asks for it before the pictures of the hole are there)
+.ifdef TAPE
+.segment "LATE"                         ; (room; the cartridge, too)
+.endif
+.proc hole_row                          ; one row of the hole in the still picture
+        lda hole_rows
         clc
-        adc #8                          ; the colours: in the next character set
-        sta u+1
-row:    lda #12 - HOLE3_H/2 + HOLE3_H
-        sec
-        sbc hole_rows
+        adc #HOLE_FIRST
         tax
         jsr row_pointers
-        lda row_colour,x
-        sta tmp
-        lda p                           ; from now on Y counts its own columns
-        clc
-        adc hole_to
-        sta p
-        php
-        lda hole_to                     ; (signed)
-        asl
-        lda #0
-        bcc :+
-        lda #$ff
-:       plp
-        tax
-        adc p+1
-        sta p+1
-        jsr other_pointers
-        lda #40                         ; columns Y with 0 <= hole_to + Y < 40
-        sec
-        sbc hole_to
-        cmp #HOLE3_W + 1
-        bcc :+
-        ldy #HOLE3_W                    ; the column it has left
-        lda #0
-        sta (p),y
+        jsr hole_columns
+        bcs cells
+        lda #0                          ; the column that it leaves
         sta (bk),y
-        lda tmp
-        sta (r),y
+        lda row_colour,x
         sta (bc),y
-        tya
-:       tay
         dey
-        bmi done
-        lda #0                          ; the first one
-        sec
-        sbc hole_to
-        bpl :+
-        lda #0
-:       sta tmp
-cell:   cpy tmp
-        bcc done
-        lda (q),y
-        sta (p),y
+cells:  cpy tmp
+        beq out
+cell:   lda (q),y
         sta (bk),y
         lda (u),y
-        sta (r),y
         sta (bc),y
         dey
-        bpl cell
-done:   lda q
+        cpy tmp
+        bne cell
+out:    rts
+.endproc
+.segment "CODE"
+.proc hole_columns                      ; the hole at hole_to: tmp = the column in front of its first one that can be seen, Y = tmp+1 = its last
+        ldy hole_to                     ; one or, with the carry clear, the one that it leaves; keeps X
+        dey
+        bpl :+
+        ldy #$ff
+:       sty tmp
+        lda hole_to
         clc
         adc #HOLE3_W
-        sta q
+        cmp #40
         bcc :+
-        inc q+1
-        clc
-:       lda u
-        adc #HOLE3_W
-        sta u
+        lda #39
+:       sta tmp+1
+        tay
+        rts
+.endproc
+.segment "EXTRA"
+; Stages 3 and 4: X = frames for one step of the hole. Carry set: it is time for the next one. Measured by the clock, so a frame that was late
+; or had no time does not hold it up; what a step comes too late the next one comes earlier
+.proc step_due
+        stx tmp
+        lda frame
+        sec
+        sbc hole_time
+        sec
+        sbc tmp
+        bcc out
+        cmp #4                          ; after a longer stop not all at once
         bcc :+
-        inc u+1
-:       dec hole_rows
-        beq :+
-        dec count
-        beq :+
-        jmp row
-:       rts
+        lda #0
+:       sta tmp
+        lda frame
+        sec
+        sbc tmp
+        sta hole_time
+        sec
+out:    rts
 .endproc
 
 .segment "CODE2"

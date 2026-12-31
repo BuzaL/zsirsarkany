@@ -109,7 +109,8 @@ fade_:  jsr beams_update                ; what is still on its way
         bcc :+
         jsr pebbles_clear
         jsr beams_clear
-:       jsr hole_update                 ; it keeps turning
+:       jsr hole_spin                   ; it keeps turning
+        jsr hole_update
         jmp dim
 dark_:  lda won                         ; the first bars of the victory tune are for the dance of the dragons, then
         beq page                        ; comes the result

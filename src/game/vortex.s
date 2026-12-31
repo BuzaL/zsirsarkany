@@ -58,7 +58,7 @@ vx_col:       .res 1            ; the hole's first column and row
 vx_row:       .res 1
 vx_phase:     .res 1
 vx_moves:     .res 3            ; the three moves of this round
-vx_beat:      .res 1            ; frames until its next step
+vx_beat:      .res 1            ; frames for its next step
 vx_level:     .res 1            ; 0-15: how far the round is
 vx_draw:      .res 1            ; quarters still to be drawn at its new place
 vx_dx:        .res 1            ; its last step: 1, 0, $ff
@@ -341,13 +341,12 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
 .proc vortex_moves                      ; every frame: the way of the hole
         lda hole_shown
         bmi :+
-        dec vx_beat
-        beq :++
+        lda vx_draw                     ; not before the last step is on the screen
+        bne :+
+        ldx vx_beat
+        jsr step_due                    ; (stages.s)
+        bcs :++
 :       rts
-:       lda vx_draw                     ; not before the last step is on the screen
-        beq :+
-        inc vx_beat
-        rts
 :
         lda bar                         ; how far is it? 40 bars -> 0-15
         cmp #VX_ALL_BARS

@@ -500,6 +500,7 @@ done:   rts
         jmp give_up
         ; first, while the beam is in the border: the red front must not tear
 :       jsr front_update
+        jsr hole_moves                  ; and the hole that flies must not, either
         jsr follow_song
         lda state
         cmp #S_PLAY
@@ -518,8 +519,10 @@ done:   rts
         bne :+
         jsr vortex_rocks
 :       jsr rocks_update
+        jsr hole_spin
         inc ready                       ; the sprites of this frame are complete and may be shown. Everything below only
                                         ; changes characters and variables: it may take longer than the frame does
+        jsr hole_prepare
         jsr cool_down
         jsr beams_update
         jsr rocks_hits
@@ -567,8 +570,7 @@ done:   rts
         jsr vortex_moves
         jsr vortex_draw
         jmp out
-:       jsr hole_moves
-        lda ready                       ; the same for the pebbles, but not with two dragons: it would happen too often
+:       lda ready                       ; the same for the pebbles, but not with two dragons: it would happen too often
         ora first_slot
         beq out
         jsr background_waits

@@ -211,7 +211,7 @@ blast_turn:   .res 1            ; which rows this frame
 blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
 blast_side:   .res 1            ; 0 = all around, 1 = a cone to the right, 2 = to the left
 round:        .res 1
-hole_wait:    .res 1            ; stage 3: frames until its next column, 0 = it does not move yet
+hole_wait:    .res 1            ; stage 3: 1 = it is on its way, 0 = it does not move yet, or it has gone
 blast_column: .res 1
 table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
 saved_count:  .res 1
@@ -229,7 +229,7 @@ page_slide:   .res 1            ; steps to do + 1, 0 = nothing slides
 arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
 hole_mid:     .res 1            ; column of its middle
 front_x:      .res 1            ; 2-pixel units
-hole_rows:    .res 1            ; rows still to be drawn at its new place
+hole_rows:    .res 1            ; rows that are ready at its next place
 front_on:     .res 1
 front_col:    .res 1
 blast_turns:  .res 1            ; frames for one step
