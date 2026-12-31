@@ -441,3 +441,15 @@ Javítás: A bizonyításnak minden programot néznie kell, amely ugyanazt a mem
 **103. Egy 100 másodperces befejezésből 22 állt.** *(a játékos, v33)*  
 Ok: Három böfögés, egyesével jövő csillagok, és a dal hosszához igazított szünetek.  
 Javítás: Egyetlen nagy böfögés, egyszerre az összes csillaggal: 56 másodperc, 23 blokkal kevesebb. Minden jelenetre megszámoltuk, mennyi változik a képernyőn.
+
+**104. Egy ellenőrzés, amely sosem vette észre, amire készült.** *(próba egy másik gépen, v33)*  
+Ok: A vörös zónának ki kellett volna hagynia munkát, ha kevés az idő. A rutin egyik címkéjét ugyanúgy hívták, mint a változót, ezért a fordító a program egy bájtját olvastatta be helyette. Szó nélkül lefordult, és jónak látszott.  
+Javítás: Más nevet kapott a címke. Az ilyen ellenőrzéshez olyan próba is kell, amelyben nemet kell mondania.
+
+**105. Két film után hét képkockányi karakterszemét.** *(minden kép átnézése, v33)*  
+Ok: Előbb kapcsolt be a kép, mint hogy az első képkocka elkészült volna. A tesztek állapotokat hasonlítottak össze, nem azt, ami közben látszik.  
+Javítás: Bekapcsolás előtt üres a képernyő, és jó helyre mutat. Ahol egyik rész átadja a helyét a másiknak, ott minden egyes képkockát meg kell nézni.
+
+**106. A szebb szél megmutatott egy régebbi hibát.** *(minden kép átnézése, v33)*  
+Ok: A fekete lyuk körül fekete kockákból állt a keret. Amikor eltűnt, látszani kezdett egy magányos kocka, amely addig is ott volt.  
+Javítás: Egy kép javítása után az egészet kell újra megnézni, nem csak a javított helyet.

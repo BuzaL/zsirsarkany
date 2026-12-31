@@ -441,3 +441,15 @@ Fix: A proof has to look at every program that shares the memory. Where a saved 
 **103. An ending of 100 seconds stood still for 22.** *(the player, v33)*  
 Cause: Three belches, one star at a time, and pauses that were as long as the tune.  
 Fix: One big belch with all the stars at once: 56 seconds, 23 blocks less. What changes on the screen was counted for every scene.
+
+**104. A check that never saw what it was made for.** *(a test on a second machine, v33)*  
+Cause: The red zone was to skip work when time is short. A label inside the routine had the same name as the variable, so the assembler read a byte of the program instead. It built without a word, and looked right.  
+Fix: The label has another name. A check like that needs a test in which it has to say no.
+
+**105. A picture of rubbish for seven frames, after two films.** *(a look at every picture, v33)*  
+Cause: The screen was switched on before the first frame was made. The tests compared states, not what is seen in between.  
+Fix: The screen is empty and points to the right place before it is switched on. Where one part takes over from another, look at every single frame.
+
+**106. A better edge showed an older flaw.** *(a look at every picture, v33)*  
+Cause: Around the black hole there was a frame of black squares. When it was gone, one lonely square could be seen that had been there all the time.  
+Fix: After a repair in a picture, look at the whole of it again, not only at the place that was repaired.

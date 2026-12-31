@@ -9,3 +9,6 @@ Amit a v33 közben a későbbi kiadásra tettünk (2026-12-30).
 - **Két meghajtó** (1. oldal a 8-asban, 2. oldal a 9-esben). Akartuk, de a memóriában nincs hely: kb. 200-220 bájt kellene, a lemezes változatban a hangok után összesen kb. 100 szabad, sok darabban. Az út hozzá: a mentés tömörebb kódolása (kb. +285 bájt), akkor a mentés és a toplista-műsor változói is költöznek. A lemezen már van hely (20 blokk). A részletek: `HATTERTOLTES.md`.
 - **Még kisebb lemez:** közös fájl Dél-Amerika és Óceánia zászlóinak (1 blokk), a `RED ZONE` és a toplista-műsor tömörítése (1-7 blokk). Csak számolva van, nincs kipróbálva.
 - **A zenélő közreműködőknek:** `ZENESZNEK.md` (magyar) és `FOR-MUSICIANS.md` (angol): milyen dal kell, és miből tudjuk átírni.
+- **Rajzok, amelyekről a szerző dönt** (a képek átnézéséből, 2026-12-31): a nyitókép és az 1. film böfögő sárkánya a 3. film sárkányainak stílusában; lángnyelvek és két hasáb a tábortűzhöz; az 1. filmben a „KICSIVEL KÉSŐBB…" előtt záródó kör ne álljon meg a sárkány arcánál.
+- **Vörös zóna a 3. pályán:** nagy tempónál a jobb szélen üres oszlopok maradnak, ezeket utólag kellene betölteni.
+- **A bevezető 3. lapja:** az 5. és a 6. sor közel van egymáshoz.
