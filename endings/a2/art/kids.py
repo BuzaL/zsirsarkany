@@ -28,17 +28,19 @@ def kid(shut=False):
     belly = mask(egg(34, 39, 6.5, 9)) & body; a[belly] = 'b'; a[belly & ~mask(egg(35, 37, 6, 9))] = 'c'; part('g', egg(36, 47, 8, 2.6))
     part('w', poly((24, 12), (13, 2), (18, 2), (30, 7))); part('w', poly((31, 8), (28, 0), (32, 1), (39, 7)))
     head = part('g', egg(32, 18, 14, 12), egg(43, 23, 11, 7)); a[head & ~mask(egg(34, 16, 15, 12.5)) & ~mask(egg(44, 20, 14, 8))] = 'd'
-    eye = mask(egg(33, 15.5, 7, 7.5)); a[around(eye)] = 'k'; a[eye] = 'g' if shut else 'w'
-    if shut: a[eye & ~mask(egg(33, 12.5, 8.5, 7.5))] = 'k'
-    else: a[12:20, 16:18] = 'k'; a[13:19, 16:19] = 'k'; a[13:15, 17] = 'w'
-    a[mask(line(1.3, (33, 24), (36, 26), (44, 26.6), (53, 24)))] = 'k'; a[27:29, [20, 22, 24]] = 'w'; a[20, 25] = 'k'; part('g', line(4, (30, 37), (39, 35)))
+    eye = mask(egg(33, 16.5, 5.6, 6)); lid = mask(poly((24, 0), (44, 0), (44, 14.4), (24, 10.4))); a[around(eye) | eye] = 'k'; a[eye & ~lid] = 'w'; a[13:20, 16:19] = 'k'; a[15:17, 17] = 'w'; a[14:22, 19] = 'g'
+    brow = mask(line(2, (25.6, 10.8), (39, 13.6))); a[(eye | around(eye)) & lid & ~brow] = 'g'; a[brow] = 'g' if shut else 'k'          # the lid cuts the eye at a slant: up to something
+    if shut: a[eye | around(eye)] = 'g'; a[mask(line(1.8, (27, 17), (30, 19.4), (34, 20.4), (38, 19)))] = 'k'
+    a[mask(line(1.3, (30, 24), (32.5, 25.4), (37, 26.5), (44, 26.6), (53, 24)))] = 'k'; a[27:29, [20, 22, 24]] = 'w'; a[20, 25] = 'k'; part('g', line(4, (30, 37), (39, 35)))
     for y, x in {(y // 8, x // 4) for y, x in np.argwhere(eye)}: q = a[y * 8:y * 8 + 8, x * 4:x * 4 + 4]; q[q == '.'] = 'k'     # (the cells of the eye are the same whatever is behind it: it blinks)
     return a
-def over(full, **how):
+EYES = slice(8, 24), slice(12, 20)      # the cells of the eye: always the same bytes, because it blinks
+SOFT = 16                               # the outline where it lies on somebody else: + the colour of the coat's dark side, if the cell has it, else black (place.py)
+def over(full, soft=False, **how):
     """puts both into a picture (200 x 160 colours) -> the picture, where they are"""
     full = full.copy(); there = np.zeros(full.shape, bool)
     for who, (x, y) in PLACE.items():
-        a = kid(**how); a = a if who == 'red' else a[:, ::-1]; m = a != '.'; s = np.s_[y:y + H, x // 2:x // 2 + W // 2]; full[s] = np.where(m, np.vectorize(lambda c: COAT[who].get(c, 0))(a), full[s]); there[s] |= m
+        a = kid(**how); a = a if who == 'red' else a[:, ::-1]; m = a != '.'; s = np.s_[y:y + H, x // 2:x // 2 + W // 2]; edge = around(~m) & (a == 'k') & (soft and full[s] > 0); edge[EYES[0], EYES[1] if who == 'red' else slice(W // 2 - EYES[1].stop, W // 2 - EYES[1].start)] = False; full[s] = np.where(edge, SOFT + COAT[who]['d'], np.where(m, np.vectorize(lambda c: COAT[who].get(c, 0))(a), full[s])); there[s] |= m
     return full, there
 if __name__ == '__main__':
     f = [over(np.full((200, 160), 4), shut=s)[0][130:190, 40:120] for s in (False, True)]; Image.fromarray(PAL[np.hstack(f).repeat(2, 1)]).resize((160 * 2 * 5, 60 * 5), 0).save(sys.argv[1])

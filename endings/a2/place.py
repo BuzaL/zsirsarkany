@@ -22,13 +22,14 @@ def picture(stage, phase=0, shut=0):    # -> dots (25, 40, 8), screen, colour (2
     if not os.path.exists(f + '/colour.bin') or os.path.getmtime(f + '/colour.bin') < os.path.getmtime(f + '.png'): os.makedirs(f, exist_ok=True); subprocess.run(['node', ROOT + '/tools/title.js', f + '.png', f, *OPTIONS], check=True, stdout=subprocess.DEVNULL)
     b = lambda n: np.fromfile(f'{f}/{n}.bin', np.uint8); im = Image.open(f + '.png').convert('RGB').resize((160, 200), Image.BOX); return [b('bitmap').reshape(25, 40, 8).copy(), b('screen').reshape(25, 40).copy(), b('colour').reshape(25, 40).copy() & 15, linear(np.asarray(im))]
 SMALL, LOSSES = [None], set()                          # where the small dragons are: 25 x 40 cells
-def with_kids(p, shut):                 # they keep all their dots; what is behind them makes do with the colours that are left in a cell (black and three)
-    d, c = split(p); full = np.take_along_axis(np.concatenate([np.zeros((25, 40, 1), int), c], -1)[:, :, None, :].repeat(8, 2), d, -1); flat = lambda q: q.transpose(0, 2, 1, 3).reshape(200, 160); new, there = kids.over(flat(full), shut=bool(shut))
+def with_kids(p, shut, soft):                 # they keep all their dots; what is behind them makes do with the colours that are left in a cell (black and three)
+    d, c = split(p); full = np.take_along_axis(np.concatenate([np.zeros((25, 40, 1), int), c], -1)[:, :, None, :].repeat(8, 2), d, -1); flat = lambda q: q.transpose(0, 2, 1, 3).reshape(200, 160); new, there = kids.over(flat(full), soft, shut=bool(shut))
     cells = lambda q: q.reshape(25, 8, 40, 4).transpose(0, 2, 1, 3); new, there = cells(new), cells(there); SMALL[0] = there.any((2, 3)); d, c = d.copy(), c.copy(); far = ((lin[:, None] ** .45 - lin[None] ** .45) ** 2).sum(-1)
     for y, x in np.argwhere(SMALL[0]):
-        n = np.bincount(new[y, x].reshape(-1), np.where(there[y, x], 6, 1).reshape(-1), 16); have = [v for v in range(1, 16) if n[v]]
+        edge = new[y, x] >= kids.SOFT; new[y, x][edge] -= kids.SOFT; n = np.bincount(new[y, x].reshape(-1), np.where(there[y, x] & ~edge, 6, 1).reshape(-1), 16); have = [v for v in range(1, 16) if n[v]]
         keep = min(__import__('itertools').combinations(have, min(3, len(have))), key=lambda k: sum(n[v] * min(far[v, q] for q in (0, *k)) for v in have)); near = [min((0, *keep), key=lambda q: far[v, q]) for v in range(16)]
-        LOSSES.update((int(y), int(x), v, near[v]) for v in have if near[v] != v and (new[y, x][there[y, x]] == v).any())
+        LOSSES.update((int(y), int(x), v, near[v]) for v in have if near[v] != v and (new[y, x][there[y, x] & ~edge] == v).any())
+        if edge.any() and new[y, x][edge][0] not in keep: new[y, x][edge] = 0
         k = (0, *keep, 0, 0)[:4]; c[y, x] = [v or 0 for v in k[1:]]; d[y, x] = np.vectorize(lambda v: k.index(near[v]))(new[y, x])
     return join(d, c)
 def split(p):                           # cells as numbers 0-3 and three colours
@@ -86,7 +87,7 @@ def glints(p, cells, before):           # two colours stay, the third is the das
 def crop(p, box): c, r, w, h = box; return b''.join(q[r:r + h, c:c + w].tobytes() for q in p)
 def show(p): d, c = split(p); full = np.concatenate([np.zeros((25, 40, 1), int), c], -1); col = np.take_along_axis(full[:, :, None, :].repeat(8, 2), d, -1); return PAL[col.transpose(0, 2, 1, 3).reshape(200, 160).repeat(2, 1)]
 if __name__ == '__main__':
-    os.makedirs(GEN, exist_ok=True); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b)); ready = lambda *a: join(*tidy(*split(with_kids(picture(*a), len(a) > 2 and a[2]))))
+    os.makedirs(GEN, exist_ok=True); out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b)); ready = lambda *a: join(*tidy(*split(with_kids(picture(*a), len(a) > 2 and a[2], a[0] == 4))))
     small = [ready(k) for k in range(4)]; big = ready(4); fire = [ready(4, k) for k in (1, 2)]; shut = like(big, ready(4, 0, 1)); fire = [like(big, q) for q in fire]; small[1:] = [like(small[0], q) for q in small[1:]]; inc = []; lists = []
     if SAND:
         cells, more = sand_cells(small[0], big); small = [glints(q, cells + more, True)[0] for q in small]; big, hot = glints(big, cells, False); fire = [glints(q, cells, False)[0] for q in fire]; shut = glints(shut, cells, False)[0]
