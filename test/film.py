@@ -20,10 +20,11 @@ labels = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n)
 CART = WHAT == 'cart'; G = labels('game-cart.lbl' if CART else 'game.lbl'); K = labels('film-cart.lbl' if CART else 'film.lbl'); RAW = open(B + ('game-cart-raw.prg' if CART else 'game-raw.prg'), 'rb').read()
 OWN = {int(l.split()[1], 16) + 1 for l in open(B + ('game-cart.lbl' if CART else 'game.lbl')) if l.split()[2] in ('.keep_x', '.keep_y')}    # (more than one place has these names)
 from table import stars; OWN |= stars(RAW, G['stars_update']) | set(range(G['copy_dragon'], G['copy_dragon_end']))     # and the places of the stars, and of the dragons (test/shapes.py looks at what comes out)
-VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1'}
+VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1', 'saved_place': b'\xd0'}
 SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, what comes after a fall
 if LOW: HOLD['score'] = b'\x50\x34\x00'
-KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved')
+KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved', 'saved_place')
+if 'cart' in sys.argv: KEEP = KEEP[:-1]     # (there the settings are kept another way)
 
 class Machine:                                  # what the two emulators have in common
     def peek(self, n, k=1): return self.mem(G[n] if isinstance(n, str) else n, k)
@@ -145,7 +146,7 @@ n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0]
 
 # ---- the next round ----
 say((m.b('round'), m.b('stage'), m.b('lap')) == (LAP * 5 + 1, 1, LAP), 'round %d: lap %d, stage %d' % (m.b('round'), m.b('lap'), m.b('stage')))
-say(m.peek('score', 3)[1:] == score[1:] and all(m.peek(k, len(HOLD[k])) == HOLD[k] for k in KEEP[2:]), 'score %s, name, own settings, unsaved' % m.peek('score', 3)[::-1].hex())
+say(m.peek('score', 3)[1:] == score[1:] and all(m.peek(k, len(HOLD[k])) == HOLD[k] for k in KEEP[2:]), 'score %s, name, own settings, unsaved, place' % m.peek('score', 3)[::-1].hex())
 say(m.b('bombs') == 2 and m.peek('hp', 2) == bytes(min(40, x + 20) for x in hp), 'bombs %s (the test\'s joystick 1 looks like the second dragon\'s key), grease %s' % (list(m.peek('bombs', 2)), list(m.peek('hp', 2))))
 say(m.peek('set_players', 5) == SETTINGS and m.b('set_go_on') == 1 and m.b('players') == 2, 'settings'); say(m.peek('table', 45) == table, 'the table'); say(m.peek('lap_rocks', 5) == bytes(5), 'the counters of the lap begin again')
 if WHAT == 'disk': say(m.b('disk_alive') == 1, 'our program is still in the drive')

@@ -8,7 +8,7 @@ GAME_MUSIC = build/player-game.o build/instruments-game.o build/data.o build/las
 # The films have the same player at the same place, but the music as loud as it was composed: five tables and one byte are different.
 # These come with each film's file, the game brings its own back (tools/film.js, src/film/kernel.s)
 FILM_MUSIC = build/player-film.o build/instruments-film.o build/data.o build/lasers.o
-GAME  = $(wildcard src/game/*.s src/game/*.inc) src/config.inc src/decrunch.inc build/song.inc build/gamesounds.inc src/music/weapon-vars.inc src/music/weapon-out.inc
+GAME  = $(wildcard src/game/*.s src/game/*.inc) src/film/film.inc src/config.inc src/decrunch.inc build/song.inc build/gamesounds.inc src/music/weapon-vars.inc src/music/weapon-out.inc
 # the films that go onto the disk and the cartridge (here, because the rules below look at it at once: otherwise the cartridge would keep old films)
 FILMS ?= 1 2 3 4
 SONG  = tools/song.js $(wildcard tools/song/*.js) src/config.inc
