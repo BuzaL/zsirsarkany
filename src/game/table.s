@@ -353,8 +353,9 @@ done:   lda #0
         cpy #NAME_LENGTH
         bne :-
 .ifdef WITH_PICTURE
-        lda #$80
+        lda #$80 + 16
         sta table_place
+        sta old_input                   ; (16: the key that has said so may still be down, and is a button from now on)
         lda typed                       ; with RUN/STOP straight to the menu, as from everywhere
         cmp #TYPE_STOP + 1
         bne :+

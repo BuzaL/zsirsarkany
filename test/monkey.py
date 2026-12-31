@@ -70,7 +70,7 @@ m = Machine(); b = m.byte
 def screen():                                                            # -> what is on the screen, and does it stand still?
     if b(0xffff) == 0xe0: return 'table %d' % b('mode'), True                                           # the show has the interrupts
     s = b('state')
-    if s == 0: return 'menu', not b('fade') and not b('page_slide') and b('idle') + 256 * b('idle', 1) > 0
+    if s == 0: return 'menu', not b('fade') and not b('page_slide') and not b('closed') and b('idle') + 256 * b('idle', 1) > 0      # (closed: a black screen, the menu is being made)
     if s == 4: return 'picture', not b('fade')
     if s == 5: return 'settings', not b('page_slide')
     if s == 6: return ('name' if b('naming') else 'table %d' % b('table_mode')), True
