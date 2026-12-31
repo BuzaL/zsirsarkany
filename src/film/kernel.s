@@ -450,15 +450,17 @@ out:    clc
         stx ptr
         lda chain                       ; on the way home the music has to wait for the game's own, "from_disk"
         beq screen
-.ifndef CART
-        lda fast                        ; the KERNAL loads with the interrupt off: a tune would be cut off after its first note
-        beq screen
-.endif
         lda #>FILM_MUSIC + 1            ; has the film left the music alone? (Its first page holds two bytes that the player changes)
         sta ptr + 1
         txa
         sta G_which_part + 1            ; (and here is one more)
         tay
+.ifndef CART
+FAST_IS = 'B' ^ 'F'                     ; what film_out has made of the letter
+        lda fast                        ; 0: the KERNAL loads with the interrupt off, a tune would be cut off after its first note. Then the sum is wrong
+.else
+FAST_IS = 0
+.endif
 add:    clc
         adc (ptr),y
         iny
@@ -469,7 +471,7 @@ add:    clc
         ldx ptr + 1
         cpx #>FILM_MUSIC_END
         bne add
-        cmp #MUSIC_SUM
+        cmp #<(MUSIC_SUM + FAST_IS)
         bne screen
         lda #MUSIC_MENU
         jsr G_music_part
@@ -1069,8 +1071,8 @@ at:     ldx #$fc                        ; the line that from_at points to
         sbc #3
         bcs :-
 :       adc #'1'
-        sta digit
-look:   sta name_digit
+look:   sta digit
+        sta name_digit
         jsr directory
         bcs no_film
         lda files
@@ -1079,7 +1081,6 @@ look:   sta name_digit
         cmp #'1'
         beq no_film
         lda #'1'
-        sta digit
         bne look
 :       ldx #5
 :       lda files + 3,x                 ; the way back
