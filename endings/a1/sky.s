@@ -85,6 +85,8 @@ n_ready:      .res 1            ; <> 0: it is complete
 n_end:        .res 1
 n_top:        .res 1
 busy:         .res 1
+music_busy:   .res 1            ; <> 0: the player is at work; how many calls it has to do
+logic_due:    .res 1            ; <> 0: the frame's work waits until it has finished
 stale:        .res 1            ; <> 0: something has moved, the list has to be made again (that takes a third of a picture)
 n_ridge:      .res 1
 words:        .res 1
@@ -1714,6 +1716,11 @@ drag_p: sta $6bf8,x
         dec repaint
 :
         .endif
+        lda music_busy          ; The zones of the sky and the scrolling can hold up the player until here. Then it comes first: if it had to wait
+        beq the_rest            ; for all this work, too, its next call would begin inside this one, and notes would slide to wrong places
+        inc logic_due
+        jmp iq_out
+the_rest:
         jsr read_button
         inc frame
         bne :+
@@ -1762,6 +1769,21 @@ make:   lda stale
 logic_end: dec busy
 :       jmp iq_out
 list_at: .byte 0, 20
+
+do_music:
+        SOFT
+        inc music_busy
+        lda music_busy
+        cmp #2                  ; the last call is not over: it does this one, too, when it is
+        bcs :++
+:       jsr music_play
+        dec music_busy
+        bne :-
+        lda logic_due
+        beq :+
+        dec logic_due
+        jmp the_rest
+:       jmp iq_out
 
 do_top: lda top_ink
         sta $d020
@@ -2353,7 +2375,10 @@ rows_of: .byte 256 - 4, 21
 .endproc
 e_t_first:   .byte 0, 26, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .elseif .defined(WORDS)
-e_t_first:   .byte 0, 30, 108, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
+.ifndef MUSIC_AT
+MUSIC_AT = 22                   ; (as far as possible from the zones and the scrolling below, which hold the player up: test/ends.py)
+.endif
+e_t_first:   .byte 0, MUSIC_AT, MUSIC_AT + 78, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
 .else
 e_t_first:   .byte 0, 30, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
@@ -2826,7 +2851,10 @@ ev_rise: sta rise
         sta star_go
         rts
 .endif
-ev_fade: lda #60
+ev_fade:
+        .ifndef ARRIVE          ; (there: from the volume that the tune has)
+        lda #60
+        .endif
         sta fade
         rts
 ev_home:                        ; A = colour of the line "home"
@@ -2838,7 +2866,7 @@ ev_home:                        ; A = colour of the line "home"
         .endif
         rts
 .ifdef ARRIVE
-ev_words:
+ev_words: sta $d418             ; the tune is softer now
 ev_glint: rts
 .else
 ev_words: lda #64               ; (0 = not yet)

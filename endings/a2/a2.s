@@ -65,6 +65,7 @@ star_t:       .res 1
 star_made:    .res 1            ; the script's star_v
 star_twice:   .res 1
 fade:         .res 1
+enough:       .res 1            ; <> 0: they have been there long enough
 drops_down:   .res 1            ; for place.s: how many have reached the star
 text_at:      .res 2            ; texts
 glyph_at:     .res 2
@@ -895,12 +896,18 @@ skip_film: lda frame+1          ; fire: not in the first second
         lda frame
         cmp #50
         bcc not_yet
-:       lda #1
+:       lda enough
+        bne on_                 ; all awards have been seen: on to the farewell
+        lda #1
         bne leave
 ev_fade: lda #60
         sta fade
         rts
-ev_over: lda #'3'               ; the farewell comes next: it lies in END3, too
+ev_over: cmp #1                 ; 1: from now on fire does not end it all, but goes on
+        bne on_
+        sta enough
+        rts
+on_:    lda #'3'                ; the farewell comes next: it lies in END3, too
 leave:  sei
         sta film_skip
         ldx #FILM_STACK

@@ -541,11 +541,23 @@ ev_part: tax                    ; 0: the vortex (its melody at half speed, it ge
 :
         .endif
         .endif
+        .ifdef ARRIVE
+        bne again               ; 1: when bar 11 is over, bars 10 and 11 come once more, 2: and when that is over, nothing
+        .endif
         lda tunes,x
         sei
         jsr music_part
         cli
         rts
+.ifdef ARRIVE
+.import loop_end, loop_to
+again:  lda where-1,x
+        sta loop_to
+        lda #BAR_MENU + 12
+        sta loop_end
+        rts
+where:  .byte BAR_MENU + 10, BAR_SILENT
+.endif
 .ifdef FAREWELL
 tunes:  .byte MUSIC_MENU        ; (once, at the very beginning; in the arrival it gets faster and slower on the way, ev_speed)
 .else
