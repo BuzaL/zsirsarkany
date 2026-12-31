@@ -52,6 +52,12 @@ Semmi nem visz vissza a menübe, és semmi nem áll meg örökre (`disk_missing`
 
 A gyorstöltő táblájában csak `LOGO`, `BLACK HOLE`, `HIGH SCORES-1`, `HIGH SCORES-2` és `STAGE-5` van. A `RED ZONE` helye (sáv, szektor) a `BLACK HOLE` első két bájtjában áll, a `FILM LOADER` helye a `STAGE-5` első két bájtjában; a `tools/zoneat.js` írja bele a kész lemezképbe. Aki a fájlokat egyenként másolja át egy másik lemezre, annál ez nem stimmel: a játék ezt észreveszi, és akkor nincs parázs, illetve film, de más baj nem történik.
 
+**Ha a vörös zónában esik el az utolsó sárkány,** a kör a lyuk ütemétől folytatódhat, tehát a lyuk azonnal kell. A zóna programja ezért már az esés pillanatában megállítja a vonalat, és visszakéri a `BLACK HOLE`-t (`hole_again`). Csak az az eleje jön vissza, amelyet a zóna felülírt: 7 blokk, 3,6 s (`disk_end`: ettől a laptól a fájl még ott van). Ha a játékos gyorsabb, a kör a töltőcsíkkal várja meg. A `BLACK HOLE` elején két ugrás ugyanott van, ahol a zónáé: az első képkocka ezeket írja felül, és valaki épp úton lehet hozzájuk. Próba: `test/fallen.py`.
+
+Az 1. pályán nincs vörös zóna, ott nem is töltődik be.
+
+**A toplista-műsor** új név után nem maradhat a helyén: a repülő név betűinek képei a saját programjára íródnak. Ilyenkor a végén nem rak vissza semmit, hanem újra kéri a lemezről (kb. 18 s). Próba: `test/namefly.py`.
+
 Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változat), ott a `RED ZONE` az utolsó előtti lyuk kibontása közben jön; ilyenkor két képkockára eltűnnek a sprite-ok. Lassú meghajtónál, ami nem futtatja a programunkat (SD2IEC, 1581), nincs parázs.
 
 ## Próba

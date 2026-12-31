@@ -453,3 +453,11 @@ Fix: The screen is empty and points to the right place before it is switched on.
 **106. A better edge showed an older flaw.** *(a look at every picture, v33)*  
 Cause: Around the black hole there was a frame of black squares. When it was gone, one lonely square could be seen that had been there all the time.  
 Fix: After a repair in a picture, look at the whole of it again, not only at the place that was repaired.
+
+**107. The show of the high scores froze when it was started again, but only behind a new name.** *(the player, v34)*  
+Cause: The letters of a new name fly, and their pictures were written over the show's own program. That did not matter as long as it was loaded again every time. Then we let it stay, to be quicker. It was tried twelve times in a row, but without a new name.  
+Fix: Behind a new name it comes from the disk again. Whoever keeps something that used to be loaded every time has to look at what writes over it while it is in use.
+
+**108. Fallen in the red zone, played on, and no black hole came.** *(the player, v34)*  
+Cause: The zone's program is loaded to the place of the hole, which will never be needed there again. But the round goes on from the bar of the hole.  
+Fix: It is asked for at the very moment of the fall, and only the 7 blocks that were written over: 3.6 seconds instead of 10. Behind every "never again" there is a question: not even if the player makes a mistake?

@@ -453,3 +453,11 @@ Javítás: Bekapcsolás előtt üres a képernyő, és jó helyre mutat. Ahol eg
 **106. A szebb szél megmutatott egy régebbi hibát.** *(minden kép átnézése, v33)*  
 Ok: A fekete lyuk körül fekete kockákból állt a keret. Amikor eltűnt, látszani kezdett egy magányos kocka, amely addig is ott volt.  
 Javítás: Egy kép javítása után az egészet kell újra megnézni, nem csak a javított helyet.
+
+**107. Másodszor indítva lefagyott a toplista-műsor, de csak új név után.** *(a játékos, v34)*  
+Ok: Az új név betűi repülnek, és a képeik a műsor saját programjára íródtak. Amíg minden alkalommal újra betöltődött, ez nem számított. Aztán a helyén hagytuk, hogy gyorsabb legyen. Tizenkétszer kipróbáltuk egymás után, de új név nélkül.  
+Javítás: Új név után újra a lemezről jön. Aki megtart valamit, amit addig mindig újratöltött, annak azt is meg kell néznie, mi írja felül használat közben.
+
+**108. A vörös zónában elesett, folytatta, és nem jött a fekete lyuk.** *(a játékos, v34)*  
+Ok: A zóna programja a lyuk helyére töltődik, mert ott már soha többé nem kell. A folytatás viszont a lyuk ütemétől indul.  
+Javítás: Már az esés pillanatában visszakéri, és csak azt a 7 blokkot, amelyet felülírt: 10 másodperc helyett 3,6. A „soha többé” után érdemes megkérdezni: akkor sem, ha a játékos hibázik?
