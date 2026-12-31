@@ -64,6 +64,7 @@ nmi_old: .res 2
 device: .res 1
 fast:   .res 1
 language: .res 1                ; the number of the chosen one, for the introduction
+place_no: .res 1                ; and the line of the menu it was chosen from, + $80: a language can stand there for several countries
 langs_todo: .res 1              ; <> 0: that has to be done, when the drive does not run our program
 language_letters: .res 5        ; how its file is called behind LANGUAGE-, for the film loader where the KERNAL loads (src/film/kernel.s)
 .segment "ZP2" : zeropage       ; BASIC's scratch area, the KERNAL does not need it

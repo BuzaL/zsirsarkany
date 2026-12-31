@@ -91,6 +91,8 @@ langs_slow:                             ; the KERNAL is there, interrupts are on
 no_turning:                             ; carry: Hungarian instead
         lsr langs_at_once
         bcc :+
+        lda #HOME_ITEM + $80
+        sta place_no
         lda #0
         sta langs_number
         sta language

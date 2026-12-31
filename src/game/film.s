@@ -110,7 +110,7 @@ out:    rts
 .endproc
 
 .segment "BOOT2"
-film_box:     .res 24
+film_box:     .res 25
 .proc film_stash                        ; at the start, before the variables of pages 2 and 3 are cleared. Keeps A
         pha
         ldx #15
@@ -118,13 +118,15 @@ film_box:     .res 24
         sta film_box,x
         dex
         bpl :-
-        ldx #7
+        ldx #8
 :       lda FILM_KEPT_2,x
         sta film_box + 16,x
         dex
         bpl :-
         lda KEPT_LANGUAGE
         sta language_no
+        lda KEPT_PLACE                  ; (after a film the right one follows from film_box)
+        sta saved_place
         ldx #4
         lda #0
 :       sta lap_rocks,x

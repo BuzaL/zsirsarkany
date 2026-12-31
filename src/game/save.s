@@ -20,8 +20,9 @@ SAVE_FROM  = $fb                ; zero page: where the data begins
 .segment "BSS"
 save_device:  .res 1            ; the drive the game came from; less than 8: none
 unsaved:      .res 1            ; <> 0: there is something new to save
+saved_place:  .res 1            ; the line of the language menu + $80; directly behind it (src/film/film.inc)
 .segment "RODATA"
-save_magic:   .byte "ZS", SETTINGS         ; on the disk the number of the language stands in place of the first one
+save_magic:   .byte "ZS", SETTINGS         ; on the disk the line of the language menu stands in place of the first one
 save_wipe:    .byte "S0:"
 save_name:    .byte "SAVED", FILE_SUFFIX
 SAVE_NAME_LEN = * - save_name
@@ -211,7 +212,7 @@ out:    rts
         sta SAVE_OUT+3,x
         dex
         bpl :-
-        lda language_no
+        lda saved_place
         sta SAVE_OUT
         ldx #SETTINGS-1
 :       lda custom,x

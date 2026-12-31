@@ -2557,7 +2557,9 @@ move_country:
         rts
 :       dec land_pos
         jmp draw_country
-@new:   sta land_is
+@new:
+find_country:                           ; number A: an empty place for it, and where its text is
+        sta land_is
         tax                             ; look for its name: the texts lie one after the other
         lda #<countries
         sta land_text
@@ -3399,6 +3401,9 @@ finish: lda #1
         clc
         adc first
         tax
+        txa
+        ora #$80
+        sta place_no
         lda item_language,x
         jsr langs_there
 goes_on: ldx #F_SAVE                     ; the next job: the introduction, which goes on with the game; without one the game
@@ -3455,38 +3460,75 @@ at_once:
         sta langs_from + 1
         lda #>__LANGS_LOAD__
         sta langs_from + 2
-        lda SAVED + 1
-        cmp #'S'
-        bne :+
-        lda SAVED
-        cmp #LANGS_ALL
-        bcc :++
-:       lda #0
-:       jsr langs_there
+        jsr saved_item
+        bcc :+
+        ldy #HOME_ITEM
+:       tya
+        ora #$80
+        sta place_no
+        lda item_language,y
+        pha
+        ldx #0                          ; the names and letters of the countries: to their place
+:       .repeat 3, i
+        lda __FAR_LOAD__ + i*$100,x
+        sta $fc00 + i*$100,x
+        .endrepeat
+        lda __FAR_LOAD__ + $2fa,x       ; (not over the vectors)
+        sta $fc00 + $2fa,x
+        inx
+        bne :-
+        lda item_country,y              ; its country stands above the bar
+        jsr find_country                ; (land_pos is 0: it has risen)
+        jsr draw_country
+        ldx #23
+:       txa
+        clc
+        adc #C_LAND
+        sta SCREEN + 20*40 + 8,x
+        lda #1
+        sta COLOURS + 20*40 + 8,x
+        dex
+        bpl :-
+        pla
+        jsr langs_there
         inc langs_at_once
         lda #$1b
         sta $d011
         jmp goes_on
 fast_mark: start_mark
 .segment "CODE"
-; --- the language of the last time (its number is the first byte of SAVED): the menu begins there, and goes on by itself after some seconds
-; if nobody touches anything ---
-SAVED = $0334
-AS_BEFORE = 200                         ; frames
-saved_choice:
-        ldx #FIRST_CONTINENT
+; --- the choice of the last time, the first byte of SAVED: the line of the menu + $80, or in files of older versions the number of the language;
+; $ff if there is none. Y = line, carry set: none ---
+saved_item:
         lda SAVED + 1
         cmp #'S'
-        bne @out
-        ldy #0
+        bne @none
+        lda SAVED
+        bpl @old
+        and #$7f
+        tay
+        cpy #ITEMS
+        rts
+@old:   ldy #0
 :       lda item_language,y
         cmp SAVED
         beq @found
         iny
         cpy #ITEMS
         bne :-
-        beq @out
-@found: ldx #CONTINENTS
+@none:  sec
+        rts
+@found: clc
+        rts
+; --- the menu begins there, and goes on by itself after some seconds
+; if nobody touches anything ---
+SAVED = $0334
+AS_BEFORE = 200                         ; frames
+saved_choice:
+        ldx #FIRST_CONTINENT
+        jsr saved_item
+        bcs @out
+        ldx #CONTINENTS
 :       dex                             ; the last continent that does not begin behind it
         tya
         sec

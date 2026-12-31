@@ -7,7 +7,7 @@ BLAST_MAX   = 10                ; radius in characters: 20 of them = 160 pixels 
 BLAST_TURNS = 4                 ; frames for one step: every fourth row at a time (this is what trembles)
 BLAST_SUCK  = 3                 ; steps of the shrinking ring before it
 
-.segment "BSS"
+.segment "OLDVARS"                      ; (every game sets them)
 bombs:        .res 2            ; how many each dragon carries
 .segment "NEAR"
 blast_top:    .res 1            ; the lines a weapon's ring reaches: first ...

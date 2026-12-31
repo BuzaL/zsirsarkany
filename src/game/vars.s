@@ -346,7 +346,7 @@ bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
 .segment "OLDVARS"                      ; not cleared at the start
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 live_old:     .res 4            ; the picture in the other one of the two sprites, see live_shown
-              .res 2 * NUM_STARS - 4    ; free. (The places of the stars are in the code now)
+              .res 2 * NUM_STARS - 6    ; free (two of them are "bombs", blast.s). (The places of the stars are in the code now)
 ; pebbles
 pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right (pebbles_clear is their beginning)
 pb_at:        .res NUM_PEBBLES  ; column
