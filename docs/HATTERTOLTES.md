@@ -12,9 +12,8 @@ A tömörített nyitókép, a fekete lyuk négy képe, az 5. pálya programja, a
 | a 4. pálya megnyert körének statisztikája, vagy az 5. pálya indítása a menüből | az 5. pálya programja és képe (`STAGE-5`) | kb. 5,5 s; ha várni kell rá, a csík látszik |
 | egy vesztett kör statisztikája, menü | a toplista-műsor (`HIGH SCORES-2`, `HIGH SCORES-1`) | kb. 19 s; addig az egyszerű toplista látszik |
 | az 5. pálya megnyert körének statisztikája | a filmtöltő (`FILM LOADER`), lásd `BEFEJEZES.md` | kb. 6,5 s |
-| menü a toplista után | a nyitókép (`LOGO`) | kb. 10 s, a menü 15 s után mutatja |
 
-Ha senki nem nyúl a menühöz, a műsor és a kép egyszer-egyszer jön elő; utána a meghajtó pihen, és a nyitókép az egyszerű toplistával váltakozik. Egy fájl így egy tartózkodás alatt legfeljebb egyszer töltődik. Ha a műsor egyszer kellett (F7, vagy magától jött volna), a menü nem dobja el a felét: jön tovább, amíg meg nem nézték. Az egyszerű toplista alatt három pont jelzi, hogy tölt; utána magától megjelenik.
+A műsor egyszer töltődik be, és a helyén marad, amíg egy kör el nem kezdődik (2026-12-31 óta). Futás közben szétköltözik és felülírja a saját betöltött példányát; a végén a `show.s` `put_back` mindent visszarak, a változók kezdőértékével együtt, így a következő F7-re azonnal indul. A nyitókép ugyanezt a helyet kérné, ezért lemezen csak induláskor látszik. Ahol a töltés nem kerül időbe (böngésző), és a cartridge-en, ott továbbra is váltakoznak. Az egyszerű toplista alatt három pont jelzi, hogy tölt; utána magától megjelenik.
 
 ## Hogyan
 
