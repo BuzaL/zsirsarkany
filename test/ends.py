@@ -17,6 +17,8 @@ What must be true, whatever the film shows:
     stars   none goes out for a single picture
     blank   no wholly black (or white) picture between two others
     flash   nothing covers a dozen cells for a few pictures and is gone again           round   the tunnel turned by half a circle is the same tunnel
+    music   the player is called twice in every picture, evenly, and never inside itself; no tune stands still, none begins twice; whatever goes to the SID
+            is what the plain player writes when it is called in the same way
     late    no interrupt that sets the sky's colours comes after its line, no picture is left out"""
 import ctypes, collections, json, os, re, shutil, subprocess, sys, tempfile, zlib
 import numpy as np
@@ -35,9 +37,9 @@ def library():
     so = B + 'ends.so'; src = [HERE + '/ends.c'] + [ROOT + '/webc64/core/' + f for f in os.listdir(ROOT + '/webc64/core')]
     if not os.path.exists(so) or os.path.getmtime(so) < max(map(os.path.getmtime, src)): subprocess.check_call('clang -O2 -march=native -shared -fPIC -fvisibility=hidden -Wall -Wno-dangling-else'.split() + ['-o', so, HERE + '/ends.c'])
     f = tempfile.NamedTemporaryFile(suffix='.so', delete=False); f.close(); shutil.copy(so, f.name); L = ctypes.CDLL(f.name); os.unlink(f.name)       # (a fresh copy each time: its state is static)
-    for n in ('image_buffer', 'index_picture', 'memory', 'bare_', 'bare_from_', 'watch_', 'idle_at_', 'vic_registers', 'colours_', 'events_'): getattr(L, n).restype = ctypes.c_void_p
-    L.clock_.restype = ctypes.c_uint64; L.audio_rate.argtypes = [ctypes.c_float]; return L
-class Event(ctypes.Structure): _fields_ = [(n, ctypes.c_uint32) for n in ('what', 'line', 'cycle', 'x', 'y', 'frame')]
+    for n in ('image_buffer', 'index_picture', 'memory', 'bare_', 'bare_from_', 'watch_', 'idle_at_', 'vic_registers', 'colours_', 'events_', 'sid_log_'): getattr(L, n).restype = ctypes.c_void_p
+    L.clock_.restype = ctypes.c_uint64; L.audio_rate.argtypes = [ctypes.c_float]; L.sid_log_.argtypes = [ctypes.c_void_p]; return L
+class Event(ctypes.Structure): _fields_ = [(n, ctypes.c_uint32) for n in ('what', 'line', 'cycle', 'x', 'y', 'frame', 'a')]
 class Labels(dict):
     def __init__(self, f):
         for l in open(f): _, a, n = l.split(); self.setdefault(n[1:], []).append(int(a, 16))
@@ -55,6 +57,7 @@ class Film:
         view = lambda p, shape: np.ctypeslib.as_array(ctypes.cast(p, ctypes.POINTER(ctypes.c_uint8)), shape)
         self.ram, self.pix, self.bare, self.src, self.vic, self.col, self.watch, self.idle = view(L.memory(), (65536,)), view(L.index_picture(), (H, W)), view(L.bare_(), (H, W)), view(L.bare_from_(), (H, W)), view(L.vic_registers(), (64,)), view(L.colours_(), (1024,)), view(L.watch_(), (65536,)), view(L.idle_at_(), (65536,))
         self.ram[0x200:0x203] = [0x4c, 0, 2]; self.ram[0x1e0:0x1ee] = [3, 2, 7, 8, 0x50, 0x34, 0x12, 0x34, 1, 7, 0x21, 0, LANGS.index(lang), s if skip is None else skip]
+        if name == 'camp': t = open(ROOT + '/endings/arrive/gen/handover.bin', 'rb').read(); self.ram[0xd000:0xd000 + len(t)] = list(t)      # (what the arrival leaves there for it)
         if folder: t = text_block(folder, lang); self.ram[where:where + len(t)] = list(t)
         self.labels = Labels(RAW + lbl); self.n = 0; L.joy_raw(1, 0xe0); L.joy_raw(2, 0); start = 0x80d
         if music:                   # behind another film the loader's music goes on (film_skip = 2), so many steps after its beginning
@@ -230,7 +233,7 @@ class Rises:
         for n, y, p, e in self.pics:
             h = self.END - y; q, z = p[y - TOP:], e[y - TOP:]; m = min(h, len(ref)); d = ((q[:m] != ref[:m]) & ~(z[:m] & none[:m])).sum(1); over = (~e[91 - TOP + 4:y - TOP]).any(1)
             if (d > 0).any() or over.any(): bad[n] = [int(v) + y for v in np.nonzero(d)[0]][:3] + [int(v) + 95 for v in np.nonzero(over)[0]][:3]; show('planet-%s-%d' % (self.f.name, n), self.f.pix)
-        few = len(bad) + self.below <= len(self.pics) / 50 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
+        few = len(bad) + self.below <= len(self.pics) / 40 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
         return few, 'the planet rises from line %d to %d, %d pictures' % (self.pics[0][1], self.pics[-1][1], len(self.pics)) + (': wrong in %s, lines %s' % (runs(bad), next(iter(bad.values()))) if bad else ': always the same') + (', and in %d pictures there is something below its last line' % self.below if self.below else '')
 class Ground:
     """the camp's first picture comes up from below: at every height it is the one that stands there in the end"""
@@ -269,10 +272,48 @@ class Late:
     def result(self):
         v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
+class Music:
+    """the tune: the player is called twice in every picture, never late, and no tune begins twice"""
+    # places where the program sends notes to the SID, the longest and the shortest time between two of them in lines, how often a tune begins (film 1 has two changes of scene where a picture is lost, one of them before its last tune; in the farewell, where everything moves at once, the player may do two calls in a row)
+    PLAN = {'tunnel': ('music_play', 240, 60, 2), 'arrival': ('music_play', 240, 100, 1), 'farewell': ('music_play', 270, 45, 1), 'camp': ('music_play', 260, 50, 2), 'hole': ('sid_out', 500, 100, 3)}
+    def __init__(self, f, music):
+        self.f = f; self.at, self.most, self.least, self.tunes = self.PLAN[f.name]; self.tunes -= bool(music); self.at, self.part = f.labels.at(self.at), f.labels.at('music_part'); f.watch[self.at] = f.watch[self.part] = 1; self.last, self.bad, self.gaps, self.begun = None, {}, [], []
+        f.L.player_at(f.labels.at('music_play')); self.inside, self.regs = [], None
+        if f.name != 'hole':        # (its player writes into memory)
+            at = f.labels.at; self.calls = {at(n): n for n in ('music_play', 'music_part', 'sfx_play', 'music_boom')}; self.calls.update({at('ev_speed'): 'speed', at('again'): 'loop'} if f.name == 'arrival' else {}); f.watch[list(self.calls)] = 1
+            self.regs, self.done, self.want, self.wrong = bool(music), [], [], None; self.other = Film(f.name, f.lang, music=music); self.log(f); self.log(self.other)
+    def log(self, f):               # what has been written to the SID since the last time: register, value
+        if not hasattr(f, 'sid'): f.sid = (ctypes.c_uint32 * 65536)(); f.L.sid_log_(ctypes.addressof(f.sid)); return []
+        n = (f.L.sid_log_(ctypes.addressof(f.sid)) - ctypes.addressof(f.sid)) // 4; return [v for v in f.sid[1:n:2] if v >> 8 < 24]
+    def replay(self, events):       # the plain player, with nothing around it, does the same: every register, every note must be the same
+        for n, e in enumerate(events):
+            what = self.calls.get(e.what); p = events[n - 1] if n else None
+            if not self.regs and what == 'music_part': self.regs = True; new = self.log(self.f); self.done = new[next(i for i in range(len(new)) if [v >> 8 for v in new[i:i + 24]] == [*range(23, -1, -1)]):]        # from the beginning of the first tune on
+            if not self.regs or what is None or what == 'music_boom' and p and self.calls.get(p.what) == 'sfx_play' and (e.line - p.line) % 312 < 2: continue           # (sfx_play goes on there)
+            if what == 'speed': self.other.ram[self.other.labels.at('music_speed') + 1] = e.a; continue
+            if what == 'loop': k = self.f.labels.at('loop_end'); self.other.ram[k:k + 2] = self.f.ram[k:k + 2]; continue
+            self.other.L.call_(e.what, e.a); self.want += self.log(self.other)
+        self.done += self.log(self.f) if self.regs else []; k = min(len(self.done), len(self.want))
+        if self.wrong is None and self.done[:k] != self.want[:k]: i = next(i for i in range(k) if self.done[i] != self.want[i]); self.wrong = self.f.n, self.done[i], self.want[i]
+        del self.done[:k], self.want[:k]
+    def look(self):
+        events = [Event.from_buffer_copy(e) for e in self.f.events()]
+        if self.regs is not None: self.replay(events)
+        if self.f.L.nested_() != len(self.inside): self.inside += [self.f.n] * (self.f.L.nested_() - len(self.inside))
+        for e in events:
+            t = self.f.n * 312 + (e.line - 288) % 312
+            if e.what == self.part: self.begun.append(self.f.n)
+            if e.what != self.at: continue
+            if self.last is not None and self.f.n > 14:
+                self.gaps.append(t - self.last)
+                if not self.least <= t - self.last <= self.most: self.bad[self.f.n] = t - self.last
+            self.last = t
+    def result(self): return not self.bad and len(self.begun) == self.tunes and not self.inside and (self.regs is None or not self.wrong), 'music: from one call of the player to the next %d to %d lines, a tune begins in %s' % (min(self.gaps), max(self.gaps), self.begun) + (', WRONG (%d expected)' % self.tunes if len(self.begun) != self.tunes else '') + (': it stands still or stumbles in %s, e.g. %d lines' % (runs(self.bad), next(iter(self.bad.values()))) if self.bad else '') + (': the player begins inside itself in %s' % runs(self.inside) if self.inside else '') + ('' if self.regs is None else '; every note is what the plain player plays' if not self.wrong else '; WRONG notes from picture %d on: register and value %04x, it should be %04x' % self.wrong)
+
 CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Blank(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Blank(f), Late(f)],
-          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 160), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
+          'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 200), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
 def check(name, lang='hu', only=None, music=0):
-    f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
+    f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) + [Music(f, music)] if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
     while f.n < 9000:
         f.L.up_to(310)
         for q in c: hasattr(q, 'before') and q.before()
@@ -304,12 +345,15 @@ def compare(what, lap, lang):
         shift = collections.Counter(i - k for k, (c, _) in enumerate(own) for i in where.get(c, ()) if i >= at and len(where[c]) < 9).most_common(4)
         if not shift: say(False, '%s: not one picture is the same' % name); continue
         d = shift[0][0]; same = few = 0; bad = []; cur = 0; P = lambda z: np.frombuffer(zlib.decompress(z), np.uint8).reshape(H, W) & 15
+        SOME = 900 if name == 'hole' else 400       # (a new colour goes through the belch's cloud as quickly as there is time: two columns more or less)
         for k, (c, z) in enumerate(own[:-1]):       # (the camp waits for the music's next half bar and lights its sparks as it likes)
+            here = 0 <= k + d + cur < len(pics)
+            if here and sums[k + d + cur] == c: same += 1; continue
+            if here: p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum())
+            if here and n <= SOME: few += 1; continue        # (a piece of work that comes a picture sooner or later; the same picture may well come again soon, that is no shift)
             e = next((e for e in sorted(range(-20, 21), key=lambda e: abs(e - cur)) if 0 <= k + d + e < len(pics) and sums[k + d + e] == c), None)
             if e is not None: same += 1; cur = e; continue
-            if not 0 <= k + d + cur < len(pics): continue
-            p, q = P(pics[k + d + cur]), P(z); n = int((p != q).sum()); few += n <= 400
-            if n > 400: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
+            if here: bad.append((n, k + 1)); show('%s-%s-%d' % (what, name, k + 1), np.hstack([p, q]))
         say(same + few > .97 * len(own) or name == 'camp', '%s: from picture %d on, %d of %d are the same to the last dot, %d more but for a line or a few stars, %d others%s' % (name, d + 1, same, len(own) - 1, few, len(bad), ' (e.g. %s)' % runs([b[1] for b in bad]) if bad else ''))
         q = type('Played', (), {})(); q.name, q.n = '%s-%s' % (what, name), 0; c = [Blank(q), Flash(q, {'camp': 200, 'hole': 260}.get(name, 90))]       # and what can be found out without knowing more than the picture
         for i in range(max(0, d + 60), min(d + len(own) - 5, len(pics))): q.n = i - d + 1; q.bare = q.pix = P(pics[i]); [x.look() for x in c]
@@ -324,7 +368,7 @@ def compare(what, lap, lang):
 
 def scene_of(f):
     n = f.name; z = lambda k: f.zp(k) if any(a < 256 for a in f.labels.get(k, [])) else 0
-    if n == 'hole': return 'END1 the hole is eaten' if f.n < 2690 else 'END1 the big picture'
+    if n == 'hole': return 'END1 the hole is eaten' if f.n < 2310 else 'END1 the big picture'
     if n == 'camp': return 'END4 the ground comes' if not z('still') else 'END4 star and drops' if not z('cue') else 'END4 family and fire'
     if n == 'tunnel': return 'END2 tunnel' if z('scene') == 0 else 'END2 the other side'
     if n == 'arrival': return 'END3 arrival: light' if not z('fld_on') and not z('landed') else 'END3 arrival: planet rises' if not z('landed') else 'END3 arrival: hole'

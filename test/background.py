@@ -45,16 +45,16 @@ if 'vortex' in sys.argv:                        # the dragon with its bar until 
     a = load_labels(BUILD + '/loader.lbl')['sync'] + 5; assert drive_mem(v, a, 3) == b'\x2c\x00\x1c'; [drive_poke(v, a + i, x) for i, x in enumerate(b'\xa9\x80\xea')]
     v.run_frames(20); v.poke('disk_have', b'\0'); choose(); v.run_frames(1500); shot('missing'); say(waits() and v.byte('disk_missing'), 'no disk: it waits, and shows that (test/nodisk.py)'); [drive_poke(v, a + i, x) for i, x in enumerate(b'\x2c\x00\x1c')]; t = v.clock(); n = until(lambda: not waits(), 1500); say(n < 1500 and v.byte('state') == 1, 'the disk again: the round begins after %.1f s' % ((v.clock() - t) / CPU_HZ)); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 if 'f7' in sys.argv:                            # the show is not thrown away while it is on its way
-    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; dots = lambda: v.mem(0x6000 + 20 * 40 + 18, 3) == bytes([102]) * 3   # (CH_DOT)
+    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; dots = lambda: v.mem(0x6000 + 20 * 40 + 18, 3) == bytes([102]) * 3   # (CH_DOT)
    
     def f7(at): v.run_until(v.sym(at)); v.poke('f7_hit', b'\1'); v.run_frames(3); until(lambda: v.byte('state') == 6, 30); say(v.byte('state') == 6, 'F7: the table')
     def fire(): v.joy(16); v.run_frames(5); v.joy(0); v.run_frames(40)
     menu = lambda: v.byte('state') == 0 and v.byte('idle') and not v.byte('fade'); v.joy(0, 1); v.joy(0, 2); until(lambda: v.byte('state') == 4 and not v.byte('fade'), 2000); v.run_frames(30)
     fire(); until(menu, 500); t0 = v.clock(); half = lambda: v.byte('table_half')
-    for k in range(3): f7('title_frame'); v.run_frames(60); say(dots(), 'three dots while it comes'); v.run_frames(60); fire(); until(menu, 500); v.run_frames(50); say(v.byte('disk_want') == 2 and not show(), 'back in the menu, it still comes: parts complete %d' % half())
-    f7('title_frame'); n = until(show, 1500); say(show(), 'the show comes by itself, %.1f s after the menu' % ((v.clock() - t0) / CPU_HZ)); v.run_frames(200); shot('f7'); fire(); until(menu, 500); say(v.byte('disk_want') == 0, 'then the picture is next')
-    v.run_frames(60); f7('title_frame'); v.run_frames(50); fire(); until(menu, 500); say(v.byte('disk_want') == 2, 'F7 meanwhile: the show again, and it is not thrown away'); until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500, lambda: v.poke('idle', b'\1\0')); f7('title_frame'); n = until(show, 100); say(show(), 'F7 when it is there: after %d frames' % n); v.run_frames(100); fire(); until(menu, 500); say(v.byte('disk_want') == 0, 'then the picture')
-    n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'which comes'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
+    for k in range(2): f7('title_frame'); v.run_frames(60); say(dots(), 'three dots while it comes'); v.run_frames(60); fire(); until(menu, 500); v.run_frames(50); say(v.byte('disk_want') == 2 and not show(), 'back in the menu, it still comes: parts complete %d' % half())
+    f7('title_frame'); n = until(show, 1500); say(show(), 'the show comes by itself, %.1f s after the menu' % ((v.clock() - t0) / CPU_HZ)); v.run_frames(200); shot('f7'); fire(); until(menu, 500); n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 700); say(v.byte('disk_want') == 2 and v.byte('disk_have') == 2, 'it stays when it is over; the second part has come %.1f s later' % (n / 50.12))
+    for k in range(4): v.run_frames(60 + 40 * k); f7('title_frame'); n = until(show, 100); say(show() and not v.byte('disk_state'), 'F7 again: it begins at once, %d pictures, nothing is loaded' % (n * 2)); v.run_frames(100 + 300 * k); fire(); until(menu, 500); say(not v.byte('disk_state') and v.byte('disk_have') == 2 and v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram')[:0xc00] == F['HIGH SCORES-2'][1][2:][:0xc00], 'and it is complete for the next time')
+    v.run_frames(600); say(not v.byte('disk_state') and v.byte('disk_have') == 2, 'the drive has its rest'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 robot.start(v, players); until(lambda: v.byte('state') == 1 and v.byte(1) == 0x35 and v.byte(0xd01a, 'io') & 1 and v.byte('music_bar') < 9, 4000); lost = v.byte('lost')
 n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('BLACK HOLE'), 'the hole came while playing: %.1f s, late frames %d' % (n * 2 / 50.12, v.byte('lost') - lost & 255))
 if KERNAL: say(v.byte('disk_alive') == 0, 'by the KERNAL'); until(lambda: v.byte('music_bar') >= robot.HOLE + 12, 3000, play); shot('kernal'); say(v.byte('hole_shown') < 4, 'the hole is on the screen: size %d in bar %d, state %d' % (v.byte('hole_shown'), v.byte('music_bar'), v.byte('state'))); l.close(); sys.exit(bad > 0)
@@ -66,27 +66,29 @@ SHIELD = min(int(l.split()[1], 16) for l in open(BUILD + '/game.lbl') if l.split
 turn = [0]
 def die():                                      # every rock is where the dragon is, so the round cannot be won meanwhile
     if v.byte('state') != 1: return
-    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); ys, xs = v.mem('ship_y', 2), v.mem('ship_xh', 2); turn[0] += 1
+    v.poke('hp', b'\1\1'); v.poke('safe', b'\0\0'); v.poke(SHIELD, b'\0\0'); r = v.sym('r_kind'); ys, xs = v.mem('ship_y', 2), v.mem('ship_xh', 2); turn[0] += 1; fly = [q for q in range(players) if not v.mem('ship_mode', 2)[q]] or [0]
     for i, k in enumerate(v.mem(r, 30)):
-        p = (i + turn[0]) % players              # (with two dragons: at each of them in turn)
+        p = fly[(i + turn[0] // 4) % len(fly)]   # (at those that still fly; the game looks at half of the rocks in every frame, so not every other one)
         if k and k < 4: v.poke(r + 180 + i, ys[p:p + 1]); v.poke(v.sym('r_xh') + i, bytes([min(xs[p] + 8, 170)]))
 until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3 and not v.byte('saved_count'), 'the question'); until(lambda: v.byte('scene') == 2, 900); say(v.byte('scene') == 2, 'nobody answers: the table of the round'); v.run_frames(100); say(v.byte('disk_file') >= 2 and motor(), 'the show of the table is being loaded')
 count = [0]
 def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)
 # back to the menu with a new high score: it is saved in the meantime. The disk is a copy: what is on it afterwards?
-v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); until(lambda: v.byte('state') == 0, 1500, press); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
+v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); until(lambda: v.byte('state') == 0, 1500, press); v.joy(0); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
 if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
 else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
 shot('menu')
-show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'
-n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
+show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'
+n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and (show() or v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:]), 'the show is there: %.1f s after the menu' % (n / 50.12))
 until(show, 3000); v.run_frames(300); shot('table'); say(show(), 'and it is shown'); until(lambda: not show(), 1500); until(lambda: v.byte('state') == 0, 100)
-n = until(lambda: v.byte('disk_have') == 0, 1500); say(there('LOGO'), 'the picture is back: %.1f s after the menu' % (n / 50.12))
-n = until(lambda: v.byte('state') == 4, 3000); v.run_frames(100); shot('logo'); say(v.byte('state') == 4, 'and shown after %.1f s' % (n / 50.12))
-v.joy(16); v.run_frames(8); v.joy(0); until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400); v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)
+busy = [0]; quiet = lambda: busy.__setitem__(0, busy[0] + (v.byte('disk_state') != 0))
+n = until(show, 3000, quiet); v.run_frames(300); shot('again'); say(show() and not busy[0], 'the menu left alone: the show once more after %.1f s, nothing is loaded for it' % (n / 50.12)); until(lambda: not show(), 1500, quiet)
+until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400, quiet); say(not busy[0] and v.byte('disk_have') == 2, 'and it stays')
+v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)
 n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('BLACK HOLE'), 'second game: the hole again'); 
+globe_home = lambda: int(__import__('re').search(r'HOME_ITEM *= *(\d+)', open(BUILD + '/menu-languages.inc').read())[1])      # the country, not only the language (src/game/save.s)
 l.close(); d = files(COPY); same = [n for n in d if d[n] != F[n]]; say(same == ['SAVED'] and len(d) == len(F), 'files that have changed on the disk: ' + ', '.join(same)); m = d['SAVED'][1]
-say(len(m) == 67 and m[:5] == bytes([0x34, 3, 0, 0x53, 12]) and m[2 + 19:2 + 64].find(bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03') in range(0, 45, 9), 'and it holds the new score')
+say(len(m) == 67 and m[:2] == b'\x34\3' and m[3:5] == b'\x53\x0c' and m[2] == globe_home() | 128 and m[2 + 19:2 + 64].find(bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03') in range(0, 45, 9), 'and it holds the new score')
 a, b = open(COPY, 'rb').read(), open(drive.DISK, 'rb').read(); t, s = d['SAVED'][0][0]; say(all(a[i] == b[i] for i in range(len(b)) if not AT(t, s) <= i < AT(t, s) + 256), 'nothing else is different')
 l = Load(disk=COPY, wait=170); v = l.v; l.choose(); l.finish(20); v.labels = L; v.run_frames(400); say(v.mem('table', 5) == bytes([L_A + ord(c) - 65 for c in 'PROBA']), 'loaded again: the score is in the table'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)

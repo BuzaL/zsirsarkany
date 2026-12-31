@@ -37,7 +37,7 @@ aw_dots_b     = MOVED + * - CHARS
               .incbin "dots-b.bin"
 aw_colour     = MOVED + * - CHARS
               .incbin "colour.bin"
-.segment "INIT"
+.segment "FLOOR"
 aw_screen:    .incbin "screen.bin"
 .segment "CODE2"
 aw_first:     .byte FIRST_CELLS
@@ -174,13 +174,13 @@ do_letters: lda #98             ; the end of row 5: letters in one colour
         lda #$00
         sta D016
         jmp iq_hard
-do_lower2: lda #122             ; the end of row 8: the big picture
-        cmp LINE
-        beq :+
-        bcs do_lower2
-:       ldx #$10
+do_lower2: ldx #$10             ; (the letters of row 8 have colours below 8, they do not mind)
         stx D016
-        ldx #$3b
+        lda #122                ; the end of row 8: the big picture
+:       cmp LINE
+        beq :+
+        bcs :-
+:       ldx #$3b
         jsr end_of_line
         jmp iq_hard
 .proc end_of_line               ; line A or later
@@ -261,7 +261,7 @@ each:   ldx #0
         sta v_d018
         lda #97
         sta iq_lo+2
-        lda #121
+        lda #120                ; (with 121 it came too late for the first line of the picture in half of all pictures)
         sta iq_lo+3
         lda #IQ_MORE + 2
         sta iq_do+2

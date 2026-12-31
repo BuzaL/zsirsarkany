@@ -228,9 +228,14 @@ next:   lda ob_on,x
         beq orb_end
         cpy #O_MINE
         bne not_mine
-        lda ob_on,x                     ; a mine soon stays where it is and blinks
+        lda ob_col,x                    ; a mine soon stays where it is and blinks, and at once at the edge of the
+        sbc #2                          ; screen, or it would wait outside (carry is set)
+        cmp #40 - 4
+        lda ob_on,x
+        bcs :+
         cmp #MINE_STAYS
         bcs flies
+:
         ldy state                       ; in the menu it does not wait for long: it shows its ring
         bne :+
         cmp #MINE_STAYS - 18
@@ -250,8 +255,7 @@ not_mine:
         jsr steer
 flies:  jsr orb_bend
         bcs orb_end
-        clc
-        lda ob_frac,x
+        lda ob_frac,x                   ; carry is clear
         adc ob_vl,x
         sta ob_frac,x
         lda ob_row,x
@@ -271,18 +275,17 @@ flies:  jsr orb_bend
         bcs gone
 :       ldy ob_kind,x
         lda o_step,y
-        ldy ob_dir,x
-        bpl :+
+        ldy ob_dir,x                    ; (the carry is set or not before that, by the row)
+        cpy #$80
+        bcc :+                          ; to the right
         eor #$ff
-        adc #1                          ; carry is clear
-:       clc
-        adc ob_col,x
+:       adc ob_col,x                    ; to the left: minus, with the carry
         sta ob_col,x
         clc
         adc #6                          ; so far outside that its tail has gone, too
         cmp #40 + 12
         bcs gone
-        jmp orb_draw
+        bcc orb_draw                    ; always
 gone:   jmp orb_free
 .endproc
 .proc orb_bend                          ; the hole pulls orb X; carry set: swallowed
@@ -291,10 +294,8 @@ gone:   jmp orb_free
         lda ob_col,x
         sec
         sbc hole_mid
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #14
+        jsr positive
+        cmp #14
         bcs free
         sta tmp
         lda ob_row,x
@@ -377,8 +378,7 @@ row:    ldy shape
         lda #99                         ; outside: nothing of it is drawn
         sta column
         lda #24
-:       tax
-        jsr row_pointers
+:       jsr row_a
         ldy column
 cell:   ldx shape
         inc shape
@@ -490,8 +490,7 @@ next:   dex
 hit:    txa
         pha
         tya
-        clc
-        adc #W_ROCKET
+        adc #W_ROCKET                   ; carry is clear
         sta shot_weapon
         lda tmp
         pha                             ; the orb
@@ -530,7 +529,7 @@ shoot:  pla                             ; the orb: the first three are those of 
         jsr orb_ring
         stx save_x
 ends:   jsr orb_end
-        jmp flies_on
+        beq flies_on                    ; always (orb_free leaves A = 0)
 pierces:
         lda hit_kind
         cmp #K_BIG
@@ -700,7 +699,7 @@ lines:  lda r_cy,y
         bcc yes
         cmp tmp
         rts
-yes:    clc
+yes:
         rts
 no:     sec
         rts

@@ -1,6 +1,6 @@
-/* camp.c - the pictures of ending A2: small dragons beside a dying star, and the family around it when it burns again. The dragon, the noise
+/* camp.c - the pictures of ending A2: a dying star in the desert, and how it burns again (the dragons beside it: family.py). The noise
  * and the black hole are those of gfx/title/title3d.c (render.py includes it with its settings made variable per thread).
- *   camp OUT.ppm STAGE SAND PHASE SHUT [WIDTH] [AA]     stage 0-3: the star grows (only the small ones are there), 4: the family; sand: 0 rock,
+ *   camp OUT.ppm STAGE SAND PHASE SHUT [WIDTH] [AA]     stage 0-3: the star grows, 4: it burns; sand: 0 rock,
  *   1 desert; phase: another moment of the fire; shut: 1 = all eyes are closed */
 #include TITLE
 #define W0 320
@@ -95,8 +95,6 @@ int main(int argc, char **argv) {
     LKEY = norm(v(-.30f,.78f,.62f)); LUNDER = norm(v(.2f,-.9f,.30f)); LFILL = norm(v(-.4f,-.7f,.5f)); float hot = STAGE/4.f;
     KEY = SAND ? .40f - .16f*hot : .42f - .12f*hot; FILL = .7f; KEYI = .8f; UNDER = .1f + .3f*hot; DISKI = .8f + 2.8f*hot*hot;
     LAMP[NL++] = (Lamp){v(FX,-FY+7*(STAGE == 4),30), mul(v(1.5f+3.1f*hot*hot, .45f+1.65f*hot*hot, .06f+.30f*hot*hot), 1), 34+28*hot};
-    float z = SAND ? 64 : 0; if (STAGE == 4) { put_dragon(74, SAND ? 135 : 138, z, 20.5f, .55f, .18f, -.16f, .42f, 1.06f, 0); put_dragon(SAND ? 233 : 246, SAND ? 136 : 139, z-4, 19.5f, 3.14159f-.55f, .18f, -.16f, -.58f, 1.06f, 1); }
-    float look = .10f + .16f*hot; put_dragon(122, 165, SAND ? 84 : 60, 9.5f, .55f, look, -.1f, .42f, 1.45f, 1); put_dragon(199, 166, SAND ? 84 : 60, 9.f, 3.14159f-.5f, look, -.1f, -.36f, 1.45f, 0);
     unsigned char *im = malloc(W*H*3); V *pic = malloc(W*H*sizeof(V)); float *dep = malloc(W*H*sizeof(float));
     #pragma omp parallel for schedule(dynamic, 4)
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { LKEY = norm(v(-.30f,.78f,.62f)); LUNDER = norm(v(.2f,-.9f,.30f)); LFILL = norm(v(-.4f,-.7f,.5f)); V c = v(0,0,0); float zm = -1e9f;

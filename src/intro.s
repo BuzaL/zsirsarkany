@@ -42,6 +42,9 @@ DOTS       = 24 * 40 + 16
 ARROW_LEFT = 24 * 40 + 13
 ARROW_RIGHT = 24 * 40 + 25
 .import __RESIDENT_LOAD__, __RESIDENT_RUN__, __RESIDENT_SIZE__
+.ifndef TAPE
+.include "tune-fix.inc"
+.endif
 
 .segment "ZP" : zeropage        ; BASIC's, free for everybody here
 src:    .res 2
@@ -98,6 +101,39 @@ place = place_z
 .endif
         lda #$35
         sta $01
+.endif
+.ifndef TAPE
+; --- the tune of the language menu, for the time from the unpacking of the game until the reader goes on: the packed game leaves these three pages
+; free (src/unpack.s, EARLY). Behind it what the part that stays has no room for ---
+        ldx #0
+:       .repeat 3, i
+        lda TUNE_WAS + i * 256,x
+        sta TUNE_AT + i * 256,x
+        .endrepeat
+        inx
+        bne :-
+        lda #<TUNE_AT
+        sta p
+        lda #>TUNE_AT
+        sta p + 1
+@fix:   ldy tune_places,x               ; (x = 0)
+        inx
+        cpy #$ff
+        beq @page
+        lda (p),y
+        clc
+        adc #>(TUNE_AT - TUNE_WAS)
+        sta (p),y
+        bne @fix                        ; (always)
+@page:  inc p + 1
+        lda p + 1
+        cmp #>TUNE_AT + 3
+        bne @fix
+        ldx #music_end - music_start - 1
+:       lda music,x
+        sta music_start,x
+        dex
+        bpl :-
 .endif
         ldx #0                          ; the part that stays
 :       lda __RESIDENT_LOAD__,x
@@ -239,6 +275,37 @@ place = place_z
         jmp stage2
 .endif
 
+.ifndef TAPE
+tune_places: tune_fix
+music:
+.org TUNE_AT + TUNE_SIZE
+music_start:                            ; from the beginning, with the instrument of the continent
+        lda TUNE_INSTRUMENT
+        pha
+        jsr TUNE_INIT
+        pla
+        sta TUNE_INSTRUMENT
+        lda #<irq
+        sta $fffe
+        lda #>irq
+        sta $ffff
+        rts
+music_frame:
+        inc frame
+        jsr TUNE_PLAY
+        jmp poll
+music_stop:                             ; ... and dark, and the I/O chips away
+        jsr TUNE_HUSH                   ; (A = 0)
+        sta $d418
+        lda #$0b
+        sta $d011
+        dec $01                         ; $35 -> $34
+        rts
+music_end:
+.reloc
+        .assert music_end <= INTRO_TOP, error, "the tune is too long"
+        .assert music_end - music_start <= 128, error, "the loop"
+.endif
 ; --- the texts of all pages: from the language's block, from the game's texts or from here -----------------------------------------------
 make_texts:
         lda block                       ; its own letters lie in front
@@ -703,12 +770,11 @@ stick:  ora #0
         bne back
         lda #$fe
         jsr keys
-        tax
-        and #2                          ; return
-        bne go
-        txa
-        and #4                          ; cursor right, with shift: left
-        beq :+
+        lsr
+        lsr
+        bcs go                          ; return
+        lsr
+        bcc :+                          ; cursor right, with shift: left
         lda #$fd
         jsr keys
         bmi back
@@ -973,10 +1039,14 @@ unpacking:
         lda #0                          ; the bar below the picture
         sta $d015
 .endif
+.ifdef TAPE
         lda #<irq
         sta $fffe
         lda #>irq
         sta $ffff
+.else
+        jsr music_start
+.endif
         lda #$7f
         sta $dc0d
         lda $dc0d
@@ -998,8 +1068,12 @@ irq:    pha
         lda #$35
         sta $01
         sta $d019
+.ifdef TAPE
         inc frame
         jsr poll
+.else
+        jsr music_frame
+.endif
         pla
         sta $01
         pla
@@ -1012,12 +1086,15 @@ irq:    pha
 ; --- the game is there ---
 wait:   lda #$35
         sta $01
-        ldx #5                          ; the dragon is ready ...
-        txa                             ; (5 is green)
+        ldx #5                          ; the dragon is ready ... ($35, too, is green: a colour is only the lower half)
 :       sta COLOURS + 23 * 40 + 34,x
         sta COLOURS + 24 * 40 + 34,x
         dex
         bpl :-
+        lda #1                          ; its eye and its lower jaw are white, as with the others ("low" in tools/intro.js)
+        sta COLOURS + 23 * 40 + 37
+        sta COLOURS + 24 * 40 + 38
+        sta COLOURS + 24 * 40 + 39
 @ready: lda through                     ; ... and the key shines until the reader says go
         bne @go
         lda frame
@@ -1027,18 +1104,20 @@ wait:   lda #$35
         tax
         lda shine,x
         jsr enter
-        jmp @ready
-@go:    sei
-        ldx #0
-        stx $d01a
-        inx
-        stx $d019
-        stx INTRO_MARK                  ; once only
+        bmi @ready                      ; always
+@go:    sei                             ; A = 1
+        sta $d019
+        sta INTRO_MARK                  ; once only
+        lsr
+        sta $d01a
+.ifdef TAPE
         lda #$0b
         sta $d011
-        lda #$34
-        sta $01
+        dec $01                         ; $35 -> $34
         rts
+.else
+        jmp music_stop
+.endif
 shine:  .byte 12, 15, 1, 1, 13, 1, 1, 15
 
 page_lo: .lobytes PAGES_AT

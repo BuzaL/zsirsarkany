@@ -161,7 +161,7 @@ tables1: picture_tables1
         bne :-
         lda #S_PICTURE
         sta state
-        jmp menu_open
+        bne menu_open                   ; always
 .endproc
 .endif
 
@@ -224,15 +224,14 @@ caption_colours: .byte 15, 12, 11
         bne out
 :       lda fade
         bne out
-        jsr menu_open                   ; it has faded out
-        jmp frame_done
+        beq menu_open                   ; always; it has faded out
 show:   jsr anybody
         bne leave
         jsr idle_long
         bcc out
 leave:  ldx #1
         jsr fade_start
-out:    jmp frame_done
+out:    rts
 .endproc
 
 .else
@@ -260,6 +259,7 @@ picture_frame = table_frame
         lda state                       ; from a game: they are all still there
         cmp #S_PICTURE
         bne kept
+.macro old_letters
         ldx #0                          ; four copies of the fixed characters
 :       .repeat 4, i
         lda FIXED_CHARS + i*$100,x
@@ -271,12 +271,13 @@ picture_frame = table_frame
         inx
         bne :-
         jsr copy_sets
-        lda #$ff                        ; the live sprites have to be drawn again
-        ldx #3
-:       sta live_id,x
-        sta live_old,x
-        dex
-        bpl :-
+        jsr forget_pictures             ; the live sprites have to be drawn again
+.endmacro
+.ifdef CART
+        jsr letters_back
+.else
+        old_letters
+.endif
 kept:
 .ifndef TAPE
         jsr wish
@@ -291,6 +292,9 @@ kept:
         lda #$ff
         sta split_colour
         jsr title_start
+.ifdef CART
+        jsr cart_show                   ; (behind title_start, which may have unpacked another dragon in its place)
+.endif
         ldx #0                          ; keep the colours for the fade, show none yet
         txa
         jsr fill_screen::fill_colours
@@ -311,8 +315,14 @@ kept:
         sta screen_mode
         sta $d011
         ldx #0
-        jmp fade_start
+        beq fade_start                  ; always
 .endproc
+.ifdef CART
+.proc letters_back                      ; (cart.s wants them, too)
+        old_letters
+        rts
+.endproc
+.endif
 
 .proc hud_darken                        ; the score lines take one step towards black
         ldx #15

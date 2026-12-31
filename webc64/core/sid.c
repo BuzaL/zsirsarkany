@@ -150,6 +150,13 @@ static void run_voice(voice_t *o, int n, float *to, float zero, float vdc) {
     else for (; k; k--) { o->acc = a = (a + f) & 0xffffff; *to++ += (dac12[waveform(o, o)] - zero) * g + vdc; } }
   o->acc = a; if (w) waveform(o, o);
 }
+#ifdef SID_PARTS                                 /* only for the demo of the weapons' sounds: who is how loud, and who is heard at all */
+/* 0 melody, 1 chords, 2 bass and drums, 3 shot. The program tells in two registers that the chip does not have, $d41d for voice 2 and $d41e for
+   voice 3, whose sound that is at the moment (0 = the voice's own) */
+static float part_gain[4] = { 1, 1, 1, 1 }, part_sum[4], part_square[4]; static f32 part_rms[4]; static int part_n;
+static inline int part_of(int i) { int m = i ? sreg[0x1c + i] & 3 : 0; return m ? m : i; }
+static inline float part(int i, float x) { const int p = part_of(i); part_sum[p] += x; part_square[p] += x * x; return x * part_gain[p]; }
+#endif
 /* one cycle of everything, for hard sync, ring modulation and the test bit */
 static void run_linked(int at, float zero, float vdc) {
   for (int i = 0; i < 3; i++) { voice_t *o = &vo[i];
@@ -162,6 +169,9 @@ static void run_linked(int at, float zero, float vdc) {
     if (o->ctrl & 2 && s->msb_up && !(s->ctrl & 2 && ss->msb_up)) o->acc = 0; }
   for (int i = 0; i < 3; i++) { voice_t *o = &vo[i];
     float x = (dac12[waveform(o, &vo[(i + 2) % 3])] - zero) * dac8[o->env] + vdc;
+#ifdef SID_PARTS
+    x = part(i, x - vdc) + vdc; if (part_gain[part_of(i)] == 0) { to_mixer[at] += x; continue; }
+#endif
     if (filt_mask >> i & 1) to_filter[at] += x; else if (i < 2 || !v3off) to_mixer[at] += x; }
 }
 HOT void sid_sync(void) {
@@ -174,8 +184,14 @@ HOT void sid_sync(void) {
     int len = n < CHUNK ? n : CHUNK; n -= len;
     for (int i = 0; i < len; i++) { to_filter[i] = fdc; to_mixer[i] = 0; }
     if ((vo[0].ctrl | vo[1].ctrl | vo[2].ctrl) & 14) for (int i = 0; i < len; i++) run_linked(i, zero, vdc);
+#ifdef SID_PARTS
+    else for (int i = 0; i < 3; i++) { static float alone[CHUNK]; float *to = filt_mask >> i & 1 && part_gain[part_of(i)] != 0 ? to_filter : i < 2 || !v3off ? to_mixer : 0;   /* (one that is not heard must not move the filter with its offset) */
+      memset(alone, 0, sizeof alone); run_voice(&vo[i], len, alone, zero, 0); if (to) for (int k = 0; k < len; k++) to[k] += part(i, alone[k]) + vdc; }
+    part_n += len;
+#else
     else for (int i = 0; i < 3; i++) { static float nowhere[CHUNK];
       run_voice(&vo[i], len, filt_mask >> i & 1 ? to_filter : i < 2 || !v3off ? to_mixer : nowhere, zero, vdc); }
+#endif
     const float ml = filt_mode & 1 ? glp : 0, mb = filt_mode & 2 ? gbp : 0, mh = filt_mode & 4 ? ghp : 0;
     for (int i = 0; i < len; i++) {
       float hp = -(to_filter[i] + lp + q * bp); hp = bend(hp, 3.5f); hp += hp * hp * (s2 + s3 * hp);

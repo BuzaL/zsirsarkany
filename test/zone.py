@@ -40,7 +40,7 @@ else:
         while n >= 254: o = at(t, s); t, s = d[o], d[o + 1]; n -= 254
         o = at(t, s) + 2 + n; d[o:o + 2] = bytes(find(b'HIGH SCORES-1')); open(disk, 'wb').write(d)
     l = Load(disk=disk, wait=170); v = l.v; l.choose(); l.finish(25); v.labels = load_labels(B + 'game.lbl'); v.frame = 0; robot.start(v, 1, False)
-b = v.byte; here = (lambda: b('zone_here') == 1) if WHAT == 'cart' else (lambda: b('disk_have') == 5 and b('zone_magic') == 0x5a); hole = open(B + ('cart-hole.bin' if WHAT == 'cart' else 'hole.bin'), 'rb').read()
+b = v.byte; here = (lambda: b('window_has') == 1) if WHAT == 'cart' else (lambda: b('disk_have') == 5 and b('zone_magic') == 0x5a); hole = open(B + ('cart-hole.bin' if WHAT == 'cart' else 'hole.bin'), 'rb').read()
 def over():                                          # the round is over. (Not only for a moment: during a LOAD our variables lie elsewhere, see kernal_begin)
     if b('state') != 1: v.run_frames(4)
     return b('state') != 1

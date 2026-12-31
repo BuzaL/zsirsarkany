@@ -55,7 +55,7 @@ vis = [(places[d][i * E], POSES[names[d][i]]) for d in (0, 1) for i in range(n) 
 data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); (out('look-sprites.bin', b''.join(new)), out('look-flight.bin', data)) if LOOK else (out('sky-flight.bin', data), out('sky-sprites.bin', b''.join(new)))
 # ---- the light sinks behind the horizon ----
 GREY = {13: 1}
-ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]
+ev = [(0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]                         # (the tune has begun with the light already, a1.s: dawn; twice would be a jump back)
 for i in range(5): ev.append((REVEAL + 74 + i * 7, 'logo', i))
 for i in range(4): ev.append((REVEAL + 150 + i * 8, 'sea', i))
 ev += [(SCROLL, 'scroll', 1), (GONE - 230, 'dusk', 0), (GONE - 130, 'dusk', 1), (GONE - 110, 'dusk', 2), (GONE - 10, 'dusk', 3), (GONE, 'scroll', 0), (GONE, 'light', 0), (RISE, 'rise', 12)]
@@ -64,6 +64,7 @@ ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4)
 if LOOK:                                # "logo": 0 the stars begin to twinkle (not before the dragons have left the edges of the sky's colours: with both there is no time for these), 1 and 2 the question marks come and go
     ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0), (REVEAL + 20, 'light', 0), (REVEAL + 120, 'logo', 0)] + [(REVEAL + 100 + i * 8, 'sea', i) for i in range(4)]
     ev += [(248, 'dusk', 1), (268, 'dusk', 2), (228, 'logo', 1), (228, 'sound', 7), (356, 'logo', 2), (364, 'words', 0), (END - 62, 'fade', 0), (END, 'over', 0)]
+    ev += [(150, 'rise', 11), (170, 'rise', 8), (188, 'rise', 5), (204, 'rise', 3), (220, 'rise', 0)]       # the stars slow down and stop as the dragons do (sky.s: star_go)
 z = events([(a, EV[b], c) for a, b, c in ev]); out(NAME + '-events.bin', z); print('events', len(z))
 # ---- sparks: places on the ring and the ball
 c, q = np.cos(sky.ROLL), np.sin(sky.ROLL); spots = []

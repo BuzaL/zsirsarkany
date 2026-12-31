@@ -14,7 +14,11 @@ WORDS = 1                       ; the name of the game and the credits
 SKY_LINE = 272                  ; the frame's interrupt, below everything
 SCREEN_A = $6800
 SCREEN_B = $6c00
-SCREEN_P = $6000                ; with the planet
+.ifdef ARRIVE
+SCREEN_P = $4000                ; with the planet: not where the dots of its picture's first rows are, they would be seen when the dark comes
+.else
+SCREEN_P = $6000
+.endif
 CHARS    = $6000
 .ifdef WORDS
 LETTERS  = $7000                ; the credits' letters have characters of their own (the planet's picture comes there later)
@@ -26,7 +30,11 @@ STEP     = 8                    ; a step of the flight, pictures
 .endif
 SHOW_A   = $a8
 SHOW_B   = $b8
+.ifdef ARRIVE
+SHOW_P   = $08
+.else
 SHOW_P   = $88
+.endif
 .ifdef ARRIVE
 LAST_S   = 91                   ; first line of the planet when it has risen: where the chip fetches it by itself
 .else
@@ -40,6 +48,15 @@ SKY_AT   = 23
 SKY_AT   = 76
 .else
 SKY_AT   = 705
+.endif
+.endif
+STAR_GO   = 14                  ; how fast the stars rise in the open sky, and what makes a line: one in five pictures
+STAR_LINE = 5 * STAR_GO
+.ifndef STAR_MORE               ; so much quicker than a quarter of the planet: then they come to rest where no edge of the sky's colours gets in their way (test/ends.py)
+.ifdef WORDS
+STAR_MORE = 6
+.else
+STAR_MORE = 2
 .endif
 .endif
 SEA      = 261                   ; (above it, from line 250 on, the horizon gets brighter)
@@ -64,7 +81,8 @@ half:         .res 1
 logo_ink:     .res 1
 star_s:       .res 1            ; how far the stars have moved, 0-51
 star_base:    .res 1            ; first band
-star_wait:    .res 1
+star_wait:    .res 1            ; parts of a line that they still owe
+star_go:      .res 1            ; their speed: that of the planet ("rise"), of which they make a quarter. When it stands, they stand
 star_ink:     .res 1            ; <> 0: they twinkle, else white
 rise:         .res 1            ; speed
 planet_s:     .res 2            ; first line of the planet (part, line)
@@ -75,6 +93,8 @@ n_ready:      .res 1            ; <> 0: it is complete
 n_end:        .res 1
 n_top:        .res 1
 busy:         .res 1
+music_busy:   .res 1            ; <> 0: the player is at work; how many calls it has to do
+logic_due:    .res 1            ; <> 0: the frame's work waits until it has finished
 stale:        .res 1            ; <> 0: something has moved, the list has to be made again (that takes a third of a picture)
 n_ridge:      .res 1
 words:        .res 1
@@ -1282,10 +1302,9 @@ first:  stx s_t
         dex
         bpl :--
         sta logo_ink
-        lda #3                  ; (and the last two rows, of which nothing can be seen yet, have their colour at once: painting must not take longer than it does)
-        sta row_ink+23
-        sta row_ink+24
-        ldx #79
+        lda #3                  ; (and row 23 has its colour at once: painting must not take longer than it does. Of row 24 four lines can be seen
+        sta row_ink+23          ; already, they stay white)
+        ldx #39
 :       sta $d800 + 23 * 40,x
         dex
         bpl :-
@@ -1355,6 +1374,10 @@ first:  stx s_t
         .endif
         lda #STEP
         sta mo_every
+        lda #STAR_GO
+        sta star_go
+        lda #STAR_LINE - STAR_GO        ; (the first line at once)
+        sta star_wait
         lda #$0f
         sta $d01c
         lda #$fc                ; the second dragon and the stars are behind the letters
@@ -1380,7 +1403,9 @@ first:  stx s_t
         sta iq_hi
         lda #IQ_SKY
         sta iq_do
-        ldx #0
+        ldx #1                  ; the first list that is made goes to the second place: here it would overwrite the music's entry, and the tune would stand still for a picture
+        stx set
+        dex
         stx iq_at
         jsr iq_arm
         cli
@@ -1415,8 +1440,17 @@ after:  jmp planet_part
 ; --- the planet -------------------------------------------------------------------
 .proc planet_part               ; the credits have gone, the screen is empty
         ldx #0                  ; one more empty screen, under the characters that are not needed any more
+        .ifdef ARRIVE
+        txa                     ; (character 0 has no dots, neither here nor where do_open looks for it)
+:       sta CHARS,x
+        sta CHARS + $100,x
+        sta CHARS + $200,x
+        sta CHARS + $300,x
+        sta SCREEN_P,x
+        .else
         lda #BLANK
 :       sta SCREEN_P,x
+        .endif
         sta SCREEN_P + $100,x
         sta SCREEN_P + $200,x
         cpx #$f8
@@ -1563,18 +1597,6 @@ last_half: sta row_to
 .proc darken
 :       lda landed
         beq :-
-        ldx #199                ; The planet is where it stays, so all of the picture can be one with dots. The screen lies in the place of the
-        lda #6                  ; dots of its first four rows: nothing of them is seen if all their colours are the sky's
-:       sta $d800,x
-        dex
-        cpx #255
-        bne :-
-        ldx #199
-        lda #$66
-:       sta SCREEN_P,x
-        dex
-        cpx #255
-        bne :-
         inc landed
         ldx #0                  ; the dark comes from above: what lies above its edge is not in the picture any more
 row:    lda dark_row,x          ; line of the row's end * 64 / 256
@@ -1698,6 +1720,11 @@ drag_p: sta $6bf8,x
         dec repaint
 :
         .endif
+        lda music_busy          ; The zones of the sky and the scrolling can hold up the player until here. Then it comes first: if it had to wait
+        beq the_rest            ; for all this work, too, its next call would begin inside this one, and notes would slide to wrong places
+        inc logic_due
+        jmp iq_out
+the_rest:
         jsr read_button
         inc frame
         bne :+
@@ -1746,6 +1773,21 @@ make:   lda stale
 logic_end: dec busy
 :       jmp iq_out
 list_at: .byte 0, 20
+
+do_music:
+        SOFT
+        inc music_busy
+        lda music_busy
+        cmp #2                  ; the last call is not over: it does this one, too, when it is
+        bcs :++
+:       jsr music_play
+        dec music_busy
+        bne :-
+        lda logic_due
+        beq :+
+        dec logic_due
+        jmp the_rest
+:       jmp iq_out
 
 do_top: lda top_ink
         sta $d020
@@ -2337,7 +2379,13 @@ rows_of: .byte 256 - 4, 21
 .endproc
 e_t_first:   .byte 0, 26, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .elseif .defined(WORDS)
-e_t_first:   .byte 0, 30, 108, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
+.ifndef MUSIC_AT
+MUSIC_AT = 24                   ; (as far as possible from the zones and the scrolling below, which hold the player up: test/ends.py)
+.endif
+.ifndef MUSIC_2
+MUSIC_2 = 107
+.endif
+e_t_first:   .byte 0, MUSIC_AT, MUSIC_2, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
 .else
 e_t_first:   .byte 0, 30, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
@@ -2390,11 +2438,16 @@ zone:   lda zone_goal,x
 :       dex
         dex
         bpl zone
-        ; --- the stars rise slowly
-        dec star_wait
-        bpl twinkling
-        lda #4
+        ; --- the stars rise slowly, and slower and slower with the planet, until both stand
+        lda star_wait
+        clc
+        adc star_go
         sta star_wait
+        cmp #STAR_LINE
+        bcc twinkling
+        sbc #STAR_LINE
+        sta star_wait
+        lda #1
         sta stale
         inc star_s
         lda star_s
@@ -2499,6 +2552,7 @@ still:  ; --- the planet
         bcs :+
         lda #0
         sta rise
+        sta star_go
         .ifdef ARRIVE
         inc landed
         .endif
@@ -2666,7 +2720,7 @@ ev_logo:                        ; the white letters cool down
         inc star_ink
 :       jmp paint_rows
 logo_1: .byte 1, 13, 13, 13, 13
-logo_2: .byte 1, 15, 12, 11, 0
+logo_2: .byte 1, 3, 14, 14, 6             ; (its shadow: at last the sky's colour. In black it looked cut out)
 logo_c: .byte 15, 15, 13, 13, 13
 .else
 ev_logo: tax                    ; 0: the stars begin to twinkle, 1, 2: the question marks come and go
@@ -2799,9 +2853,15 @@ zone_away:
 .endif
 .ifdef HAS_FLD
 ev_rise: sta rise
+        clc
+        adc #STAR_MORE
+        sta star_go
         rts
 .endif
-ev_fade: lda #60
+ev_fade:
+        .ifndef ARRIVE          ; (there: from the volume that the tune has)
+        lda #60
+        .endif
         sta fade
         rts
 ev_home:                        ; A = colour of the line "home"
@@ -2813,14 +2873,15 @@ ev_home:                        ; A = colour of the line "home"
         .endif
         rts
 .ifdef ARRIVE
-ev_words:
+ev_words: sta $d418             ; the tune is softer now
 ev_glint: rts
 .else
 ev_words: lda #64               ; (0 = not yet)
         sta words
         rts
 .ifndef WORDS
-ev_rise:
+ev_rise: sta star_go            ; (no planet here, but the dragons stop and look around)
+        rts
 ev_scroll:
 ev_glint: rts
 .else

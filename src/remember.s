@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
 ; What the next start should know, written to the disk by our program in the drive, block by block over the old ones: the language's file to
-; LANGUAGE-LAST if it came from the other side (so nobody has to turn the disk again), and its number to SAVED (so the menu begins with it). Included by intro.s;
+; LANGUAGE-LAST if it came from the other side (so nobody has to turn the disk again), and the line of the menu to SAVED (so the menu begins with it). Included by intro.s;
 ; the page is on the screen meanwhile. On a write protected disk nothing happens. The language loader (src/langload.s) is still in memory.
 ; ---------------------------------------------------------------------------
 OUT     = $3600                         ; 325 + 5 bytes
@@ -60,10 +60,9 @@ remember:
         lda SAVED + 1
         cmp #'S'
         bne @over
-        lda SAVED
-        cmp language
+        lda place_no                    ; the line of the menu: with the language it names the country, too
+        cmp SAVED
         beq @over
-        lda language
         sta SAVED
         ldx #17                         ; both check bytes, as in src/game/save.s
         jsr save_sum

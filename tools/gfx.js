@@ -90,11 +90,9 @@ const chars = [new Array(8).fill(0)]; const put = (c) => chars.push(c) - 1; cons
 def('CH_STAR', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 3 && x === p));
 def('CH_STREAK', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 4 && (x === p || x === p + 1 || (p === 7 && x === 6))));
 def('CH_STAR_END', chars.length);
-{ // pebbles: 6 x 6 pixels, 8 places one pixel apart; every place has its own turn
-  const peb = (x, y, a) => { const dx = x - 2.5, dy = y - 2.5, an = Math.atan2(dy, dx) - a; return Math.hypot(dx, dy) <= 2.95 + 0.4 * Math.sin(an * 3 + 0.5); }; // a round stone, never the same
-  def('CH_PEBBLE', chars.length); const cells = [[], []];
-  for (let ph = 0; ph < 8; ph++) for (let cx = 0; cx < 2; cx++) { const c = rows((x, y) => { const X = cx * 8 + x - ph, Y = y - 1; return X >= 0 && X < 6 && Y >= 0 && Y < 6 && peb(X, Y, -ph * Math.PI / 12); }); cells[cx].push(c.some((v) => v) ? put(c) : 0); }
-  def('CH_PEBBLE_END', chars.length); low.push(`.export pebble_left, pebble_right\npebble_left:\n${bytes(cells[0].reverse())}pebble_right:\n${bytes(cells[1].reverse())}`); globals.push('pebble_left, pebble_right'); }
+{ // pebbles: 6 x 6 pixels, a splinter and a wedge, each at four places two pixels apart; first what the last two of them have in the next character. The game draws them anew as they turn (stone_row in pebbles.s). A thirteenth place stays empty: the numbers behind it have to stay (cart.s)
+  const KINDS = [['......', '###...', '#####.', '.#####', '...##.', '......'], ['...#..', '..##..', '.####.', '#####.', '..####', '....##']];
+  def('CH_PEBBLE', chars.length); for (let at = -4; at < 8; at += 2) for (const kind of KINDS) put(rows((x, y) => (kind[y - 1] || '')[x - at] === '#')); put(new Array(8).fill(0)); def('CH_PEBBLE_END', chars.length); }
 const beam = (x, y, w) => y >= 0 && y < 4 && (y === 1 || y === 2 || (((x >> 1) + w + (y === 3 ? 1 : 0)) & 1) === 0);
 def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y - o, w)));
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));
@@ -132,7 +130,7 @@ const picture = (name, w, h, frames, f, colour, more = []) => { const map = [], 
   const own = name.startsWith('hole');                     // (a file of their own on the disk, see src/game/disk.s)
   late.push(`.segment "${own ? 'HOLES' : 'BEHIND'}"\n.export ${name}_packed\n${name}_packed:\n${bytes(packed)}.segment "LATE"\n`);  // where there is room, see cfg/game.cfg
   const N = name.toUpperCase(); def(N + '_W', w); def(N + '_H', h); def(N + '_CHARS', n); return { name, w, h, n }; };
-{ const S = 3, word = [...LOGO], OWN = { Á: [24, 48, 0, 120, 204, 252, 204, 204], Í: [24, 48, 0, 120, 48, 48, 48, 120] }, // the logo keeps its lower Á and Í
+{ const S = 3, word = [...LOGO], OWN = { Z: [0, 252, 12, 24, 48, 96, 192, 252], S: [0, 120, 204, 192, 120, 12, 204, 120], R: [0, 248, 204, 204, 248, 240, 216, 204], K: [0, 204, 216, 240, 224, 240, 216, 204], N: [0, 204, 236, 252, 252, 220, 204, 204], Y: [0, 204, 204, 204, 120, 48, 48, 48], Á: [24, 48, 0, 120, 204, 252, 204, 204], Í: [24, 48, 0, 120, 48, 48, 48, 120] }, // the logo keeps its own letters
     lit = (x, y) => { const c = Math.floor(x / 8); return y >= 0 && y < 8 && x >= 0 && c < word.length && !!((OWN[word[c]] || letters.glyph(word[c]))[y] >> (7 - x + c * 8) & 1); };
   const drip = {}; for (let c = 0; c < word.length; c++) for (let k = 0; k < 2; k++) { const x = c * 8 + Math.floor(rnd(c * 3 + k) * 6); const low = lit(x, 7) ? 24 : 21; if (lit(x, low / 3 - 1)) drip[x] = [low, x === 29 ? 7 : Math.min(32 - low, 3 + Math.floor(rnd(c * 5 + k + 1) * 9))]; } // (29: a shape that is there already)
   picture('logo', word.length * S, 4, 1, (px, py) => { const x = Math.floor(px / S), y = Math.floor(py / S); if (lit(x, y)) return !(py % S === 0 && !lit(x, y - 1) && ((px % S === 0 && !lit(x - 1, y)) || (px % S === 2 && !lit(x + 1, y)))); // rounded corners
@@ -175,7 +173,7 @@ names.forEach((n, i) => def('t_' + n, i)); def('TEXT_COUNT', names.length); def(
 def('FIRST_TEMPO', require('./song.js').SONG.tempo); // of the first stage: from here on rocks get faster with the song
 // wobble: 32 steps each for medium, small (lines)
 const wob = [5, 6] /* more than 6 would leave the band */.flatMap((a) => Array.from({ length: 32 }, (_, i) => Math.round((1 - Math.cos(i * Math.PI / 16)) / 2 * a)));
-low.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 64 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);
+low.push(`.export wobble\nwobble:\n${bytes(wob)}.export orbit_x, orbit_y\norbit_x:\n${bytes(Array.from({ length: 32 }, (_, i) => Math.round(Math.sin(i / 63 * 4 * Math.PI) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}orbit_y:\n${bytes(Array.from({ length: 32 }, (_, i) => Math.round((Math.cos(i / 63 * 4 * Math.PI) - 1) * 13 * Math.sin(i / 63 * Math.PI)) & 255))}`);   // the first half; ship.s turns it round for the second
 fs.writeFileSync(OUT + 'gfx.inc', '; generated by tools/gfx.js\n' + consts.join('\n') + '\n' + globals.map((s) => '.import ' + s + '\n').join(''));
 const boot = `.segment "BOOT2"\n.import SPRITE_DATA\n.export sprite_groups\nsprite_groups:\n${groups.map((g) => `        .byte ${g}\n`).join('')}        .byte 0, 0\n`;
 console.log('packed:', packedBytes.join(', '));

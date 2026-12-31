@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FAST START, the second program on the disk (src/start.s), in VICE with our stand-in 1541: it loads the first one with the KERNAL and leaves it a mark; the
 language menu goes on at once with the language of the last time.
-    python3 test/faststart.py [none en ja lost nine kernal chance]     none: nobody has chosen a language yet; ja: it lies in LANGUAGE-LAST; lost: it should, but does not (Hungarian
+    python3 test/faststart.py [none en ja lost country nine kernal chance]     none: nobody has chosen a language yet; ja: it lies in LANGUAGE-LAST; lost: it should, but does not (Hungarian
                                           instead); nine: drive 9; kernal: a drive that does not run our program; chance: without the mark the globe comes"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); BUILD = ROOT + '/build'; sys.path[:0] = [HERE + '/drive', HERE]; bad = 0
@@ -29,6 +29,7 @@ def run(what, want, image, prg='start', **kw):
     say(not globe_ and k < 8999 and n == want and texts, f'{what}: no globe, the introduction after {at or 0:.1f} s, the game after {s:.1f} s, language {ALL[n] if n < 72 else n}'); say(v.mem(0x2a7, 1) != bytes([ord('F') ^ 0x80]), '      the mark is gone'); l.close()
 ja = ALL.index('ja')
 CASES = {'none': lambda: run('nothing chosen yet', 0, disk(None)), 'en': lambda: run('English', 1, disk(1)), 'ja': lambda: run('Japanese', ja, disk(ja, ja)), 'lost': lambda: run('Japanese, but something else is saved', 0, disk(ja, 5)),
+  'country': lambda: run('Australia, a line of the globe', 1, disk(80 | 128)),
   'nine': lambda: run('drive 9, German', 2, disk(2), dev=9), 'chance': lambda: run('the first program', None, disk(1), prg='loader'),
   'kernal': lambda: run('by the KERNAL, French', 3, disk(3), stubrom=deaf())}
 def deaf(): b = open(stub(), 'rb').read(); f = WORK + '/deaf.bin'; open(f, 'wb').write(b.replace(b'\x6c\x52\x00', b'\x60\xea\xea')); return f

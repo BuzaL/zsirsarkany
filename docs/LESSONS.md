@@ -413,3 +413,51 @@ Fix: Each of them comes once, then the picture takes turns with the plain table.
 **96. The four languages of side 1 took 28 blocks, though their texts have much in common.** *(the player, v33)*  
 Cause: Each language was packed for itself.  
 Fix: One file in which a later language may refer to the earlier ones: 20 blocks, and only the part up to the chosen language is read.
+
+**97. A short push of the joystick moved the language menu by two lines.** *(automatic test, v33)*  
+Cause: The interrupt believes only what it has seen twice. When the main loop had seen a push first, the interrupt took it for let go and then for a second push: 45 of 60 short pushes went two lines.  
+Fix: The main loop tells the interrupt what it has seen, too. The test pushes 180 times, at every moment of the picture.
+
+**98. The sliders for the chords and the shots changed nothing that could be heard.** *(the player, v33)*  
+Cause: They lowered the sustain. But these notes are over after 90 ms: they live on their attack, and that always goes to the top.  
+Fix: Attack, decay, pulse width and waveform change with the level. Every slider is measured in the sound that comes out, not in the table.
+
+**99. New sounds for the weapons were good alone and poor in the music.** *(the player, v33)*  
+Cause: Long sounds get cut by the notes several times, waiting for the beat makes a shot late, and a loud shot covers the tune.  
+Fix: Short sounds, as loud in the music as the old laser, which was right from the start. They begin at once.
+
+**100. With the fire button held, a dragon with the cone's explosion took the drums away.** *(measured, v33)*  
+Cause: That explosion plays on the voice of bass and drums: two thirds of the time were its own.  
+Fix: Weapons sound on the voice of the chords only.
+
+**101. A shot at the very end of a round could stop the game when a film began.** *(automatic test, v33)*  
+Cause: The film's program comes to the place where the weapons' sound engine was, and one more call was on its way.  
+Fix: Before the film is loaded, every sound that waits is cleared.
+
+**102. A saving of one byte was proven and still wrong.** *(review, v33)*  
+Cause: "X is 0 here" was true for every call in the game. The film's program calls the same routine, with the stack pointer in X.  
+Fix: A proof has to look at every program that shares the memory. Where a saved byte rests on such a fact, a line says so.
+
+**103. An ending of 100 seconds stood still for 22.** *(the player, v33)*  
+Cause: Three belches, one star at a time, and pauses that were as long as the tune.  
+Fix: One big belch with all the stars at once: 56 seconds, 23 blocks less. What changes on the screen was counted for every scene.
+
+**104. A check that never saw what it was made for.** *(a test on a second machine, v33)*  
+Cause: The red zone was to skip work when time is short. A label inside the routine had the same name as the variable, so the assembler read a byte of the program instead. It built without a word, and looked right.  
+Fix: The label has another name. A check like that needs a test in which it has to say no.
+
+**105. A picture of rubbish for seven frames, after two films.** *(a look at every picture, v33)*  
+Cause: The screen was switched on before the first frame was made. The tests compared states, not what is seen in between.  
+Fix: The screen is empty and points to the right place before it is switched on. Where one part takes over from another, look at every single frame.
+
+**106. A better edge showed an older flaw.** *(a look at every picture, v33)*  
+Cause: Around the black hole there was a frame of black squares. When it was gone, one lonely square could be seen that had been there all the time.  
+Fix: After a repair in a picture, look at the whole of it again, not only at the place that was repaired.
+
+**107. The show of the high scores froze when it was started again, but only behind a new name.** *(the player, v34)*  
+Cause: The letters of a new name fly, and their pictures were written over the show's own program. That did not matter as long as it was loaded again every time. Then we let it stay, to be quicker. It was tried twelve times in a row, but without a new name.  
+Fix: Behind a new name it comes from the disk again. Whoever keeps something that used to be loaded every time has to look at what writes over it while it is in use.
+
+**108. Fallen in the red zone, played on, and no black hole came.** *(the player, v34)*  
+Cause: The zone's program is loaded to the place of the hole, which will never be needed there again. But the round goes on from the bar of the hole.  
+Fix: It is asked for at the very moment of the fall, and only the 7 blocks that were written over: 3.6 seconds instead of 10. Behind every "never again" there is a question: not even if the player makes a mistake?

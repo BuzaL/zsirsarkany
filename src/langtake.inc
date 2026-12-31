@@ -83,6 +83,10 @@ take:
         jsr take_unpack
         lda langs_number
         sta LEFT_NUMBER
+.ifdef STAGE_2
+        lda place_no
+        sta LEFT_PLACE
+.endif
         ldx #19
 :       lda LANG_RAW,x
         sta LEFT_MARK,x

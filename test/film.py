@@ -20,10 +20,12 @@ labels = lambda n: {l.split()[2][1:]: int(l.split()[1], 16) for l in open(B + n)
 CART = WHAT == 'cart'; G = labels('game-cart.lbl' if CART else 'game.lbl'); K = labels('film-cart.lbl' if CART else 'film.lbl'); RAW = open(B + ('game-cart-raw.prg' if CART else 'game-raw.prg'), 'rb').read()
 OWN = {int(l.split()[1], 16) + 1 for l in open(B + ('game-cart.lbl' if CART else 'game.lbl')) if l.split()[2] in ('.keep_x', '.keep_y')}    # (more than one place has these names)
 from table import stars; OWN |= stars(RAW, G['stars_update']) | set(range(G['copy_dragon'], G['copy_dragon_end']))     # and the places of the stars, and of the dragons (test/shapes.py looks at what comes out)
-VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1'}
+VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1', 'saved_place': b'\xd0'}
 SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, what comes after a fall
 if LOW: HOLD['score'] = b'\x50\x34\x00'
-KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved')
+PEBBLES = [int(re.search(rf'^{n} = (\d+)', open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'gfx.inc')).read(), re.M)[1]) for n in ('CH_PEBBLE', 'CH_PEBBLE_END')]
+KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved', 'saved_place')
+if 'cart' in sys.argv: KEEP = KEEP[:-1]     # (there the settings are kept another way)
 
 class Machine:                                  # what the two emulators have in common
     def peek(self, n, k=1): return self.mem(G[n] if isinstance(n, str) else n, k)
@@ -104,16 +106,20 @@ if WHAT == 'browser': n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1
 else: v.run_until(0x80d); v._advance_to(100, 200); v._advance_to(288, 311); m.shot('begins')
 say(film(), 'the film begins %.1f s after the button' % (m.time() - t))
 where, folder = re.search(r'^build/end%d\.prg:.*\n.* text=(\w+),(\S+)' % LAP, open(ROOT + '/Makefile').read(), re.M).groups(); want = bytes(json.loads(subprocess.check_output(['node', '-p', 'JSON.stringify(require("./tools/filmtext.js").block("%s", "%s"))' % (folder, LANG)], cwd=ROOT)))
+levels = lambda: m.mem(G['inst_wave'], 165) + m.mem(G['drum_least'], 1); place = lambda b, at: b[G['inst_wave'] - at:][:165] + b[G['drum_least'] - at:][:1]; FILMS, GAMES = place(open(B + 'film-music.prg', 'rb').read(), 0x1000), place(RAW, 0x7ff)
+say(levels() == FILMS, 'the music has the levels it was composed with: %d bytes are not as in the game' % sum(a != b for a, b in zip(FILMS, GAMES))); tune = []
+def home():                                     # on the way back: when does the menu's tune begin, and has the game brought its own levels before?
+    if not tune and m.mem(K['homeward'], 1) == b'\1' and m.mem(K['tune_on'], 1) == b'\1' and m.mem(0xe000, 1) == b'\x4c' and not back(): tune.append((m.time() - t, levels() == GAMES))
 say(m.mem(int(where, 16), len(want)) == want, 'its texts: %s, %d bytes' % (LANG, len(want))); info = m.mem(0x1e0, 14)
 number = ALL.index(LANG)
 say(info[:12] == bytes([LAP, 2, 7, 8]) + score + b'\x34\1\7\x21\0' and info[12] == number and info[13] == 0, 'what it knows: ' + info.hex())
 bundle = m.mem(0x1b0, 0x3d), m.mem(0x200, 0x600); back = lambda: m.mem(0xfffe, 2) == G['irq'].to_bytes(2, 'little') and m.b('state') == STATE and m.mem(0x80d, 3) == RAW[14:17]
-if FULL: m.run({1: 3000, 2: 1000, 3: 700}[LAP]); m.shot('film')
+if FULL: m.run({1: 2400, 2: 1000, 3: 700}[LAP]); m.shot('film')
 else:
     m.run(30); m.press(8); m.run(5); say(m.mem(0x1ed, 1) == b'\0' and film(), 'fire at once does nothing'); m.run(60); m.shot('film'); m.press(6)
 t = m.time()
 over = lambda: 0x160 <= v.pc < 0x300 or back()                    # (the cartridge's reader is so quick that one look in each frame may miss it)
-part = 1
+part = 1; HAND = open(ROOT + '/endings/arrive/gen/handover.bin', 'rb').read(); handed = lambda: say(m.mem(0xd000, len(HAND)) == HAND, '      what the arrival has left for it is there: %d bytes' % len(HAND))
 while WHAT != 'browser':
     n = m.until(over, 6000); say(n < 6000, 'the film is over %.1f s later' % (m.time() - t)); t = m.time(); more = 0 if back() else m.mem(0x1ed, 1)[0]
     if more < 50: break                    # (0, 1; or the digit of the film that follows)
@@ -122,32 +128,32 @@ while WHAT != 'browser':
         if not seen and m.mem(0x1ed, 1) == b'\2': seen = 1; m.v.poke(K['entry'], b'\0\0')
         m.run(1); q = m.peek('music_tick'); still = still + 1 if q == tick else 0; tick = q; most = max(most, still)
         if m.time() - t > 60: break
-    m.run(2); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
+    m.run(2); say(levels() == FILMS, 'this film has them, too'); print('      the music stood still for %.1f s' % (most / 50.12)); say(film() and m.mem(0x1ed, 1) == b'\2', 'END%c follows after %.1f s' % (more, m.time() - t)); more == 52 and handed(); part += 1; m.run(600); m.shot('part%d' % part); t = m.time() - 600 / 50.12
 if WHAT == 'browser' and FULL:
-    for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1)[0] in (2, 3), 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); part += 1
+    for more in (b'4', b'3')[:2 * (LAP == 3)]: n = m.until(lambda: m.mem(0x1ed, 1) == more, 6000); m.until(lambda: m.mem(0x1ed, 1)[0] in (2, 3), 1500); n = m.until(lambda: m.mem(K['entry'], 2) == b'\x0d\x08', 1500); say(n < 1500, 'END%s follows' % more.decode()); more == b'4' and handed(); part += 1
 if not CART:
     if WHAT == 'browser': m.until(lambda: m.mem(0x1ed, 1) == (b'\0' if FULL else b'\1') and m.mem(0xe000, 1) == b'\x4c', 4000)
     skip = m.mem(0x1ed, 1)[0]; say(skip == (not FULL), 'film_skip = %d' % skip); now = m.mem(0x1b0, 0x3d), m.mem(0x300, 0x500); d = [hex(a + i) for a, x, y in ((0x1b0, now[0], bundle[0]), (0x300, now[1], bundle[1][0x100:])) for i in range(len(x)) if x[i] != y[i]]; say(not d, 'the game\'s bundle: %d bytes are different %s' % (len(d), d[:9]))
 if LAP == 3:                                    # the game is won
-    n = m.until(back, 2500); m.run(1); say(n < 2500, ('the menu' if LOW else 'a name for the high scores') + ' %.1f s after the film' % (m.time() - t)); m.run(60); m.shot('won')
+    n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0][1], 'on the way back the tune begins with the game\'s levels, after %.1f s' % (tune or [(-1,)])[0][0]); say(levels() == GAMES, 'the game\'s levels are back'); say(n < 2500, ('the menu' if LOW else 'a name for the high scores') + ' %.1f s after the film' % (m.time() - t)); m.run(60); m.shot('won')
     if not LOW:
         say(m.b('naming') == 1 and m.peek('table', 9) == HOLD['last_name'] + score, 'the first line of the table: %s' % m.peek('table', 9).hex()); m.press(); n = m.until(lambda: m.b('naming') == 0, 50)
-        if WHAT == 'disk': n = m.until(lambda: m.mem(0xffff, 1) == b'\xe0', 1500); say(n < 1500, 'the show, %.1f s later' % (n / 50.12)); m.run(100); m.shot('show')
+        if WHAT == 'disk': n = m.until(lambda: m.mem(0xffff, 1) == b'\xc8', 1500); say(n < 1500, 'the show, %.1f s later' % (n / 50.12)); m.run(100); m.shot('show')
         m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 200, lambda: (m.press(), m.run(40)) if m.b('state') else None)     # (where LOAD takes no time the show comes now, behind the table)
     n = m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 600); m.run(80); m.shot('menu'); say(n < 600, 'the menu'); say((m.b('set_stage'), m.b('set_lap')) == (0, 0) and m.peek('set_players', 5) == SETTINGS, 'it begins with the first stage; settings as before')
-    own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
+    own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own - {G['stone_step'] + 1, G['glint_now']}); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
     m.press(); n = m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 300); m.run(30); say((m.b('round'), m.b('lap'), m.b('stage')) == (0, 0, 0) and m.peek('score', 3)[1:] == b'\0\0', 'a new game'); m.shot('new'); print(bad, 'wrong'); sys.exit(bad > 0)
-n = m.until(back, 2500); m.run(1); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
+n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0][1], 'on the way back the tune begins with the game\'s levels, after %.1f s' % (tune or [(-1,)])[0][0]); say(levels() == GAMES, 'the game\'s levels are back'); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
 
 # ---- the next round ----
 say((m.b('round'), m.b('stage'), m.b('lap')) == (LAP * 5 + 1, 1, LAP), 'round %d: lap %d, stage %d' % (m.b('round'), m.b('lap'), m.b('stage')))
-say(m.peek('score', 3)[1:] == score[1:] and all(m.peek(k, len(HOLD[k])) == HOLD[k] for k in KEEP[2:]), 'score %s, name, own settings, unsaved' % m.peek('score', 3)[::-1].hex())
+say(m.peek('score', 3)[1:] == score[1:] and all(m.peek(k, len(HOLD[k])) == HOLD[k] for k in KEEP[2:]), 'score %s, name, own settings, unsaved, place' % m.peek('score', 3)[::-1].hex())
 say(m.b('bombs') == 2 and m.peek('hp', 2) == bytes(min(40, x + 20) for x in hp), 'bombs %s (the test\'s joystick 1 looks like the second dragon\'s key), grease %s' % (list(m.peek('bombs', 2)), list(m.peek('hp', 2))))
 say(m.peek('set_players', 5) == SETTINGS and m.b('set_go_on') == 1 and m.b('players') == 2, 'settings'); say(m.peek('table', 45) == table, 'the table'); say(m.peek('lap_rocks', 5) == bytes(5), 'the counters of the lap begin again')
 if WHAT == 'disk': say(m.b('disk_alive') == 1, 'our program is still in the drive')
 m.run(40); m.shot('again'); d = m.until(lambda: m.b('disk_have') == 1 if not CART else True, 1500, m.fly); hole = open(B + ('cart-hole.bin' if CART else 'hole.bin'), 'rb').read(); say(m.mem(0xe002, len(hole) - 2) == hole[2:], 'the hole is there after %.1f s' % (d / 50.12)); m.run(60)
-wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]]))
-now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language'); d = [i for k in range(4) for i in range(0x400) if now[0][k][i] != letters[0][k][i]]; say(not d, 'four character sets: %d bytes are different' % len(d))
+wrong = sorted(m.program() - own - {G['stone_step'] + 1, G['glint_now']}); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]]))
+now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language'); d = [i for k in range(4) for i in range(0x400) if now[0][k][i] != letters[0][k][i] and not PEBBLES[0] * 8 <= i < PEBBLES[1] * 8]     # (the game draws the pebbles anew all the time); say(not d, 'four character sets: %d bytes are different' % len(d))
 if WHAT != 'browser':
     pilot = robot.Robot(v)
     def play(): pilot.play(1); m.poke('safe', b'\x40\x40'); m.v.frame += 0

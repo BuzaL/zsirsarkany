@@ -16,7 +16,7 @@ COLOUR_COUNT = 12
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
 .segment "RODATA"
 ; What can be chosen: the lines of the menu, then those on top of the page of settings (settings.s)
-item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, 0, t_shot          ; 0: the word over the name of a stage
+item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, t_round, t_shot    
 value_text:   .byte 0, t_colour0, t_colour0, t_mode0, t_go_on0, t_stage0, 0, t_shot0            ; + value; 0: a number
 item_count:   .byte 2, COLOUR_COUNT, COLOUR_COUNT, 4, 2, STAGES, LAPS, 2
 .assert set_shot - set_players = 7 && set_go_on - set_players = 4, error, "vars.s: the same order, please"
@@ -47,23 +47,13 @@ weapon_arrow: .byte ARROWS 2,2,0                ; fire
 
 .segment "CODE"
 .ifndef TAPE
-SWAPS = 2                       ; so many times nobody has touched the menu: the show and the picture have been loaded and seen once. From then on the
-                                ; drive has its rest: the picture stays in memory and takes turns with the plain table (a power of 2)
-.segment "CODE2"
 .segment "EXTRA"
-.proc wish                              ; what will be there next if nobody touches the menu, show or picture? It takes its time
-        lda disk_want                   ; the show was wanted and nobody has seen it yet: what has come of it is not thrown away
-        cmp #FILE_TABLE
-        beq out
-        ldx #0
-        stx disk_pause                  ; the disk may be there again
-        .assert FILE_LOGO = 0, error, "FILE_LOGO"
-        lda shows
-        .assert SWAPS = 2, error, "SWAPS"
-        bne :+
-        ldx #FILE_TABLE
-:       stx disk_want
-out:    rts
+.proc wish                              ; what the menu needs from the disk: the show. Once it is there it stays until a round begins. (The opening picture would
+        lda #FILE_TABLE                 ; take its place: from a disk it is only there at the start; where loading takes no time, and in a cartridge, they take turns)
+        sta disk_want
+        lda #0
+        sta disk_pause                  ; the disk may be there again
+        rts
 .endproc
 .segment "CODE2"
 .segment "CODE"
@@ -89,8 +79,8 @@ out:    rts
         jsr stars_speed
         lda #PLANET_GONE
         sta planet_at
-        jsr choose_weapons
-        lda #<(CHARSET + DYN*8)
+        jsr choose_weapons              ; (leaves A = 0)
+        .assert <(CHARSET + DYN*8) = 0, error, "logo_draw wants the address in A, X"
         ldx #>(CHARSET + DYN*8)
         jsr logo_draw
         jsr more_letters                ; over the map, which is no longer needed
@@ -201,7 +191,6 @@ next:   stx height
         ldx height
         dex
         bpl next
-        jsr cpu_warning
         print t_open, OPEN_LINE, 0, 14
         ldx #CONTROL_LINE
         jsr clear_row
@@ -213,19 +202,6 @@ next:   stx height
 two:    print_last t_control2, CONTROL_LINE, 0, 14
 .endproc
 
-.segment "EXTRA"
-.proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
-        ldx set_players                 ; behind the number of players
-        beq out
-look:   ldy set_colour,x
-        lda colour_weapon,y
-        cmp #W_ROCKET
-        beq hit
-        dex
-        bpl look
-out:    rts
-hit:    print_last t_cpu, 8, VALUE + 4, 2
-.endproc
 
 .segment "CODE"
 .proc blinks                            ; text A in row X blinks with the music. Z: nothing new, else a 32nd note has begun
@@ -266,17 +242,10 @@ out:    rts
 .proc draw_item                         ; X = its place in the tables, A = colour
         stx count
         sta offset
-        ldy item_text,x
-        beq @round
-        tya
+        lda item_text,x
         tax
         jsr text_from
-        jmp @label
-@round: lda #<round_word
-        sta q
-        lda #>round_word
-        sta q+1
-@label: ldx count
+        ldx count
         cpx #PAGE_ITEM
         lda #MENU_COLUMN
         adc #0                          ; (one column further on the page of settings)
@@ -355,14 +324,12 @@ out:    rts
         ldy along
         iny
         iny
+        lda arrow_colour - 1,x
+        sta plain
         txa
         clc
         adc #CH_ARROW - 1
-        sta (p),y
-        sta (bk),y
-        lda arrow_colour - 1,x
-        sta (r),y
-        sta (bc),y
+        jsr put_both
 out:    rts
 .endproc
 .segment "EXTRA"
@@ -386,7 +353,6 @@ out:    rts
         rts
 .endproc
 .segment "RODATA"
-round_word:   .byte CH_R, CH_O, CH_U, CH_N, CH_D | $80
 .segment "EXTRA"
 arrow_colour: .byte 5, 2
 digit_text:   .byte 0
@@ -534,8 +500,12 @@ set:
         lda #SFX_MENU
         cpx #SHOT_ITEM
         bne :+
-        lda #1
-        sta shots
+        ldy #0
+        lda weapon
+        clc
+        adc #1
+        jsr shot_sound
+        ldx #SHOT_ITEM
         lda #$ff
 :       sta sound
         rts
@@ -548,8 +518,7 @@ show_something:                         ; in turns: the table and the picture
         lsr
 .ifdef CART
         bcs :+
-        jsr picture_open
-        jmp frame_done
+        jmp picture_open
 .endif
 .ifndef TAPE
         bcs @table
@@ -561,8 +530,7 @@ show_something:                         ; in turns: the table and the picture
         .assert FILE_LOGO = 0, error, "FILE_LOGO"
         bne @later
         sta disk_want                   ; (A = 0: if the show has been wanted in vain, nothing may begin to come now)
-        jsr picture_open
-        jmp frame_done
+        jmp picture_open
 @later: dec shows
         bcc :+                          ; always
 @table: jsr table_fetch                 ; (else it has been on its way since the menu came)
@@ -573,8 +541,7 @@ show_something:                         ; in turns: the table and the picture
         ldy #0
 open_table:
         ldx #$80
-        jsr table_open
-        jmp frame_done
+        jmp table_open
 .proc title_frame
         jsr take_shape
         jsr f7_note
@@ -587,35 +554,25 @@ open_table:
         cmp #FADE_FRAMES / 2
         bne move
         jsr hud_colour_reset
-        jmp move
+        bmi move                        ; always (hud_colour_reset ends with dex, bpl)
 leaving:
         jsr anybody
         beq :+
-        jsr menu_open                   ; somebody is back
-        jmp frame_done
+        jmp menu_open                   ; somebody is back
 :       lda fade
         beq show_something
         and #15
         bne :+
         jsr hud_darken
-:       jmp float
+:       bne float                       ; always (or hud_darken: dex, bpl)
 steady: jsr anybody
         bne :+
         jsr idle_long
         bcc :+
         ldx #1                          ; nobody there: the picture again
         jsr fade_start
-        ldx #1                          ; the dragons fly away
-@away:  lda ship_mode,x
-        cmp #M_DEMO
-        bne @next
-        lda #M_ESCAPE
-        sta ship_mode,x
-        lda #0
-        sta ship_time,x
-@next:  dex
-        bpl @away
-        jmp float
+        jsr dragons_away                ; the dragons fly away
+        bmi float                       ; always (dragons_away ends with dex, bpl)
 :       lda #t_start
         ldx #START_LINE
         jsr blinks
@@ -656,14 +613,11 @@ float:  jsr beams_update
         jmp f7_table
 :       lda space_hit
         beq :+
-        jsr settings_open
-        jmp frame_done
-:       lda pressed
-        ora pressed+1
-        and #16
+        jmp settings_open
+:       jsr fire_hit
         beq out
-        jsr new_game
-out:    jmp frame_done
+        bne new_game                    ; always
+out:    rts
 .endproc
 
 .segment "EXTRA"
@@ -703,6 +657,20 @@ f7_table:                               ; somebody wants to see the table
         dex
         bpl :-
         jmp play_start
+.endproc
+
+.proc dragons_away                      ; those that hover in the menu leave it
+        ldx #1
+:       lda ship_mode,x
+        cmp #M_DEMO
+        bne :+
+        lda #M_ESCAPE
+        sta ship_mode,x
+        lda #0
+        sta ship_time,x
+:       dex
+        bpl :--
+        rts
 .endproc
 
 .proc new_score

@@ -77,6 +77,7 @@ start:  sei
         lda #150
         jsr card_wait
         jsr card_off
+        cli                             ; (the tune goes on while the stage is being unpacked)
         lda fire
         bne over
         jsr play_stage

@@ -31,10 +31,13 @@ DIM_WAIT    = 40                ; "rows" between two steps
         lda set_go_on                   ; alone, and he has chosen to go on by himself
         bne go_on
 ask:    lda #SCENE_ASK                  ; (after a silent bar the sad tune begins by itself)
-        jmp calm_start
+        bne calm_start                  ; always
 .endproc
 
-.proc go_on                             ; once more from the beginning of the part, with half of the points
+.proc go_on                             ; once more from the beginning of the part, with half of the points that have come since then
+        lda #HP_NEXT_ROUND              ; play_on adds as much again: full
+        sta hp
+        sta hp+1
         jsr behind
         jsr half_score
         jsr front_again
@@ -78,10 +81,8 @@ down:   sty no_fire
         beq fade_
         dex
         beq :+
-        jsr tally_frame
-        jmp frame_done
-:       jsr ask_frame
-        jmp frame_done
+        jmp tally_frame
+:       jmp ask_frame
 fade_:  jsr beams_update                ; what is still on its way
         jsr orbs_update
         jsr pebbles_update
@@ -105,23 +106,21 @@ fade_:  jsr beams_update                ; what is still on its way
         bne :+
         lda vx_draw
         beq :+
-        jsr vortex_draw::again          ; (it waits for "ready" itself, which never comes here: the page stood still for ever)
-        jmp out
+        jmp vortex_draw::again          ; (it waits for "ready" itself, which never comes here: the page stood still for ever)
 :       lda dim_step                    ; when the rows are wiped, nothing may draw into them any more
         cmp #DIM_STEPS - 1
         bcc :+
         jsr pebbles_clear
         jsr beams_clear
-:       jsr hole_update                 ; it keeps turning
-        jsr dim
-        jmp out
+:       jsr hole_spin                   ; it keeps turning
+        jsr hole_update
+        jmp dim
 dark_:  lda won                         ; the first bars of the victory tune are for the dance of the dragons, then
         beq page                        ; comes the result
         lda music_bar
         cmp #BAR_WIN_LOOP + 2
         bcs page
-        jsr fireworks
-        jmp out
+        jmp fireworks
 page:   lda ship_mode                   ; still on its way out (ask_leave)
         cmp #M_DEMO
         beq out
@@ -133,10 +132,9 @@ page:   lda ship_mode                   ; still on its way out (ask_leave)
         sta scene
         lsr
         bcc :+
-        jsr ask_open
-        jmp frame_done
-:       jsr tally_open
-out:    jmp frame_done
+        jmp ask_open
+:       jmp tally_open
+out:    rts
 .endproc
 
 .proc dim                               ; some rows get darker
@@ -149,7 +147,7 @@ next:   ldx dim_row
         cmp #DIM_STEPS-1
         bcc :+
         jsr clear_row
-        jmp onward
+        bmi onward                      ; always (clear_row ends with dey, bpl)
 :       jsr row_pointers
         ldy #39
 cell:   lda (bk),y
@@ -218,8 +216,7 @@ over:   inc dim_row                     ; look at it for a moment
         sta SCREEN + 12*40,x
         txa
         eor #$ff
-        clc
-        adc #40
+        adc #40                         ; carry is clear
         tay
         lda #0
         sta SCREEN + 12*40,y
@@ -230,16 +227,25 @@ over:   inc dim_row                     ; look at it for a moment
 :       sta SCREEN + 12*40,x
         dex
         bne :-
-out:    jmp frame_done
+out:    rts
 next:   inc round
-        jsr play_start
-        jmp frame_done
+        jmp play_start
 .endproc
 
 .segment "BEHIND2"
-.proc half_score
-        ldx #2
+.proc half_score                        ; (score + score_from) / 2
+        sed
         clc
+        ldx #0
+        ldy #3
+:       lda score,x
+        adc score_from,x
+        sta score,x
+        inx
+        dey
+        bne :-
+        cld
+        ldx #2                          ; the carry goes on into the highest digit
 half:   lda score,x                     ; decimal digits: what comes from the higher one is worth 5, not 8
         ror
         php

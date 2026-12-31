@@ -12,7 +12,8 @@
 ; cycles for each frame, and only while something is being loaded.
 ;
 ; The show of the high scores (show.s) is the third one to come there; it has a second part, which comes first and lies in the
-; character sets 1 to 3: only a round and the picture on the screen use those (table_half; copy_sets repairs them).
+; character sets 1 to 3: only a round and the picture on the screen use those (table_half; copy_sets repairs them). With that part
+; the show begins, and its interrupt calls disk_frame as the game's does: the other part comes while it goes on.
 ;
 ; disk_want  what should be there: FILE_LOGO, FILE_HOLE or FILE_TABLE. Anybody can change it at any time
 ; disk_have  what is there, complete; NOTHING while it changes
@@ -56,8 +57,11 @@ REST      = $ff                 ; command: switch the motor off and wait
 disk_to    = unpack::src        ; 2 bytes: where the current block goes
 eight      = disk_to + 2        ; 8 bytes: what a burst brought
 bits_left  = eight + 8
-out_at     = eight              ; 2 bytes: what goes out next (the drive sends nothing at that time)
+gcr_full   = eight              ; <> 0: five bytes are ready to go out (the drive sends nothing at that time)
+gcr_group  = eight + 1          ; the next four bytes to be encoded, 0 to 65
 .assert unpack::class - unpack::src >= 10, error, "too few bytes in zero page"
+.segment "BSS"
+disk_end:   .res 1              ; <> 0: from this page on the file is still there (BLACK HOLE behind RED ZONE, see zone.s)
 .segment "PAGE1"
 disk_state: .res 1              ; 0 nothing to do, 1 ask for the block, 2 wait until it is ready, 3 fetch it
 disk_want:  .res 1
@@ -68,7 +72,7 @@ disk_alive: .res 1              ; 1: our program is in the drive, LOST: it has b
 disk_pause: .res 1              ; until the next try, in steps of 4 frames
 disk_rest:  .res 1              ; and how long it was the last time
 disk_missing: .res 1            ; <> 0: nothing comes any more, or not from our disk
-table_half: .res 1              ; 1 = the second part of FILE_TABLE is there
+table_half: .res 1              ; bit 0: the second part of FILE_TABLE is there; bit 7: the first one is there, only the second has to come again
 disk_known: .res FILE_COUNT * 2 + 1 ; from HANDOVER
 disk_file_t: .res 1             ; the place of the saved file
 disk_file_s: .res 1
@@ -86,6 +90,8 @@ disk_size:  .res 1              ; bytes of the file in this block, at most 254
 disk_next:  .res 2              ; track and sector of the block after this one
 disk_sum:   .res 1
 disk_byte:  .res 1
+
+no_loader = disk_known + FILE_COUNT * 2 ; (the disk's ID, which only our program in the drive needs)
 
 .segment "CODE2"
 .proc disk_frame                        ; called by the interrupt at DISK_LINE; may use A, X and Y
@@ -127,7 +133,8 @@ out:    rts
 :       cpx #FILE_TABLE                 ; (X = disk_want, and that is not disk_have)
         bne :+
         lda table_half
-        bne :+
+        lsr
+        bcs :+
         inx
 :       ldy disk_known + FILE_COUNT,x
         lda disk_known,x
@@ -193,7 +200,7 @@ waiting: bit BUS
         jmp patience
 :       lda #33
         sta disk_part
-        lda #0
+        txa
         sta disk_sum
         inc disk_state
         rts
@@ -222,7 +229,9 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda disk_next
         sta disk_track
         beq done                        ; that was the last one
-        lda disk_to+1                   ; ZONE and FILM do not go on in the last page of the hole's place: this is another file
+        lda disk_to+1
+        cmp disk_end
+        beq done                        ; the rest is still there. ZONE and FILM do not go on in the last page of the hole's place: this is another file
         cmp #>(__PACKED_RUN__ + $1200)  ; (somebody has copied the files to another disk, and next_file is wrong there)
         bcc :+
         cpx #FILE_ZONE
@@ -233,7 +242,8 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
 done:   cpx #FILE_TABLE + 1
         bne :+
         inc table_half                  ; that was the first half of the show, the other one follows
-        bne rests                       ; always
+        bpl rests
+        dex                             ; or it has been there all the time
 :       stx disk_have
         jmp finish
 damaged: lda disk_missing               ; it has not found anything at all
@@ -252,6 +262,7 @@ finish: lda #REST
         sta BUS
 rests:  lda #0
         sta disk_state
+        sta disk_end
         rts
 
 ; --- writing: command $fe, the track, then DISK_OUT ---
@@ -259,38 +270,25 @@ store:  lda #WRITE
         jsr disk_send
         lda disk_file_t
         jsr disk_send
-        lda #<DISK_OUT
-        sta out_at
-        lda #>DISK_OUT
-        sta out_at+1
+        lda #0
+        sta gcr_full
+        sta gcr_group
         lda #4
         sta disk_state
         bne freed
 more:   dex
         bne written
-        ldx #4                          ; from now on five bytes a frame
-:       txa
-        tay
-        lda (out_at),y
-        sta eight+2,x
-        dex
-        bpl :-
+        lda gcr_full                    ; not ready: in the next frame
+        beq freed
         ldx #0
 :       lda eight+2,x
         jsr disk_send
         inx
         cpx #5
         bne :-
-        lda out_at
-        clc
-        adc #5
-        sta out_at
-        bcc :+
-        inc out_at+1
-:       cmp #<(DISK_OUT + OUT_SIZE)
-        bne freed
-        lda out_at+1
-        sbc #>(DISK_OUT + OUT_SIZE)     ; carry is set or not: it is the same page only at the end
+        dec gcr_full
+        lda gcr_group
+        cmp #66
         bne freed
         inc disk_state
         lda #PATIENCE
@@ -315,7 +313,7 @@ written: dex
         jsr disk_answers
         bcc :+
         jmp disk_lost
-:       lda #0
+:       tya                             ; (0, from disk_send)
         sta disk_save
         lda disk_file
         cmp #FILE_SAVED
@@ -415,7 +413,7 @@ revive: lda #REST                       ; or is it back? (The DOS does not liste
         lda #1
         sta disk_alive
         rts
-:       lda #0                          ; no: "words" for the DOS
+:       tya                             ; no: "words" for the DOS. (A = 0: disk_send leaves Y = 0)
         sta disk_place
         sta disk_next
         lda #PATIENCE
@@ -483,7 +481,7 @@ edge:   txa
         rts
 over:   lda #AGAIN_SOON                 ; the drive is busy now, and then our program should answer
         sta disk_pause
-        lda #0
+        txa
         sta disk_state
         rts
 not_yet: bne nobody
@@ -568,8 +566,7 @@ bit_:   tya                             ; CLK low and the bit ...
 nobody: lda #1
         sec
         rts
-taken:  clc
-        rts
+taken:  rts                             ; carry is clear
 .endproc
 .segment "LATE2"
 ; the disk, please; then a piece of program that lies in the DOS's command buffer itself ($0200): it reads the block of FAST START, and if that is the
@@ -733,6 +730,7 @@ burst_there:
         sta disk_save
         sta disk_dying
         sta disk_left
+        sta disk_end
         sta table_half
         ldx #FILE_COUNT * 2             ; (where the KERNAL loads it is something else, for the film loader)
 :       lda HANDOVER,x
@@ -754,7 +752,10 @@ burst_there:
 no:     cmp #'F'                        ; the KERNAL has loaded the game in no time
         bne :+
         inc disk_fast
-:       rts
+:       and #<~1                        ; "F" or "G": the loader has been here, so there is a disk that can be waited for. Else somebody has started
+        eor #'F'                        ; GAME alone
+        sta no_loader
+        rts
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -774,7 +775,7 @@ ATN_LO   = $08
         jsr disk_delay
         lda #BANK
         sta BUS
-        lda #0
+        txa
         sta disk_dying
         lda #1
         sta disk_left
@@ -797,6 +798,7 @@ out:    rts
         rts
 .endproc
 
+.segment "CODE3"
 .proc disk_delay                        ; X times 10 ms (lines 0 and 256)
         lda $d012
         bne disk_delay
@@ -806,6 +808,7 @@ out:    rts
         bne disk_delay
         rts
 .endproc
+.segment "CODE2"
 
 .proc disk_wait_dos                     ; a 1541 needs up to two seconds
         lda disk_left
@@ -816,7 +819,7 @@ out:    rts
         jsr disk_delay
         lda #40
         sta disk_wait
-:       lda #0
+:       txa
         sta $90
         lda save_device
         jsr K_LISTEN
@@ -853,7 +856,9 @@ file_at: .repeat 8, i
         sta disk_want
         lda save_device
         cmp #8
-        bcc out
+        bcs :+
+out:    rts
+:
         ldx disk_fast                   ; no time to read anything
         bne :+
         ldx #24
@@ -891,17 +896,22 @@ file_at: .repeat 8, i
         sta $dd05
         lda #$19
         sta $dd0e
-        lda #0
+        txa
         jsr K_LOAD
-        bcs :+                          ; not there: it is tried again
+        bcs :++                         ; not there: it is tried again
         lda disk_want
         sta disk_have
-        lda $dd0e
+        eor #FILE_TABLE
+        bne :+
+        lda #1                          ; (both parts: table_fetch)
+        sta table_half
+:       lda $dd0e
         and #1                          ; still running?
         sta disk_fast
-:       rol disk_missing
-        jmp kernal_end
-out:    rts
+:       lda no_loader                   ; (then a round begins without its hole)
+        bne :+
+        rol disk_missing
+:       jmp kernal_end
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -909,65 +919,48 @@ out:    rts
 ; block: 7, the 256 bytes of the sector (0 and the index of the last byte in use, the address, the file, nothing), their
 ; check byte, 0, 0. Behind it the 5 bytes with which the header of its sector begins, to find the place. Every 4 bits become 5.
 ; ---------------------------------------------------------------------------
-.segment "DISKOUT"
-OUT_SIZE = 325 + 5
-DISK_OUT: .res OUT_SIZE
 .segment "RODATA"
 gcr_codes: .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21
 .segment "BEHIND3"
 .proc disk_store                        ; the file is in SAVE_OUT
-        lda #<DISK_OUT
-        sta p
-        lda #>DISK_OUT
-        sta p+1
-        lda #8
-        sta tmp+1                       ; bits to go in the current byte
-        lda #7
-        jsr put
-        lda #0
-        sta tmp+2                       ; the check byte
-        jsr put
-        lda #SAVE_SIZE + 3              ; two for the address, and it counts from 0 with these two
-        jsr put
-        lda #<SAVED
-        jsr put
-        lda #>SAVED
-        jsr put
-        ldx #0
-:       lda SAVE_OUT,x
-        jsr put
-        inx
-        cpx #SAVE_SIZE
-        bne :-
-        ldx #256 - 4 - SAVE_SIZE
-:       lda #0
-        jsr put
-        dex
-        bne :-
-        lda tmp+2
-        jsr put
-        lda #0
-        jsr put
-        lda #0
-        jsr put
-        lda #8                          ; header: 8, check byte, sector, track. All four together give the disk's ID
-        jsr put
-        lda disk_known + FILE_COUNT * 2
-        eor #8
-        eor disk_file_t
-        eor disk_file_s
-        jsr put
-        lda disk_file_s
-        jsr put
         lda disk_file_t
-        jsr put
+        sta OUT+83
+        eor disk_file_s
+        eor #8
+        eor disk_known + FILE_COUNT * 2
+        sta OUT+81
+        lda disk_file_s
+        sta OUT+82
+        ldx #SAVE_SIZE + 3
+        lda #0
+:       eor OUT+1,x
+        dex
+        bpl :-
+        sta OUT+77
         inc disk_save                   ; the interrupt does the rest
         rts
-put:    stx save_x
-        pha
-        eor tmp+2
+.endproc
+.proc gcr_four                          ; the next four bytes: 0-17 the data, 18-63 nothing but 0, 64 and 65 the check byte and the header
+        lda gcr_group
+        cmp #18
+        bcc small
+        sbc #45
+        cmp #21
+        bcs zero
+        cmp #19
+        bcs small
+zero:   lda #18
+small:  asl
+        asl
+        tax
+        ldy #0
+        lda #8
+        sta tmp+1
+        lda #4
         sta tmp+2
-        pla
+next:   lda OUT,x
+        inx
+        stx save_x
         pha
         lsr
         lsr
@@ -978,6 +971,10 @@ put:    stx save_x
         and #15
         jsr code
         ldx save_x
+        dec tmp+2
+        bne next
+        inc gcr_group
+        inc gcr_full
         rts
 code:   tax
         lda gcr_codes,x
@@ -991,15 +988,24 @@ bit_:   asl
         bne :+
         pha
         lda tmp
-        ldy #0
-        sta (p),y
+        sta eight+2,y
+        iny
         lda #8
         sta tmp+1
         pla
-        inc p
-        bne :+
-        inc p+1
 :       dex
         bne bit_
         rts
+.endproc
+.segment "SPARE"
+.proc save_step                         ; once per frame while something is being written
+        lda disk_state
+        cmp #4
+        bne :+
+        lda gcr_full
+        bne :+
+        jsr behind
+        jsr gcr_four
+        jmp front_again
+:       rts
 .endproc

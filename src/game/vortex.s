@@ -46,19 +46,22 @@ VX_FLASH    = 9                 ; frames of the flash in which a rock appears at
 .ifndef TAPE
 .segment "HOLEHEAD"                     ; HOLE begins with the place on the disk where ZONE begins (zone.s), VORTEX with that of FILM: the
 next_file:    .res 2, 0                 ; loader does not know them. tools/zoneat.js writes track and sector into the image
+              rts                       ; zone_frame_ and zone_map_ (zone.s): the first frame in which this comes over the zone's program puts
+              .res 2, 0                 ; these there, and just then somebody may be on his way to them
+              jmp draw_map
 .segment "VORTEXA"
               .res 2, 0
 .assert __PACKED_RUN__ = next_file, lderror, "track and sector must come first"
 .assert hole1_packed = __VORTEXA_RUN__ + VORTEXA_SIZE && hole2_packed = __VORTEXB_RUN__, lderror, "VORTEXA and VORTEXB (cfg/game.cfg) must lie around the picture of the second hole"
 .import __VORTEXA_RUN__, __VORTEXB_RUN__
-VORTEXA_SIZE = $017d
+VORTEXA_SIZE = $0183
 .endif
 .segment "TITLES"                       ; (there is some room; not cleared at the start)
 vx_col:       .res 1            ; the hole's first column and row
 vx_row:       .res 1
 vx_phase:     .res 1
 vx_moves:     .res 3            ; the three moves of this round
-vx_beat:      .res 1            ; frames until its next step
+vx_beat:      .res 1            ; frames for its next step
 vx_level:     .res 1            ; 0-15: how far the round is
 vx_draw:      .res 1            ; quarters still to be drawn at its new place
 vx_dx:        .res 1            ; its last step: 1, 0, $ff
@@ -66,7 +69,7 @@ vx_dy:        .res 1
 vx_drift_x:   .res 2            ; how fast the picture moves under the camera: 2 pixels / 256, to the right
 vx_drift_y:   .res 2            ; 1 pixel / 256, down
 
-.segment "BEHIND"
+        vx_segment "BEHIND"
 ; The way of the hole: a sine for the columns, another one for the rows. Each move: speed and start of both; speed 0 = middle
 vx_kx:        .byte 1, 0,  1,  1,  1,  1, 1, 1
 vx_px:        .byte 0, 0,  0,  0,  8,  8, 0, 0
@@ -139,12 +142,16 @@ WAIT_LEFT = SHIP_MIN_X / 4 - 2  ; the bar begins in column 2, where the dragon's
         ldx disk_have
         cpx disk_want
         beq out
-        lda stage                       ; there is time until it is due, but not if there is no disk
+        lda stage                       ; there is time until it is due, but not if there is no disk, or in the middle of a round
         eor #VORTEX
-        beq :+
-        lda disk_missing
+        bne :+
+        sta disk_end                    ; (all of this file, whatever has been wanted before)
+        beq wait
+:       lda back_part
+        and disk_alive
+        ora disk_missing
         beq out
-:       pla
+wait:   pla
         pla
         jsr hide_all
         lda #WAIT_Y
@@ -207,8 +214,7 @@ out:    rts
         lda bar_ink - 1,x
         sta COLOURS + WAIT_ROW*40 - WAIT_LEFT,y
 still:  jmp update_others
-go:     jsr play_on
-        jmp frame_done
+go:     jmp play_on
 menu:   jmp to_menu
 .endproc
 .segment "CODE"
@@ -245,8 +251,7 @@ SIGN_H   = 8
 row_:   lda tmp
         clc
         adc #SIGN_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         lda tmp
         asl
         tax
@@ -343,13 +348,12 @@ bar_ink:      .byte 9, 2, 8, 10, 7, 7
 .proc vortex_moves                      ; every frame: the way of the hole
         lda hole_shown
         bmi :+
-        dec vx_beat
-        beq :++
+        lda vx_draw                     ; not before the last step is on the screen
+        bne :+
+        ldx vx_beat
+        jsr step_due                    ; (stages.s)
+        bcs :++
 :       rts
-:       lda vx_draw                     ; not before the last step is on the screen
-        beq :+
-        inc vx_beat
-        rts
 :
         lda bar                         ; how far is it? 40 bars -> 0-15
         cmp #VX_ALL_BARS
@@ -581,8 +585,7 @@ cells:  ldy #VX_W - 1
         jmp again
 :       rts
 at_column:                              ; p, r = column vx_col of row X, tmp = the colour of its stars; keeps X
-        ldy row_layer,x
-        lda layer_colour,y
+        lda row_colour,x
         sta tmp
         lda row_lo,x
         clc
@@ -659,7 +662,13 @@ fly:    lda r_dir,x                     ; a new one (the rest of a medium rock, 
         eor frame
         and #3
         bne :+
-        jsr vortex_falls
+        lda r_kind,x                    ; what can be picked up only half as much: there has to be a chance to get it
+        cmp #K_GREASE
+        lda frame
+        and #4
+        beq @falls
+        bcs :+
+@falls: jsr vortex_falls
         lda r_kind,x
         beq skip
 :       lda r_xl,x                      ; the camera
@@ -765,14 +774,7 @@ moved:  lda pending
 :
         lda r_link,x
         beq done
-        lda r_dir,x                     ; both copies alike: what changes here
-        asl
-        txa
-        bcs :+
-        adc #SLOTS
-        bcc :++
-:       sbc #SLOTS
-:       tay
+        jsr other_band                  ; both copies alike: what changes here
         lda r_xl,x
         sta r_xl,y
         lda r_xh,x
@@ -788,13 +790,7 @@ moved:  lda pending
         sta r_amp,y
 done:   jmp skip
 over:   lda tmp+2                       ; X = where it lives now
-        asl
-        txa
-        bcs :+
-        adc #SLOTS
-        bcc :++
-:       sbc #SLOTS
-:       tay
+        jsr other_band::with
         pla
         sta r_wob,y
         jmp skip
@@ -1059,7 +1055,23 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         rts
 .endproc
 
-        vx_segment_r "LATE"
+.segment "LEVEL"                        ; (some room there)
+.proc vx_mercy                          ; the pull A by the setting "red zone", as in stage 4: half of it from "easy" on, five eighths with "normal",
+        ldy m_front                     ; three quarters with "hard". With all of it nobody gets away again who has gone near the hole for some grease. Changes Y
+        cpy #48
+        bcc out
+        lsr
+        cpy #80
+        bcs out
+        sta tmp+2                       ; a half
+        lsr                             ; and a quarter
+        cpy #64
+        bcc :+
+        lsr                             ; or an eighth
+:       adc tmp+2                       ; (the bit that has gone rounds it)
+out:    rts
+.endproc
+        vx_segment "LATE"
 .proc vortex_pull                       ; dragon X; keeps X
         lda hole_shown
         bpl :+
@@ -1087,7 +1099,8 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         adc vx_pull,y
         bcc :+
         lda #$ff
-:       sta tmp+2
+:       jsr vx_mercy
+        sta tmp+2
         ldy tmp+1
         plp
         bcs left
@@ -1142,7 +1155,7 @@ out:    rts
         lda tmp
 :       rts
 .endproc
-        vx_segment_r "CODE2"
+        vx_segment "CODE2"
 .proc vortex_eats                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_shown
         bmi no
@@ -1156,7 +1169,11 @@ no:     sec
         rts
 .endproc
 
+.ifdef TAPE                             ; (room)
 .segment "LATE2"
+.else
+.segment "LATE"
+.endif
 .proc magnet_range                      ; in the vortex the hole is stronger: a dragon has to come nearer to things
         ldx #MAGNET_X
         ldy #MAGNET_Y

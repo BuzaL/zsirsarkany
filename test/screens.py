@@ -92,7 +92,7 @@ class Game(Core):
         return True
 class Look:
     """What one language shows: pictures with names, and what is wrong with them"""
-    def __init__(self, g, lang, exp, centred): self.g, self.lang, self.exp, self.centred = g, lang, exp, centred; self.t = {k: Text(d) for k, d in exp['game'].items()}; self.t['ROUND'] = Text({'pics': exp['round']}); self.pics, self.bad, self.left = [], [], {}
+    def __init__(self, g, lang, exp, centred): self.g, self.lang, self.exp, self.centred = g, lang, exp, centred; self.t = {k: Text(d) for k, d in exp['game'].items()}; self.pics, self.bad, self.left = [], [], {}
     def wrong(self, page, what): self.bad.append(f'{self.lang:6} {page}: {what}')
     def shot(self, page): self.pics.append((page, self.g.pix.astype(np.uint8).copy()))
     def place(self, key, t):                              # column where the game puts a centred line
@@ -142,6 +142,7 @@ def to_menu(look):                                        # from the choice of t
             if lost or more: look.wrong(f'introduction {n + 1}', f'{sum(q[2] for q in lost)} letters and {sum(not q[2] for q in lost)} other characters are wrong, {len(more)} too many; the first ones: {(lost + more)[:4]}')
             look.shot(f'introduction {n + 1}')
         g.key(RETURN)
+    if INTRO and pages: g.until(lambda: bytes(r[0xfc09:0xfc0b]) != b'ZI', 600); g.run_frames(60)      # (the introduction can have the very bytes looked for below)
     if not g.until(lambda: g.b('state') == 4 and not g.b('fade') and r[0x80d] == RAW[14], 3000): return look.wrong('picture', 'the game does not begin')
     g.run_frames(40); look.border('picture', 'name', False); look.shot('picture'); g.tap(FIRE); g.until(lambda: g.b('state') == 0 and g.b('idle') and not g.b('fade'), 1000); g.run_frames(80); return True
 
@@ -163,7 +164,7 @@ def menu(look):
 def settings(look):
     g, b = look.g, look.g.b; page = lambda state: (g.key(SPACE), g.until(lambda: b('state') == state and b('page_slide'), 100), g.until(lambda: not b('page_slide'), 200))
     before = lambda: (g.run_frames(40), g.until(lambda: b('last_tick') & 15 == 13, 200), g.ram[0xc800:0xcbe8].copy())[2]
-    was = before(); page(5); rows = list(g.ram[G['set_rows']:G['set_rows'] + 12]) if 'set_rows' in G else [None] * 12; lines = lambda: [('stage', 2, 4), ('stage%d' % b('set_stage'), 2, 15), ('ROUND', 3, 4), ('shot', 4, 4), ('shot%d' % b('set_shot'), 4, SET_VALUE), *[(f'set{i}', rows[i], SET_COLUMN) for i in range(12)], ('set_points', SET_POINTS, SET_COLUMN)]
+    was = before(); page(5); rows = list(g.ram[G['set_rows']:G['set_rows'] + 12]) if 'set_rows' in G else [None] * 12; lines = lambda: [('stage', 2, 4), ('stage%d' % b('set_stage'), 2, 15), ('round', 3, 4), ('shot', 4, 4), ('shot%d' % b('set_shot'), 4, SET_VALUE), *[(f'set{i}', rows[i], SET_COLUMN) for i in range(12)], ('set_points', SET_POINTS, SET_COLUMN)]
     old = b('set_stage'); long = longest(look, 'stage', 5)
     def fresh(): g.tap(DOWN); g.tap(UP)
     g.poke('set_stage', long); fresh(); look.page('settings', lines() + [('start', 24, 'c')], strict=True); look.page('settings, below', [('set_back', 24, 'c')])
@@ -185,7 +186,7 @@ def saving(look):                                         # it stands there only
 
 def play(look, stage):
     g, b = look.g, look.g.b; g.poke('set_stage', stage); g.poke('set_players', 0); g.poke('set_go_on', 0); g.poke('set_level', 1); g.tap(FIRE, 4); g.until(lambda: b('state') == 1 and not b('fade'), 900); g.run_frames(8)
-    look.border('beginning', 'lowline', False, 3); return look.page(f'stage {stage + 1}', [('ROUND', 7, 16), (f'stage{stage}', 9, 13), ('ready', 11, 16)], picture=stage != 0, limit=60)
+    look.border('beginning', 'lowline', False, 3); return look.page(f'stage {stage + 1}', [('round', 7, (40 - len(look.exp['game']['round']['pics'])) // 2), (f'stage{stage}', 9, 13), ('ready', 11, 16)], picture=stage != 0, limit=60)
 def whole(look):                                          # the first stage to its end, then the question and the table; -> the machine in the round (for the film)
     g, b = look.g, look.g.b; play(look, 0); look.shot('stage 1')
     def alive(): g.poke('safe', 9); g.poke('hp', 40); g.poke('ship_xh', 20)
@@ -194,7 +195,7 @@ def lost(look):
     g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1), g.poke('ship_xh', min(b('ship_xh') + 1, b('hole_x'))), g.poke('ship_y', 141)) if b('flying') else None)     # (into the hole: a stone may not come in time)
     g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
     look.page('the question', [('continue', 5, 'c'), ('yes', 17, 9), ('no', 17, 25)], strict=True); g.key(KEY_N); g.until(lambda: b('scene') == 2, 900); g.run_frames(130)
-    for k in ('over', 'mainmenu', 'newhigh'): look.page('table of the round' + {'over': '', 'mainmenu': ', button', 'newhigh': ', record'}[k], [(k, 24, 'c')], limit=300, strict=k == 'over')
+    look.page('table of the round', [('over', 24, 'c')], limit=300, strict=True)
     g.poke('saved_count', 1); look.page('survived', [('survived', 24, 'c')], limit=300); look.page('survived, button', [('start', 24, 'c')], limit=300, picture=False); g.poke('saved_count', 0)
     g.until(lambda: b('naming') == 1, 300, lambda: g.frame % 40 or g.tap(FIRE, 4)); g.run_frames(20); names(look, 'a name')
     for k in ((1, 2), (3, 4)): g.key(k)
@@ -202,7 +203,7 @@ def lost(look):
 def names(look, page): t = look.t['best']; look.page(page, [('best', 5, 8)], limit=60) if t.pics.count('') == 0 and len(t.g) == 24 else look.page(page, [('best', 5, 8 + (24 - len(t.g)) // 2)], limit=60)
 def show(look):
     g = look.g; _, t = look.t['best'].rest(); d = t.dots(2, 2); h, w = d.shape
-    if not g.until(lambda: g.ram[0xffff] == 0xe0, 1500): return look.wrong('the show', 'it does not come')
+    if not g.until(lambda: g.ram[0xffff] == 0xc8, 1500): return look.wrong('the show', 'it does not come')
     best, whole = 0, np.zeros(len(t.g))
     for n in range(150):                                  # the letters fall into their places, then they nod now and then
         g.run_frames(4)

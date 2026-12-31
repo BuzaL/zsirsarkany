@@ -31,7 +31,7 @@ SHIP_SPEED_Y    = $0240         ; here the unit is 1 pixel: 2.25 pixels per fram
 SHIP_MIN_X      = 20            ; limits of the dragon's place (x in 2-pixel units)
 SHIP_MAX_X      = 146
 SHIP_MIN_Y      = 50
-SHIP_MAX_Y      = 230
+SHIP_MAX_Y      = 228
 FLAP_FRAMES     = 7             ; wing beat
 BEAM_STEP       = 4             ; characters every second frame
 ; The weapons: length, rhythm, heat: see the tables in weapons.s

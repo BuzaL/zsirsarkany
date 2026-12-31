@@ -7,7 +7,7 @@ BLAST_MAX   = 10                ; radius in characters: 20 of them = 160 pixels 
 BLAST_TURNS = 4                 ; frames for one step: every fourth row at a time (this is what trembles)
 BLAST_SUCK  = 3                 ; steps of the shrinking ring before it
 
-.segment "BSS"
+.segment "OLDVARS"                      ; (every game sets them)
 bombs:        .res 2            ; how many each dragon carries
 .segment "NEAR"
 blast_top:    .res 1            ; the lines a weapon's ring reaches: first ...
@@ -56,7 +56,6 @@ spark_flips:  .byte CH_SPARKS ^ (CH_SPARKS + 1), (CH_SPARKS + 2) ^ (CH_SPARKS + 
 
 ; the cone of 45 degrees: where it begins in a row, counted from the middle; and for hits, a little wider
 cone_from:    .byte 0, 2, 5, 7, 10, 12, 15, 17, 20, 22, 25
-cone_hits:    .byte 0, 0, 2, 4, 7, 9, 12, 14, 17, 19, 22
 
 .segment "CODE2"
 .proc vacuum                            ; carry set: a bomb is going off; keeps X, Y
@@ -68,6 +67,16 @@ cone_hits:    .byte 0, 0, 2, 4, 7, 9, 12, 14, 17, 19, 22
 :       rts
 .endproc
 
+.proc all_rows                          ; a big ring: every fourth row in turn, and it may reach all of them. A = 0 then
+        lda #BLAST_TURNS
+        sta blast_turns
+        lda #25
+        sta blast_to
+        lda #0
+        sta blast_from
+        sta blast_turn
+        rts
+.endproc
 .proc bomb_fire                         ; X = player: a bomb goes off, if there is one; keeps X
         lda bombs,x
         beq nothing
@@ -85,12 +94,7 @@ nothing:
 :       sta bomb_wait,x
         sta blast_side
         stx blast_owner
-        lda #BLAST_TURNS
-        sta blast_turns
-        lda #0
-        sta blast_from
-        lda #25
-        sta blast_to
+        jsr all_rows
         dec bombs,x
         jsr draw_bombs
         lda ship_xh,x                   ; the dragon's middle
@@ -104,20 +108,16 @@ nothing:
         lsr
         lsr
         sta blast_row
-        lda #1
-        sta blast_breaks
         lda #3
         sta blast_colour
         lda #BLAST_MAX
         sta blast_size
         lda #BOOM_VACUUM
-        ora booms
-        sta booms
+        jsr boom
         lda #1
+        sta blast_breaks
         sta blast_step
-        lda #0
-        sta blast_turn
-no:     rts
+        rts
 .endproc
 
 .proc background_waits                  ; carry set: the bomb needs the time, stars and pebbles go slowly
@@ -148,10 +148,8 @@ row:    stx save_x
         txa
         sec
         sbc blast_row
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp blast_reach
+        jsr positive
+        cmp blast_reach
         bcs next_row
         sta ring_dy
         jsr row_pointers
@@ -232,8 +230,7 @@ left:   lda blast_side
         bcc done
         sta ring_last
         lda blast_column
-        sec
-        sbc ring_to
+        sbc ring_to                     ; carry is set
         bcs run
         lda #0
 run:    tay                             ; columns A to ring_last
@@ -455,9 +452,7 @@ near:   lda pb_y,x
         lda pb_at,x
         jsr within
         bcs :+
-        jsr wipe_pebble
-        lda #0
-        sta pb_on,x
+        jsr drop_pebble
         jsr tally_dust
         jsr pebble_score
 :       dex
@@ -491,8 +486,10 @@ within: sta tmp                         ; column A, row Y: carry clear = inside;
 :       ldy tmp+1
         lda blast_side
         beq :+
-        lda tmp
-        cmp cone_hits,y
+        lda tmp                         ; for hits the cone is 3 columns wider
+        clc
+        adc #3
+        cmp cone_from,y
         bcc outside
         lda tmp
         beq :+
@@ -558,16 +555,9 @@ big:    jsr slot_pair
         tya
         adc #3
         sta blast_size
-        lda #0
+        jsr all_rows
         sta blast_breaks
-        sta blast_turn
         sta blast_side
-        lda #BLAST_TURNS
-        sta blast_turns
-        lda #0
-        sta blast_from
-        lda #25
-        sta blast_to
         lda #BLAST_SUCK + 1             ; it only grows
         sta blast_step
         lda #1

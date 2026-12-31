@@ -10,25 +10,35 @@
 ;
 ; Such a pair of lines leaves the processor 48 cycles (a bad line takes 40 to 43, six sprites take 12 and what goes with them): just enough
 ; for $D018, $D011, five colours and one or two more writes. These carry the sprites' next places and pointers. The
-; program (FLI_CODE, 84 times the same with other numbers) is written by tools/assets.js.
+; program (FLI_CODE, 84 times the same with other numbers) is written by "make_fli" below.
 ;
 ; One frame:  line 46   the buffer with the music goes to the SID; the fine scroll is led so that no bad line comes before
 ;             line 63, 65  two interrupts, the second one on the exact cycle
 ;             66-234    the picture
-;             235       music again; the player runs twice, for now and for line 46; then the main program has its turn
+;             235       music again; then the main program has its turn: at first what flies, in one go
+;             268       the player runs twice, for line 235 and for line 46; then the main program goes on, all in all it has some
+;                       3000 cycles. It does its work in small pieces until "time_left" says no: what comes first is in "main"
 ; So the SID is served in line 235 and in line 47 of the next frame: every 124 and 188 lines instead of 156. That is 2 ms off
 ; and not to be heard.
 ; ---------------------------------------------------------------------------
 .include "a3.inc"
 .importzp due, meanwhile
 .import clear, card_wait, card_off, look_at_fire
+.import star_small, star_big, star_col, star_row, star_ink, star_vx_lo, star_vx_hi, star_vy0_lo, star_vy0_hi
+.import face_lists_lo, face_lists_hi, music_tick
 .import unpack, no_work, music_step, sid_out, sfx, tune, rnd
 .import text_lo, text_hi
 .importzp fire, frames
 .export picture
 FLI_TOP    = 66                 ; line of the first sprites
 BLACK_MODE = $78                ; bitmap and "extended colours" together: nothing but black
-RATE       = 5                  ; frames for one picture of the turning hole
+GAS_END    = GAS_W + 4          ; the last place of the cloud's front
+; his faces, in the order in which his mouth opens
+CALM  = 0
+FULL  = 1                       ; he holds it back
+BELCH = 2
+AJAR  = 3
+BLINK = 4
 
 .segment "ZEROPAGE": zeropage
 p:        .res 2
@@ -42,11 +52,11 @@ row:      .res 1
 .segment "BSS"
 shake:    .res 1                ; how long it still shakes
 shaken:    .res 1                ; 0-7 dots to the right
-time:     .res 2                ; frames since it began
+time:     .res 2                ; frames, for everything that takes turns
 spread:   .res 21               ; how far every row is uncovered: characters to each side of the middle + 1
 round:    .res 1                ; the radius, in characters
-budget:   .res 1
 at_row:   .res 1
+row_set:  .res 1                ; <> 0: the addresses in "half_cell" are those of this row
 open:     .res 1                ; <> 0: everything is uncovered
 r2:       .res 2
 d2:       .res 2
@@ -55,30 +65,31 @@ belly_src:.res 2
 belly_ph: .res 1
 face_at:  .res 2                ; where the face that is being changed goes on
 face_on:  .res 1                ; <> 0: a change is running
-face_now: .res 1                ; bit 0 eyes shut, bit 1 burping
+face_now: .res 1                ; CALM ... BLINK
 face_want:.res 1
+roar:     .res 1                ; frames in which his mouth goes on opening and closing
+shake_by: .res 1                ; how far it shakes: 1, 3 or 7
+gas_front: .res 1               ; the cloud: how far its new colour has come, from the left
+gas_ink:  .res 1
 late:     .res 1                ; frames that came too late (for the tests)
 wait:     .res 1
-stars_on: .res 1                ; stars in the air
 bob:      .res 1
-bob_time: .res 2
-bob_x:    .res 2                ; dots, 1/256 dots
-bob_xh:   .res 2
-bob_xf:   .res 2
-bob_y:    .res 2
-bob_yf:   .res 2
-bob_vy:   .res 2
-bob_vyf:  .res 2
-bob_no:   .res 2                ; which of the six stars
+star_steps: .res 1              ; steps that are left to them, 0: none in the air
+star_next: .res 1               ; which one goes next
+star_there: .res 1              ; <> 0: they have arrived
+star_x:   .res BIG_STARS            ; dots - 64, 1/256 dots
+star_xf:  .res BIG_STARS
+star_y:   .res BIG_STARS
+star_yf:  .res BIG_STARS
+star_vy:  .res BIG_STARS
+star_vyf: .res BIG_STARS
 letter:   .res 1
-rounds:   .res 1
-busy:     .res 1
-landed:   .res 1
+slot_no:  .res 1
 over:     .res 1                ; <> 0: it is over
 end_of_story:
 .export picture_late := late
 
-.segment "CODE"
+.segment "PICTURECODE"
 .proc picture                           ; the screen is off, everything black
         lda #0
         ldx #$1f
@@ -86,6 +97,7 @@ end_of_story:
         dex
         bpl :-
         ldx #end_of_story-shake-1
+        .assert end_of_story-shake <= 128, error, "too much for this loop"
 :       sta shake,x
         dex
         bpl :-
@@ -99,14 +111,22 @@ end_of_story:
         sta meanwhile
         lda #>no_work
         sta meanwhile+1
-        lda #P_CALM
+        lda #GAS_END
+        sta gas_front
+        lda #P_SLOTS                    ; the program of the picture
         jsr unpack
-        lda #P_FLI
+        jsr make_fli
+        lda #P_TABLES_C
+        jsr unpack
+        lda #P_CALM
         jsr unpack
         lda #P_FLI_COLOURS
         jsr unpack
+        jsr first_belly
         lda #P_BELLY
         jsr unpack
+        jsr make_stars
+        jsr gas_word
         ; nothing is to be seen yet: every matrix black
         lda #>$4000
         ldx #32
@@ -120,8 +140,6 @@ end_of_story:
         lda #100                        ; the card has to be read
         jsr card_wait
         jsr card_off
-        lda #P_TABLES_C                 ; where the card was
-        jsr unpack
         lda #MUSIC_WIN
         jsr tune
         ldx #0
@@ -140,39 +158,202 @@ end_of_story:
         cli
 
 main:   lda frames                      ; ------------------ one round for every frame
-:       cmp frames
-        beq :-
-        lda frames
+        beq main
         cmp #2
         bcc :+
         inc late
 :       lda #0
         sta frames
         lda open
-        bne :+
-        jsr uncover
-        jmp main
+        bne :++
+:       jsr uncover
+        lda open
+        bne main
+        jsr time_left
+        bcc :-
+        bcs main
 :       inc time
+        jsr fly                         ; (first, so that nobody sees a half of it)
+        jsr tell
+        lda over
+        beq mouth
+        rts
+mouth:  ldx roar                        ; it flutters
+        beq :++
+        dec roar
+        lda #BELCH
+        cpx #1
+        beq :+
+        txa
+        and #8
+        cmp #8
+        lda #BELCH
+        adc #0                          ; (BELCH or AJAR)
+:       sta face_want
+:
+work:   jsr time_left                   ; and then, as long as there is time: the face, the cloud, the hole
+        bcs main
+        ldx gas_front                   ; >= GAS_END: the cloud has its colour
+        lda face_on
         bne :+
-        inc time+1
-:       lda face_on                     ; there is time for one thing only
-        bne face
         lda face_now
         cmp face_want
-        beq calm
+        beq :++
+:       cpx #GAS_END                    ; if both have something to do, they take turns, but only while it flutters
+        bcs face
+        lda roar
+        beq face
+        lda time
+        and #1
+        bne gas
 face:   jsr change_face
-        jmp told
-calm:   lda busy                        ; a letter comes in this frame: that is enough
-        bne :+
-        jsr turn_belly
-:       jsr fly
-told:   jsr tell
-        lda over
-        beq main
+        jmp work
+:       cpx #GAS_END
+        bcs :+
+gas:    jsr gas_step
+        jmp work
+:       jsr turn_belly
+        bne work
+        jmp main
+        .assert AJAR = BELCH + 1, error, "the mouth"
+.endproc
+
+; carry clear: there is still time in this frame for a small piece of work
+.proc time_left
+        lda $d011
+        bmi yes
+        lda $d012
+        cmp #236
+        bcs yes
+        cmp #30
+        rts
+yes:    clc
         rts
 .endproc
 
+; Writes the picture's program. A stretch, 46 bytes, or 43 where the bad line comes by itself (every fourth):
+;   lda # / sta $d018           the matrix of the coming pair of lines
+;   lda # / sta $d011           (43) its fine scroll, or a free place
+;   lda # / sta ....            a free place: the list in SLOTS_AT says what stands there
+;   lda # / sta $d027 ...       five colours, filled in later ("sprite_row")
+;   nop / lda # / sta $d011     (46) the fine scroll that makes a bad line, on the exact cycle; or nop / bit $02
 .segment "PICTURECODE"
+.proc make_fli
+        lda #<FLI_CODE
+        sta p
+        lda #>FLI_CODE
+        sta p+1
+        lda #>$4000                     ; the first four of the eight matrices; after 21 pairs of lines the others
+        sta w
+        lda #21
+        sta row
+        ldx #0
+        stx slot_no
+        stx n
+stretch: txa
+        and #3
+        asl
+        asl
+        ora w
+        sta fli_matrix,x
+        asl
+        asl
+        ora #8
+        ldx #$18
+        jsr chip
+        lda n
+        and #3
+        bne :+
+        jsr scroll
+        jmp :++
+:       jsr slot
+:       jsr slot
+        ldx n
+        clc
+        lda p
+        adc #1
+        sta fli_colour_lo,x
+        lda p+1
+        adc #0
+        sta fli_colour_hi,x
+        ldx #$27
+:       lda #0
+        jsr chip
+        inx
+        cpx #$2c
+        bne :-
+        lda #$ea
+        jsr byte
+        lda n
+        and #3
+        beq :+
+        jsr scroll
+        jmp :++
+:       lda #$24
+        jsr byte
+        lda #2
+        jsr byte
+:       dec row
+        bne :+
+        lda #21
+        sta row
+        lda w
+        eor #$10
+        sta w
+:       inc n
+        ldx n
+        cpx #PAIRS
+        bne stretch
+        lda #BLACK_MODE | 2
+        ldx #$11
+        jsr chip
+        lda #$60
+byte:   ldy #0
+        sta (p),y
+        lda #1
+        bne further
+scroll: lda n
+        asl
+        adc #FIRST_LINE
+        and #7
+        ora #$38
+        ldx #$11
+chip:   ldy #$d0                        ; lda #A, sta $d000+X; keeps X
+store:  sty q+1
+        ldy #1
+        sta (p),y
+        dey
+        lda #$a9
+        sta (p),y
+        ldy #2
+        lda #$8d
+        sta (p),y
+        iny
+        txa
+        sta (p),y
+        iny
+        lda q+1
+        sta (p),y
+        lda #5
+further: clc
+        adc p
+        sta p
+        bcc :+
+        inc p+1
+:       rts
+slot:   ldy slot_no
+        inc slot_no
+        ldx SLOTS_AT + SLOTS,y
+        lda SLOTS_AT + 2*SLOTS,y
+        pha
+        lda SLOTS_AT,y
+        sta q
+        pla
+        tay
+        lda q
+        jmp store
+.endproc
+
 .proc pointers                           ; for the first two rows; the picture's program sets those of the others
         ldx #4
         ldy #UNDER_SPRITE + 4
@@ -197,14 +378,18 @@ told:   jsr tell
         and #$fc
         ora #2                          ; $4000-$7FFF
         sta $dd00
-        ldx #0
         lda shake
         beq :+
         dec shake
-        jsr rnd
-        and #7
+        and #7                          ; (not at random: so it is the same every time)
         tax
-:       txa                             ; 38 columns: the border hides what the shaking leaves open
+        lda shaking,x
+        and shake_by
+        ldx shake
+        cpx #14                         ; (it dies away)
+        bcs :+
+        lsr
+:       tax                             ; 38 columns: the border hides what the shaking leaves open
         sta $d016
         stx shaken
         lda #FLI_TOP
@@ -235,7 +420,7 @@ told:   jsr tell
         rts
 .endproc
 
-.segment "CODE"
+.segment "PICTURECODE"
 ; ---- the interrupts ----------------------------------------------------------------
 .proc irq_top                           ; line 46
         enter_irq
@@ -300,14 +485,23 @@ shown:
         sta $d019
         ldx #0
         jsr sid_out
-        lda #BLACK_MODE | 7
+        lda #BLACK_MODE | $80 | 7       ; (and the upper bit of the next interrupt's line)
         sta $d011
-        next_irq 46, irq_top
+        next_irq 268 - 256, irq_player
         lda #1
         sta $d019
         jsr registers
         jsr look_at_fire
         inc frames
+        jmp leave
+.endproc
+.proc irq_player                        ; line 268
+        enter_irq
+        lda #BLACK_MODE | 7
+        sta $d011
+        next_irq 46, irq_top
+        lda #1
+        sta $d019
         cli                             ; the main program waits, but nothing else has to
         ldx #32                         ; for line 46
         jsr music_step
@@ -318,14 +512,17 @@ shown:
 
 .segment "PICTURECODE"
 ; ---- it opens like the iris of an old cartoon ----------------------------------------
+; Its edge is soft: of the four pairs of lines of a character two come first, the other two when the circle is SOFT characters further; which ones
+; changes from character to character, like a chessboard.
+SOFT = 3
 MID_X = 20
 MID_Y = 7
 .proc uncover
-        lda #36                         ; as much as there is time for: a character costs 4, a row 1
-        sta budget
         ldx at_row
 rows:   stx row
         stx at_row
+        lda #0
+        sta row_set
         txa
         sec
         sbc #MID_Y
@@ -339,8 +536,10 @@ rows:   stx row
         sta d2+1
 more:   ldx row
         ldy spread,x
-        cpy #24
+        cpy #24 + SOFT
         bcs full
+        cpy #24
+        bcs inside                      ; only what is still missing further in
         clc
         lda squares_lo,y
         adc d2
@@ -354,50 +553,54 @@ more:   ldx row
         lda q+1
         sbc squares_hi,y
         bcs next
-        ldx row
-        lda #MID_X
-        clc
-        adc spread,x
-        cmp #40
-        bcs :+
-        jsr cell
+inside: lda row_set
+        bne :+
+        jsr set_row
 :       ldx row
+        lda spread,x
+        sta w
+        clc                             ; to the right: the first half of this character, the second one of that SOFT further in
+        adc #MID_X
+        ldx #0
+        jsr half_cell
         lda #MID_X
         sec
-        sbc spread,x
-        cmp #3
-        bcc :+
-        cmp #40
-        bcs :+
-        jsr cell
-:       ldx row
+        sbc w
+        ldx #0
+        jsr half_cell
+        lda w
+        clc
+        adc #MID_X - SOFT
+        ldx #1
+        jsr half_cell
+        lda #MID_X + SOFT
+        sec
+        sbc w
+        ldx #1
+        jsr half_cell
+        ldx row
         inc spread,x
         lda spread,x
-        cmp #18                         ; everything where the sprites are: now they may shine
-        bne :+
-        jsr sprite_row
-        lda budget
-        sbc #12
-        sta budget
-:       lda budget
-        sec
-        sbc #8
-        sta budget
-        jpl more
+        ldx #4                          ; everything where one of the sprites is: now it may shine
+:       cmp when_open,x
+        beq :+
+        dex
+        bpl :-
+        bmi :++
+:       jsr sprite_row
+:       jsr time_left
+        jcc more
         rts                             ; (the next frame goes on here)
 full:
-next:   dec budget
-        ldx row
+next:   ldx row
         dex
         jpl rows
         ldx #20
         stx at_row
         inc round
         lda round
-        cmp #27
+        cmp #27 + SOFT + 1
         bne :+
-        lda #P_STARS
-        jsr unpack
         lda #P_FACES                    ; his other faces: where the colours came from
         jsr unpack
         inc open
@@ -406,190 +609,257 @@ next:   dec budget
         sta late
 :       rts
 .endproc
-.proc cell                              ; character A of "row": its colours, at last
-        sta w
+.proc half_cell                         ; column A of "row", half X: the colours of two of its pairs of lines, at last
+        cmp #40                         ; (also what lies left of 0)
+        bcs out
+        cmp #3
+        bcc out
+        tay
+        txa
+        eor row
+        sty n
+        eor n
+        lsr
+        bcs odd
+from0:  lda $ffff,y
+to0:    sta $ffff,y
+from2:  lda $ffff,y
+to2:    sta $ffff,y
+out:    rts
+odd:
+from1:  lda $ffff,y
+to1:    sta $ffff,y
+from3:  lda $ffff,y
+to3:    sta $ffff,y
+        rts
+.endproc
+.proc set_row                           ; the addresses for it
+        inc row_set
         ldx row
-        clc
         lda row40_lo,x
-        adc w
-        sta q                           ; offset
+        sta half_cell::to0+1
+        sta half_cell::to1+1
+        sta half_cell::to2+1
+        sta half_cell::to3+1
+        sta p
         lda row40_hi,x
-        adc #0
-        sta q+1
+        sta p+1
         txa
         asl
         asl
-        tax                             ; pair of lines
-        .repeat 4, s
-        lda q
-        sta p
+        tax                             ; pair of lines (carry clear)
+        lda fli_matrix,x
+        adc p+1
+        sta half_cell::to0+2
+        lda fli_matrix+1,x
+        adc p+1
+        sta half_cell::to1+2
+        lda fli_matrix+2,x
+        adc p+1
+        sta half_cell::to2+2
+        lda fli_matrix+3,x
+        adc p+1
+        sta half_cell::to3+2
+        lda p
+        adc #<FLI_SOURCE
+        sta half_cell::from0+1
+        lda p+1
+        adc #>FLI_SOURCE
+        sta half_cell::from0+2
         clc
-        adc #<(FLI_SOURCE + 840*s)
-        sta fetch+1
-        lda q+1
-        adc #>(FLI_SOURCE + 840*s)
-        sta fetch+2
-        lda fli_matrix+s,x
+        lda p
+        adc #<(FLI_SOURCE + 840)
+        sta half_cell::from1+1
+        lda p+1
+        adc #>(FLI_SOURCE + 840)
+        sta half_cell::from1+2
         clc
-        adc q+1
-        sta p+1
-        jsr fetch
-        .endrepeat
-        rts
-fetch:  lda $ffff
-        ldy #0
-        sta (p),y
+        lda p
+        adc #<(FLI_SOURCE + 1680)
+        sta half_cell::from2+1
+        lda p+1
+        adc #>(FLI_SOURCE + 1680)
+        sta half_cell::from2+2
+        clc
+        lda p
+        adc #<(FLI_SOURCE + 2520)
+        sta half_cell::from3+1
+        lda p+1
+        adc #>(FLI_SOURCE + 2520)
+        sta half_cell::from3+2
         rts
 .endproc
-.proc sprite_row                        ; the colours of the sprites behind "row"
+when_open: .byte 18 + SOFT, 12 + SOFT, 6 + SOFT, 7 + SOFT, 13 + SOFT ; sprite K lies behind the characters 3 + 6 * K to 8 + 6 * K
+        .assert MID_X = 20, error, "when_open"
+.proc sprite_row                        ; the colours of sprite X behind "row"
+        stx n
         lda row
         asl
         asl
         sta w                           ; pair of lines
-        adc #4
-        sta n
-        lda w                           ; * 5
-        asl
+        asl                             ; * 5, and the sprite
         asl
         sta q
         lda #0
         rol
         sta q+1
         lda q
-        clc
-        adc w
-        sta q
+        adc w                           ; (carry clear)
         bcc :+
         inc q+1
-:       clc
-        lda q
-        adc #<under_colours
+        clc
+:       adc n
+        bcc :+
+        inc q+1
+        clc
+:       adc #<under_colours
         sta q
         lda q+1
         adc #>under_colours
         sta q+1
+        ldy #0
 pair:   ldx w
         lda fli_colour_lo,x
         sta p
         lda fli_colour_hi,x
         sta p+1
-        ldx #0
-:       txa
-        tay
         lda (q),y
+        sty p1
+        ldx n
         ldy times5,x
         sta (p),y
-        inx
-        cpx #5
-        bne :-
+        inc w
+        lda p1
         clc
-        lda q
         adc #5
-        sta q
-        bcc :+
-        inc q+1
-:       inc w
-        lda w
-        cmp n
+        tay
+        cpy #20
         bne pair
         rts
 .endproc
 
 ; ---- the hole goes on turning --------------------------------------------------------
-PER_FRAME = (BELLY_CELLS + RATE - 1) / RATE
-.proc turn_belly
-        lda #ALL_RAM                    ; its pictures lie below the I/O chips
-        sta $01
-        lda #PER_FRAME
-        ldx bob_time                    ; (slower while stars are flying)
-        bne few
-        ldx bob_time+1
-        beq :+
-few:    lda #PER_FRAME / 6
-:       sta n
+.proc turn_belly                        ; one character of it; zero flag: there is nothing to do
         ldx belly_n
         bne next
-        ldy belly_ph                    ; the next picture begins
-        iny
-        cpy #BELLY_PHASES
-        bcc :+
-        ldy #0
-:       sty belly_ph
+        lda music_tick                  ; the next picture begins: three times round in every bar of the tune
+        asl
+        asl
+        asl
+        clc
+        adc music_tick
+        ror
+        lsr
+        lsr
+        lsr
+:       sec
+        sbc #BELLY_PHASES
+        bcs :-
+        adc #BELLY_PHASES
+        cmp belly_ph
+        beq out
+        sta belly_ph
+        tay
         lda belly_lo,y
         sta belly_src
         lda belly_hi,y
         sta belly_src+1
-next:   lda belly_src
+next:   jsr belly_places
+        ldy #7
+:       lda (q),y
+        sta (p),y
+        dey
+        bpl :-
+        clc
+        lda belly_src
+        adc #8
+        sta belly_src
+        bcc :+
+        inc belly_src+1
+:       inx
+        cpx #BELLY_CELLS
+        bne :+
+        ldx #0
+:       stx belly_n
+        lda #ROM_OFF
+        sta $01
+out:    rts
+        .assert BELLY_PHASES = 6, error, "18 pictures in a bar"
+.endproc
+shaking: .byte 0, 6, 2, 7, 1, 5, 3, 7
+.proc belly_places                      ; character X: in the bitmap (p), in the pictures (q); these lie below the I/O chips
+        lda #ALL_RAM
+        sta $01
+        lda belly_src
         sta q
         lda belly_src+1
         sta q+1
-loop:   lda belly_dest_lo,x
+        lda belly_dest_lo,x
         sta p
         lda belly_dest_hi,x
         sta p+1
+        rts
+.endproc
+.proc first_belly                       ; the first of its pictures is in the bitmap: "behind" goes on from it
+        lda #<BELLY_AT
+        sta belly_src
+        lda #>BELLY_AT
+        sta belly_src+1
+        ldx #0
+next:   jsr belly_places
         ldy #7
-        .repeat 8, i
-        lda (q),y
-        sta (p),y
-        .if i < 7
+:       lda (p),y
+        sta (q),y
         dey
-        .endif
-        .endrepeat
+        bpl :-
         clc
-        lda q
+        lda belly_src
         adc #8
-        sta q
+        sta belly_src
         bcc :+
-        inc q+1
+        inc belly_src+1
 :       inx
         cpx #BELLY_CELLS
-        beq done
-        dec n
-        beq :+
-        jmp loop
-done:   ldx #0
-:       stx belly_n
-        lda q
-        sta belly_src
-        lda q+1
-        sta belly_src+1
+        bne next
         lda #ROM_OFF
         sta $01
         rts
 .endproc
 
 ; ---- his face ------------------------------------------------------------------------
-; The lists in "faces" say which bytes differ and what to flip in them, so doing it twice takes a face back.
-.proc change_face
+; The lists say which bytes differ between two faces and what to flip in them, so doing it twice takes it back: calm-full, full-belch,
+; belch-ajar, calm-blink.
+.proc change_face                       ; one group of a list, or the choice of the next one
         lda face_on
-        bne going
-        lda face_now
-        cmp face_want
+        bne group
+        ldx face_now
+        cpx #BLINK                      ; the eyes open first
+        beq eyes
+        lda face_want
+        cmp #BLINK
         bne :+
-        rts
-:       eor face_want                   ; which one to flip first
-        and face_now
-        bne :+                          ; first take off what is on
-        lda face_now
-        eor face_want
-:       cmp #2
-        bcs :+
-        sta face_on                     ; 1: eyes
-        eor face_now
-        sta face_now
-        lda #<(FACES_AT + FACE_BLINK)
-        ldx #>(FACES_AT + FACE_BLINK)
-        bne :++
-:       lda #2
-        sta face_on
-        eor face_now
-        sta face_now
-        lda #<FACES_AT
-        ldx #>FACES_AT
-:       sta face_at
-        stx face_at+1
-going:  lda #85                         ; bytes for each frame, more or less
-        sta n
+        txa                             ; and shut last
+        bne down
+        lda #BLINK
+        ldx #BLINK-1
+        bne set
+eyes:   dex
+        lda #CALM
+        beq set
+:       cmp face_now
+        bcc down
+        inx                             ; his mouth opens a step
+        txa
+        dex
+        bcs set
+down:   dex
+        txa
+set:    sta face_now
+        lda face_lists_lo,x
+        sta face_at
+        lda face_lists_hi,x
+        sta face_at+1
+        inc face_on
 group:  lda face_at
         sta q
         lda face_at+1
@@ -601,48 +871,42 @@ group:  lda face_at
         sta p+1
         iny
         lda (q),y
-        sta w                           ; how many
+        sta w                           ; how many - 1
         clc
         lda q
         adc #2
-        sta q
         sta a1+1
         lda q+1
         adc #0
         sta a1+2
-        lda q
+        lda a1+1
+        sec
         adc w
         sta a2+1
         lda a1+2
         adc #0
         sta a2+2
         lda a2+1
-        clc
+        sec
         adc w
         sta face_at
         lda a2+2
         adc #0
         sta face_at+1
         ldx w
-        dex
-:
-a1:     ldy $ffff,x
+        ldy #0
+        clc
+:       tya                             ; (the places are given from one to the next, there is never a carry)
+a1:     adc $ffff,x
+        tay
         lda (p),y
 a2:     eor $ffff,x
         sta (p),y
         dex
-        cpx #$ff
-        bne :-
-        lda n
-        sec
-        sbc w
-        bcc out
-        sbc #6
-        bcc out
-        sta n
-        jmp group
+        bpl :-
+        rts
 end:    sty face_on
-out:    rts
+        rts
 .endproc
 
 .segment "HIGHCODE"

@@ -119,12 +119,6 @@ done:   rts
         sta q+1
         ldx #0
         jsr hud_text
-        lda #<midline
-        sta q
-        lda #>midline
-        sta q+1
-        ldx #24
-        jsr hud_text
         jsr front_again
         ldx #t_lowline
         jsr text_from
@@ -169,7 +163,7 @@ done:   rts
 .proc tens                              ; number A + 1: Y = its tens, A = the character of the last digit
         clc
         adc #1
-        ldy #$ff
+of:     ldy #$ff
         sec
 :       iny
         sbc #10
@@ -226,8 +220,8 @@ done:   rts
 .proc add_score                         ; A = high, tmp = low byte, BCD, a multiple of 10; keeps X and Y
         sta tmp+1                       ; times m_factor / 10: its tens times the points, its ones times a tenth of them
         sty keep+1
-        sei                             ; interrupts do not expect decimal mode
-        sed
+        sed                             ; (no sei: it took up to some lines, and an interrupt that came too late for the next one stopped all of them until
+                                        ; the next frame. "special" in irq.s begins with cld)
         lda m_factor
         lsr
         lsr
@@ -243,7 +237,6 @@ done:   rts
         and #15
         jsr times
         cld
-        cli
         inc score_new                   ; drawn once per frame
 keep:   ldy #0
         rts
@@ -306,7 +299,7 @@ done:   rts
 bar_first:      .byte 3 * 3,   0 * 3, 12 * 3                            ; upper line of the frame, as a byte in the sprite
 bar_last:       .byte 16 * 3,  6 * 3, 18 * 3                            ; lower line
 bar_fill:       .byte 5 * 3,   2 * 3, 14 * 3,    18 * 3,  8 * 3, 20 * 3 ; first line of the grease
-bar_lines:      .byte 10,      3,     3,         2,       1,     1      ; and how many
+.assert bend_hi - bar_lines = 1 && BEND_NEAR = 6 && BEND / 14 / 256 = 2, error, "bar_lines (beam.s): 10, 3, 3, 2, 1, 1"
 filled:         .byte $00, $c0, $f0, $fc, $ff
 .segment "CODE"
 .proc draw_bars                         ; all of them, as they are now
@@ -427,11 +420,15 @@ next:   ldy bomb_place,x
         lda #$ff
 :       sta tmp+2
         stx tmp+3
+        ldy #7 * 3
         ldx #7
-line:   ldy times3,x
+line:
         lda CHARSET + CH_BOMB*8,x
         and tmp+2
         sta (q),y
+        dey
+        dey
+        dey
         dex
         bpl line
         ldx tmp+3
@@ -439,10 +436,6 @@ line:   ldy times3,x
         bpl next
 keep_x: ldx #0
         rts
-.pushseg
-.segment "RODATA"
-times3: .byte 0, 3, 6, 9, 12, 15, 18, 21
-.popseg
 .endproc
 
 .proc clock_reset
@@ -537,12 +530,7 @@ limit:  .byte 10, 10, 6, 10
         ldx #HP_TEMPO
         jsr one_digit
         pla
-        ldy #$ff
-        sec
-:       iny
-        sbc #10
-        bcs :-
-        adc #CH_0 + 10
+        jsr tens::of
         ldx #HP_TEMPO+2
         jsr hud_put
         tya
@@ -565,38 +553,46 @@ topline: .repeat 6
         .byte CH_0                      ; the score
         .endrepeat
         .res 14
-        .byte CH_0, CH_COLON, CH_0, CH_0 | $80      ; and the time
+        .byte CH_0, CH_COLON, CH_0, CH_0            ; and the time. hud_draw goes on with the lower line
 midline: .byte CH_R, CH_DOT, CH_0, 0, CH_L, CH_DOT, CH_0, 0, CH_0, CH_0, CH_0, CH_B, CH_P, CH_M, $80
 
+.ifdef TAPE                             ; (room)
 .segment "CODE3"
-.proc print_round                       ; over the name of the stage
-        jsr behind
-        jsr round_digits
-        jsr front_again
-        lda #<round_text
-        sta q
-        lda #>round_text
-        sta q+1
+.else
+.segment "CODE2"
+.endif
+.proc print_round                       ; over the name of the stage: the word and its number, 1 to 3, in the middle. The text has two blanks for
+                                        ; the number, at its end or, from right to left, at its beginning (tools/letters.js)
+        ldx #t_round
+        jsr text_from
+        ldy #$ff
+:       iny
+        lda (q),y
+        bpl :-
+        tya                             ; its length - 1: (39 - Y) / 2 columns are free on the left
+        lsr
+        eor #$ff
+        sec
+        adc #19
+        tay
         lda #13
         ldx #7
-        ldy #16
-        jmp print_at
-round_text: .byte CH_R, CH_O, CH_U, CH_N, CH_D, 0, 0, 0
-.endproc
-.segment "BEHIND2"
-.proc round_digits
-        lda lap
-        jsr tens
-        ldx #1
-        cpy #0
+        jsr print_at
+        lda (p),y                       ; (Y = its last letter, all the pointers are still there)
         beq :+
-        pha
-        tya
-        adc #CH_0 - 1                   ; (carry is set)
-        sta print_round::round_text + 6
-        pla
-        inx
-:       ora #$80
-        sta print_round::round_text + 5,x
-        rts
+        ldy #0                          ; from right to left
+:
+        lda lap
+        clc
+        adc #CH_0 + 1
+        .assert LAPS < 10, error, "one digit"
+        jmp put_yellow
 .endproc
+.segment "CODE"
+put_yellow:
+        sta (p),y
+        sta (bk),y
+        lda #13
+        sta (r),y
+        sta (bc),y
+        rts

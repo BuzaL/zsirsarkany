@@ -3,9 +3,10 @@
 ; of "due", the routine in "meanwhile" is called.
 ; ---------------------------------------------------------------------------
 .include "a3.inc"
+.export iris_path, iris_rows, iris_dots
 .export unpack, no_work, clear
 .exportzp due, meanwhile
-.export slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi
+.export slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi, hole_map, face_lists_lo, face_lists_hi, star_small, star_big, star_col, star_row, star_ink, star_vx_lo, star_vx_hi, star_vy0_lo, star_vy0_hi
 LONG_BITS  = 3
 SHORT_BITS = 3
 .include "decrunch.inc"
@@ -47,39 +48,14 @@ offset_hi = offset_width + 32
         sta dst
         lda piece_dst_hi,x
         sta dst+1
-        lda #0                          ; 48 bytes of classes for each
-        sta from+1
-        txa
-        asl
-        asl
-        asl
-        asl
-        rol from+1
-        sta from
-        sta len
-        ldy from+1
-        sty len+1
-        asl from
-        rol from+1
-        clc
-        lda from
-        adc len
-        sta from
-        lda from+1
-        adc len+1
-        sta from+1
-        clc
-        lda from
-        adc #<piece_classes
-        sta from
-        lda from+1
-        adc #>piece_classes
-        sta from+1
-        ldy #47
-:       lda (from),y
-        sta offset_width,y
+        ldy #47                         ; 48 bytes of classes for all, and others for P_KNOWN
+:       lda piece_classes,y
+        cpx #P_KNOWN
+        bne :+
+        lda piece_classes+48,y
+:       sta offset_width,y
         dey
-        bpl :-
+        bpl :--
         lda #ALL_RAM
         sta $01
         lda #$80

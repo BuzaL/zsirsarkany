@@ -10,7 +10,6 @@ BITMAP     = $6000
 MASK       = $f000              ; what is left of the hole, one bit for each dot (HOLE_CELLS * 8)
 LINE_LO    = $f400              ; address of every line of the bitmap
 LINE_HI    = $f500
-STAR_BOBS  = $fb00
 CLOUD_BITS = $f600
 SID        = $d400
 SHADOW     = $ce00              ; the player writes here instead of into the chip (see sound.s)
@@ -34,6 +33,7 @@ SFX_TICK = 12
 SFX_BONK = 13
 SFX_HICCUP = 14
 SFX_TOCK = 15
+SFX_BELCH = 16
 .macro enter_irq                ; keep everything, chips on
         pha
         txa

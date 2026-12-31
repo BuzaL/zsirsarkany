@@ -444,11 +444,13 @@ do_frame:                       ; below the picture: show what has been prepared
         jsr scene_logic
         jmp iq_out
 
+.ifdef NO_ZONES                 ; (else: sky.s)
 COMMON "CODE"
 do_music:
         SOFT
         jsr music_play
         jmp iq_out
+.endif
 
 .ifdef NO_SPLIT
 do_split = iq_hard
@@ -618,6 +620,8 @@ COMMON "CODE"
         tax
         ora #15
         sta z_x                 ; its end in the tables
+        bit D011                ; below the picture no line fetches: there it must not follow the scrolling, or it trembles while the planet comes up
+        bmi :+
         lda D011
         eor z_t
         lsr

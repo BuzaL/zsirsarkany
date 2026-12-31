@@ -12,9 +12,8 @@ A tömörített nyitókép, a fekete lyuk négy képe, az 5. pálya programja, a
 | a 4. pálya megnyert körének statisztikája, vagy az 5. pálya indítása a menüből | az 5. pálya programja és képe (`STAGE-5`) | kb. 5,5 s; ha várni kell rá, a csík látszik |
 | egy vesztett kör statisztikája, menü | a toplista-műsor (`HIGH SCORES-2`, `HIGH SCORES-1`) | kb. 19 s; addig az egyszerű toplista látszik |
 | az 5. pálya megnyert körének statisztikája | a filmtöltő (`FILM LOADER`), lásd `BEFEJEZES.md` | kb. 6,5 s |
-| menü a toplista után | a nyitókép (`LOGO`) | kb. 10 s, a menü 15 s után mutatja |
 
-Ha senki nem nyúl a menühöz, a műsor és a kép egyszer-egyszer jön elő; utána a meghajtó pihen, és a nyitókép az egyszerű toplistával váltakozik. Egy fájl így egy tartózkodás alatt legfeljebb egyszer töltődik. Ha a műsor egyszer kellett (F7, vagy magától jött volna), a menü nem dobja el a felét: jön tovább, amíg meg nem nézték. Az egyszerű toplista alatt három pont jelzi, hogy tölt; utána magától megjelenik.
+A műsor egyszer töltődik be, és a helyén marad, amíg egy kör el nem kezdődik (2026-12-31 óta). Futás közben szétköltözik és felülírja a saját betöltött példányát; a végén a `show.s` `put_back` mindent visszarak, a változók kezdőértékével együtt, így a következő F7-re azonnal indul. A nyitókép ugyanezt a helyet kérné, ezért lemezen csak induláskor látszik. Ahol a töltés nem kerül időbe (böngésző), és a cartridge-en, ott továbbra is váltakoznak. Az egyszerű toplista alatt három pont jelzi, hogy tölt; utána magától megjelenik.
 
 ## Hogyan
 
@@ -41,7 +40,7 @@ Semmi nem visz vissza a menübe, és semmi nem áll meg örökre (`disk_missing`
 - **Kivett lemez:** a programunk a meghajtóban marad, 8-9 s után feladja a keresést, a játék pedig időnként újra kér.
 - **Reset, ki- és bekapcsolás:** a programunk elveszett. Minden parancs után „foglalt” jelnek kell jönnie a CLK vonalon (`disk_answers`); a reset utáni DOS ezt nem adja, ebből vesszük észre (`LOST`). Ekkor a `revive` a megszakításból, képkockánként egy bájttal két DOS-parancsot küld: `I0`, aztán egy `M-E`, amelynek 34 bájtos programja a parancspufferben fut. Ez beolvassa a `FAST START` blokkját (18. sáv, 2. szektor), annak második fele pedig a `ZSIRSARKANY` 2-5. blokkjából visszahozza a meghajtóprogramot (`src/start.s`; hogy ezek hol vannak, azt a `tools/zoneat.js` írja bele). Kb. 6 s, a zene és a kép közben megy.
 - **Film alatt** ez nincs meg: ha ott resetelik a meghajtót, a filmtöltő piros kerettel megáll.
-- Meghajtó nélkül vagy a programunkat nem futtató meghajtónál (`disk_alive` = 0) a KERNAL próbálkozik 5 s-onként.
+- A programunkat nem futtató meghajtónál (`disk_alive` = 0) a KERNAL próbálkozik 5 s-onként. Ha a játékot a betöltő nélkül indították (`build/game.prg` magában, `no_loader`), nincs mire várni: a kör lyuk nélkül megy, az 5. pálya a menübe visz.
 
 ## Két meghajtó, 1571, 1581
 
@@ -53,6 +52,12 @@ Semmi nem visz vissza a menübe, és semmi nem áll meg örökre (`disk_missing`
 
 A gyorstöltő táblájában csak `LOGO`, `BLACK HOLE`, `HIGH SCORES-1`, `HIGH SCORES-2` és `STAGE-5` van. A `RED ZONE` helye (sáv, szektor) a `BLACK HOLE` első két bájtjában áll, a `FILM LOADER` helye a `STAGE-5` első két bájtjában; a `tools/zoneat.js` írja bele a kész lemezképbe. Aki a fájlokat egyenként másolja át egy másik lemezre, annál ez nem stimmel: a játék ezt észreveszi, és akkor nincs parázs, illetve film, de más baj nem történik.
 
+**Ha a vörös zónában esik el az utolsó sárkány,** a kör a lyuk ütemétől folytatódhat, tehát a lyuk azonnal kell. A zóna programja ezért már az esés pillanatában megállítja a vonalat, és visszakéri a `BLACK HOLE`-t (`hole_again`). Csak az az eleje jön vissza, amelyet a zóna felülírt: 7 blokk, 3,6 s (`disk_end`: ettől a laptól a fájl még ott van). Ha a játékos gyorsabb, a kör a töltőcsíkkal várja meg. A `BLACK HOLE` elején két ugrás ugyanott van, ahol a zónáé: az első képkocka ezeket írja felül, és valaki épp úton lehet hozzájuk. Próba: `test/fallen.py`.
+
+Az 1. pályán nincs vörös zóna, ott nem is töltődik be.
+
+**A toplista-műsor** új név után nem maradhat a helyén: a repülő név betűinek képei a saját programjára íródnak. Ilyenkor a végén nem rak vissza semmit, hanem újra kéri a lemezről (kb. 18 s). Próba: `test/namefly.py`.
+
 Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változat), ott a `RED ZONE` az utolsó előtti lyuk kibontása közben jön; ilyenkor két képkockára eltűnnek a sprite-ok. Lassú meghajtónál, ami nem futtatja a programunkat (SD2IEC, 1581), nincs parázs.
 
 ## Próba
@@ -61,4 +66,4 @@ Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változa
 
 `python3 test/zone.py [disk|cart|browser|bad]`: a vörös zóna; `python3 test/film.py disk lap3 full`: a játék vége a teljes zárófilmmel.
 
-`python3 test/nodisk.py [hole due zone vortex film menu save other moments] [plain reset off]`: a lemez kivétele és visszatétele minden töltésnél, közben magára hagyott, resetelt vagy kikapcsolt meghajtóval; `other`: idegen lemezre semmi nem íródik; `moments`: a kivétel és a reset épp egy blokk olvasása vagy írása közben. `python3 test/calm.py`: a magára hagyott menü minden fájlt egyszer tölt. Az 1571 és a KERNAL-os eset a saját pót-ROM-unkkal megy (`test/drive`).
+`python3 test/nodisk.py [hole due zone vortex film menu save other moments slow] [plain reset off]`: a lemez kivétele és visszatétele minden töltésnél, közben magára hagyott, resetelt vagy kikapcsolt meghajtóval; `other`: idegen lemezre semmi nem íródik; `moments`: a kivétel és a reset épp egy blokk olvasása vagy írása közben. `python3 test/calm.py`: a magára hagyott menü minden fájlt egyszer tölt. Az 1571 és a KERNAL-os eset a saját pót-ROM-unkkal megy (`test/drive`).

@@ -58,6 +58,7 @@ def readme(big, files):
     table = lambda lang: ''.join(f'  {i + 1:2}   {clock(big[i], False):>5}  {clock(files[i + 1][1][0], False):>5}  {os.path.basename(files[i + 1][0]):22} {t[2 if lang == "hu" else 3]}{("  [körbe]" if lang == "hu" else "  [goes round]") if t[4] else ""}\n' for i, t in enumerate(TUNES))
     open(f'{OUT}/README.txt', 'w').write(f"""ZSÍRSÁRKÁNY: a játék zenéje / the music of the game
 BLZ & Claude, {YEAR}. PSID v2NG, PAL C64, 6581.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (please name us / nevezz meg minket)
 
 MAGYARUL
   zsirsarkany.sid       minden dal egy fájlban, ahogy a játékban szól

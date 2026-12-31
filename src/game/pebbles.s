@@ -1,6 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; Pebbles: small stones made of characters, so they need no sprites. Each stays in its
-; row and moves by single pixels; every pixel has its own picture, which turns them too.
+; row and moves by two pixels. There are two kinds, a splinter and a wedge, and they turn, each its own
+; way: stone_row draws their characters anew all the time, two rows in a frame.
 ; ---------------------------------------------------------------------------
 .segment "CODE"
 .proc pebbles_clear
@@ -27,7 +28,7 @@
         beq done
         ldx part
         lda lv_pebbles,x
-        beq done
+        beq away                        ; near the hole: no new ones, and those that are there leave
         dec until_pebble
         bne done
         clc
@@ -39,6 +40,7 @@
         dex
         bpl :-
 done:   rts
+away:   jmp pebbles_leave
 free:   jsr random
         and #31
         cmp #25
@@ -54,19 +56,17 @@ free:   jsr random
         asl
         adc #50                         ; height in sprite lines
         sta pb_y,x
-        lda row_layer,y
-        tay
-        lda layer_colour,y
+        lda row_colour,y
         sta pb_sky,x
         jsr random
         and #$1f                        ; half a pixel to one and a half per frame
         adc #$10
-        sta pb_v,x
+        sta tmp
         lda tempo_push                  ; and faster with the song
         lsr
         lsr
         clc
-        adc pb_v,x
+        adc tmp
         sta pb_v,x
         jsr random
         cmp m_fast                      ; a few are much faster
@@ -80,119 +80,168 @@ free:   jsr random
         sta pb_col,x
         lda fall_way
         lsr
-        lda #0
-        ror                             ; bit 7: to the right, towards the hole
-        ora #1
+        lda #2
+        ror                             ; 1, and bit 7: to the right, towards the hole
         sta pb_on,x
-        lda #0
-        ldy pb_on,x
-        bmi :+
+        asl                             ; carry again
         lda #39
-:       sta pb_at,x
+        bcc :+
         lda #0
-        ldy pb_on,x
-        bmi :+
+:       sta pb_at,x
         lda #$ff
-:       sta pb_frac,x
+        adc #0                          ; 0 to the right, $ff to the left
+        sta pb_frac,x
         rts
 pebble_colours: .byte 15, 12, 8, 10
 .endproc
 
-.proc pebbles_update
-        ldx pebble_last
-next:   lda pb_on,x
-        beq skip
-        bmi right
-        lda pb_frac,x
-        sta tmp
-        sec
-        sbc pb_v,x
-        sta pb_frac,x
-        bcc left_cell
-        bcs moved
-right:  lda pb_frac,x
-        sta tmp
-        clc
-        adc pb_v,x
-        sta pb_frac,x
-        bcs right_cell
-moved:  eor tmp                         ; still on the same pixel?
-        and #$e0
-        beq hits
-        lda pb_lo,x
-        sta p
-        lda pb_hi,x
-        sta p+1
-draw:   ldy pb_at,x
-        lda (p),y                       ; only over empty space, stars and other pebbles
-        cmp #CH_PEBBLE_END
-        bcs hidden
-        stx save_x
-        lda pb_frac,x
-        tax
-        lda star_char,x                 ; the pixel, as a number that also belongs to a star
-        tax
-        lda pebble_left - CH_STAR,x
-        sta (p),y
-        cpy #39
-        beq :+
-        iny
-        lda (p),y
-        cmp #CH_PEBBLE_END
-        bcs :+
-        lda pebble_right - CH_STAR,x
-        sta (p),y
-:       ldx save_x
-hits:   txa                             ; every fourth frame is enough for that
-        eor frame
-        and #3
-        bne skip
-        jsr pebble_hits
-        bcc skip
-gone:   jsr wipe_pebble
-        lda #0
-        sta pb_on,x
-skip:   dex
-        bpl next
-        rts
-hidden: cmp #DYN                        ; the hole swallows it
-        bcc hits
-        lda pb_on,x
-        bpl hits
-        bmi gone
-
+.proc pebbles_move
 left_cell:
         jsr wipe_pebble
         dec pb_at,x
-        bpl colour
+        bpl draw
         bmi off
 right_cell:
         jsr wipe_pebble
         inc pb_at,x
         lda pb_at,x
         cmp pebble_end
-        bcc colour
+        bcc draw
 off:    lda #0
         sta pb_on,x
+        beq next                        ; always
+hidden: and pb_on,x                     ; the hole (characters from DYN = $80 on) swallows it
+        bpl hits
+        bmi gone
+        .assert DYN = $80, error, "DYN"
+start:  ldx pebble_last
+next:   lda pb_on,x
         beq skip
-colour: ldy pb_at,x                     ; (wipe_pebble has left p and r)
-        lda (p),y
-        cmp #CH_PEBBLE_END              ; do not dye anything else
-        bcs :+
+        sta u                           ; there is one
+        asl                             ; carry: to the right
+        lda pb_frac,x
+        sta tmp
+        bcs right
+        sbc pb_v,x                      ; (both ways a 256th of a character more, because of the carry)
+        sta pb_frac,x
+        bcc left_cell
+        bcs moved
+right:  adc pb_v,x
+        sta pb_frac,x
+        bcs right_cell
+moved:  eor tmp                         ; still on the same two pixels?
+        and #$c0
+        beq hits
+        jsr pebble_row
+draw:   ldy pb_at,x
+        lda (p),y                       ; only over empty space, stars and other pebbles
+        cmp #CH_PEBBLE_END
+        bcs hidden
+        stx tmp                         ; every other pebble is of the second kind
+        lda pb_frac,x                   ; its place in the character, 0 to 3
+        and #$c0
+        asl
+        rol
+        rol
+        lsr tmp
+        rol
+        adc #CH_PEBBLE + 4              ; carry is clear
+        sta tmp
+        sta (p),y
         lda pb_col,x
         sta (r),y
-:       cpy #39
-        beq :+
+        cpy #39
+        beq hits
         iny
         lda (p),y
         cmp #CH_PEBBLE_END
+        bcs hits
+        lda tmp                         ; the third and the fourth place reach into the next character: that
+        sbc #7                          ; picture lies eight before (carry is clear)
+        cmp #CH_PEBBLE
         bcs :+
+        lda #0
+:       sta (p),y
         lda pb_col,x
         sta (r),y
-:       jmp draw
+hits:   txa                             ; every fourth frame is enough for that
+        eor frame
+        and #3
+        bne skip
+        jsr pebble_hits
+        bcc skip
+gone:   jsr drop_pebble
+skip:   dex
+        bpl next
+        lsr u                           ; nobody sees them turn when there are none
+        bcc done
+        jsr stone_row                   ; two lines of the stones
+; One line of the characters of a kind. There are six, sixteen bytes apart, see gfx.js. (7 frames for a turn: a splinter
+; by 45 degrees, a wedge by 90: it has nearly three equal corners, so the eye sees that as less and the other way round)
+stone_row:                              ; changes A, X, Y, tmp
+        dec stone_step+1                ; two kinds of eight lines, four turns
+stone_step:
+        lda #0                          ; (counts)
+        and #63
+        cmp #32                         ; the last two turns are the first two upside down, the other way round
+        bcc :+
+        eor #%110111
+:       tax
+        lda stones,x
+        bmi stone_row                   ; the first and the last line are always empty
+        sta tmp
+        lda stone_step+1
+        and #15
+        tay                             ; Y = which line of which kind
+        lda #0                          ; the stone comes in from the left, two pixels in each step:
+        clc                             ; what reaches into the next character from the third place and from
+:       tax                             ; the fourth, then the four places
+        tya
+        adc #16
+        tay
+        txa
+        lsr tmp
+        ror
+        lsr tmp
+        ror
+        .repeat 4, i
+        sta CHARSET + i * $800 + CH_PEBBLE * 8 - 16,y
+        .endrepeat
+        cpy #6 * 16
+        bcc :-
+done:   rts
+stones:                                 ; for each turn a long splinter, then a wedge
+        .byte %10000000, %00000000, %00111000, %00111110, %00011111, %00000110, %00000000, %10000000
+        .byte %10000000, %00000100, %00001100, %00011110, %00111110, %00001111, %00000011, %10000000
+        .byte %10000000, %00011000, %00011100, %00011100, %00001110, %00001110, %00000110, %10000000
+        .byte %10000000, %00001000, %00001100, %00011110, %00011111, %00111100, %00110000, %10000000
 .endproc
+pebbles_update := pebbles_move::start    ; (:= so that test/bench finds it among the labels)
 
-.proc wipe_pebble                       ; keeps X, leaves its row in p and r
+.ifdef TAPE
+.segment "EXTRA"
+.else
+.segment "LATE"
+.endif
+.proc pebbles_leave                     ; faster and faster, up to a character in each frame: the last ones are gone in about two seconds
+        ldx pebble_last
+:       lda pb_v,x
+        adc #16                         ; (carry set or not does not matter)
+        bcs :+
+        sta pb_v,x
+:       dex
+        bpl :--
+        rts
+.endproc
+.proc drop_pebble                       ; pebble X is gone; keeps X, leaves its row in p and r
+        jsr wipe_pebble
+        lda #0
+        sta pb_on,x
+        rts
+.endproc
+.segment "CODE"
+.segment "CODE2"                        ; (there is room)
+.proc pebble_row                        ; the row of pebble X in p and r
         lda pb_lo,x
         sta p
         sta r
@@ -201,6 +250,11 @@ colour: ldy pb_at,x                     ; (wipe_pebble has left p and r)
         clc
         adc #>(COLOURS - SCREEN)
         sta r+1
+        rts
+.endproc
+.segment "CODE"
+.proc wipe_pebble                       ; keeps X, leaves its row in p and r
+        jsr pebble_row
         ldy pb_at,x
         jsr cell
         iny
@@ -251,10 +305,11 @@ next:   lda pb_on,x
         sec
         sbc pb_at,x
         cmp #2
-        bcs no
-        jsr wipe_pebble
-        lda #0
-        sta pb_on,x
+        bcc hit
+no:     dex
+        bpl next
+        bmi done
+hit:    jsr drop_pebble
         jsr tally_dust
         lda tmp
         pha
@@ -265,9 +320,6 @@ next:   lda pb_on,x
         sta tmp+1
         pla
         sta tmp
-        jmp done
-no:     dex
-        bpl next
 done:
 keep_q: lda #0
         sta p+1
@@ -282,15 +334,26 @@ keep_y: ldy #0
         rts
 .endproc
 
+.proc pebble_broken                     ; for pebble_hits: a beam of the second or of the first dragon
+second: lda #1
+        .byte $2c                       ; skips the next instruction
+first:  lda #0
+        sta shooter
+        jsr tally_dust
+        jsr pebble_score
+        sec
+        rts
+.endproc
+
 .proc pebble_hits                       ; carry set: pebble X is gone; keeps X
         lda pb_y,x
         sta tmp
+        ldy pb_at,x
         lda bm_on
         ora bm_on+1
         ora bm_on+2
         ora bm_on+3
-        beq no_beams
-        ldy pb_at,x
+        beq no_beam
         .repeat ::NUM_BEAMS, i
         lda bm_path + i*40,y
         beq :+
@@ -299,44 +362,32 @@ keep_y: ldy #0
         sec                             ; behind the beam
         sbc tmp
         cmp bm_wide + i
-        bcs :+
-        lda #i / 2
-        bpl shot                        ; always
+        .if i / 2
+        bcc pebble_broken::second
+        .else
+        bcc pebble_broken::first
+        .endif
 :
         .endrepeat
-        jmp no_beam
-shot:   sta shooter
-        jsr tally_dust
-        jsr pebble_score
-        sec
-        rts
-no_beams:
-        ldy pb_at,x
 no_beam:
-        tya                             ; its x in 2-pixel units
+        tya                             ; its x in 2-pixel units (less 2)
         asl
         asl
-        adc #14
+        adc #12
         sta tmp+1
         ldy players
 ship:   dey
         bmi none
         lda ship_mode,y
         bne ship
-        lda ship_y,y
+        lda tmp                         ; 1 to 14 lines below its top
         clc
-        adc #14
-        cmp tmp
-        bcc ship
-        sbc #14
-        cmp tmp
+        sbc ship_y,y
+        cmp #14
         bcs ship
-        lda ship_xh,y
-        adc #22                         ; carry is clear
-        cmp tmp+1
-        bcc ship
-        sbc #20
-        cmp tmp+1
+        lda tmp+1                       ; 3 to 22 units to the right of its left edge (carry is clear)
+        sbc ship_xh,y
+        cmp #20
         bcs ship
         sty player
         ldy #0
@@ -351,19 +402,16 @@ ship:   dey
 :       jsr ship_hit
         sec
         rts
-push:   lda #<PEBBLE_PUSH               ; it only pushes
+push:   lda pb_on,x                     ; it only pushes
+        asl                             ; carry: to the right
+        lda #<PEBBLE_PUSH
+        .assert <PEBBLE_PUSH = 0, error, "PEBBLE_PUSH"
         sta speed_lo,y
         lda #>PEBBLE_PUSH
-        sta speed_hi,y
-        lda pb_on,x
-        bmi :+
-        lda #0
-        sbc speed_lo,y                  ; carry is clear, one less does not matter
-        sta speed_lo,y
-        lda #0
-        sbc speed_hi,y
-        sta speed_hi,y
-:       lda #SFX_THUD
+        bcs :+
+        lda #>(-PEBBLE_PUSH)
+:       sta speed_hi,y
+        lda #SFX_THUD
         sta sound
         sec
         rts

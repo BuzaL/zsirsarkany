@@ -13,7 +13,8 @@ This list holds only what the present source really uses. Where we could not che
 | Simplified Chinese characters | `gfx/font-zh.hex` | Miseki Bitmap 1.15.2, https://github.com/ItMarki/MisekiBitmap | © 2023-2024 Mark Li, SIL OFL 1.1 |
 | Traditional Chinese characters | `gfx/font-tw.hex` | BoutiqueBitmap7x7, https://github.com/scott0107000/BoutiqueBitmap7x7 , based on MisakiGothic | © 2020-2022 Cen-cyun Liu (Luke Liu), © 2002-2019 Num Kadoma, SIL OFL 1.1 |
 | Japanese and Korean characters | `gfx/font-ja.hex`, `gfx/font-ko.hex` | GalmuriMono7 2.40.3, https://github.com/quiple/galmuri | © 2019-2025 Lee Minseo, SIL OFL 1.1 |
-| Thai, Georgian, Armenian, Ethiopic, Devanagari and Bengali letters, made smaller | `gfx/font-thai.txt`, `-georgian`, `-armenian`, `-devanagari`, `-bengali`, `gfx/font-am.hex` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy and others, SIL OFL 1.1 |
+| Thai, Ethiopic, Devanagari and Bengali letters, made smaller | `gfx/font-thai.txt`, `-devanagari`, `-bengali`, `gfx/font-am.hex` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy and others, SIL OFL 1.1 |
+| Georgian and Armenian letters, redrawn after the forms | `gfx/font-georgian.txt`, `gfx/font-armenian.txt` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy and others, SIL OFL 1.1 |
 | Coastlines of the globe | `gfx/world.txt` | Natural Earth, through the package world-atlas 2.0.2 | Natural Earth: public domain; world-atlas: Mike Bostock, ISC |
 | Helper code in the JavaScript core of the browser version (base64 reader, memory handling) | put into the page by the build | `wasm2js`, Binaryen 108, https://github.com/WebAssembly/binaryen | WebAssembly Community Group, Apache 2.0 |
 
@@ -53,7 +54,7 @@ Details (in Hungarian): [`gfx/title/NOTES.md`](gfx/title/NOTES.md), [`gfx/sheets
 
 ## Music
 
-Our own composition. We compared the melody with about 20,900 pieces (the music21 collection, VGMIDI, POP909, Nottingham) and found no strong match. We did not go through the HVSC archive of SID music and ran no music recognition. This is not a legal opinion, and it does not prove originality.
+Our own composition, licence CC BY 4.0: [`LICENSE-MUSIC.md`](LICENSE-MUSIC.md). We compared the melody with about 20,900 pieces (the music21 collection, VGMIDI, POP909, Nottingham) and found no strong match. We did not go through the HVSC archive of SID music and ran no music recognition. This is not a legal opinion, and it does not prove originality.
 
 ## Tools (not part of the game)
 

@@ -13,7 +13,8 @@ Ez a lista csak azt tartalmazza, amit a mostani forrás tényleg használ. Ha eg
 | Egyszerűsített kínai jelek | `gfx/font-zh.hex` | Miseki Bitmap 1.15.2, https://github.com/ItMarki/MisekiBitmap | © 2023-2024 Mark Li, SIL OFL 1.1 |
 | Hagyományos kínai jelek | `gfx/font-tw.hex` | BoutiqueBitmap7x7, https://github.com/scott0107000/BoutiqueBitmap7x7 , a MisakiGothic alapján | © 2020-2022 Cen-cyun Liu (Luke Liu), © 2002-2019 Num Kadoma, SIL OFL 1.1 |
 | Japán és koreai jelek | `gfx/font-ja.hex`, `gfx/font-ko.hex` | GalmuriMono7 2.40.3, https://github.com/quiple/galmuri | © 2019-2025 Lee Minseo, SIL OFL 1.1 |
-| Thai, grúz, örmény, etióp, dévanágari, bengáli betűk, kisebbre húzva | `gfx/font-thai.txt`, `-georgian`, `-armenian`, `-devanagari`, `-bengali`, `gfx/font-am.hex` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy és mások, SIL OFL 1.1 |
+| Thai, etióp, dévanágari, bengáli betűk, kisebbre húzva | `gfx/font-thai.txt`, `-devanagari`, `-bengali`, `gfx/font-am.hex` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy és mások, SIL OFL 1.1 |
+| Grúz és örmény betűk, a formák nyomán újrarajzolva | `gfx/font-georgian.txt`, `gfx/font-armenian.txt` | GNU Unifont 15.1.01, https://unifoundry.com/unifont/ | © 1998-2023 Roman Czyborra, Paul Hardy és mások, SIL OFL 1.1 |
 | A földgömb partvonalai | `gfx/world.txt` | Natural Earth, a world-atlas 2.0.2 csomagból | Natural Earth: közkincs; world-atlas: Mike Bostock, ISC |
 | Segédkód a böngészős változat JavaScript-magjában (base64-olvasó, memóriakezelés) | a fordítás teszi az oldalba | `wasm2js`, Binaryen 108, https://github.com/WebAssembly/binaryen | WebAssembly Community Group, Apache 2.0 |
 
@@ -53,7 +54,7 @@ A részletek: [`gfx/title/NOTES.md`](gfx/title/NOTES.md), [`gfx/sheets/NOTES.md`
 
 ## Zene
 
-Saját szerzemény. A dallamot kb. 20 900 darabbal vetettük össze (a music21 gyűjteménye, VGMIDI, POP909, Nottingham), és erős egyezés nem volt. A HVSC SID-archívumot nem néztük át, hangfelismerőt nem futtattunk. Ez nem jogi vélemény, és nem bizonyítja az eredetiséget.
+A zene licence CC BY 4.0: [`LICENSE-MUSIC.md`](LICENSE-MUSIC.md). Saját szerzemény. A dallamot kb. 20 900 darabbal vetettük össze (a music21 gyűjteménye, VGMIDI, POP909, Nottingham), és erős egyezés nem volt. A HVSC SID-archívumot nem néztük át, hangfelismerőt nem futtattunk. Ez nem jogi vélemény, és nem bizonyítja az eredetiséget.
 
 ## Eszközök (nem részei a játéknak)
 

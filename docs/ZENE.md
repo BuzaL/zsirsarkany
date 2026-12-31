@@ -2,6 +2,8 @@
 
 Lejátszó: `src/music/player.s` (a teljes leírás a fejlécében), hangszínek: `src/music/instruments.s`, dallamok: `tools/song/*.js`, a számok: `build/song.inc`.
 
+Zenésznek, aki új dallamot írna: [ZENESZNEK.md](ZENESZNEK.md), angolul [FOR-MUSICIANS.md](FOR-MUSICIANS.md); kiindulás trackerhez: `tools/musician/template.xm` (`python3 tools/musician/template.py` készíti).
+
 ## Mit hogyan kell indítani?
 
 Mindent `sei` ... `cli` között.
@@ -113,7 +115,7 @@ A pályák zenéje mindkét fajta fájlban a zuhanás és a csend után véget �
 | H G S K N T U | sérülés, zsírcsepp, pajzs, kavics, túlmelegedés (és koppanás a nagy kövön), visszaszámlálás, menü |
 | X V | elnyeli a lyuk (zuhanás, csend, szomorú); győzelem |
 
-A tizenkét fegyver közül tizenegynek ugyanaz a hangja, csak az üteme más; a két sárkányé különbözik. A tűzkúp közepes robbanásként szól. Így van a játékban is.
+A tizenkét fegyver közül tizenegynek ugyanaz a hangja, csak az üteme más; a két sárkányé különbözik. A tűzkúp közepes robbanásként szól. A játékban ez a CLASSIC beállítás; PREMIX-ben ott minden fegyvernek saját hangja van. Ezek és a játékbeli zene hangereje: `tools/sounds/valasztas.json`, a leírása és a hangok a `tools/sounds/table.py`-ban. A lemezes változatban a hangoknak összesen kb. 270 bájt jut; ha nem férnek el, a `make` megmondja.
 
 A hangokat ugyanazok a sorok indítják, mint a játékban (`src/game/sounds.s`, a megszakítás közepe). A nevek, színek, ütemek a játék forrásaiból jönnek (`tools/musicprog.js`), a két oldal és a gombok is ott vannak leírva.
 

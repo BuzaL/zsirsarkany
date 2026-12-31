@@ -41,7 +41,7 @@ SERIAL  = $dd00
 DATA_LO = $20
 
 NEAR    = $0400                 ; the continent next to each point, 32 lines of 64 half bytes
-VIEW    = $3b00                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
+VIEW    = $3b80                 ; 24 views, 7 columns of 112 lines each, one bit for a wide pixel
 ARCS    = $8500                 ; 56 lines of 56 (every 64): column of the map under each point of the globe
 MAP     = $9300                 ; the map, 8 rows in each byte; 8 pages with 128 + 64 columns
 FLAG    = $9b00                 ; the flag being shown, see tools/flags.js
@@ -477,7 +477,7 @@ show_top:                               ; the eight sprites above
 lens_x: .byte 176, 0, 224, 0, <272, 0, <320
 top_picture: .byte 227, 224, 228, 230, 231, 236, 237, 238
 top_colour:  .byte 5, 5, 7, 8, 8, 0, 0, 0
-top_place:   .byte <256,0, 232,0, 212,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
+top_place:   .byte <256,0, 232,0, 214,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
 top_msb:     .byte 0
 top_on:      .byte 0
 top_big_x:   .byte $18
@@ -733,11 +733,51 @@ still_picture:
         inx
         cpx #8
         bne :-
-        ldx #87
-:       lda title,x
-        sta BITMAP + 320 + 32,x
+        ldx #87                         ; the heading, twice as big: one dot becomes one wide pixel, two lines high
+@heading: txa                           ; (character * 8 + line)
+        and #4
+        beq :+
+        lda #<320                       ; the lower half of the letters: a row further down
+:       clc
+        adc #<(BITMAP + 320)
+        sta p
+        lda #>(BITMAP + 320)
+        adc #0
+        sta p+1
+        txa
+        and #4
+        beq :+
+        inc p+1
+:       txa
+        and #$78
+        asl
+        sta tmp
+        txa
+        and #3
+        asl
+        ora tmp
+        tay
+        stx tmp
+        lda title,x
+        pha
+        tax
+        lda left_half,x
+        sta (p),y
+        iny
+        sta (p),y
+        tya
+        clc
+        adc #7
+        tay
+        pla
+        tax
+        lda right_half,x
+        sta (p),y
+        iny
+        sta (p),y
+        ldx tmp
         dex
-        bpl :-
+        bpl @heading
         jmp upper_half
 .segment "CODE"
 upper_half:                             ; (also when the picture comes back after a pause)
@@ -747,11 +787,13 @@ upper_half:                             ; (also when the picture comes back afte
         sta SCREEN + $e0,x
         inx
         bne :-
-        ldx #10
+        ldx #21
 :       lda #$55
-        sta SCREEN + 44,x
+        sta SCREEN + 40,x
+        sta SCREEN + 80,x
         lda #5
-        sta COLOURS + 44,x
+        sta COLOURS + 40,x
+        sta COLOURS + 80,x
         dex
         bpl :-
         ldx #13
@@ -2515,7 +2557,9 @@ move_country:
         rts
 :       dec land_pos
         jmp draw_country
-@new:   sta land_is
+@new:
+find_country:                           ; number A: an empty place for it, and where its text is
+        sta land_is
         tax                             ; look for its name: the texts lie one after the other
         lda #<countries
         sta land_text
@@ -2649,6 +2693,7 @@ keys:   lda #$ff
         bne @joystick                   ; always
 @now:   jsr sticks
         sta joy_last                    ; seen: the interrupt must not note the same press again
+        sta joy_was                     ; (nor take it for let go, because it has not seen it twice yet: one push went two lines)
         sta tmp
         bne @joystick
         ldx $dc01
@@ -2890,7 +2935,7 @@ stream: lda wire
         bmi @out
         bne @go
         jsr choose_pack
-        bcs @out
+        bcs @none
         jsr ask
         lda wire
         bmi @out
@@ -2907,6 +2952,7 @@ stream: lda wire
         lda #$80                        ; nothing for almost five seconds: no flags then
         sta wire
 @out:   rts
+@none:  jmp drive_rest
 @ready: lda #2
         sta wire
         lda #33
@@ -3009,6 +3055,23 @@ one_burst:
 :       rts
 unused: .byte 0
 .segment "CODE"
+
+drive_rest:                             ; all flags are here: the drive may switch its motor and light off, until the next command
+        lda resting                     ; (once)
+        bne @out
+        ldx #CONTINENTS-1
+:       lda state,x
+        cmp #2
+        bcc @out
+        dex
+        bpl :-
+        lda #$ff
+        jsr send_byte
+        lda #0
+        sta SERIAL
+        inc resting
+@out:   rts
+resting: .byte 0
 
 choose_pack:                            ; X = pack = a continent that should be loaded; carry set: none
         ldx cont
@@ -3228,6 +3291,10 @@ slow_later:
         jsr freeze
         ldx cont
         jsr slow_load
+        lda #$ff                        ; "freeze" has put the globe into the characters of the country's name, too: clear them all, it rises again
+        sta land_is
+        lda #8
+        sta land_pos
         jsr upper_half
         lda #0                          ; the globe's upper half has gone: draw everything
         sta drawn
@@ -3334,6 +3401,9 @@ finish: lda #1
         clc
         adc first
         tax
+        txa
+        ora #$80
+        sta place_no
         lda item_language,x
         jsr langs_there
 goes_on: ldx #F_SAVE                     ; the next job: the introduction, which goes on with the game; without one the game
@@ -3390,38 +3460,88 @@ at_once:
         sta langs_from + 1
         lda #>__LANGS_LOAD__
         sta langs_from + 2
-        lda SAVED + 1
-        cmp #'S'
-        bne :+
-        lda SAVED
-        cmp #LANGS_ALL
-        bcc :++
-:       lda #0
-:       jsr langs_there
+        jsr saved_item
+        bcc :+
+        ldy #HOME_ITEM
+:       tya
+        ora #$80
+        sta place_no
+        ldx #CONTINENTS                 ; its instrument is that of the continent, the last one that does not begin behind the line
+:       dex
+        tya
+        sec
+        sbc cont_first,x
+        bcc :-
+        stx cont
+        lda item_language,y
+        pha
+        ldx #0                          ; the names and letters of the countries: to their place, and the tune for the introduction
+:       .repeat 3, i
+        lda __TUNE_LOAD__ + i*$100,x
+        sta $c600 + i*$100,x
+        .endrepeat
+        .repeat 3, i
+        lda __FAR_LOAD__ + i*$100,x
+        sta $fc00 + i*$100,x
+        .endrepeat
+        lda __FAR_LOAD__ + $2fa,x       ; (not over the vectors)
+        sta $fc00 + $2fa,x
+        inx
+        bne :-
+        lda item_country,y              ; its country stands above the bar
+        jsr find_country                ; (land_pos is 0: it has risen)
+        jsr draw_country
+        ldx cont
+        jsr tune_lead
+        ldx #23
+:       txa
+        clc
+        adc #C_LAND
+        sta SCREEN + 20*40 + 8,x
+        lda #1
+        sta COLOURS + 20*40 + 8,x
+        dex
+        bpl :-
+        pla
+        jsr langs_there
         inc langs_at_once
         lda #$1b
         sta $d011
         jmp goes_on
 fast_mark: start_mark
 .segment "CODE"
-; --- the language of the last time (its number is the first byte of SAVED): the menu begins there, and goes on by itself after some seconds
-; if nobody touches anything ---
-SAVED = $0334
-AS_BEFORE = 200                         ; frames
-saved_choice:
-        ldx #FIRST_CONTINENT
+; --- the choice of the last time, the first byte of SAVED: the line of the menu + $80, or in files of older versions the number of the language;
+; $ff if there is none. Y = line, carry set: none ---
+saved_item:
         lda SAVED + 1
         cmp #'S'
-        bne @out
-        ldy #0
+        bne @none
+        lda SAVED
+        bpl @old
+        and #$7f
+        tay
+        cpy #ITEMS
+        rts
+@old:   ldy #0
 :       lda item_language,y
         cmp SAVED
         beq @found
         iny
         cpy #ITEMS
         bne :-
-        beq @out
-@found: ldx #CONTINENTS
+@none:  sec
+        rts
+@found: clc
+        rts
+; --- the menu begins there, and goes on by itself after some seconds
+; if nobody touches anything ---
+SAVED = $0334
+AS_BEFORE = 200                         ; frames
+saved_choice:
+        ldx #FIRST_CONTINENT
+        jsr saved_item
+        bcs @out
+        ldx #CONTINENTS
 :       dex                             ; the last continent that does not begin behind it
         tya
         sec
@@ -3481,12 +3601,12 @@ freeze:                                 ; everything becomes characters, so that
         sta SCREEN + 19*40 + 38
         sta SCREEN + 20*40 + 7
         sta SCREEN + 20*40 + 10
-        ldx #10
+        ldx #10                         ; (the heading as small as the name now)
 :       txa
         clc
         adc #C_TITLE
         sta SCREEN + 44,x
-        lda #13
+        lda #5
         sta COLOURS + 44,x
         dex
         bpl :-
@@ -3547,13 +3667,17 @@ freeze:                                 ; everything becomes characters, so that
         bne @column
         ldx #0                          ; characters for the bar: 0 to 8 columns lit
         ldy #0
-@glyph: lda #$ff
+@glyph: lda #0                          ; a thin one: it stands close to the text above it and the key below it
         sta CHARS + C_BAR*8,y
+        sta CHARS + C_BAR*8 + 1,y
+        sta CHARS + C_BAR*8 + 6,y
         sta CHARS + C_BAR*8 + 7,y
+        lda #$ff
+        sta CHARS + C_BAR*8 + 2,y
+        sta CHARS + C_BAR*8 + 5,y
         lda lit,x
-        .repeat 6, i
-        sta CHARS + C_BAR*8 + 1 + i,y
-        .endrepeat
+        sta CHARS + C_BAR*8 + 3,y
+        sta CHARS + C_BAR*8 + 4,y
         tya
         clc
         adc #8

@@ -32,6 +32,10 @@ MENU_VALUES  = set_shot - set_players
 .assert REC_SAVED + SAVE_SIZE <= REC_SHOT && REC_SHOT < REC_SUM, error, "the saved file is too long for RECORD"
 
 .segment "UNLANG"                       ; it runs in the copy of the still picture, which is drawn again afterwards
+WINDOW_HOLE = 0
+WINDOW_ZONE = 1
+WINDOW_SHOW = 2
+WINDOW_ELSE = 3
 CL_WINDOW = $e000                       ; the hole's place: it has to come back afterwards
 CL_MODEL  = $5400                       ; the hole's characters: not in use outside of a round
 CL_STREAM = $5c00
@@ -71,8 +75,8 @@ until:        .res 1
 .endmacro
 
 .segment "CODE2"
-.proc cart_fetch                        ; piece A to X + 256 * Y, in slices that fit between two interrupts: nothing on the
-        stx cart_to                     ; screen or in the music notices
+.proc cart_find                         ; where piece A begins in the ROM, and its length: from now on cart_slice brings it to X + 256 * Y
+        stx cart_to
         sty cart_to+1
         ldx #0                          ; the directory: 4 bytes for each piece, from the first byte of the ROM on
         stx cart_bank
@@ -100,6 +104,10 @@ until:        .res 1
         pla
         sta cart_left                   ; slices
         rom_off
+        rts
+.endproc
+.proc cart_fetch                        ; piece A to X + 256 * Y, in slices that fit between two interrupts: nothing on the
+        jsr cart_find                   ; screen or in the music notices
 next:   lda $d01a                       ; (at the start there are no interrupts yet)
         beq go
         ldx event
@@ -108,7 +116,12 @@ next:   lda $d01a                       ; (at the start there are no interrupts 
         sbc $d012
         cmp #SLICE_LINES
         bcc next
-go:     rom_on
+go:     jsr cart_slice
+        bne next
+        rts
+.endproc
+.proc cart_slice                        ; the next 64 bytes. Z: that was the last one. Keeps X
+        rom_on
         ldy #0
 :       .repeat 4
         lda (cart_from),y
@@ -137,7 +150,6 @@ go:     rom_on
         sta cart_from+1
         inc cart_bank
 :       dec cart_left
-        bne next
         rts
 .endproc
 
@@ -151,7 +163,7 @@ go:     rom_on
         bpl :-
         rts
 .endproc
-.segment "CODE2"
+.segment "BOOT2"                        ; (cart_language unpacks a language over it, so that has to be the end)
 .proc cart_begin                        ; everything else has its first value; no interrupts yet
         lda #$ff
         sta fkeys
@@ -165,9 +177,7 @@ go:     rom_on
         lda RECORD + REC_SHOT           ; (an older version left anything there)
         and #1
         sta set_shot
-no:     lda RECORD + REC_LANGUAGE
-        jsr cart_language
-        lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
+no:     lda #0                          ; one interrupt of CIA 2 that nobody ever answers: RESTORE can cause no other
         sta $dd0e
         sta $dd05
         lda #8
@@ -176,8 +186,18 @@ no:     lda RECORD + REC_LANGUAGE
         sta $dd0d
         lda #$19
         sta $dd0e
-        rts
+        lda RECORD + REC_CHANGED        ; another language: it has to be there after switching off, too
+        beq :+
+        jsr save_new
+:       lda RECORD + REC_LANGUAGE
+        jmp cart_language
 .endproc
+.segment "CODE"
+.proc save_new                          ; save_game, whatever "unsaved" says
+        inc unsaved
+        jmp save_game
+.endproc
+.segment "CODE2"
 
 .proc cart_language                     ; language A: its texts and letters
         pha
@@ -189,25 +209,35 @@ no:     lda RECORD + REC_LANGUAGE
         jsr unlang::language_unpack
 .endproc                                ; falls through: that was its place, too
 .proc cart_hole                         ; the black hole
-        lda #0
-        sta zone_here
+        lda #WINDOW_HOLE
+        sta window_has
         lda #ITEM_HOLE
         ldx #<CL_WINDOW
         ldy #>CL_WINDOW
         jmp cart_fetch
 .endproc
 .proc cart_zone                         ; and in the place of its smaller sizes the red zone
-        lda #1
-        sta zone_here
+        lda #WINDOW_ZONE
+        sta window_has
         lda #ITEM_ZONE
         ldx #<CL_WINDOW
         ldy #>CL_WINDOW
         jmp cart_fetch
 .endproc
 .segment "PAGE1"                        ; (not cleared, but cart_hole comes first)
-zone_here:    .res 1
+window_has:   .res 1
 .segment "CODE"
+.proc cart_show                         ; the show of the high scores: the part with which it begins, in the place of the character sets 1 to 3 (play_on repairs them). The
+        lda #WINDOW_SHOW                ; menu brings it, so that F7 does not have to. The other part comes into the hole's place while the show goes on: late_ in show.s
+        sta window_has
+        lda #ITEM_SHOW2
+        ldx #<SHOW_REST
+        ldy #>SHOW_REST
+        jmp cart_fetch
+.endproc
 .proc cart_picture                      ; the opening picture: bitmap and both kinds of colours
+        lda #WINDOW_ELSE                ; (it lies over the second part of the show)
+        sta window_has
         lda #ITEM_BITMAP
         ldx #<CHARSET
         ldy #>CHARSET
@@ -249,6 +279,19 @@ look:   lda #$ff
         stx fkeys
         and fkeys                       ; just gone down
         beq out
+.ifdef FILM_KEYS                        ; a cartridge for looking at the films (make filmkeys): F1, F3, F5 in the menu
+        ldx #0
+        cmp #KEY_F3
+        bcc :+
+        inx
+        cmp #KEY_F5
+        bcc :+
+        inx
+:       stx lap
+        lda #VORTEX
+        sta stage
+        jmp film_go
+.else
         cmp #KEY_F1
         beq home
         cmp #KEY_F3
@@ -265,7 +308,7 @@ look:   lda #$ff
         inx
         cpx #SHORT_COUNT
         bcc :+
-        ldx #0
+        tax
 :       jmp cart_switch
 back:   dex
         bmi last
@@ -273,6 +316,7 @@ back:   dex
         bcc :-
 last:   ldx #SHORT_COUNT-1
         bne :-
+.endif
 none:   lda #$ff                        ; (what is down when the menu opens does not count)
         sta fkeys
 out:    rts
@@ -319,25 +363,7 @@ home:   jsr save_game                   ; to the language menu: as after the sta
         pla
         cmp #S_PICTURE
         bne kept
-        ldx #0                          ; the picture lies where the letters belong, see menu_open
-:       .repeat 4, i
-        lda FIXED_CHARS + i*$100,x
-        sta CHARSET + i*$100,x
-        sta CHARSET + $800 + i*$100,x
-        sta CHARSET + $1000 + i*$100,x
-        sta CHARSET + $1800 + i*$100,x
-        .endrepeat
-        lda #0
-        sta FIXED_CHARS,x
-        sta FIXED_CHARS + $100,x
-        inx
-        bne :-
-        lda #$ff
-        ldx #3
-:       sta live_id,x
-        sta live_old,x
-        dex
-        bpl :-
+        jsr letters_back                ; the picture lies where the letters belong
 kept:   lda #S_TITLE                    ; (0)
         sta state
         sta page_slide
@@ -363,8 +389,7 @@ kept:   lda #S_TITLE                    ; (0)
         lda state
         pha
         jsr cart_dark
-        ldx #0                          ; find the country
-        ldy new_line
+        ldy new_line                    ; find the country, from X = 0 on (fill_screen leaves that)
         beq found
 :       lda short_names,x
         inx
@@ -381,8 +406,7 @@ found:  stx tmp
         bcc :-
         sty tmp+1
         lda #40
-        sec
-        sbc tmp+1
+        sbc tmp+1                       ; carry is set
         lsr
         tay
         ldx #0
@@ -407,7 +431,7 @@ found:  stx tmp
         lda short_language,x
         sta RECORD + REC_LANGUAGE
         jsr cart_language
-        jsr cart_record
+        jsr save_new
 :       lda frame                       ; long enough to read it
         sec
         sbc until
@@ -417,11 +441,9 @@ found:  stx tmp
         cmp #S_PICTURE
         beq :+
         jsr menu_open
-        jmp on
+        beq on                          ; always (fade_start, the end of menu_open, leaves A = 0)
 :       jsr picture_open
-on:     ldx #$ff                        ; (cart_keys does not come back)
-        txs
-        jmp frame_done
+on:     jmp frame_done                  ; (cart_keys does not come back)
 put:    and #$7f                        ; A to column Y; the letters have the numbers of ASCII
         cmp #' '
         bne :+
@@ -453,6 +475,7 @@ LIST_ROW  = 4
 LIST_OWN  = 9
 LIST_LAND = 20
 .segment "CODE"
+.segment "CODE2"
 .proc cart_list
         jsr cart_dark
         ldx #OWN_LETTERS * 8 - 1
@@ -569,9 +592,7 @@ down:   ldx new_line
 leave:  lda RECORD + REC_LANGUAGE       ; as it was
         jsr cart_language
         jsr menu_open
-        ldx #$ff                        ; (cart_keys does not come back)
-        txs
-        jmp frame_done
+        jmp frame_done                  ; (cart_keys does not come back)
 row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
         pha
         txa
@@ -579,8 +600,7 @@ row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
         tya
         asl
         adc #LIST_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         pla
         tax
         pla
@@ -589,6 +609,7 @@ row_of: tya                             ; p, r = the row of line Y. Keeps X, Y
 digit_col: .byte $7f, $7f, $fd, $fd, $fb, $fb, $f7, $f7, $ef
 digit_row: .byte $01, $08, $01, $08, $01, $08, $01, $08, $01
 .endproc
+.segment "CODE"
         own_list
 .segment "CODE2"
 
@@ -654,6 +675,7 @@ to:     ldx #0
         rts
 :       lda #0
         sta unsaved
+        sta RECORD + REC_CHANGED
         jsr cart_record
         lda #ITEM_EAPI                  ; the driver: some cartridges put their own one in place of ours in the ROM
         ldx #<EAPI

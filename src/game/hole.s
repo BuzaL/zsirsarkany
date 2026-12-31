@@ -16,9 +16,9 @@ h_size:    .byte HOLE0_W, HOLE1_W, HOLE2_W, HOLE3_W
 SCREEN_BITS = ((SCREEN & $3c00) >> 6)
 set_bits:  .byte SCREEN_BITS, SCREEN_BITS | 2, SCREEN_BITS | 4, SCREEN_BITS | 6
 
-.segment "NEAR"
-hole_turn: .res 1
-hole_edge: .res 1               ; the first column on its right that it has never covered
+.segment "LATE"                         ; (NEAR is full)
+hole_time: .res 1, 0             ; when it took its last step (stages 3 and 4), see step_due
+hole_edge: .res 1, 0             ; the first column on its right that it has never covered
 .segment "BSS"
 
 .segment "CODE2"
@@ -28,7 +28,6 @@ hole_edge: .res 1               ; the first column on its right that it has neve
         sta hole_x
         lda #0
         sta load_step
-        sta hole_turn
         sta hole_wait
         sta hole_edge
         lda set_bits
@@ -83,8 +82,9 @@ start:
 .ifndef TAPE
         cpx #2                          ; the last but one: in rounds with a red front what lies behind it is loaded meanwhile (zone.s). It
         bne to_set                      ; begins to write over this picture after 2.5 seconds, when it has long been unpacked
-        lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
-        cmp #3
+        ldx stage                       ; 1 or 2
+        dex
+        cpx #2
         bcs to_set
         lda #FILE_ZONE
         sta disk_want
@@ -199,8 +199,8 @@ wipe:   jsr row_pointers
 
 .proc zone_there                        ; Z: the program of the red zone is in its place
 .ifdef CART
-        lda zone_here
-        cmp #1
+        lda window_has
+        cmp #WINDOW_ZONE
 .elseif .defined(TAPE)
         lda #0
 .else
@@ -213,16 +213,22 @@ wipe:   jsr row_pointers
 .endif
         rts
 .endproc
+.ifdef TAPE                             ; (CODE is full. On the disk it comes with the hole: nobody needs it without that)
+.segment "CODE2"
+.else
+.segment "HOLECODE"
+.endif
 .proc hole_map
         jsr zone_there
         bne :+
         jmp zone_map_
 :       jmp draw_map
 .endproc
+.segment "CODE"
 
 .proc hole_update                       ; every frame
         lda load_step
-        beq turn
+        beq done
 .ifndef TAPE
         bpl :+
         lda disk_have
@@ -254,7 +260,27 @@ more:   jsr lz_token
         cmp #LOAD_END                   ; the round is over
         bcc more
 done:   rts
+later:  lda lz_src                      ; the end of this part will be read again in the next frame
+        bne :+
+        dec lz_src+1
+:       dec lz_src
+        rts
 set_done:
+        lda load_step
+        cmp #3
+        bne next_step
+        lda ready                       ; now the new size comes: its map now, its characters with the next frame. So it has to be drawn when the
+        bne :+                          ; beam has passed the hole, and before FRAME_LINE
+        ldx state
+        dex                             ; S_PLAY
+        beq later
+        bne next_step                   ; always (calm.s: there "ready" is never set here)
+:       lda $d012
+        cmp #96
+        bcc :-
+        cmp #FRAME_LINE - 4
+        bcs later
+next_step:
         inc load_step
         lda load_step
         cmp #5
@@ -280,7 +306,9 @@ finished:
 .ifdef CART
         bne again
         cmp #2                          ; the last but one is there: only the largest is needed yet, and in rounds with a red
-        bne done                        ; front now comes what lies behind it
+        bcc done                        ; front now comes what lies behind it. Or behind the largest, if that was due before the
+        jsr zone_there                  ; last but one was ready (a fast song and two dragons)
+        beq done
         lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
         cmp #3
         bcs done
@@ -290,25 +318,30 @@ again:
         beq done
 .endif
 jmp hole_bar::begin
-turn:   lda hole_shown
-        bmi done
-        lda bar                         ; faster and faster
-        cmp #BAR_HORIZON
-        lda #$38
-        bcc :+
-        lda #$60
-:       clc
-        adc hole_turn
-        sta hole_turn
-        rol
-        rol
-        rol
-        and #3
-        tax
-        lda set_bits,x
-        sta charset_bits
-        rts
 .endproc
+
+.segment "LATE"
+.proc hole_spin                         ; every frame, before "ready": so each picture that is shown is one further, whatever time there was
+        lda load_step
+        bne out                         ; (it holds still)
+        lda hole_shown
+        bmi out
+        lda bar                         ; from the horizon on every other step is twice as large
+        cmp #BAR_HORIZON
+        lda frame
+        and #1
+        bcs :+
+        lda #0
+:       sec                             ; 2 * A + 2: the next set or the one behind it
+        rol
+        adc charset_bits
+        adc #1
+        and #6
+        ora #SCREEN_BITS
+        sta charset_bits
+out:    rts
+.endproc
+.segment "CODE"
 .ifndef TAPE
 .segment "LATE"
 zone_at_once:                           ; the first set is full, so nobody reads any more where the zone's program begins to lie. Where LOAD

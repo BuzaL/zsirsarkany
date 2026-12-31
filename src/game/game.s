@@ -5,7 +5,9 @@
 .include "../config.inc"
 .include "gfx.inc"
 .include "settings.inc"
-.import music_init, music_play, sfx_play, music_shot, music_part, music_boom, shot_mode
+.include "gamesounds.inc"         ; the weapons' sounds: tools/sounds/choose.py
+.include "../music/weapon-vars.inc"
+.import music_init, music_play, sfx_play, weapon_shot, music_part, music_boom, shot_mode
 .include "song.inc"
 .if .defined(CART) || (!.defined(TAPE))
 WITH_PICTURE = 1                ; from tape it comes before the game
@@ -17,7 +19,7 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .ifndef CART
 .import __SHAPE_B2_LOAD__, __SHAPE_B2_RUN__, __SHAPE_B2_SIZE__, __SHAPE_C1_LOAD__, __SHAPE_C1_RUN__, __SHAPE_C1_SIZE__, __SHAPE_C2_SIZE__
 .endif
-.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
+.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __SPARE_LOAD__, __SPARE_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -29,8 +31,10 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .segment "BOOTCODE"
         jmp start
 ; --- one turn per frame ----------------------------------------------------------------
-main:   lda ready                       ; wait until the last frame is on screen
-        bne main
+main:   ldx #$ff                        ; whoever left something on the stack: gone
+        txs
+:       lda ready                       ; wait until the last frame is on screen
+        bne :-
         lda front
         eor #32
         sta back
@@ -38,21 +42,7 @@ main:   lda ready                       ; wait until the last frame is on screen
 .ifdef CART
         jsr cart_keys
 .endif
-        ldx state
-        lda state_hi,x
-        pha
-        lda state_lo,x
-        pha
-        rts                             ; to the state's routine
-state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
-.ifndef TAPE
-          .lobytes load_frame-1
-.endif
-state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
-.ifndef TAPE
-          .hibytes load_frame-1
-.endif
-
+        jsr to_state
 frame_done:
         inc ready                       ; the frame is complete
 turn_done:
@@ -61,6 +51,26 @@ turn_done:
         lda $d011
         sta busy+1
         jmp main
+.segment "CODE3"
+to_state:
+.ifndef TAPE
+        jsr save_step
+.endif
+        ldx state
+        lda state_hi,x
+        pha
+        lda state_lo,x
+        pha
+        rts                             ; to the state's routine, which comes back to frame_done with an rts
+.segment "BOOTCODE"
+state_lo: .lobytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .lobytes load_frame-1
+.endif
+state_hi: .hibytes title_frame-1, play_frame-1, quiet_frame-1, calm_frame-1, picture_frame-1, settings_frame-1, table_frame-1
+.ifndef TAPE
+          .hibytes load_frame-1
+.endif
 
 .assert * <= $0858, error, "OLDBOOT (cfg/game.cfg) must begin behind this"
 .segment "CHARSET"
@@ -114,6 +124,7 @@ DRAGON_DATA:  .res DR_SWALLOW * 64          ; the chosen dragon, unpacked (shape
 .include "cart.s"
 .endif
 .include "film.s"
+.include "sound.s"
 
 S_TITLE = 0
 S_PLAY  = 1
@@ -248,11 +259,17 @@ clear:  sta $7a00,x
 .proc menu_music                        ; goes round until the game starts
         jsr take_shape
         lda #MUSIC_MENU
+.endproc                                ; falls through
+play_part:                              ; the tune A
         sei
         jsr music_part
         cli
         rts
-.endproc
+fire_hit:                               ; Z clear: a button has gone down
+        lda pressed
+        ora pressed+1
+        and #16
+        rts
 
 .proc to_menu                           ; from the game or the end screen
         jsr hide_all
@@ -306,10 +323,11 @@ clear:  sta $7a00,x
 .endproc                                ; falls through
 .proc play_on                           ; the same round, from the beginning of the part back_part of the song
 .ifdef CART
-        jsr zone_there                  ; it lies where the hole is needed again
-        bne :+
+        lda window_has                  ; the show or the red zone lies where the hole is needed again
+        beq :+
         jsr cart_hole
-:
+:       ldx #0                          ; and the show's other part in the character sets, also when a language has come since then
+        jsr copy_sets
 .elseif .defined(TAPE)
         lda #0                          ; its characters are made anew in every round
         sta zone_state
@@ -358,6 +376,11 @@ clear:  sta $7a00,x
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
+        ldx #2
+:       lda score,x
+        sta score_from,x
+        dex
+        bpl :-
 .ifndef TAPE
         jsr hole_wanted
 .endif
@@ -386,13 +409,13 @@ clear:  sta $7a00,x
         cmp #VORTEX
         beq :+
         jsr planet_start
-        jmp :++
+        bne :++                         ; always (planet_start ends with lda #PLANET_GONE)
 :       jsr vortex_start
 :
         lda back_part
         bne :+
         jsr stage_music
-        jmp :++
+        bpl :++                         ; always (stage_music: A = 0 or 1)
 :       lda stage
         sei
         jsr music_continue
@@ -432,10 +455,13 @@ next:   dex
         lda ship_mode,x
         bne next
         jsr bomb_fire
-        jmp next
+        bpl next                        ; always (bomb_fire ends with A = 0 or 1)
 done:   rts
 .endproc
 
+.ifdef CART
+.segment "CODE2"                        ; (room for the sounds, sound.s)
+.endif
 .proc push_rocks                        ; a new bar: when the song gets faster, so does every rock
         ldx bar
         lda #0
@@ -475,6 +501,7 @@ done:   rts
         bpl :--
 done:   rts
 .endproc
+.segment "CODE"
 
 .proc play_frame
         lda stop_key
@@ -482,11 +509,12 @@ done:   rts
         jmp give_up
         ; first, while the beam is in the border: the red front must not tear
 :       jsr front_update
+        jsr hole_moves                  ; and the hole that flies must not, either
         jsr follow_song
         lda state
         cmp #S_PLAY
         beq :+
-        jmp frame_done
+        rts
 :       jsr ships_update
         jsr big_spawn
         lda #1
@@ -500,8 +528,10 @@ done:   rts
         bne :+
         jsr vortex_rocks
 :       jsr rocks_update
+        jsr hole_spin
         inc ready                       ; the sprites of this frame are complete and may be shown. Everything below only
                                         ; changes characters and variables: it may take longer than the frame does
+        jsr hole_prepare
         jsr cool_down
         jsr beams_update
         jsr rocks_hits
@@ -549,8 +579,7 @@ done:   rts
         jsr vortex_moves
         jsr vortex_draw
         jmp out
-:       jsr hole_moves
-        lda ready                       ; the same for the pebbles, but not with two dragons: it would happen too often
+:       lda ready                       ; the same for the pebbles, but not with two dragons: it would happen too often
         ora first_slot
         beq out
         jsr background_waits
@@ -563,9 +592,7 @@ out:    jmp turn_done
 .proc give_up                           ; RUN/STOP: the game ends here, with the table of the round and, if it is good enough,
         jsr front_stop                  ; a name in the high scores. Once more RUN/STOP: straight to the menu
         lda #MUSIC_SAD
-        sei
-        jsr music_part
-        cli
+        jsr play_part
         ldx #1
 next:   lda ship_mode,x
         cmp #M_HIDDEN
@@ -580,8 +607,7 @@ next:   lda ship_mode,x
         inx
         stx stop_wait
         lda #SCENE_TALLY
-        jsr calm_start
-        jmp frame_done
+        jmp calm_start
 .endproc
 .segment "CODE"
 
@@ -712,7 +738,7 @@ done:   rts
         bne @who
         print t_turn, 24, 0, 7
 no:     rts
-off:    lda STILL_COLOURS + 24*40 + 16  ; only if it is there: else the row belongs to the stars, or to the embers
+off:    lda STILL_COLOURS + 24*40 + 19  ; only if it is there: else the row belongs to the stars, or to the embers
         cmp #7
         bne no
         ldx #24

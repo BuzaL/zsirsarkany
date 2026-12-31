@@ -21,10 +21,11 @@ FILM_MUSIC  = $1000             ; the game's music up to FILM_MUSIC_END (build/f
 ; --- between the loader and the start of the game (src/game/film.s) ---
 HANDOVER_AT = $0324             ; as the disk's loader leaves it: see src/game/disk.s
 FILM_KEPT_1 = $0314             ; what the game needs again: 16 bytes here,
-FILM_KEPT_2 = $01ee             ; the rest there
+FILM_KEPT_2 = $01ee             ; the rest there (behind FILM_INFO, before the stack)
 FILM_MARK   = $a3               ; the first two of them: a film has just been shown
 FILM_MARK2  = $3a
 KEPT_LANGUAGE = $03fd           ; the language's number, from the menu too
+KEPT_PLACE    = $03fe           ; the line of the menu it was chosen from + $80 (from there only)
 .macro kept_list                ; address, length
         .word round
         .byte 1
@@ -38,8 +39,8 @@ KEPT_LANGUAGE = $03fd           ; the language's number, from the menu too
         .byte 1
         .word last_name         ; and the score
         .byte 9
-        .word unsaved
-        .byte 1
+        .word unsaved                   ; and saved_place
+        .byte 2
 .endmacro
 KEPT_ENTRIES = 7
 ; The cartridge has 256 bytes of RAM that nobody clears; behind RECORD (src/cart.inc) there are 16 left

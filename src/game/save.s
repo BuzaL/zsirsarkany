@@ -20,8 +20,9 @@ SAVE_FROM  = $fb                ; zero page: where the data begins
 .segment "BSS"
 save_device:  .res 1            ; the drive the game came from; less than 8: none
 unsaved:      .res 1            ; <> 0: there is something new to save
+saved_place:  .res 1            ; the line of the language menu + $80; directly behind it (src/film/film.inc)
 .segment "RODATA"
-save_magic:   .byte "ZS", SETTINGS         ; on the disk the number of the language stands in place of the first one
+save_magic:   .byte "ZS", SETTINGS         ; on the disk the line of the language menu stands in place of the first one
 save_wipe:    .byte "S0:"
 save_name:    .byte "SAVED", FILE_SUFFIX
 SAVE_NAME_LEN = * - save_name
@@ -84,8 +85,15 @@ no:     rts
 .endproc
 
 .ifndef TAPE
+.ifndef CART
+.segment "SPARE"
+OUT:          .byte 7, 0, SAVE_SIZE + 3, <SAVED, >SAVED
+SAVE_OUT:     .res 65, 0        ; the file: its own place is full of variables
+              .byte 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  8, 0, 0, 0
+.else
 .segment "SAVEOUT"
-SAVE_OUT:     .res 65           ; the file: its own place is full of variables
+SAVE_OUT:     .res 65
+.endif
 .assert SAVE_SIZE = 65, error, "SAVE_OUT has another size than the file"
 .segment "CODE2"
 .proc new_sum                           ; the same as save_sum for SAVE_OUT
@@ -98,7 +106,7 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         rts
 .endproc
 .endif
-.segment "CODE2"
+.segment "BOOT3"
 .proc save_sum                          ; A = the check byte of what is there up to X
         lda #$a5
         clc
@@ -109,6 +117,7 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         rts
 .endproc
 
+.segment "CODE2"
 .ifdef CART                             ; save_game: cart.s
 .elseif .defined(TAPE)
 .proc save_game                         ; there is no disk
@@ -175,7 +184,7 @@ chips_again:                            ; (also src/film/kernel.s)
         sta $dc02
         sta $d015
         sta $d019
-        lda #0
+        lda #0                          ; (not txa: the film loader comes here with any X)
         sta $dc03
         lda #$1f
         sta $d418
@@ -195,7 +204,8 @@ out:    rts
 :       lda save_device
         cmp #8
         bcc out
-@wait:  lda disk_state                  ; the last one is still on its way: it needs the same place
+@wait:  jsr save_step
+        lda disk_state                  ; the last one is still on its way: it needs the same place
         and #6
         eor #4
         bne :+
@@ -211,7 +221,7 @@ out:    rts
         sta SAVE_OUT+3,x
         dex
         bpl :-
-        lda language_no
+        lda saved_place
         sta SAVE_OUT
         ldx #SETTINGS-1
 :       lda custom,x

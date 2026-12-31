@@ -22,61 +22,60 @@ const fine = (r, x, y) => { const c = (r[y] || '')[x >> 1]; return c === 'g' || 
 const hole = (n) => { const p = png.cells(`${SHEETS}hole-${n}.png`, n, n, 4); return picture(n, n, (x, y) => p.lit(x, y, 0), (cx, cy) => p.colour(cx, cy)); };
 const planet = () => { const p = png.cells(SHEETS + 'planet.png', 9, 5); const n = (cx, cy) => { let k = 0; for (let i = 0; i < 64; i++) if (p.lit(cx * 8 + i % 8, cy * 8 + (i >> 3))) k++; return k; }; // (single dots in a cell are not worth a character)
   return picture(9, 5, (x, y) => p.lit(x, y) && n(x >> 3, y >> 3) > 3, (cx, cy) => p.row(cy)); };
-// The dragon, finer than the sprite and with the colours of the big pictures: white horns, eyes and belly and a yellow wing. A cell has one colour, so
-// what is white lies in cells of its own: the horns in 3,0, the eyes in 4,1, the belly in 1,2 and 2,2.
-const DRAWN = `
-.......##...............##......................
-......####....##........####....................
-.....######...###........####..#................
-.....##.####.#.###........####.##.######........
-....###.###.##.####........#####.########.......
-....######.####.####........####.#########......
-........###.####.####........###.##########.....
-............#####.#####.......##.###########....
-##...................###..######..####..#####...
-###..........###########.######..######..#####..
-###......###############.######.###..###.######.
-.###..#########################.###..###.######.
-.##############################.###..###.####.#.
-..#############################.########.#######
-...############################..######..#######
-.....###########################..####..########
-.........#######################################
-.........####.#####.##########..................
-..........####.#####.####.#####.##.##.##.##.##.#
-...........####.#####.#...######################
-............####.####......####################.
-..............###.##.........################...
+// The dragons, finer than the sprites but built like the game's own ones (gfx/medium/ship.txt): bat's wing with black bones, a neck, a long snout with
+// a nostril, an eye with a heavy brow, teeth all along the mouth and a white lower jaw. A cell has one colour, so what is white lies in cells of its
+// own; the maps say which: w = white, . = the dragon's colour. Whoever changes a drawing must keep that in mind.
+const face = (list, map) => { const L = list.trim().split('\n'), p = picture(6, map.length, (x, y) => (L[y] || '')[x] === '#', (cx, cy) => (map[cy][cx] === 'w' ? WHITE : undefined)); p.own = true; return p; };
+const dragon = face(`
+..........#.....##..............................
+..........##....####............................
+...###....####...####.....####..................
+...#######.####...#####.#######.................
+....#######.###....###############..............
+.....#######.###....##############..............
+...##..######.##.....###.###########......##....
+.######..#####.#......##...#########.....#####..
+.########...###.....###.........##############..
+..#########...##...####.##......##########.####.
+....##########.....##########...################
+#....###.######.#..#########..#.################
+##.................#########..##################
+###....#..#######.######.######.################
+.##...##.###############..####..################
+.###.##################.........###############.
+..######.############...#.########.##.####.##.##
+...#####..##########....#..#####.#...#...#...#..
+....####....######..#...##......................
+....###...........##....###.....################
+...###...........#.#....###############.#######.
+...#.#...................#######................
 ................................................
-................................................`.trim().split('\n');
-const face = (list) => (x, y) => (list[y] || '')[x] === '#';
-const dragon = picture(6, 3, (x, y) => face(DRAWN)(x, y), (cx, cy) => (cy === 0 ? (cx < 3 ? YELLOW : cx === 3 ? WHITE : undefined) : cy === 1 ? (cx === 4 ? WHITE : undefined) : cx === 1 || cx === 2 ? WHITE : undefined));
-dragon.own = true;
-// The same, 15 lines high instead of 19, so that it fits into two rows; only horns and eyes are white
-const LOW = `
-.........##.............##......................
-.......#####...##.......####......####..........
-......######.#.###.......####....######.........
-.....###.###.##.###........##...###..###.###....
-.........###.###.###............###..###.#####..
-##..........####.####...........###..###.####.#.
-###............##.#####..........######..#######
-.##.........############..........####..########
-.###....########################################
-..##############################................
-...##############################.##.##.##.##.##
-....####################.#######################
-.....#######.##.##.#####..#####################.
-....##..####.##.##.####.....################....
-...##.....##.##.##.##...........................
-................................................`.trim().split('\n');
-const low = picture(6, 2, face(LOW), (cx, cy) => ((cx === 3 || cx === 4) && !cy ? WHITE : undefined));
-low.own = true;
+................................................`, ['..w...', '...w..', '.ww.ww']);
+// The same in two rows, with its mouth open: for the weapons and for "go on". Only the eye, the teeth and the lower jaw are white
+const low = face(`
+..........##....................................
+..##......###....##.............#...............
+.#####...####.....####..........###.......##....
+...#####..####.....#####.#......#####....#####..
+.##..####..###......###..###....##############..
+#######..#..###....####..##..#..##########.####.
+.##########..##...#####..##..##.################
+...#########......#####...####..###############.
+#................#################.##.##.##.##.#
+##.....#######.################..#..#.....#...#.
+###...####################......................
+.##..##################.##......................
+.###################.....##.....................
+..######..##......##.....####..........#..##....
+....###..##.......#.#.....###################...
+...#.#......................###############.....`, ['...w..', '....ww']);
 const mirrored = (p) => ({ w: p.w, h: p.h, cells: p.cells.map((r) => [...r].reverse().map((c) => ({ c: c.c, g: c.g.split(',').map((v) => { let o = 0; for (let i = 0; i < 8; i++) o |= ((v >> i) & 1) << (7 - i); return o; }).join() }))) });
 const cut = (p, x, y, w, h) => ({ w, h, cells: p.cells.slice(y, y + h).map((r) => r.slice(x, x + w)) });
 const disc = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) < r, any = (...f) => (x, y) => f.some((g) => g(x, y));
 
 // ---- small pictures ----------------------------------------------------------
+const KEYCAPS = {}; { const L = fs.readFileSync('gfx/keycaps.txt', 'utf8').split('\n').filter((l) => l[0] === '@' || /^[.#]{8}( |$)/.test(l));     // the letters on drawn keys
+  for (let i = 0; i < L.length; i += 9) [...L[i].slice(1)].forEach((c, k) => { KEYCAPS[c] = L.slice(i + 1, i + 9).map((r) => parseInt(r.split(' ')[k].replace(/#/g, 1).replace(/\./g, 0), 2)); }); }
 const key = (w) => picture(w, 3, (x, y) => { const R = w * 8 - 1; if (y < 3 || y > 21 || x < 1 || x > R - 1) return false; const top = y === 3, low = y >= 19, side = x === 1 || x === R - 1; if ((x < 3 || x > R - 3) && (y < 5 || y > 19)) return (x === 2 || x === R - 2) && (y === 4 || y === 20); return top || low || side; });
 // A joystick with two buttons on its base; "on": one of them is pressed (an arrow points at it)
 const stick = (x, y) => disc(20, 6, 6.2)(x, y) && !disc(17.5, 4, 1.5)(x, y), pole = (x, y) => x > 17 && x < 23 && y > 12 && y < 23, base = (x, y) => (y >= 21 && y < 23 && x > 11 && x < 29) || (y >= 24 && y < 32 && x > 1 + (31 - y) * 0.4 && x < 38 - (31 - y) * 0.4);
@@ -86,8 +85,26 @@ const cross = picture(3, 3, (x, y) => { const X = Math.abs(x - 11.5), Y = Math.a
 const enter = picture(5, 2, (x, y) => { const box = (y === 0 || y === 13) ? x > 1 && x < 38 : y < 13 ? x === 1 || x === 38 : y < 16 && x > 1 && x < 38 && y !== 15; const arrow = (y >= 6 && y < 8 && x > 12 && x < 28) || (x >= 26 && x < 28 && y > 2 && y < 8) || (x > 9 && x < 15 && Math.abs(y - 6.5) < x - 9); return box || arrow; }, () => GREY);
 const left = picture(1, 1, (x, y) => Math.abs(y - 3.5) < x && x < 5 && x > 0, () => WHITE), right = picture(1, 1, (x, y) => Math.abs(y - 3.5) < 7 - x && x > 2 && x < 7, () => WHITE);
 const sprite = (n, w = 3, h = 2) => picture(w, h, (x, y) => fine(small[n], x + (24 - w * 8) / 2, y));
-const drop = picture(2, 2, (x, y) => { const cy = 10, r = 5.4, d = Math.hypot(x - 7.5, y - cy), t = y < cy && Math.abs(x - 7.5 + (y < 4 ? 0.8 : 0)) < 0.4 + (y / cy) ** 1.5 * 5; return (d < r || t) && !(Math.abs(x - 5.5) < 1.2 && y > 8 && y < 12); });
-const bomb = picture(2, 2, (x, y) => { const d = Math.hypot(x - 6.5, y - 9.5); return (d < 5.8 && !(Math.hypot(x - 4.5, y - 7.5) < 1.4)) || (x > 8 && x < 12 && y > 1 && y < 5 && x + y > 11 && x + y < 15) || (x === 13 && y === 1) || (x === 12 && y === 0) || (x === 14 && y === 3); }, (cx, cy) => (cx && !cy ? YELLOW : PINK));
+// a drop of grease with a thin gleam on its left, as broad as in the game
+const drop = picture(2, 2, (x, y) => { const cy = 9.8, d = Math.hypot(x - 7.5, y - cy), t = y < cy && Math.abs(x - 7.5 + (y < 4 ? 0.6 : 0)) < 0.5 + (y / cy) ** 1.6 * 5.4; return (d < 6 || t) && !(x === 4 && y > 7 && y < 12) && !(x === 5 && y === 12); });
+// the bomb: the cell with the fuse has a colour of its own, so the ball keeps out of it and wears a cap there
+const bomb = drawn(`
+.............#..
+...........#.##.
+..........#.###.
+.........#...#..
+........##......
+...####.###.....
+.######.####....
+.########.##....
+##..#######.....
+##..########....
+############....
+############....
+############....
+.##########.....
+..########......
+....####........`.trim().split('\n'), (cx, cy) => (cx && !cy ? WHITE : PINK));
 // what is picked up in the game: the shield
 const guard = drawn(`
 .##############.
@@ -132,25 +149,65 @@ const tub = drawn(`
 .#############..
 ..###########...
 ................`.trim().split('\n'), (cx, cy) => (cy ? LIGHT : YELLOW));
-const rock = (() => { const t = png.sheet(SHEETS + 'rock-medium1.png', 24, 21, 12)[8]; return picture(3, 3, (x, y) => { const c = (t[y] || [])[x] || 0; return c === 1 || (c === 12 && (x + y) % 2 === 0) || (c === 11 && x % 4 === (y % 2) * 2 && (y >> 1) % 1 === 0); }, () => LIGHT); })();
+// a rock of the game with craters, its far side in the shade
+const rock = drawn(`
+.......#####............
+.....#########..........
+....############........
+..###########..##.......
+..###....####..##.#.....
+.###......#######.#.#...
+.###.....########.##.#..
+.####...#######.##.#.#..
+##############.##.#.#.#.
+####################.#..
+#####..####....###.#.#..
+#####..###......#.##.#..
+.#########.....##.#.#.#.
+.##########...##.##.#...
+..#############.#.#.#...
+..###..########.##.#....
+....#.########.#.#.#....
+.....########.#.#.#.....
+.......######.#.#.......
+.........###.#..........
+........................`.trim().split('\n'), () => LIGHT);
 const cup = picture(2, 2, (x, y) => (y < 8 && x > 3 && x < 12 && Math.abs(x - 7.5) < 4.5 - Math.max(0, y - 5) && !(x === 5 && y < 5)) || (y < 5 && (x === 1 || x === 14) && y > 0) || ((y === 0 || y === 5) && ((x > 1 && x < 4) || (x > 11 && x < 14))) || (y >= 8 && y < 11 && (x === 7 || x === 8)) || (y >= 11 && y < 13 && x > 4 && x < 11) || (y === 13 && x > 2 && x < 13), () => YELLOW);
 const door = picture(2, 2, (x, y) => (x > 5 && x < 15 && (y === 0 || y === 14)) || ((x === 14 || x === 5) && y < 15 && !(x === 5 && y > 3 && y < 11)) || (y > 5 && y < 9 && x > 3 && x < 10) || (x < 5 && Math.abs(y - 7) <= x), () => LIGHT);
-const turn = picture(3, 2, (x, y) => (y >= 3 && y < 6 && x > 6 && x < 22) || (x < 8 && x > 1 && Math.abs(y - 4) < x - 1) || (y >= 10 && y < 13 && x > 1 && x < 17) || (x > 15 && x < 22 && Math.abs(y - 11) < 22 - x), (cx, cy) => (cy ? YELLOW : WHITE));
+const turn = picture(3, 2, (x, y) => (y >= 2 && y < 5 && x > 6 && x < 22) || (x < 8 && x > 1 && Math.abs(y - 3) < Math.min(x - 1, 4)) || (y >= 11 && y < 14 && x > 1 && x < 17) || (x > 15 && x < 22 && Math.abs(y - 12) < Math.min(22 - x, 4)), (cx, cy) => (cy ? YELLOW : WHITE));
 const easy = picture(1, 1, (x, y) => y > 0 && (y < 5 ? Math.abs(x - 3.5) <= y - 0.5 : x > 2 && x < 5), () => LIME), hard = picture(1, 1, (x, y) => y > 0 && (y > 3 ? Math.abs(x - 3.5) <= 7.5 - y : x > 2 && x < 5), () => PINK);
 const spot = (r, c) => picture(1, 1, (x, y) => Math.hypot(x - 3.5, y - 3.5) < r, () => c), empty = picture(1, 1, (x, y) => { const d = Math.hypot(x - 3.5, y - 3.5); return d < 3.4 && d > 2; }, () => GREY);
 const star = [0, 1, 2].map((k) => picture(1, 1, (x, y) => [x === 2 && y === 5, x === 6 && y === 1, (x === 4 && y > 1 && y < 5) || (y === 3 && x > 2 && x < 6)][k]));
 
 // ---- the weapons: what comes out of the mouth. Two rows high at most, the middle of the mouth is line 12 ----------------------
-const line = 12, fx = {
-  fire: picture(9, 2, (x, y) => { const w = 1.6 + 2.6 * Math.sin(Math.min(1, x / 66) * Math.PI * 0.8) + Math.sin(x * 0.9) * 0.8; return Math.abs(y - line - Math.sin(x * 0.35) * 1.2) < w && (x < 40 || (x + y * 3) % 5 > (x - 40) / 11) && x < 70; }, (cx) => [WHITE, YELLOW, YELLOW, YELLOW, ORANGE, ORANGE, RED, RED, RED][cx]),
-  cone: picture(6, 2, (x, y) => { const d = Math.abs(y - 10); return d < 1 + x * 0.24 && [0, 5, 2, 7, 4, 1, 6, 3][(x * 3 + (y % 4) * 2 + (y & 1)) % 8] < 7.6 - x / 7.5; }, (cx) => [WHITE, YELLOW, YELLOW, ORANGE, RED, RED][cx]),
+// The dragon's fire: a tongue that grows thin and leaves two sparks. On the page of the keys there is a short one made of the same cells
+const line = 12, fire = drawn(`
+................................................................
+................................................................
+................................................................
+.......................#########................................
+..........###........##############.....######..................
+.........#####.....##################.##########................
+.........######.################################................
+........########################################................
+###################################################.............
+#######################################################.........
+###########################################################.....
+#############################################################...
+########################################################........
+........############################################......###...
+.........#####..##############..#############.............##....
+...................########........######.......................`.trim().split('\n'), (cx) => [WHITE, YELLOW, YELLOW, YELLOW, ORANGE, ORANGE, RED, RED][cx]);
+const fx = {
+  fire,
+  cone: picture(6, 2, (x, y) => { const d = Math.abs(y - 9.5) * 1.25, k = x >> 3; return d < 1.6 + x * 0.21 && Math.hypot(x, d * 2) < 47 && (k < 3 || (k < 4 ? (x + 2 * y) & 3 : k < 5 ? (x + y) & 1 : !(x & 1 || (x + y * 2) & 2))); }, (cx) => [WHITE, YELLOW, YELLOW, ORANGE, RED, RED][cx]),
   ice: picture(8, 2, (x, y) => { const z = Math.abs((x + 6) % 12 - 6) - 3; return Math.abs(y - line) < 1.1 || (x > 6 && (x % 12 === 0) && Math.abs(y - line) < 4) || (x > 6 && Math.abs(Math.abs(y - line) - Math.abs(((x + 6) % 12) - 6)) < 0.6 && Math.abs(y - line) < 3.4); }, (cx) => [WHITE, WHITE, CYAN, CYAN, CYAN, SKY, SKY, BLUE][cx]),
   gun: picture(9, 2, (x, y) => { const k = x % 24, up = [0, -1, 1][Math.floor(x / 24)]; return Math.abs(y - line - up) < 1.2 && k > 1 && k < 20 && (k - 1) % 7 < 5; }, (cx) => (cx % 3 ? YELLOW : WHITE)),
   laser: picture(12, 2, (x, y) => Math.abs(y - line) < 1.1 || (x < 5 && Math.abs(y - line) < 3.2 - x * 0.5), (cx) => (cx < 8 ? WHITE : cx < 10 ? CYAN : SKY)),
-  plasma: picture(6, 2, (x, y) => { const d = Math.hypot(x - 38, y - 8.5); return (d < 7.5 && !(d > 4.6 && d < 5.8)) || (x < 28 && x > 4 && Math.abs(y - 9 - Math.sin(x * 0.5)) < (x - 2) / 14 && (x + y) % 3); }, (cx) => (cx < 4 ? PURPLE : PINK)),
-  rocket: picture(9, 2, (x, y) => { const X = x - 34; return (X >= 0 && X < 14 && Math.abs(y - 9) < 3) || (X >= 14 && X < 20 && Math.abs(y - 9) < 3 - (X - 14) * 0.5) || (X >= 0 && X < 5 && Math.abs(y - 9) < 5.6 - X * 0.6) || (X < -1 && x > 2 && Math.abs(y - 9 - Math.sin(x * 0.8)) < 1.8 * x / 32 + 0.4 && (x * 3 + y * 2) % 5 > 1) && true; }, (cx) => [RED, RED, ORANGE, YELLOW, LIGHT, WHITE, ORANGE][cx]),
+  plasma: picture(6, 2, (x, y) => { const d = Math.hypot(x - 39.5, y - 7.5); return (d < 7.5 && !(d > 4.6 && d < 5.8)) || (x < 28 && x > 4 && Math.abs(y - 10.6 - Math.sin(x * 0.5)) < (x - 2) / 14 && (x + y) % 3); }, (cx) => (cx < 4 ? PURPLE : PINK)),
+  rocket: picture(9, 2, (x, y) => { const X = x - 34; return (X >= 0 && X < 14 && Math.abs(y - 9) < 3) || (X >= 14 && X < 20 && Math.abs(y - 9) < 3 - (X - 14) * 0.5) || (X >= 0 && X < 5 && Math.abs(y - 9) < 5.6 - X * 0.6) || (X < -1 && x > 2 && Math.abs(y - 10.5 - Math.sin(x * 0.8)) < 1.8 * x / 32 + 0.4 && (x * 3 + y * 2) % 5 > 1) && true; }, (cx) => [RED, RED, ORANGE, YELLOW, LIGHT, WHITE, ORANGE][cx]),
   wave: picture(10, 2, (x, y) => { const m = 8 + Math.sin(x * Math.PI / 16) * 5.4; return Math.abs(y - m) < 1.3 + 0.7 * Math.abs(Math.cos(x * Math.PI / 16)); }, (cx) => (cx < 2 ? WHITE : CYAN)),
-  charge: picture(8, 2, (x, y) => disc(6, 10, 1.7)(x, y) || disc(16, 10, 2.6)(x, y) || (disc(30, 9, 4.6)(x, y) && !disc(28.5, 7.5, 1)(x, y)) || (disc(51, 8.5, 7.6)(x, y) && !disc(48.5, 6, 1.6)(x, y)), (cx) => (cx < 2 ? WHITE : PINK)),
+  charge: picture(8, 2, (x, y) => disc(4, 10, 1.7)(x, y) || disc(11.5, 9.5, 2.9)(x, y) || (disc(30, 9, 4.6)(x, y) && !disc(28.5, 7.5, 1)(x, y)) || (disc(51, 8.5, 7.8)(x, y) && !disc(48.5, 6, 1.6)(x, y)), (cx) => (cx < 2 ? WHITE : PINK)),
   mine: picture(8, 2, (x, y) => { const X = x - 36, Y = y - 8, d = Math.hypot(X, Y), a = Math.atan2(Y, X); return (d < 4.6 && !(Math.hypot(X + 1.5, Y + 1.5) < 1.1)) || (d < 7.6 && Math.abs(Math.sin(a * 4)) < 0.3) || (x < 26 && x > 3 && Math.abs(y - line + (x - 3) * 0.13) < 0.8 && x % 6 < 3); }, (cx) => (cx < 3 ? GREEN : LIME)),
   seek: picture(10, 2, (x, y) => { const m = line - 8 * Math.max(0, (x - 14) / 40) ** 1.7; return (Math.abs(y - m) < 1.2 && x % 8 < 5 && x < 52) || (Math.hypot(x - 60, y - 6) < 5.6 && Math.hypot(x - 60, y - 6) > 4.2) || ((x === 60 || y === 6) && Math.abs(x - 60) + Math.abs(y - 6) < 8 && Math.abs(x - 60) + Math.abs(y - 6) > 2) || (x > 59 && x < 62 && y > 4 && y < 7); }, (cx) => (cx < 6 ? SKY : WHITE)),
   shot: picture(8, 2, (x, y) => [-1, 0, 1].some((k) => { const X = 54 - Math.abs(k) * 3, Y = 8 + k * 5.4, a = x / X, m = 11.5 + (Y - 11.5) * a; return Math.hypot(x - X, y - Y) < 2.6 || (x > 6 && x < X - 5 && Math.abs(y - m) < 0.6 && x % 4 < 2); }), (cx) => (cx < 3 ? YELLOW : cx < 5 ? GREY : WHITE)),
@@ -170,7 +227,7 @@ class Page {
   put(p, x, y, colour) { p.cells.forEach((r, cy) => r.forEach((c, cx) => { const X = x + cx, Y = y + cy; if (X >= 0 && X < W && Y >= 0 && Y < H && c.g !== '0,0,0,0,0,0,0,0') this.cells[Y][X] = { g: c.g, c: (p.own && c.c) ?? (typeof colour === 'function' ? colour(cx, cy) : colour) ?? c.c ?? LIGHT }; })); return this; }
   text(k, x, y, colour, { align = 'left', wide = 0, line = null, arrow = 0 } = {}) { const g = letters.compose(line === null ? this.l : this.own, k, line ?? this.t[k]), X = align === 'middle' ? x + ((wide - g.length) >> 1) : align === 'right' ? x + wide - g.length : x; this.texts.push({ x: X, y, colour, g, name: line === null ? k : null, column: arrow > 2 ? x - 2 : x - x % 20, arrow }); g.forEach((p, i) => { if (X + i >= 0 && X + i < W) this.cells[y][X + i] = p === '0,0,0,0,0,0,0,0' ? null : { g: p, c: colour, letter: true }; }); return this; }
   arrow(up, x, y) { this.put(up > 0 ? easy : hard, x, y); this.cells[y][x].letter = true; }                          // (the C64 puts it there with the name)
-  latin(s, x, y, colour) { [...s].forEach((c, i) => { if (c !== ' ') this.cells[y][x + i] = { g: letters.glyph(c, 'en').join(), c: colour }; }); return this; }
+  latin(s, x, y, colour) { [...s].forEach((c, i) => { if (c !== ' ') this.cells[y][x + i] = { g: (KEYCAPS[c] || letters.glyph(c, 'en')).join(), c: colour }; }); return this; }
   key(s, x, y, colour = LIGHT) { const w = s.length + 2; this.put(key(w), x, y, colour); return this.latin(s, x + 1, y + 1, WHITE); }
   stars(n, seed, x0 = 0, y0 = 0, x1 = W, y1 = 21) { let r = seed; const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; for (let i = 0; i < n; i++) { const x = x0 + Math.floor(next() * (x1 - x0)), y = y0 + Math.floor(next() * (y1 - y0)), k = Math.floor(next() * 7); if (!this.cells[y][x]) this.put(star[k % 2], x, y, [GREY, DARK, LIGHT, SKY, DARK][Math.floor(next() * 5)]); } return this; }
   foot(n) { for (let i = 0; i < 4; i++) this.put(i === n ? spot(3.4, WHITE) : empty, 16 + i * 2, 24); return this.put(left, 13, 24, n > 0 ? WHITE : DARK).put(right, 25, 24, n < 3 ? WHITE : DARK).put(enter, 28, 23).put(low, 34, 23, DARK); } // back, forward; return: the game
@@ -190,14 +247,14 @@ const story = (l, t, o) => { const p = new Page(l, t, o), [letter, answer] = t.i
   for (let y = top; y < 22; y++) p.cells[y].fill(null); p.put(sheet(38, h), 1, top);
   let y = top + 1 + (step > 1 ? 0 : (11 - n - air) >> 1); const fold = y; const put = (list, right) => list.forEach((s) => { p.text('intro', 3, y, WHITE, { line: s, align: right ? 'right' : 'left', wide: y < fold + 1 ? 32 : 34 }); y += step; }); // the first line leaves room for the folded corner
   put(body, !far); if (air) y++; put(name, far); if (air > 1) y++; put(ps, !far);                                // (up to six lines with an empty one between them)
-  return p.text('intro', 2, 21, YELLOW, { line: answer, align: 'middle', wide: 36 }).stars(24, 7, 0, 0, W, top).foot(0); };
+  return p.text('intro', 2, 21, YELLOW, { line: answer, align: 'middle', wide: 36 }).stars(21, 7, 0, 0, W, top).foot(0); };
 // One line for each thing to do; what to press for the first dragon (a joystick or keys) and for the second one.
 const controls = (l, t, o) => { const p = new Page(l, t, o), or = (y) => p.latin('/', 11, y, GREY);
   p.put(dragon, 9, 0, GREEN).put(dragon, 30, 0, RED);
   p.put(cross, 1, 4).put(joystick, 5, 3).latin('JOY 2', 5, 7, WHITE); or(5); p.key(';', 16, 3).key('Z', 13, 6).key('/', 16, 6).key('X', 19, 6).put(joystick, 31, 3).latin('JOY 1', 31, 7, WHITE);
-  p.put(cut(fx.fire, 0, 0, 5, 2), 0, 9).put(button, 6, 9); or(10); p.key('SPACE', 14, 9).put(button, 32, 9);
+  p.put(cut(fire, 0, 0, 2, 2), 0, 9).put(cut(fire, 1, 0, 1, 2), 2, 9, ORANGE).put(cut(fire, 6, 0, 2, 2), 3, 9).put(button, 6, 9); or(10); p.key('SPACE', 14, 9).put(button, 32, 9);
   p.put(bomb, 1, 12).key('B', 13, 12).latin('/', 17, 13, GREY).key('Q', 19, 12).key('K', 32, 12);
-  p.put(turn, 1, 15).key('SHIFT', 14, 15).put(key(3), 32, 15, LIGHT); p.cells[16][33] = { g: [0x3c, 0x66, 0x6e, 0x6e, 0x60, 0x62, 0x3c, 0].join(), c: WHITE };
+  p.put(turn, 1, 15).put(right, 5, 16, YELLOW).put(left, 7, 16, YELLOW).put(button, 8, 15); or(16); p.key('SHIFT', 14, 15).put(key(3), 32, 15, LIGHT); p.cells[16][33] = { g: [0x3c, 0x66, 0x6e, 0x6e, 0x60, 0x62, 0x3c, 0].join(), c: WHITE };
   p.put(cup, 1, 18).key('F7', 15, 18).put(door, 25, 18).key('RUN/STOP', 29, 18);
   return p.foot(1); };
 // The name stands above the dragon and its shot, in the middle; the arrow right beside it. On the C64 the names are those of the language,
@@ -211,7 +268,7 @@ const things = (l, t, o) => { const p = new Page(l, t, o), at = (k, y, colour) =
   p.put(dragon, 1, 1, GREEN).put(drop, 9, 1, YELLOW).put(drop, 12, 2, YELLOW); at('intro_grease', 1, YELLOW);
   p.put(guard, 1, 6).put(dragon, 4, 6, CYAN).put(rock, 13, 5); at('intro_shield', 6, CYAN);
   p.put(bomb, 4, 11).put(rock, 9, 10).put(rock, 0, 12); at('intro_bomb', 11, PINK);
-  p.put(hole(8), 6, 14).put(dragon, 0, 16, GREEN); at('intro_hole', 16, ORANGE); return p.foot(3); };
+  p.put(hole(8), 6, 14).put(dragon, 0, 16, GREEN); at('intro_hole', 16, ORANGE); if (l !== 'ko') /* (no room for it) */ p.text('turn', 17, 20, YELLOW, { line: t.turn, align: RTL[o] ? 'right' : 'left', wide: 22 }); return p.foot(3); };
 const LANGS = /^LANGS = (.*)/m.exec(fs.readFileSync('Makefile', 'utf8'))[1].trim().split(' '), NEW = ['intro', 'intro_grease', 'intro_shield', 'intro_bomb', 'intro_hole'];
 const INTRO = Object.fromEntries(LANGS.map((l) => [l, `src/texts/intro-${l}.txt`]).filter(([, f]) => fs.existsSync(f)).map(([l, f]) => [l, Object.fromEntries([...fs.readFileSync(f, 'utf8').matchAll(/^(\w+)\s*=\s"(.*)"/gm)].map((m) => [m[1], m[2]]))]));
 // A language without its own introduction gets the English one; what is in the game's texts is its own in any case.
@@ -246,7 +303,7 @@ if (require.main === module && process.argv[2] === '--show') {                  
   const lasting = BAR[0] - 1 - most, spare = [0, 3].map((n) => most - common.length - owns[n]);
   const need = LANGS.map((l) => { const ps = pages(l), letters_in = (list) => new Set(list.flatMap((p) => p.texts.flatMap((t) => t.g.filter((g) => g !== BLANK)))).size, different = letters_in(ps), extra = Math.max(0, different - lasting);
     if (letters_in([ps[2]]) > lasting || extra > Math.min(...spare)) throw new Error(`intro-${l}.txt: ${different} different letters are too many`);
-    return ps.reduce((n, p) => n + 1 + p.texts.reduce((n, t) => n + 4 + t.g.length + (t.arrow ? 2 : 0), 0), 0) + 8 * extra; }), most_text = Math.max(...need);
+    return ps.reduce((n, p) => n + 1 + p.texts.reduce((n, t) => n + 4 + t.g.length + (t.arrow ? 2 : 0), 0), 0) + 8 * extra; }), most_text = Math.max(...need); if (process.env.SHOW) console.log(LANGS.map((l, i) => [need[i], l]).sort((a, b) => b[0] - a[0]).slice(0, 14).join('  '));
   const at = (k, arr) => sizes(arr)[k], foot = list[0], cell = (x, y) => { const c = foot.cells[y][x]; return [code.get(c.g) || 0, c.c]; };
   fs.writeFileSync(OUT + 'intro.inc', `; generated by tools/intro.js
 INTRO_ROWS = ${ROWS}

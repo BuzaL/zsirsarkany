@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The disk is taken out while the game goes on, and put back: in VICE with a true 1541 (test/drive). The drive is left alone, reset or switched off meanwhile.
-    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments] [plain | reset | off]       default: all of them, all three ways
-hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: show and picture;
+    python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments | slow] [plain | reset | off]       default: all of them, all three ways
+hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: the show, twice;
 save: a new high score while there is no disk; other: another disk is put in: nothing may be loaded from it or written to it.
+slow: a drive that does not run our program, and the game alone, without a loader or a disk: that one must not wait.
 moments: out for a second or for eight, another disk, or a reset, just while something is loaded or written; then a round with its hole and a new score ("at=save 5": only that).
 PICTURES=DIR: photographs of what the player sees"""
 import os, shutil, socket, sys, threading, time
@@ -11,7 +12,7 @@ import drive
 drive.BUILD = BUILD; drive.DISK = BUILD + '/zsirsarkany.d64'
 from drive import *
 import robot
-PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other', 'moments'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
+PARTS = ('hole', 'due', 'zone', 'vortex', 'film', 'menu', 'save', 'other', 'moments', 'slow'); WAYS = ('plain', 'reset', 'off'); bad = 0; L = load_labels(BUILD + '/game.lbl'); F = files(drive.DISK); LOST = 0x80
 L_A = int(__import__('re').search(r'^CH_0 = (\d+)', open(BUILD + '/gfx.inc').read(), 8)[1]) - 26
 def say(ok, text):
     global bad; bad += not ok; print(('ok    ' if ok else 'WRONG ') + text, flush=True)
@@ -28,10 +29,10 @@ class Monitor:                                  # VICE's text monitor: it can ch
         for l in lines: self.s.sendall((l + '\n').encode()); time.sleep(.5)
         self.s.sendall(b'x\n'); time.sleep(.2)
 class Machine:
-    def __init__(self, disk=None):
+    def __init__(self, disk=None, seconds=20, **kw):
         with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
         self.disk = disk or WORK + '/nodisk.d64'; disk or shutil.copy(drive.DISK, self.disk)
-        self.l = l = Load(disk=self.disk, rw=True, wait=170, extra=('-remotemonitor', '-remotemonitoraddress', 'ip4://127.0.0.1:%d' % port)); self.v = v = l.v; v.timeout = 60; self.m = Monitor(port); l.choose(); assert l.finish(20); v.labels = L; v.frame = 0; self.b = v.byte; self.pilot = robot.Robot(v)
+        self.l = l = Load(disk=self.disk, rw=True, wait=170, extra=('-remotemonitor', '-remotemonitoraddress', 'ip4://127.0.0.1:%d' % port), **kw); self.v = v = l.v; v.timeout = 60; self.m = Monitor(port); l.choose(); assert l.finish(seconds); v.labels = L; v.frame = 0; self.b = v.byte; self.pilot = robot.Robot(v)
     def close(self): self.m.s and self.m.s.close(); self.l.close()
     def until(self, f, limit, each=lambda: None):
         n = 0
@@ -91,11 +92,11 @@ def film(way):
     m = Machine(); v = m.v; m.to_menu(); m.begin(4); m.until(lambda: m.b('disk_have') == 4 and m.b('state') == 1, 2500); v.run_frames(60); m.out(way); v.poke('round', b'\4'); m.win(); v.run_frames(300); m.onward(); m.until(lambda: sign(m), 900); v.run_frames(30); m.shot('film-' + way)
     say(m.b('round') in (5, 6) and waits(m), f'film, {way}: no film; stage 2 of round 2 waits for the hole'); s, ok = comes_back(m, way, lambda: m.b('state') == 1); say(ok and m.b('lap') == 1 and m.b('stage') == 1, f'      it begins {s:.1f} s after the disk is back'); m.close()
 def menu(way):
-    m = Machine(); v = m.v; m.to_menu(); m.out(way); show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; seen = []
+    m = Machine(); v = m.v; m.to_menu(); m.out(way); show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; seen = []
     def look(): s = 'show' if show() else m.b('state'); seen and seen[-1] == s or seen.append(s)
     lost = m.b('lost'); m.until(lambda: False, 3600, look); say({0, 6} >= {s for s in seen if s != 4} and 'show' not in seen and 6 in seen, f'menu, {way}: 72 s without a disk: screens {seen}, late frames {m.b("lost") - lost & 255}')
-    t = v.clock(); m.back(way); m.until(show, 6000); say(show(), f'      the show comes back by itself: {(v.clock() - t) / CPU_HZ:.1f} s'); m.until(lambda: not show(), 3000); n = m.until(lambda: m.b('state') == 4 and not m.b('fade'), 4000); v.run_frames(20); say(m.b('state') == 4, f'      and the opening picture: {(v.clock() - t) / CPU_HZ:.1f} s'); m.shot('menu-' + way)
-    m.fire(); m.until(m.menu, 400); v.run_until(v.sym('title_frame')); v.poke('f7_hit', b'\1'); v.run_frames(3); m.until(show, 3000); say(show(), '      F7: the show'); m.close()
+    t = v.clock(); m.back(way); m.until(show, 6000); say(show(), f'      the show comes back by itself: {(v.clock() - t) / CPU_HZ:.1f} s'); m.until(lambda: not show(), 3000); m.until(show, 6000); say(show(), f'      and again, with nothing to load: {(v.clock() - t) / CPU_HZ:.1f} s'); m.shot('menu-' + way)
+    m.until(m.menu, 4000); v.run_until(v.sym('title_frame')); v.poke('f7_hit', b'\1'); v.run_frames(3); m.until(show, 3000); say(show(), '      F7: the show'); m.close()
 def new_score(m, name): v = m.v; v.poke('table', bytes([L_A + ord(c) - 65 for c in name]) + bytes(6 - len(name)) + b'\x50\x12\x03'); v.poke('unsaved', b'\1')
 def saved(disk, name): d = files(disk)['SAVED'][1]; return bytes([L_A + ord(c) - 65 for c in name]) in d and len(d) == 67
 def leave(m): m.v.run_until(m.v.sym('play_frame')); m.v.poke('stop_key', b'\1'); m.v.run_frames(3); m.until(m.menu, 3000, lambda: (m.fire(), m.v.run_frames(40)) if m.b('state') else None)
@@ -105,11 +106,24 @@ def save(way):
 def other(way):
     if way != 'plain': return
     # side 2, an empty formatted disk, a disk with other files in our places (every version of the game has another ID: tools/diskid.js)
-    same = WORK + '/same.d64'; subprocess.check_call(['c1541', '-format', 'other,26', 'd64', same] + [x for k in range(40) for x in ('-write', BUILD + '/zene.prg' if k < 4 else BUILD + '/hole.prg', 'x%d' % k)][:3 * 30], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    same = WORK + '/same.d64'; subprocess.check_call(['c1541', '-format', 'other,26', 'd64', same] + [x for k in range(40) for x in ('-write', BUILD + '/zene.prg' if k < 4 else BUILD + '/hole.prg', 'x%d' % k)][:3 * 29], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     empty = WORK + '/empty.d64'; subprocess.check_call(['c1541', '-format', 'empty,26', 'd64', empty], stdout=subprocess.DEVNULL); side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)
     for name, disk in (('side 2', side2), ('an empty disk', empty), ('other files', same)):
         before = open(disk, 'rb').read(); m = Machine(); v = m.v; m.to_menu(); m.begin(1); v.run_frames(50); m.out(way); new_score(m, 'WEG'); leave(m); m.back(way, disk); v.run_frames(2500); m.m.do('detach 8'); say(open(disk, 'rb').read() == before, f'other: {name}: nothing is written to it')
         v.run_frames(100); t = v.clock(); m.back(way); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      then our disk: written after {(v.clock() - t) / CPU_HZ:.1f} s'); m.close()
+def slow(way):
+    if way != 'plain': return
+    b = open(drive.stub(), 'rb').read(); deaf = WORK + '/deaf.bin'; open(deaf, 'wb').write(b.replace(b'\x6c\x52\x00', b'\x60\xea\xea')); m = Machine(stubrom=deaf, seconds=400); v = m.v; m.to_menu(); say(m.b('disk_alive') == 0 and not m.b('disk_fast'), 'slow: the KERNAL loads'); m.out(way); m.fire(); m.until(lambda: sign(m), 3000); v.run_frames(300)
+    say(waits(m) and m.b('disk_missing'), '      no disk when the round begins: it waits'); s, ok = comes_back(m, way, lambda: m.b('state') == 1, 3000); say(ok and m.b('disk_have') == 1, f'      the round begins {s:.1f} s after the disk is back'); m.close()
+    sys.path.insert(0, os.path.dirname(BUILD) + '/webc64/test'); from native import Core
+    for name in ('game-raw.prg', 'game.prg'):
+        g = Core(BUILD + '/' + name); b = lambda n: int(g.ram[L[n]])
+        def until(f, limit):
+            while not f() and limit: g.run_frames(1); limit -= 1
+            return limit > 0
+        ok = until(lambda: b('state') == 4 and not b('fade'), 2000); g.run_frames(30); g.L.joy_raw(2, 16); g.run_frames(6); g.L.joy_raw(2, 0); until(lambda: b('state') == 0 and b('idle'), 900); g.run_frames(30); g.L.joy_raw(2, 16); g.run_frames(6); g.L.joy_raw(2, 0); ok = until(lambda: b('state') == 1, 300)
+        for k in range(3000): g.ram[L['safe']] = 64; g.ram[L['hp']] = 40; g.run_frames(1)
+        say(ok and b('state') == 1 and b('music_bar') > 41, f'      {name} alone: the round goes on without a hole, bar {b("music_bar")}')
 def moments(way):
     if way != 'plain': return
     side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)
@@ -128,7 +142,7 @@ def moments(way):
         if what == 'reset': m.m.do('reset 8')
         else: m.m.do('detach 8'); what == 'side 2' and m.m.do('attach "%s" 8' % side2); m.until(lambda: False, 50 if what == 'out 1' else 400, play); m.back('plain')
         if where.startswith('save'): n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      the score is on the disk after {n / 50:.0f} s'); m.back('plain')
-        if m.b('state') != 1: m.until(lambda: m.b('state') == 0 or not m.b('fade'), 300); m.b('state') and (m.fire(), m.until(m.menu, 600)); m.begin(1)
+        if m.b('state') != 1: m.until(lambda: not m.b('fade'), 300); m.b('state') and m.fire(); m.until(m.menu, 600); m.v.run_frames(10); m.begin(1); assert m.b('state') in (1, 7), 'no round has begun'
         n = m.until(lambda: m.b('state') == 1 and m.b('disk_have') == 1, 3000, play); say(n < 3000 and m.there('BLACK HOLE'), f'      the hole is there after {n / 50:.0f} s, in bar {m.b("music_bar")}')
         new_score(m, 'NEU'); leave(m); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'NEU') and [n for n in files(m.disk) if files(m.disk)[n] != F[n]] == ['SAVED'], f'      a new score is on the disk after {n / 50:.0f} s, nothing else has changed; the longest stop {last[1]} frames'); m.close()
 if __name__ == '__main__':

@@ -44,23 +44,18 @@ BIG_DIGIT  = DYN                ; its nine characters
         jsr front_again
         ldy ask_digit                   ; from green to red
         lda digit_ink,y
-        sta tmp+2
+        sta plain
         lda #0
         sta count
 row:    lda count
         clc
         adc #DIGIT_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         lda count
         adc #BIG_DIGIT                  ; (carry is clear)
         ldy #DIGIT_COL
-cell:   sta (p),y
-        sta (bk),y
-        pha
-        lda tmp+2
-        sta (r),y
-        sta (bc),y
+cell:   pha
+        jsr put_both
         pla
         adc #3
         iny
@@ -80,7 +75,7 @@ digit_ink:  .byte 9, 2, 2, 10, 8, 8, 7, 7, 13, 13
         lda calm_time                   ; seconds
         cmp #50
         bcc :+
-        lda #0
+        txa
         sta calm_time
         dec ask_digit
         bmi no
@@ -134,8 +129,7 @@ letter_down:                            ; column A, row bits Y: Z flag clear if 
         tay
         lda #$ff
         jsr keys_down
-        cmp #0                          ; a joystick in that port looks like many keys
-        beq :+
+        beq :+                          ; (of keys_down) a joystick in that port looks like many keys
         ldy #0
 :       tya
         and tmp

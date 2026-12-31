@@ -1,6 +1,6 @@
-SAND_MORE = 53
+SAND_MORE = 100
 SAND_UP = 124
-SAND_DOWN = 78
+SAND_DOWN = 65
 SAND_TOP = 17
 RINGS = 12
 ; made by place.py sand
@@ -13,10 +13,10 @@ LAST_ROW = 23
         piece piece_stage + 3380, 13, 10, 13, 13
         piece piece_fire + 0, 14, 9, 12, 10
         piece piece_fire + 1200, 14, 9, 12, 10
-        piece piece_eyes + 0, 9, 10, 7, 6
-        piece piece_eyes + 420, 24, 11, 7, 5
-        piece piece_eyes + 770, 15, 17, 3, 3
-        piece piece_eyes + 860, 22, 17, 3, 3
+        piece piece_eyes + 0, 9, 12, 3, 3
+        piece piece_eyes + 90, 28, 12, 3, 3
+        piece piece_eyes + 180, 14, 18, 2, 2
+        piece piece_eyes + 220, 24, 18, 2, 2
 .endmacro
 PIECES = 9
 STAGES = 0

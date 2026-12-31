@@ -64,6 +64,7 @@ nmi_old: .res 2
 device: .res 1
 fast:   .res 1
 language: .res 1                ; the number of the chosen one, for the introduction
+place_no: .res 1                ; and the line of the menu it was chosen from, + $80: a language can stand there for several countries
 langs_todo: .res 1              ; <> 0: that has to be done, when the drive does not run our program
 language_letters: .res 5        ; how its file is called behind LANGUAGE-, for the film loader where the KERNAL loads (src/film/kernel.s)
 .segment "ZP2" : zeropage       ; BASIC's scratch area, the KERNAL does not need it
@@ -397,7 +398,7 @@ all_loaded:
         lda first_s + F_SAVE
         sta HANDOVER + PICTURES * 2 + 4
 leave:  ldx #47                         ; two texts of the language: the stack page is the only place that is left for them
-:       lda $c800,x                     ; (langload.s)
+:       lda LEFT_TITLES_AT,x            ; (langplace.inc)
         sta $01b0,x
         dex
         bpl :-
@@ -476,12 +477,11 @@ bar_dots: sta BAR + 8,x
         bne @file
 @done:  lda load_from
         cmp #F_SAVE
-        bne :+++
+        bne :++
         lda $dd0e                       ; has the KERNAL needed less than 65 ms for the whole game? Then it is an emulator that
-        and #1                          ; answers LOAD itself, and the game may load whenever it likes
-        beq :+
-        lda #'F'
-:       sta HANDOVER + PICTURES * 2 + 1
+        and #1                          ; answers LOAD itself, and the game may load whenever it likes: "F", else "G"
+        eor #'G'
+        sta HANDOVER + PICTURES * 2 + 1
         ldx #4                          ; (the KERNAL does not need its vectors any more)
 :       lda language_letters,x
         sta HANDOVER,x
@@ -758,6 +758,7 @@ own_end:
 own_at:     .byte 0, own_save - own_names, own_game - own_names, own_intro - own_names
 own_length: .byte own_save - own_menu, own_game - own_save, own_intro - own_game, own_end - own_intro
         .assert F_MENU = 0 && F_SAVE = 1 && F_GAME = 2 && F_INTRO = 3, error, "own_names"
+LEFT_TITLES_AT = $c500
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT
 from_lo: .lobytes $0801 - 3, $0334 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower
@@ -967,13 +968,17 @@ fast_start:
 bar_characters:
         ldx #0                          ; characters for the bar: 0 to 8 columns lit
         ldy #0
-@glyph: lda #$ff
+@glyph: lda #0                          ; a thin one: it stands close to the text above it and the key below it
         sta FONT + CH_BAR*8,y
+        sta FONT + CH_BAR*8 + 1,y
+        sta FONT + CH_BAR*8 + 6,y
         sta FONT + CH_BAR*8 + 7,y
+        lda #$ff
+        sta FONT + CH_BAR*8 + 2,y
+        sta FONT + CH_BAR*8 + 5,y
         lda columns,x
-        .repeat 6, i
-        sta FONT + CH_BAR*8 + 1 + i,y
-        .endrepeat
+        sta FONT + CH_BAR*8 + 3,y
+        sta FONT + CH_BAR*8 + 4,y
         tya
         clc
         adc #8

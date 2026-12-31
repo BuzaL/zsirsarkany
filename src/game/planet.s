@@ -112,8 +112,7 @@ plan_again: .byte 1, 2
         lda planet_at
         cmp #<(-PLANET_COLUMNS - 1)     ; (one step more than it takes to be gone: then its picture has gone round exactly
         bne :+                          ; five times)
-        jsr random                      ; the next one: 2 to 12 seconds later
-        and #63
+        jsr random_64                   ; the next one: 2 to 12 seconds later
         adc #11
         jmp planet_start::wait
 :       jsr planet_column
@@ -155,21 +154,17 @@ row:    stx tmp+1
         txa
         clc
         adc planet_row
-        tax
-        jsr row_pointers
-        ldx tmp+1
-        ldy column
-        lda tmp
-        sta (p),y
-        sta (bk),y
-        inc tmp
-        txa
+        jsr row_a
+        lda tmp+1
         clc
         adc planet_ink
         tax
         lda planet_palette,x
-        sta (r),y
-        sta (bc),y
+        sta plain
+        ldy column
+        lda tmp
+        jsr put_both
+        inc tmp
         ldx tmp+1
         inx
         cpx #PLANET_ROWS
@@ -185,14 +180,11 @@ out:    rts
         sta tmp+1
         ldx planet_row
 row:    jsr row_pointers
-        ldy row_layer,x
-        lda layer_colour,y
+        lda row_colour,x
         ldy column
-        sta (r),y
-        sta (bc),y
+        sta plain
         lda #0
-        sta (p),y
-        sta (bk),y
+        jsr put_both
         inx
         dec tmp+1
         bne row
@@ -254,10 +246,8 @@ no:     sec
         sec
         sbc planet_x
         php                             ; carry: the dragon is on its right
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #PLANET_NEAR_X
+        jsr positive
+        cmp #PLANET_NEAR_X
         bcs far
         cmp #PLANET_NEAR_X / 2
         lda #PLANET_PULL_X
@@ -272,10 +262,8 @@ no:     sec
         adc #10
         sec
         sbc planet_y
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #PLANET_NEAR_Y
+        jsr positive
+        cmp #PLANET_NEAR_Y
         bcs far
         cmp #3                          ; there
         bcc side
@@ -328,18 +316,14 @@ next:   ldy r_kind,x
         lda r_link,x                    ; two copies must stay alike
         bne skip
         lda r_xh,x
-        clc
-        adc #6
+        adc #6                          ; carry is clear
         sec
         sbc planet_x
-        bcs :+
-        eor #$ff
-        adc #1
-:       cmp #PLANET_NEAR_X
+        jsr positive
+        cmp #PLANET_NEAR_X
         bcs skip
         lda r_cy,x
-        clc
-        adc #10
+        adc #10                         ; carry is clear
         sec
         sbc planet_y
         ldy #$ff                        ; it has to go up

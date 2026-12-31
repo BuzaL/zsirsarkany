@@ -38,8 +38,12 @@
 ; half as many calls and slides are twice as fast, from FAST on.
 ; ---------------------------------------------------------------------------
 .include "../config.inc"
-.export music_init, music_play, sfx_play, music_shot, music_part, music_continue, music_boom, shot_mode
-.export music_bar, music_tick, music_section, music_note, music_scale, music_again, music_speed, rate, loop_end, loop_to
+.ifdef WS_GAME
+.include "gamesounds.inc"
+.include "weapon-vars.inc"
+.endif
+.export music_init, music_play, sfx_play, music_part, music_continue, music_boom, shot_mode
+.export music_bar, music_tick, music_section, music_note, music_scale, music_again, music_speed, rate, loop_end, loop_to, next_bar, part_now
 .import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase
 .import filt_base, filt_env, prog_lo, prog_hi, prog_waves
 .importzp WAVES
@@ -55,6 +59,44 @@
 .import PREMIX_LEN
 
 SID = $d400
+.ifdef WS_GAME
+LASER = 0                       ; (PREMIX: a weapon that keeps its old sound gets it from the new engine, weapon-out.inc)
+.else
+LASER = 1
+.export music_shot
+.endif
+.ifdef WS_LIVE                  ; registers that the chip does not have: they tell the demo's emulator whose sound voice 2 and 3 play (webc64/core/sid.c, SID_PARTS)
+PART2 = $d41d
+PART3 = $d41e
+.endif
+.ifdef WEAPON_SOUNDS            ; how shots and music get along, see weapon-sounds.s
+.ifdef WS_GAME                  ; the game: the settings are fixed, the old laser is gone, and the sounds lie outside (weapon-sounds-game.s)
+.export ws_lower, ws_three_quarters, ws_left, ws_note, shot_mix, prog, gate, ins, acc, cur_lo, cur_hi, fx_pos
+ws_play = WS_ENTRY
+.endif
+.ifdef WS_LIVE                  ; everything can be switched on and off
+WS_LEVEL = 15
+WS_FIRST = 1
+WS_DUCK = 1
+WS_TUNED = 1
+WS_GRID = 1
+.endif
+.ifndef WS_LEVEL                ; what they mean: weapon-sounds.s
+WS_LEVEL = 15
+.endif
+.ifndef WS_FIRST
+WS_FIRST = 0
+.endif
+.ifndef WS_DUCK
+WS_DUCK = 0
+.endif
+.ifndef WS_TUNED
+WS_TUNED = 0
+.endif
+.ifndef WS_GRID
+WS_GRID = 0
+.endif
+.endif
 FAST = 32                       ; music_scale from which on drums and slides are short: 125 %
 
 .segment "MUSICVAR"
@@ -111,13 +153,21 @@ fx_flip:        .res 1          ; whose turn it is when two explode
         jmp music_init
         jmp music_play
         jmp sfx_play
+        .ifdef WS_GAME
+        jmp music_init          ; (there is no laser)
+        .else
         jmp music_shot
+        .endif
         jmp music_part
         jmp music_boom
         jmp music_continue
 
 .segment "MUSIC"
 sid_ofs: .byte 0, 7, 14
+.ifdef WS_GAME                  ; (here, because MUSICVAR is full. The films do not count the first page when they compare the player)
+ws_left:  .byte 0               ; calls left of this piece of a weapon's sound, 0 = no sound
+ws_note:  .byte 0               ; calls that still belong to a new note of the arpeggio
+.endif
 
 .proc music_init
         pha
@@ -142,6 +192,9 @@ sid_ofs: .byte 0, 7, 14
         sta music_again
         sta env
         sta shot_mix
+        .ifdef WEAPON_SOUNDS
+        sta ws_left
+        .endif
         sta fx_pos
         sta fx_pos+1
         sta fx_strike
@@ -227,6 +280,21 @@ check_again = * - 1
 .endproc
 
 .proc start_prog                ; A = program, X = voice
+        .ifdef WEAPON_SOUNDS
+        cpx #1
+        bne own
+        pha
+        cmp #P_HURT             ; the song's own drums do not cut a weapon's sound, everything else does. (Y stays)
+        bcs :+
+        lda ws_left
+        beq :+
+        pla
+        rts
+:       lda #0
+        sta ws_left
+        pla
+own:
+        .endif
         clc
         adc #1
         sta prog,x
@@ -247,13 +315,27 @@ check_again = * - 1
         ora fx_pos+1
         beq :+
         jsr explosions
+        .ifdef WS_LIVE
+        lda #3                  ; for the demo's meters: the shot's part
+        bcs *+4
+        lda #0
+        sta PART3
+        .endif
         bcc :+                  ; the music's turn
+        jmp done
+:
+        .endif
+        .if v = 1 .and .defined(WEAPON_SOUNDS)
+        lda ws_left             ; a weapon's own sound: weapon-sounds.s
+        beq :+
+        jsr ws_play
+        bcc tone
         jmp done
 :
         .endif
         lda prog + v
         beq tone
-        .if v = 1
+        .if v = 1 .and ::LASER
         ldx shot_mix            ; premix: whose turn is it?
         beq mine
         ldy gate + v
@@ -277,7 +359,12 @@ mine:
         bcc :+
         jmp done
 :
-tone:   lda slide + v
+tone:
+        .if v = 1 .and .defined(WS_LIVE)
+        lda #0
+        sta PART2
+        .endif
+        lda slide + v
         beq :+
         ldx #v
         jsr sliding
@@ -349,6 +436,9 @@ open:
         lda inst_wave,y
         ora gate + v
 control:
+        .ifdef WS_LIVE
+        and ws_on + v           ; level 0: no gate, no waveform
+        .endif
         sta SID + 7*v + 4
 
         .if v = 2
@@ -356,7 +446,27 @@ control:
         clc
         lda env
         adc filt_base,y
+        .if .defined(WEAPON_SOUNDS)
+        .if ::WS_DUCK
+        ldx ws_left             ; the bass goes back for a shot
+        beq :+
+        .ifdef WS_LIVE
+        ldx ws_duck
+        beq :+
+        .endif
+        lsr                     ; a quarter of the cutoff
+        lsr
+:
+        .endif
+        .endif
+        .ifdef WS_LIVE          ; level 0: the filter stays still and nothing goes through, or it would be heard
+        ldx ws_on+2
+        beq :+
+        .endif
         sta SID+$16
+        .ifdef WS_LIVE
+:
+        .endif
         lda env
         lsr
         lsr
@@ -365,7 +475,13 @@ control:
         sec
         adc env
         sta env
+        .ifdef WS_LIVE
+        lda ws_on+2
+        and #4
+        ora #$f0
+        .else
         lda #$f4                ; full resonance, only the bass goes through
+        .endif
         sta SID+$17
         .endif
 done:
@@ -404,6 +520,7 @@ P_VACUUM = 14                   ; the vacuum bomb: the same for the bomb
 P_GREASE = 10                   ; for the game: 10 grease, 11 shield, 12 pebble, 13 big rock hit
 P_SHIELD = 11
 
+.ifndef WS_GAME
 .proc music_shot
         ldx prog+1              ; "ouch" and good news are more important
         cpx #P_HURT+1
@@ -431,6 +548,7 @@ P_SHIELD = 11
 :
 out:    rts
 .endproc
+.endif
 
 ; --- one 32nd note forward -------------------------------------------------
 .proc tick
@@ -724,7 +842,22 @@ trigger:
         sta env
 :       cpx #1
         bne :+
+        .if ::LASER
         lda shot_mix            ; a mixed shot keeps its own envelope
+        .endif
+        .ifdef WEAPON_SOUNDS
+        .if ::LASER
+        ora ws_left
+        .else
+        lda ws_left             ; so does a weapon's sound
+        .endif
+        .if ::WS_FIRST
+        beq :+
+        lda #2                  ; a new note, for WS_FIRST
+        sta ws_note
+        bne quiet
+        .endif
+        .endif
         bne quiet
 :       ldy ins,x
         lda inst_wave,y
@@ -732,6 +865,20 @@ trigger:
         lda inst_ad,y
         pha
         lda inst_sr,y
+        .if .defined(WEAPON_SOUNDS)
+        .if ::WS_DUCK
+        cpx #2
+        bne :+
+        .ifdef WS_LIVE
+        ldy ws_duck
+        beq :+
+        .endif
+        ldy ws_left
+        beq :+
+        and #$7f
+:
+        .endif
+        .endif
         ldy sid_ofs,x
         sta SID+6,y
         pla
@@ -767,6 +914,7 @@ out:    rts
         jsr next_line
         bne running
         sta prog,x
+        .if ::LASER
         cpx #1
         bne :+
         lda shot_mix
@@ -778,7 +926,9 @@ out:    rts
         sta SID+7+5
         lda inst_sr,y
         sta SID+7+6
-:       clc
+:
+        .endif
+        clc
         rts
 running:
         pha
@@ -794,7 +944,20 @@ running:
         lda inst_ad,x
         sta SID+5,y
         lda inst_sr,x
+        .ifdef WS_LIVE
+        ora ws_drum
+        .else
+        .ifdef WS_GAME
+        .ifdef WS_FILM
+        ora #$40                ; (the films have the levels as they were composed)
+        .else
+        ora #WS_DRUM
+        .endif
+drum_least := * - 1             ; tools/film.js
+        .else
         ora #$40                ; audible even where the voice itself is silent
+        .endif
+        .endif
         ldx tmp+1
         pha
         lda prog,x
@@ -805,10 +968,16 @@ running:
         bcc :+                  ; one of the song's own sounds
         and #$0f
         ora #SHOT_LOUD
+        .if ::LASER
         ldx shot_mix            ; (only the arpeggio's voice has shots)
         beq :+
         and #$0f
+        .ifdef WS_LIVE
+        ora ws_old
+        .else
         ora #PREMIX_LOUD
+        .endif
+        .endif
 :       ldx tmp+1
         sta SID+6,y
 pitch:  pla
@@ -820,6 +989,9 @@ pitch:  pla
         sta SID+3,y
         lda prog_wave,x
         ora #1
+        .ifdef WS_LIVE
+        jsr whose
+        .endif
         sta SID+4,y
         cpx #2
         bne :+
@@ -838,13 +1010,32 @@ pitch:  pla
 no_skip:
         sec
         rts
+        .ifdef WS_LIVE
+whose:  pha                     ; the song's drums belong to the bass's part, everything else to the shot
+        lda prog,x
+        cmp #P_HURT+1
+        bcs :++
+        cpx #1
+        bne :+
+        lda #2
+        sta PART2
+:       pla
+        and ws_on+2
+        rts
+:       lda #3
+        sta PART2
+        pla
+        rts
+        .endif
 .endproc
 
 .proc unheard                   ; the effect of voice X goes on, but this line of it is not played
         ldy prog,x
         beq out
+        .ifndef WS_GAME
         cpy #P_BOTH+1           ; two shots in turns: skipping would always hit the same one
         beq out
+        .endif
         jmp next_line
 out:    rts
 .endproc
@@ -901,10 +1092,19 @@ start:  stx fx_pos+1
         ldx #0
         stx fx_turn+1
         inc fx_strike
+        .ifdef WS_GAME
+        cpy #P_VACUUM           ; the crash itself on the arpeggio's voice too, if no weapon is using it. (The bomb silences weapons)
+        beq :+
+        lda ws_left
+        bne out
+        lda prog+1
+        beq :+
+        .else
         lda prog+1              ; the crash itself on the arpeggio's voice too, if no laser is using it
         beq :+
         cpy #P_VACUUM           ; (the bomb silences lasers too)
         beq :+
+        .endif
         cmp #P_CRASH+1
         bne out
 :       tya
@@ -1085,3 +1285,26 @@ down:   sec
         dec vib_hi,x
 no_vib: rts
 .endproc
+.ifdef WS_GAME
+.elseif .defined(WEAPON_SOUNDS)
+.include "weapon-sounds.s"
+.endif
+.ifdef WS_GAME
+; Two parts of weapon-sounds-game.s that need nothing from outside. They are here because the patterns (data.s) have to begin in the first quarter
+; of a page, and the laser that is gone has left a hole in front of them
+.export ws_out
+.import zap
+.include "weapon-out.inc"
+.proc ws_lower
+        bit ws_low              ; a fourth lower for the second dragon
+        bpl out
+::ws_three_quarters = *
+        sta ws_tmp
+        lsr
+        lsr
+        eor #$ff
+        sec
+        adc ws_tmp
+out:    rts
+.endproc
+.endif

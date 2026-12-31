@@ -1,66 +1,69 @@
 ; ---------------------------------------------------------------------------
-; The story of the big picture: he looks about, his stomach rumbles, he burps three times (the stars that fly out stay in the
-; sky), and then it asks "VÉGE?". (part of picture.s)
+; The story of the big picture: he holds it back with full, trembling cheeks, and then it comes: one belch, with a cloud that has the
+; word in it, and out of it all the stars, which stay in the sky. Then it asks "VÉGE?". (part of picture.s)
+; Everything loud falls on a bar of the tune (88 frames); it fades when it begins its sixth.
 ; ---------------------------------------------------------------------------
 S_FACE   = 0                    ; what a step of the story does: a number and an argument, then how long to wait
 S_SFX    = 2
-S_SHAKE  = 4
-S_STAR   = 6
-S_WORD   = 8                    ; text at its place, once more: away
+S_SHAKE  = 4                    ; for so many frames; + $80: he only trembles
+S_STARS  = 6                    ; all of them fly out
+S_GAS    = 8                    ; a new colour goes through the cloud
 S_LETTER = 10
-S_LOOP   = 12
-S_OVER   = 14
+S_BEAT   = 12                   ; wait for the next bar (31), half (15), quarter of it (7)
+S_ROAR   = 14                   ; so long his mouth goes on opening and closing
+S_TUNE   = 16                   ; $ff: it fades
+S_OVER   = 18
+WORD_ROW = 17                   ; where the last question stands
 LONGEST_END = 6                 ; letters of the last question: columns 28-39
+BAR      = 31
+HALF     = 15
+QUARTER  = 7
+TREMBLE  = $80
 .macro do what, arg, frames
         .byte what, arg, frames
 .endmacro
+; just waiting
+.macro rest frames
+        .byte S_SHAKE, 0, frames
+.endmacro
 .segment "RODATA"
 .macro blink
-        do S_FACE, 1, 7
-        do S_FACE, 0, 9
+        do S_FACE, BLINK, 7
+        do S_FACE, CALM, 7
 .endmacro
-.macro a_burp first
-        do S_FACE, 1, 16                ; eyes shut: something is coming
-        do S_SHAKE, 6, 0
-        do S_FACE, 2, 5
-        do S_SFX, SFX_BURP, 0
-        do S_SHAKE, 64, 7
-        .repeat 6, k
-        do S_WORD, k, 1
-        .endrepeat
-        do S_STAR, first, 14
-        do S_STAR, first+1, 50
-        .repeat 6, k
-        do S_WORD, k, 1
-        .endrepeat
-        do S_FACE, 0, 40
+tale:   do S_SFX, SFX_RUMBLE, 28
+        do S_FACE, FULL, 0
+        do S_SHAKE, TREMBLE + 100, 40
+        do S_BEAT, BAR, 0
+        do S_FACE, BELCH, 0
+        do S_SHAKE, 118, 7
+        do S_SFX, SFX_BELCH, 0
+        do S_GAS, $d0, 4
+        do S_STARS, 0, 34
+        do S_ROAR, 76, 0                ; and it goes on for a while
+        do S_GAS, $70, 9
+        do S_GAS, $10, 9
+        do S_GAS, $d0, 9
+        do S_GAS, $70, 9
+        do S_GAS, $10, 9
+        do S_GAS, $d0, 9
+        do S_FACE, CALM, 0              ; (over the full cheeks, but without a rest there)
+        do S_GAS, $50, 7
+        do S_GAS, $b0, 7
+        do S_GAS, $00, 4
+        do S_SFX, SFX_TWINKLE, 6
         blink
-.endmacro
-tale:   do S_SHAKE, 0, 60
-        blink
-        blink
-        do S_SHAKE, 0, 50
-        do S_SFX, SFX_RUMBLE, 0
-        do S_SHAKE, 30, 50
-        blink
-        do S_SHAKE, 0, 20
-        a_burp 0
-        do S_SHAKE, 0, 60
-        a_burp 2
-        do S_SHAKE, 0, 40
-        do S_SFX, SFX_HICCUP, 0
-        do S_SHAKE, 3, 50
-        a_burp 4
-        do S_SHAKE, 0, 50
+        do S_BEAT, HALF, 0
         .repeat LONGEST_END
-        do S_LETTER, 0, 9
+        do S_LETTER, 0, 7
         .endrepeat
-tail:   do S_SHAKE, 0, 110
-        blink
-        do S_SHAKE, 0, 90
         blink
         blink
-        do S_LOOP, 0, 0
+        do S_BEAT, BAR, 0
+        do S_TUNE, $ff, 14
+        blink
+        rest 20
+        do S_OVER, 0, 0
 
 .segment "PICTURECODE"
 .proc tell
@@ -70,9 +73,7 @@ tail:   do S_SHAKE, 0, 110
 :       lda wait
         beq go
         dec wait
-        rts
-        lda #0
-        sta busy
+        bne out
 go:     ldy #2
         lda (step),y
         sta wait
@@ -81,18 +82,14 @@ go:     ldy #2
         pha
         dey
         lda (step),y
-        cmp #S_WORD
-        bne :+
-        sta busy                        ; (the next one follows in the next frame)
-:       tay
+        tay
         clc
         lda step
         adc #3
         sta step
         bcc :+
         inc step+1
-:
-        lda jumps+1,y
+:       lda jumps+1,y
         sta q+1
         lda jumps,y
         sta q
@@ -100,35 +97,111 @@ go:     ldy #2
         jsr :+
         lda wait
         beq go
-        rts
+out:    rts
 :       jmp (q)
 .endproc
-jumps:  .addr do_face, sfx, do_shake, do_star, do_word, do_letter, do_loop, do_over
+jumps:  .addr do_face, sfx, do_shake, do_stars, do_gas, do_letter, do_beat, do_roar, do_tune, do_over
 do_face:  sta face_want
         rts
-do_shake: cmp shake
+do_shake: ldx #7
+        asl
         bcc :+
+        ldx #1
+:       lsr
+        beq :+                          ; (0: just waiting)
         sta shake
+        stx shake_by
 :       rts
-do_loop: lda #<tail
+do_roar: sta roar
+        rts
+do_tune: sei
+        jsr tune
+        cli
+        rts
+do_beat: sta q
+        lda music_tick                  ; (8 frames early: so long his mouth takes to open)
+        clc
+        adc #3
+        and q
+        beq :+
+again:  sec                             ; not yet: the same step once more
+        lda step
+        sbc #3
         sta step
-        lda #>tail
-        sta step+1
-        inc rounds
-        lda rounds
-        cmp #4
-        bcc :+
+        bcs do_over + 3
+        dec step+1
+        bcc do_over + 3
 do_over: inc over
-:       rts
+        lda #1
+        sta wait
+        rts
+:       sta time                        ; (what takes turns begins anew, so it is the same every time)
+        rts
+
+; ---- the cloud -----------------------------------------------------------------------
+do_gas: ldx gas_front                   ; the colour before must be through
+        cpx #GAS_END
+        bcc again
+        sta gas_ink
+        lda #0
+        sta gas_front
+        rts
+.proc gas_step                          ; its front goes on by a character: one for each row, furthest where his mouth is
+        lda #GAS_H - 1
+        sta row
+next:   ldy row
+        lda gas_front
+        sec
+        sbc gas_bend,y
+        bcc skip                        ; not there yet
+        cmp #GAS_W
+        bcs skip                        ; through
+        adc #GAS_COL
+        adc row40_lo + GAS_ROW,y
+        tax                             ; X = place in the page
+        lda row40_hi + GAS_ROW,y
+        adc #0
+        sta q
+        tya
+        asl
+        asl
+        tay
+        .repeat 4, s
+        lda fli_matrix + 4*GAS_ROW + s,y
+        adc q
+        sta put + 3*s + 2
+        .endrepeat
+        lda gas_ink
+put:    .repeat 4
+        sta $ff00,x
+        .endrepeat
+skip:   dec row
+        bpl next
+        inc gas_front
+        rts
+.endproc
+.segment "RODATA"
+gas_bend: .byte 4, 2, 1, 0, 1, 3
+        .assert * - gas_bend = GAS_H, error, "a number for every row"
 
 ; ---- words ---------------------------------------------------------------------------
-do_word: ldy #T_BURP                    ; a letter of BÖFFF!
+.segment "PICTURECODE"
+gas_word: lda #5                        ; BÖFFF! stands in the cloud from the beginning, cut out of it
+:       pha
+        ldy #T_BURP
         jsr letter_of
-        beq no_letter
+        beq :+
         asl
-        adc #27
-        ldy #1
-        jmp big_letter
+        adc #GAS_COL + 8                ; in the middle of it, six letters from its third column on
+        sec
+        sbc text_len + T_BURP
+        ldy #GAS_ROW + 2
+        jsr big_letter
+:       pla
+        sec
+        sbc #1
+        bpl :--
+        rts
 letter_of:                              ; X = letter A of text Y, zero flag: it has not that many; keeps A
         cmp text_len,y
         bcs :+
@@ -142,6 +215,7 @@ letter_of:                              ; X = letter A of text Y, zero flag: it 
         tax
         pla
         ldy #1                          ; (zero flag clear)
+        clc
         rts
 :       ldy #0
 no_letter: rts
@@ -157,7 +231,7 @@ do_letter: lda letter
         clc
         adc q
         adc q
-        ldy #17
+        ldy #WORD_ROW
         jsr big_letter
         lda #SFX_TICK
         jmp sfx
@@ -183,6 +257,7 @@ do_letter: lda letter
         lda q+1
         adc #>(GLYPHS + 8)
         sta q+1
+big_shape:                              ; 32 bytes from q at w, row
         jsr half
         inc row
 half:   ldx row
@@ -200,12 +275,14 @@ half:   ldx row
         bcc :+
         inc q+1
 :       lda row                         ; colours: from white through yellow to orange
+        cmp #WORD_ROW                   ; (the cloud and the stars have their own)
+        bcc no_letter
         asl
         asl
         tax
         .repeat 4, s
         lda row
-        lsr                             ; odd rows are the upper ones (both words begin there)
+        lsr                             ; odd rows are the upper ones
         lda #0
         bcs :+
         lda #4
@@ -256,283 +333,265 @@ half:   ldx row
 FLI_BITMAP = $6000
 .segment "BSS"
 c40:    .res 2
+star_colour: .res 1
 .segment "RODATA"
 word_colours: .byte $10, $10, $70, $70, $70, $a0, $80, $80
 
 ; ---- the stars -----------------------------------------------------------------------
-FLIGHT   = 46
-MOUTH_X  = 206
-MOUTH_Y  = 34
-.macro star gx, gy, colour              ; where it stays
-        .byte <((gx-MOUTH_X)*256/FLIGHT), >((gx-MOUTH_X)*256/FLIGHT)
-        .byte <(((gy-MOUTH_Y)*256 - 5*FLIGHT*FLIGHT)/FLIGHT), >(((gy-MOUTH_Y)*256 - 5*FLIGHT*FLIGHT)/FLIGHT)
-        .byte colour*16, 0, 0, 0
-.endmacro
-goals:  star 288, 52, 7
-        star 232, 72, 1
-        star 262, 84, 13
-        star 222, 104, 10
-        star 290, 104, 14
-        star 258, 116, 3
+; All of them leave his mouth at once (their curves: tools/assets.js). Two of them take a step in every picture (the last one: one of them); when each has done
+; STAR_STEPS of them they are there, twice as big, and from time to time one twinkles.
 .segment "PICTURECODE"
-do_star: ldx #0                         ; A = which one
-        ldy bob_time
-        beq :+
-        inx
-:       sta bob_no,x
-        lda #FLIGHT
-        sta bob_time,x
-        lda #MOUTH_X
-        sta bob_x,x
-        lda #MOUTH_Y
-        sta bob_y,x
-        lda #0
-        sta bob_xh,x
-        sta bob_xf,x
-        sta bob_yf,x
-        lda bob_no,x
-        asl
-        asl
-        asl
-        tay
-        lda goals+2,y
-        sta bob_vyf,x
-        lda goals+3,y
-        sta bob_vy,x
-        txa
-        pha
-        jsr flip_star
-        pla
-        tax
-        rts
-
-.proc fly                               ; the two stars in the air take turns, each goes two steps then
-        ldx landed                      ; one has just found its place
-        beq :+
+do_stars: ldx #BIG_STARS - 1
+:       lda #START_X
+        sta star_x,x
+        lda #START_Y
+        sta star_y,x
+        lda star_vy0_lo,x
+        sta star_vyf,x
+        lda star_vy0_hi,x
+        sta star_vy,x
         dex
-        stx bob
-        lda #0
-        sta landed
-        jmp colour_star
-:       lda time
-        and #1
-        tax
-        stx bob
-        lda bob_time,x
-        bne :+
+        bpl :-
+        lda #STAR_STEPS
+        sta star_steps
         rts
-:       jsr flip_star
-        jsr move
-        jsr move
-        jsr flip_star
-        ldx bob
-        lda bob_time,x
-        bne out
-        lda #SFX_TWINKLE                ; it has found its place
-        inc bob
-        ldx bob
-        stx landed
-        jmp sfx
-move:   ldx bob
-        lda bob_no,x
-        asl
-        asl
-        asl
-        tay
-        clc
-        lda bob_xf,x
-        adc goals,y
-        sta bob_xf,x
-        lda bob_x,x
-        adc goals+1,y
-        sta bob_x,x
-        bcc :+
-        inc bob_xh,x
-:       clc
-        lda bob_vyf,x                   ; it falls a little
-        adc #10
-        sta bob_vyf,x
-        bcc :+
-        inc bob_vy,x
-:       clc
-        lda bob_yf,x
-        adc bob_vyf,x
-        sta bob_yf,x
-        lda bob_y,x
-        adc bob_vy,x
-        sta bob_y,x
-        dec bob_time,x
-out:    rts
-.endproc
 
-.proc flip_star                         ; star "bob"/X: flip its dots
-        lda bob_x,x
-        and #7                          ; * 48: this shift of the picture
+.proc fly
+        lda star_steps
+        beq there
+        ldx star_next
+        jsr step_on
+        inx
+        lda star_steps                  ; (to arrive is more work: one at a time)
+        cmp #1
+        beq :+
+        jsr step_on
+        inx
+:
+        cpx #BIG_STARS
+        bcc :+
+        dec star_steps
+        bne :++
+        inc star_there
+:       .byte $2c                       ; (skips the next instruction)
+:       ldx #0
+        stx star_next
+none:   rts
+there:  lda star_there                  ; every four pictures it is another one's turn to be white, or nobody's
+        beq none
+        lda time
+        and #3
+        bne none
+        ldx star_next
+        cpx #BIG_STARS
+        bcs :+
+        lda star_ink,x
+        jsr colour_star
+:       inx
+        cpx #BIG_STARS + 6
+        bcc :+
+        ldx #0
+:       stx star_next
+        cpx #BIG_STARS
+        bcs none
+        lda #$10
+        jmp colour_star
+step_on: lda star_steps                 ; star X
+        cmp #STAR_STEPS
+        beq :+
+        jsr flip_star                   ; from where it was
+:       clc
+        lda star_xf,x
+        adc star_vx_lo,x
+        sta star_xf,x
+        lda star_x,x
+        adc star_vx_hi,x
+        sta star_x,x
+        clc
+        lda star_vyf,x
+        adc #<FALL
+        sta star_vyf,x
+        bcc :+
+        inc star_vy,x
+:       clc
+        lda star_yf,x
+        adc star_vyf,x
+        sta star_yf,x
+        lda star_y,x
+        adc star_vy,x
+        sta star_y,x
+        lda star_steps
+        cmp #1
+        bne flip_star                   ; to where it is
+        stx bob                         ; it has arrived
+        lda star_col,x
         sta w
-        lda bob_time,x
-        and #8                          ; it turns
-        ora w
-        tay
-        lda star_lo,y
+        lda star_row,x
+        sta row
+        lda #<star_big
         sta q
-        lda star_hi,y
+        lda #>star_big
         sta q+1
-        lda bob_x,x                     ; column
-        sta w
-        lda bob_xh,x
-        lsr
-        ror w
-        lsr w
-        lsr w
-        lda bob_y,x
+        jsr big_letter::big_shape
+        ldx bob
+        lda star_ink,x
+        jmp colour_star
+flip_star:                              ; star X: flip its dots, 8 x 8; keeps X
+        stx bob
+        lda star_x,x
         and #7
+        asl
+        asl
+        asl
+        asl
         sta n
-        lda bob_y,x
+        lda star_x,x                    ; every eight dots it is the other way up
+        and #8
+        beq :+
+        lda #$80
+:       ora n
+        sta n
+        lda star_x,x
         lsr
         lsr
         lsr
+        clc
+        adc #8                          ; (64 dots)
+        sta w
+        lda star_y,x
+        lsr
+        lsr
+        lsr
+        tay
+        lda star_y,x
+        and #7
+        pha
+        tya
         tax
         jsr cell_address
+        pla
+        tay                             ; line in its row of characters
         lda p
-        ora n
-        sta p                           ; three columns, 8 bytes from each other
         clc
         adc #8
         sta p1
         lda p+1
         adc #0
         sta p1+1
-        clc
-        lda p
-        adc #16
-        sta p2
-        lda p+1
-        adc #0
-        sta p2+1
-        lda q
-        sta b0+1
-        clc
-        adc #16
-        sta b1+1
-        lda q+1
-        sta b0+2
-        adc #0
-        sta b1+2
-        clc
-        lda q
-        adc #32
-        sta b2+1
-        lda q+1
-        adc #0
-        sta b2+2
-        ldy #0
-        lda #8                          ; up to the end of this row of characters
-        sec
-        sbc n
-part:   sta row
-b0:
-line:   lda $ffff,y
+        ldx n
+        lda #8
+        sta n
+line:   lda STARS_AT,x
         eor (p),y
         sta (p),y
-b1:     lda $ffff,y
+        lda STARS_AT+8,x
         eor (p1),y
         sta (p1),y
-b2:     lda $ffff,y
-        eor (p2),y
-        sta (p2),y
-        iny
-        cpy row
-        bne line
-        cpy #16
+        inx
+        dec n
         beq done
+        iny
+        cpy #8
+        bne line
         clc                             ; the next row lies 320 bytes further
         lda p
-        adc #<312
+        adc #<320
         sta p
         lda p+1
-        adc #>312
+        adc #>320
         sta p+1
         clc
         lda p1
-        adc #<312
+        adc #<320
         sta p1
         lda p1+1
-        adc #>312
+        adc #>320
         sta p1+1
-        clc
-        lda p2
-        adc #<312
-        sta p2
-        lda p2+1
-        adc #>312
-        sta p2+1
-        lda row
-        clc
-        adc #8
-        cmp #16
-        bcc part
-        lda #16
-        bne part
-done:   rts
+        ldy #0
+        beq line
+done:   ldx bob
+out:    rts
 .endproc
-.proc colour_star                       ; star "bob" has landed: its own colour
-        ldx bob
-        lda bob_no,x
-        asl
+.proc colour_star                       ; star X gets colour A: 2 x 2 characters; keeps X
+        sta star_colour
+        stx bob
+        lda star_row,x
+        sta row
+        jsr half
+        inc row
+half:   ldx bob
+        lda star_col,x
+        ldy row
+        clc
+        adc row40_lo,y
+        pha                             ; place in the page
+        lda row40_hi,y
+        adc #0
+        sta q
+        tya
         asl
         asl
         tay
-        lda goals+4,y
-        sta n
-        lda bob_x,x
-        sta w
-        lda bob_xh,x
-        lsr
-        ror w
-        lsr w
-        lsr w
-        lda bob_y,x
-        lsr
-        lsr
-        lsr
-        sta row
-        lda #3
-        sta c40+1
-rows:   ldx row
-        lda row40_lo,x
-        clc
-        adc w
-        sta q
-        lda row40_hi,x
-        adc #0
-        sta q+1
-        txa
-        asl
-        asl
-        tax
         .repeat 4, s
-        lda q
-        sta p
-        lda fli_matrix+s,x
         clc
-        adc q+1
-        sta p+1
-        lda n
-        ldy #2
-:       sta (p),y
-        dey
-        bpl :-
+        lda fli_matrix + s,y
+        adc q
+        sta put + 3*s + 2
         .endrepeat
-        inc row
-        dec c40+1
-        bne rows
+        pla
+        tax
+        lda star_colour
+        jsr put
+        inx
+        jsr put
+        ldx bob
+        rts
+put:    .repeat 4
+        sta $ff00,x
+        .endrepeat
         rts
 .endproc
-.segment "RODATA"
-STARS_AT = $fb00
-star_lo: .repeat 16, i
-        .byte <(STARS_AT + i*48)
-        .endrepeat
-star_hi: .repeat 16, i
-        .byte >(STARS_AT + i*48)
-        .endrepeat
+
+; the small star, both ways up, at the eight places inside a character: 16 bytes each, two columns
+.proc make_stars
+        ldx #0
+next:   txa                             ; row: from the way up (bit 7) and the line
+        and #7
+        sta n
+        txa
+        bpl :+
+        lda n
+        ora #8
+        sta n
+:       ldy n
+        lda star_small,y
+        sta q
+        lda #0
+        sta q+1
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        and #7
+        tay
+        beq :++
+:       lsr q
+        ror q+1
+        dey
+        bne :-
+:       lda q
+        sta STARS_AT,x
+        lda q+1
+        sta STARS_AT+8,x
+        inx
+        txa
+        and #8
+        beq next
+        txa                             ; over the second column
+        clc
+        adc #8
+        tax
+        bne next
+        rts
+.endproc

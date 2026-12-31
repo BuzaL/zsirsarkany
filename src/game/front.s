@@ -1,12 +1,17 @@
 ; ---------------------------------------------------------------------------
 ; The point of no return: a red front crosses the screen from right to left. Who is
 ; behind it falls into the hole; who is still flying when it stops has survived.
-; One character is drawn anew for every step, so 25 rows move for the price of one.
+; One character is drawn anew for every step, so 25 rows move for the price of one. When the haze of the red zone (zone.s) is there, it
+; begins just behind the line: then there is a character for each place of the line, with the haze to its right, and nothing is drawn.
 ; ---------------------------------------------------------------------------
 FRONT_BAR = SWALLOW_BAR - 6     ; when it starts
 .segment "RODATA"
 .segment "LATE"                         ; (room)
 front_short: .byte FRONT_SHORT
+FRONT_RED = 1                           ; 1 = the line is as red as the haze behind it, 0 = it goes on glowing, and the haze in its column with it
+.segment "CODE3"
+front_glow: .byte 10, 2
+front_haze: .byte 0                     ; the first character of the line with haze (three of them), 0 = they are not there
 .segment "RODATA"
 
 .segment "CODE"
@@ -17,6 +22,11 @@ front_short: .byte FRONT_SHORT
         sta front_x
         lda #0
         sta front_xl
+        sta front_haze                  ; (zone_frame changes both)
+.if ::FRONT_RED
+        lda #10
+        sta front_glow
+.endif
         lda #39
         sta front_col
         jmp front_draw
@@ -45,7 +55,7 @@ front_short: .byte FRONT_SHORT
         adc front_short,y
 :       cmp front_x
         bcc same
-        jmp survived
+        bcs survived                    ; always
 same:   ldx players                     ; who is behind it?
 next:   dex
         bmi done
@@ -70,7 +80,6 @@ next:   dex
         lda ship_mode,x
         bne next
         inc saved_count
-        lda #<SCORE_SAVED
         sta tmp
         lda #>SCORE_SAVED
         jsr add_score
@@ -92,7 +101,7 @@ done:   rts
         beq :+
         lda #0
         sta front_on
-        jmp front_wipe
+        beq front_wipe                  ; always
 :       rts
 .endproc
 
@@ -127,7 +136,14 @@ rows:
         lda front_x
         and #3
         tax
-        lda bits,x                      ; the character in all four sets
+        lda front_haze
+        beq plain
+        cpx #3                          ; at the right edge of its character there is no room for haze: the line alone
+        bcs plain
+        txa
+        adc front_haze                  ; (carry is clear)
+        bne drawn                       ; always
+plain:  lda bits,x                      ; the character in all four sets
         ldy #7
 :       sta CHARSET + CH_FRONT*8,y
         sta CHARSET + $800 + CH_FRONT*8,y
@@ -135,6 +151,8 @@ rows:
         sta CHARSET + $1800 + CH_FRONT*8,y
         dey
         bpl :-
+        lda #CH_FRONT
+drawn:  sta character+1
         lda front_x
         lsr
         lsr
@@ -150,8 +168,9 @@ rows:
         lsr
         lsr
         tax
-        lda glow,x
+        lda front_glow,x
         sta tmp
+character:
         ldx #CH_FRONT
         ldy front_col
         clc
@@ -171,8 +190,5 @@ rows:
         rts
 .segment "EXTRA"
 bits:   .byte %11000000, %00110000, %00001100, %00000011
-.segment "CODE"
-.segment "CODE3"
-glow:   .byte 10, 2
 .segment "CODE"
 .endproc

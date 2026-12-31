@@ -113,7 +113,7 @@ back:         .res 1
 ready:        .res 1            ; a finished frame waits for its turn
 frame:        .res 1
 sound:        .res 1            ; effect wanted, $ff = none
-shots:        .res 1            ; bit 0: the first dragon has fired, bit 1: the second one
+shots:        .res 1            ; number of the sound of a shot, + $80 for the second dragon; 0 = none
 booms:        .res 1            ; rocks that broke: 1 = small, 2 = medium, 4 = big, 8 = a vacuum bomb
 won:          .res 1            ; 1 = somebody has got away, the victory tune plays
 charset_bits: .res 1
@@ -211,7 +211,7 @@ blast_turn:   .res 1            ; which rows this frame
 blast_breaks: .res 1            ; 0 = only fireworks, 1 = the bomb, 2 = a weapon
 blast_side:   .res 1            ; 0 = all around, 1 = a cone to the right, 2 = to the left
 round:        .res 1
-hole_wait:    .res 1            ; stage 3: frames until its next column, 0 = it does not move yet
+hole_wait:    .res 1            ; stage 3: 1 = it is on its way, 0 = it does not move yet, or it has gone
 blast_column: .res 1
 table_place:  .res 1                    ; the line that gets a name, as an offset; bit 7: only to look at
 saved_count:  .res 1
@@ -229,7 +229,7 @@ page_slide:   .res 1            ; steps to do + 1, 0 = nothing slides
 arrive:       .res 1            ; menu: how far the dragons still have to fly to their places
 hole_mid:     .res 1            ; column of its middle
 front_x:      .res 1            ; 2-pixel units
-hole_rows:    .res 1            ; rows still to be drawn at its new place
+hole_rows:    .res 1            ; rows that are ready at its next place
 front_on:     .res 1
 front_col:    .res 1
 blast_turns:  .res 1            ; frames for one step
@@ -346,7 +346,7 @@ bm_hit:       .res NUM_BEAMS    ; ice: slot of the rock it has frozen
 .segment "OLDVARS"                      ; not cleared at the start
 bm_path:      .res NUM_BEAMS*40 ; height in every column, 0 = no beam there
 live_old:     .res 4            ; the picture in the other one of the two sprites, see live_shown
-              .res 2 * NUM_STARS - 4    ; free. (The places of the stars are in the code now)
+              .res 2 * NUM_STARS - 6    ; free (two of them are "bombs", blast.s). (The places of the stars are in the code now)
 ; pebbles
 pb_on:        .res NUM_PEBBLES  ; 1 = flies left, $81 = right (pebbles_clear is their beginning)
 pb_at:        .res NUM_PEBBLES  ; column

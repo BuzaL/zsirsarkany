@@ -257,7 +257,7 @@ static double streaks(double r, double phi, int fr, int F) {
 static void hole(int argc, char **a) {
     double Z = atof(a[2]); int N = (int)ceil(Z), F = atoi(a[3]), W = N * 8; FILE *f = fopen(a[4], "wb"); (void)argc;
     double shadow = Z * 4 / 2.55, M = shadow / sqrt(27.0);              /* pixels per unit of mass */
-    double inc = 13 * M_PI / 180, roll = -11 * M_PI / 180, rin = 5.6, rout = Z * 4 / M * 0.985;
+    double inc = 13 * M_PI / 180, roll = (argc > 5 ? atof(a[5]) : -11) * M_PI / 180, rin = 5.6, rout = Z * 4 / M * 0.985;
     enum { S = 5 };
     V nrm = v(sin(-roll) * cos(inc), cos(roll) * cos(inc), sin(inc)), e1 = norm(cross(nrm, v(0, 0, 1))), e2 = cross(nrm, e1);
     float *out = calloc(W * W * 3 * F, 4);

@@ -27,9 +27,6 @@
 .macro unsay                            ; the last word goes away
         .byte 7
 .endmacro
-.macro bite column, line, big           ; 6 x 6 characters of the hole from there
-        .byte 8, <(column), <(line), big
-.endmacro
 .macro spray n                          ; crumbs from his mouth
         .byte 9, n
 .endmacro
@@ -59,7 +56,7 @@
 .macro to_n what, which                 ; "to" with one of the numbers
         .byte 16, what, which
 .endmacro
-.macro bite_n                           ; "bite" with the first three
+.macro bite_n                           ; 6 x 6 characters of the hole: column, line, size are the first three numbers
         .byte 17
 .endmacro
 .macro once_more label                  ; as often as the last number says
@@ -158,21 +155,21 @@ script: ; ---------------------------------------------------------------- he fl
         set pull_x, 115                 ; the middle of the hole
         set pull_y, 95
         set mouth, 1
-        wait 45
+        wait 40
         to BX, 88
-        wait 25
+        wait 20
         to BX, 70
         set mouth, 0
-        wait 30
+        wait 24
         to BX, 104
         set mouth, 1
         set quake, 30
-        wait 40
+        wait 32
         to BX, 92
-        wait 25
+        wait 18
         set quake, 25
         to BX, 124
-        wait 34
+        wait 28
         ; ---- he stops: what is that noise? It is his stomach.
         music $ff
         set drip, 0
@@ -180,32 +177,32 @@ script: ; ---------------------------------------------------------------- he fl
         set flap_on, 5
         set mouth, 0
         to BX, 112
-        wait 40
+        wait 24
         sound SFX_RUMBLE
         set quake, 19
         push BY, 1
-        wait 45
+        wait 36
         say T_QUESTION, 13, 6, $17
         sound SFX_WHAT
-        wait 45
+        wait 34
         unsay
-        wait 8
+        wait 6
         set pose, 1                     ; he looks back
         sound SFX_TICK
         wait 5
         set pose, 2
-        wait 45
+        wait 22
         ; ---- a cloud: it looks like...
         set cloud_x, 0
         sound SFX_WHAT
         set cloud_n, CLOUD_H
-        wait 90
+        wait 64
         sound SFX_RUMBLE
         set quake, 19
-        wait 55
+        wait 38
         set cloud_x, $80
         set cloud_n, CLOUD_H
-        wait 12
+        wait 10
         set pose, 3
         wait 5
         set pose, 4
@@ -213,29 +210,29 @@ script: ; ---------------------------------------------------------------- he fl
         say T_SHOUT, 13, 6, $78
         sound SFX_AHA
         push BY, -3
-        wait 45
+        wait 32
         unsay
         set mouth, 0
         wait 6
         say T_SHOUT, 28, 3, $1a         ; now the hole is startled
         sound SFX_BONK
         set quake, 19
-        wait 38
+        wait 30
         unsay
-        wait 8
+        wait 6
         ; ---------------------------------------------------------------- one bite, to try it
         music MUSIC_MENU
-        slim_bite -1, 7, 0, 144, 152, 3
-        wait 14
+        slim_bite -1, 7, 0, 144, 152, 2
+        wait 8
         say T_MMM, 9, 6, $17
         sound SFX_AHA
         push BY, -3
         set mouth, 1
-        wait 34
+        wait 26
         set mouth, 0
         unsay
-        wait 6
-        slim_bite 0, 4, 0, 150, 130, 2
+        wait 4
+        slim_bite 0, 4, 0, 150, 130, 1
         slim_bite 2, 7, 0, 160, 152, 1
         slim_bite 1, 1, 1, 156, 112, 1
         ; ---- it works at once
@@ -245,15 +242,15 @@ script: ; ---------------------------------------------------------------- he fl
         wait 12
         sound SFX_RUMBLE
         set quake, 19
-        wait 34
+        wait 26
         set head, HEAD_WOW
         sound SFX_SWELL
         set flash_from, SLIM
         set flash_to, ONE
-        set quake, 70
-        set flash, 60
+        set quake, 56
+        set flash, 48
         push BY, -1
-        wait 60
+        wait 48
         sound SFX_POP
         push SQ, 4
         push HY, -3
@@ -261,15 +258,15 @@ script: ; ---------------------------------------------------------------- he fl
         set hover, 1
         set flap_on, 3
         load_piece P_TWO_A              ; (where the slim one was)
-        wait 26
+        wait 20
         set head, HEAD_GRIN
-        wait 26
+        wait 14
         say T_NYAM, 3, 2, $1d
-        fat_bite 4, -1, 1, 166, 110, 7, -5, 2
+        fat_bite 4, -1, 1, 166, 110, 7, -5, 1
         unsay
-        fat_bite 3, 4, 1, 168, 130, 8, 0, 2
+        fat_bite 3, 4, 1, 168, 130, 8, 0, 1
         say T_CSAM, 1, 2, $13
-        fat_bite 4, 7, 1, 174, 150, 8, 4, 3
+        fat_bite 4, 7, 1, 174, 150, 8, 4, 2
         unsay
         fat_bite 7, -1, 1, 190, 110, 7, -5, 1
         ; ---- and once more
@@ -300,11 +297,11 @@ script: ; ---------------------------------------------------------------- he fl
         push HY, -4
         set quake, 16
         set flap_on, 2                  ; small wings, much to carry
-        wait 30
+        wait 22
         set head, HEAD_GRIN
-        wait 25
+        wait 14
         say T_HAM, 2, 1, $78
-        fat_bite 6, 2, 1, 160, 116, 10, -2, 2
+        fat_bite 6, 2, 1, 160, 116, 10, -2, 1
         unsay
         fat_bite 7, 6, 1, 166, 134, 10, 5, 1
         say T_ROPP, 2, 1, $17
@@ -318,9 +315,9 @@ script: ; ---------------------------------------------------------------- he fl
         set head, HEAD_WOW
         wait 26
         sound SFX_SLURP
-        set quake, 72
-        set slurp, 1
-        wait 74
+        set quake, 58
+        set slurp, 20
+        wait 60
         to HX, 0
         set head, HEAD_FULL
         push SQ, 4
@@ -340,29 +337,29 @@ script: ; ---------------------------------------------------------------- he fl
         push SQ, 6
         push BY, 3
         set quake, 14
-        wait 44
+        wait 36
         unsay
         music $ff
         to BX, 104
         set head, HEAD_GRIN
-        wait 50
+        wait 28
         ; ---------------------------------------------------------------- silence... something is coming
         sound SFX_RUMBLE
         set quake, 19
         push SQ, -4
-        wait 40
+        wait 28
         set head, HEAD_WOW
-        wait 26
+        wait 16
         sound SFX_HICCUP
         push HY, -4
         push BY, -2
-        wait 34
+        wait 22
         set head, HEAD_FULL             ; he holds it back
         push SQ, 4
         to HX, -10
         to HY, 4
         set quake, 19
-        wait 34
+        wait 26
         set head, HEAD_BURP
         to HX, 12
         to HY, -6
@@ -382,10 +379,10 @@ script: ; ---------------------------------------------------------------- he fl
         to HX, 0
         to HY, 0
         set head, HEAD_WOW              ; was that me?
-        wait 40
+        wait 26
         set head, HEAD_GRIN
         push SQ, 3
-        wait 30
+        wait 16
         close_iris
         wait 255
         wait 255
@@ -417,7 +414,7 @@ go:     ldy #0
 tale_at: .res 2
 .segment "CODE"
 ; Every one finds Y = 1 at its first argument and leaves with "done", X = its length
-ops:    .addr o_wait, o_to, o_push, o_set, o_sound, o_music, o_say, o_unsay, o_bite, o_spray, o_load, o_until, o_iris, o_place
+ops:    .addr o_wait, o_to, o_push, o_set, o_sound, o_music, o_say, o_unsay, o_over, o_spray, o_load, o_until, o_iris, o_place
         .addr o_part, o_over, o_to_n, o_bite_n, o_once_more, o_swing_back
 o_wait: lda (tale_at),y
         sta pause
@@ -474,21 +471,6 @@ o_say:  jsr arg
 o_unsay: lda #0
         sta word_col
         jsr start_word
-        jmp done
-o_bite: jsr arg
-        sta bite_c
-        jsr arg
-        sta bite_r
-        jsr arg
-        beq :+
-        lda #1
-:       tax
-        lda shape_lo,x
-        sta bite_at
-        lda shape_hi,x
-        sta bite_at+1
-        lda #6
-        sta bite_on
         jmp done
 o_bite_n: sty t+2
         lda numbers
@@ -580,17 +562,7 @@ o_load: jsr arg
 o_until: lda load_busy
         beq done
         rts                             ; (once more in the next frame)
-o_iris: ldx #24
-        lda #23
-:       sta iris_w,x
-        dex
-        bpl :-
-        lda #28
-        sta iris_r
-        lda #30
-        sta iris_hold
-        lda #24
-        sta iris_row
+o_iris: lda #1
         sta iris
         lda #0
         sta sky_on

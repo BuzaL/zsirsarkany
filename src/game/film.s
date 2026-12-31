@@ -12,6 +12,12 @@ lap_rocks:    .res 2                    ; since the lap has begun, see film_rock
 lap_falls:    .res 1
 lap_grease:   .res 2
 
+.import ws_left
+.macro no_weapon                        ; the player goes on, but the film's program comes over the sounds of the weapons (sound.s): not one more call
+        lda #0
+        sta shots
+        sta ws_left
+.endmacro
 .ifdef CART
 .segment "CODE"
 .proc film_go                           ; the button behind the table of a round that has been survived. Everything is in the ROM
@@ -24,6 +30,7 @@ lap_grease:   .res 2
         ldx #<FILM_KERNEL
         ldy #>FILM_KERNEL
         jsr cart_fetch
+        no_weapon
         jmp FILM_KERNEL
 .endproc
 .proc first_screen                      ; the end of the start: the opening picture, or the next round after a film
@@ -39,6 +46,9 @@ lap_grease:   .res 2
 :       inx                             ; (0)
         stx FILM_KEPT_ROM               ; only once
         inx
+.ifdef FILM_KEYS
+        jmp picture_open                ; (no round goes on)
+.endif
         ldy #0
 entry_: lda list,y
         sta p
@@ -97,12 +107,13 @@ go:     lda #$4c                        ; it begins with two jumps, else it is a
         bne no_film
         cmp FILM_KERNEL + 3
         bne no_film
+        no_weapon
         jmp FILM_KERNEL                 ; (which goes on with quiet_start if there is no film)
 out:    rts
 .endproc
 
 .segment "BOOT2"
-film_box:     .res 24
+film_box:     .res 25
 .proc film_stash                        ; at the start, before the variables of pages 2 and 3 are cleared. Keeps A
         pha
         ldx #15
@@ -110,13 +121,15 @@ film_box:     .res 24
         sta film_box,x
         dex
         bpl :-
-        ldx #7
+        ldx #8
 :       lda FILM_KEPT_2,x
         sta film_box + 16,x
         dex
         bpl :-
         lda KEPT_LANGUAGE
         sta language_no
+        lda KEPT_PLACE                  ; (after a film the right one follows from film_box)
+        sta saved_place
         ldx #4
         lda #0
 :       sta lap_rocks,x
@@ -175,6 +188,10 @@ list:   kept_list
         ldx #0
         jsr copy_sets
         stx $7fff
+        txa                             ; what the film has left there must not be seen when the screen is switched on,
+        jsr fill_screen                 ; nor the characters themselves: $d018 is 0 until the first frame is complete
+        lda #((SCREEN & $3c00) >> 6)
+        sta $d018
         lda #$c8
         sta $d016
         jsr hud_clear

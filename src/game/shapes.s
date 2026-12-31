@@ -221,6 +221,7 @@ add:    adc lz_dst,x
 .endproc
 
 .segment "CODE"
+side_of: .byte 1, 1, 0, 2, 2
 .proc take_shape                        ; every frame in the menu: is it still the right one?
         ldx set_level
         cpx #CUSTOM
@@ -246,7 +247,7 @@ add:    adc lz_dst,x
         bcc chosen
         inx
 chosen: cpx shape_here
-        beq out
+        beq forget_done
         stx shape_here
 .ifdef CART                             ; they lie in the ROM: by way of a place that is free outside of a round
         txa
@@ -257,24 +258,31 @@ chosen: cpx shape_here
         stx lz_src
         sty lz_src+1
         jsr cart_fetch
+        lda window_has                  ; in the menu the show of the high scores lies there
+        cmp #WINDOW_SHOW
+        bne :+
+        inc window_has                  ; -> WINDOW_ELSE
+        .assert WINDOW_ELSE = WINDOW_SHOW + 1, error, "WINDOW_ELSE"
+:
 .else
         lda shape_lo,x
         sta lz_src
         lda shape_hi,x
         sta lz_src+1
 .endif
-        look_behind
+        jsr behind
         jsr unpack_shape
-        look_front
-        ldx #3                          ; the sprites have to be filled again
+        jsr front_again
+.endproc                                ; falls through
+forget_pictures:                        ; the live sprites have to be filled again
+        ldx #3
         lda #$ff
 :       sta live_id,x
         sta live_old,x
         dex
         bpl :-
-out:    rts
-side_of: .byte 1, 1, 0, 2, 2
-.endproc
+forget_done:
+        rts
 .segment "EXTRA"
 shape_here:   .byte $ff                 ; the one that is unpacked; more than 2: none
 .ifndef CART

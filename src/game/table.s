@@ -137,8 +137,7 @@ table_fetch:
 :
         lda #S_TABLE
         sta state
-        lda #TYPE_SPACE                 ; (it may still be down)
-        sta last_key
+        jsr type_key                    ; whatever is still down (space, or return: that would have ended it at once) is not typed: last_key
         jsr latin_letters
         ldx #0
         lda table_place
@@ -156,6 +155,38 @@ table_fetch:
 .endproc
 .segment "EXTRA"
 
+.ifndef CART
+.ifdef TAPE
+.segment "SPARE"
+.else
+.segment "LATE"
+.endif
+.proc table_cell                        ; for table_draw: a figure or a character, and its colour. Keeps X
+digit:  clc
+        adc #CH_0
+cell:   sta (p),y
+        tya                             ; the light: white in the middle, yellow or orange on both sides
+        sec
+        sbc tmp+3
+        cmp #3
+        bcs plain
+        lsr                             ; (0, 1, 2: carry only for 1)
+        bcc edge
+        lda #1
+        bne put                         ; always
+edge:   lda tmp+1                       ; yellow; orange on the yellow and the silver line (7 and 15), where it would hardly be seen
+        and #7
+        cmp #7
+        lda #7
+        adc #0
+        bne put                         ; always
+plain:  lda tmp+1
+put:    sta (r),y
+        iny
+        rts
+.endproc
+.segment "EXTRA"
+.endif
 place_colour: .byte 7, 15, 8, 13, 5     ; gold, silver, bronze, light green, dark green, as in the show (show.s)
 .proc table_draw                        ; every frame
         lda #<best_text
@@ -172,11 +203,18 @@ place_colour: .byte 7, 15, 8, 13, 5     ; gold, silver, bronze, light green, dar
         sta tmp+2
         ldx #TABLE_LINES-1
 row_:   stx count
+.ifndef CART                            ; (there the show comes at once)
+        lda frame                       ; a light runs along the lines, leaning: the column where it begins. Once in 128 frames
+        lsr
+        sec
+        sbc count
+        and #63
+        sta tmp+3
+.endif
         txa
         asl
         adc #TABLE_ROW
-        tax
-        jsr row_pointers
+        jsr row_a
         ldx count
         lda place_colour,x
         sta tmp+1
@@ -227,6 +265,7 @@ points: lda table,x
         dex
         bpl row_
         rts
+.ifdef CART
 digit:  clc
         adc #CH_0
 cell:   sta (p),y
@@ -234,45 +273,50 @@ cell:   sta (p),y
         sta (r),y
         iny
         rts
+.else
+digit   = table_cell::digit
+cell    = table_cell::cell
+.endif
 times_9: .byte 0, 9, 18, 27, 36
 .endproc
 
 .proc table_frame
         jsr hide_all
+.ifdef CART
+        lda table_place                 ; the show comes at once: until it has been copied the screen stays black, not this table
+        bpl :+
+        lda #0
+        sta $d015
+        beq show_it                     ; always
+:       jsr table_draw
+        jmp edit
+show_it:
+.else
         jsr table_draw
         lda table_place
         bpl edit
+.endif
 .ifdef WITH_PICTURE
         lda f7_hit                      ; not after all? The show would not notice it any more
         bne leave
 .endif
 .ifdef CART
-        lda #ITEM_SHOW1
-        ldx #<SHOW_CODE
-        ldy #>SHOW_CODE
-        jsr cart_fetch
-        lda #ITEM_SHOW2
-        ldx #<SHOW_REST
-        ldy #>SHOW_REST
-        jsr cart_fetch
-        lda table_mode
+        lda window_has                  ; it is there since the menu has begun
+        cmp #WINDOW_SHOW
+        beq :+
+        jsr cart_show
+:       lda table_mode
         jsr show_table
-        jsr cart_hole                   ; that was its place
-        jmp leave
+        jmp leave                       ; (and there it comes again)
 .elseif .not .defined(TAPE)
-        lda disk_have                   ; is the show there?
-        eor #FILE_TABLE
-        ora disk_state
-        ora disk_save
+        lda table_half                  ; is the show there, the part that begins?
+        and #1
+        eor #1
+        ora disk_save                   ; (show_irq cannot write)
         bne :+
         lda table_mode
         jsr show_table
-        lda #NOTHING                    ; it can only be used once
-        sta disk_have
-        sta disk_want                   ; (see wish)
-        lda #0
-        sta table_half
-        beq leave                       ; always
+        jmp leave                       ; (it is there for the next time)
 :       ldx #2                          ; on its way: three dots below
 :       lda disk_state
         beq :+
@@ -292,11 +336,9 @@ times_9: .byte 0, 9, 18, 27, 36
         bne :+
         jsr idle_long
         bcc out
-:       jsr menu_open
-out:    jmp frame_done
-waits:  lda pressed                     ; it stays until a button is pressed, F7 or RUN/STOP
-        ora pressed+1
-        and #16
+:       jmp menu_open
+out:    rts
+waits:  jsr fire_hit                    ; it stays until a button is pressed, F7 or RUN/STOP
         ora f7_hit
         ora stop_key
         bne leave
@@ -311,9 +353,7 @@ waits:  lda pressed                     ; it stays until a button is pressed, F7
 leave:  lda table_mode
         beq :-
         jmp to_menu
-edit:   lda pressed                     ; a joystick can only say yes
-        ora pressed+1
-        and #16
+edit:   jsr fire_hit                    ; a joystick can only say yes
         bne done
         lda table_at                    ; X = which letter, Y = its place in the table
         tax
@@ -358,17 +398,20 @@ done:   lda #0
         cpy #NAME_LENGTH
         bne :-
 .ifdef WITH_PICTURE
-        lda #$80
+        lda #$80 + 16
         sta table_place
+        sta old_input                   ; (16: the key that has said so may still be down, and is a button from now on)
         lda typed                       ; with RUN/STOP straight to the menu, as from everywhere
         cmp #TYPE_STOP + 1
         bne :+
         jmp to_menu
-:       jsr save_game
+:
 .ifndef TAPE
-        jsr table_wanted
+        jsr save_game
+        jmp table_wanted
+.else
+        jmp save_game
 .endif
-        jmp frame_done
 .else
         jmp to_menu
 .endif
