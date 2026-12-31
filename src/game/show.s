@@ -2836,8 +2836,8 @@ lands:  lda #0
 .segment "SHOWA"
 WAVE_FROM = 92                          ; the place on the wave that is near the name
 PAUSE = 6                               ; the line trembles, then they go
-REST_TIME  = 50                              ; steps of 4 frames at home at least
-WAIT  = 20                              ; then the director waits so long for a rock, before he sends one
+REST_TIME  = 12                              ; steps of 4 frames at home at least
+WAIT  = 6                               ; then the director waits so long for a rock, before he sends one
 .segment "SHOWD2"
 l_first:      .repeat NAME, i
               .byte PAUSE + LEAVE_STEP * i
@@ -3458,8 +3458,14 @@ name:   lda nm_state
         lda job_ready
         beq enough
         dec nm_wait
+        lda nm_wait
+        asl
         bne enough
-        lda #7                          ; a rock flies there; if that one misses it, another one
+        bcc :+
+        jsr own_hit                     ; the rock has missed it: it goes all the same, if there is room (ln = own)
+        lda nm_state
+        bne enough
+:       lda #$80 + 7                    ; a rock flies there
         sta nm_wait
 .endproc                                ; falls through
 .proc rock_at_own                       ; straight to the own name
@@ -3486,7 +3492,7 @@ name:   lda nm_state
         jmp rock_aim
 out:    rts
 .endproc
-FIRST_REST = 30
+FIRST_REST = 1
 
 ; ---------------------------------------------------------------------------
 ; The objects, sorted by height, become the list for the interrupts

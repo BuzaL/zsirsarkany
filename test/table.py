@@ -77,7 +77,7 @@ def main():
     for turn, points, line in ((1, (0x50, 0x40, 0x09), 1), (2, (0x50, 0x55, 0x05), 4)):
         tune = round_of(g, 0); say(all(x[1] == y[1] and abs((x[0] * 32 + x[2]) - (y[0] * 32 + y[2])) < 2 for x, y in zip(tune, tunes[0])), f'game {turn}: the music goes as in a first game'); say(bytes(g.ram[0xe002:0xe000 + len(hole)]) == hole[2:], 'the hole is in memory'); d = sorted(g.code() - code - own); say(not d, f'the program is whole {[hex(x) for x in d[:6]]}')
         n = g.until(lambda: b('hole_shown') < 3 or b('state') != 1, 6000, g.fly); say(b('hole_shown') < 4, f"and it is on the screen: size {b('hole_shown')} in bar {b('music_bar')}"); end(g, points)
-        g.until(lambda: b('state') == 6, 600, lambda: g.frame % 30 or g.tap(FIRE, 4)); g.run_frames(30); say(b('naming') == 1, 'a name is asked for')
+        g.until(lambda: b('state') == 6, 600, lambda: g.frame % 30 or (g.tap(FIRE, 4) if turn == 1 else g.key(RETURN, 20))); g.run_frames(30); say(b('naming') == 1, 'a name is asked for')
         for k in ((1, 2), (3, 4)): g.key(k)
         g.key(RETURN); say([b('table', b('last_entry') + i) for i in range(2)] == [65, 66] and b('last_entry') == 9 * line, f'typed: line {line + 1}'); g.until(g.show, 300); away = [0]
         def flies(): away[0] |= b('nm_state')

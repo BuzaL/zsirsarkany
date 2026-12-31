@@ -137,8 +137,7 @@ table_fetch:
 :
         lda #S_TABLE
         sta state
-        lda #TYPE_SPACE                 ; (it may still be down)
-        sta last_key
+        jsr type_key                    ; whatever is still down (space, or return: that would have ended it at once) is not typed: last_key
         jsr latin_letters
         ldx #0
         lda table_place
