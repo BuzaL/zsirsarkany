@@ -562,17 +562,7 @@ o_load: jsr arg
 o_until: lda load_busy
         beq done
         rts                             ; (once more in the next frame)
-o_iris: ldx #24
-        lda #23
-:       sta iris_w,x
-        dex
-        bpl :-
-        lda #28
-        sta iris_r
-        lda #30
-        sta iris_hold
-        lda #24
-        sta iris_row
+o_iris: lda #1
         sta iris
         lda #0
         sta sky_on

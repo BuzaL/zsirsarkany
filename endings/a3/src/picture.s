@@ -56,6 +56,7 @@ time:     .res 2                ; frames, for everything that takes turns
 spread:   .res 21               ; how far every row is uncovered: characters to each side of the middle + 1
 round:    .res 1                ; the radius, in characters
 at_row:   .res 1
+row_set:  .res 1                ; <> 0: the addresses in "half_cell" are those of this row
 open:     .res 1                ; <> 0: everything is uncovered
 r2:       .res 2
 d2:       .res 2
@@ -511,12 +512,17 @@ shown:
 
 .segment "PICTURECODE"
 ; ---- it opens like the iris of an old cartoon ----------------------------------------
+; Its edge is soft: of the four pairs of lines of a character two come first, the other two when the circle is SOFT characters further; which ones
+; changes from character to character, like a chessboard.
+SOFT = 3
 MID_X = 20
 MID_Y = 7
 .proc uncover
         ldx at_row
 rows:   stx row
         stx at_row
+        lda #0
+        sta row_set
         txa
         sec
         sbc #MID_Y
@@ -530,8 +536,10 @@ rows:   stx row
         sta d2+1
 more:   ldx row
         ldy spread,x
-        cpy #24
+        cpy #24 + SOFT
         bcs full
+        cpy #24
+        bcs inside                      ; only what is still missing further in
         clc
         lda squares_lo,y
         adc d2
@@ -545,28 +553,41 @@ more:   ldx row
         lda q+1
         sbc squares_hi,y
         bcs next
-        ldx row
-        lda #MID_X
-        clc
-        adc spread,x
-        cmp #40
-        bcs :+
-        jsr cell
+inside: lda row_set
+        bne :+
+        jsr set_row
 :       ldx row
+        lda spread,x
+        sta w
+        clc                             ; to the right: the first half of this character, the second one of that SOFT further in
+        adc #MID_X
+        ldx #0
+        jsr half_cell
         lda #MID_X
         sec
-        sbc spread,x
-        cmp #3
-        bcc :+
-        cmp #40
-        bcs :+
-        jsr cell
-:       ldx row
+        sbc w
+        ldx #0
+        jsr half_cell
+        lda w
+        clc
+        adc #MID_X - SOFT
+        ldx #1
+        jsr half_cell
+        lda #MID_X + SOFT
+        sec
+        sbc w
+        ldx #1
+        jsr half_cell
+        ldx row
         inc spread,x
         lda spread,x
-        cmp #18                         ; everything where the sprites are: now they may shine
-        bne :+
-        jsr sprite_row
+        ldx #4                          ; everything where one of the sprites is: now it may shine
+:       cmp when_open,x
+        beq :+
+        dex
+        bpl :-
+        bmi :++
+:       jsr sprite_row
 :       jsr time_left
         jcc more
         rts                             ; (the next frame goes on here)
@@ -578,7 +599,7 @@ next:   ldx row
         stx at_row
         inc round
         lda round
-        cmp #27
+        cmp #27 + SOFT + 1
         bne :+
         lda #P_FACES                    ; his other faces: where the colours came from
         jsr unpack
@@ -588,87 +609,131 @@ next:   ldx row
         sta late
 :       rts
 .endproc
-.proc cell                              ; character A of "row": its colours, at last
-        sta w
+.proc half_cell                         ; column A of "row", half X: the colours of two of its pairs of lines, at last
+        cmp #40                         ; (also what lies left of 0)
+        bcs out
+        cmp #3
+        bcc out
+        tay
+        txa
+        eor row
+        sty n
+        eor n
+        lsr
+        bcs odd
+from0:  lda $ffff,y
+to0:    sta $ffff,y
+from2:  lda $ffff,y
+to2:    sta $ffff,y
+out:    rts
+odd:
+from1:  lda $ffff,y
+to1:    sta $ffff,y
+from3:  lda $ffff,y
+to3:    sta $ffff,y
+        rts
+.endproc
+.proc set_row                           ; the addresses for it
+        inc row_set
         ldx row
-        clc
         lda row40_lo,x
-        adc w
+        sta half_cell::to0+1
+        sta half_cell::to1+1
+        sta half_cell::to2+1
+        sta half_cell::to3+1
         sta p
         lda row40_hi,x
-        adc #0
-        sta n
+        sta p+1
         txa
         asl
         asl
-        tax                             ; pair of lines
-        ldy #0
-        .repeat 4, s
+        tax                             ; pair of lines (carry clear)
+        lda fli_matrix,x
+        adc p+1
+        sta half_cell::to0+2
+        lda fli_matrix+1,x
+        adc p+1
+        sta half_cell::to1+2
+        lda fli_matrix+2,x
+        adc p+1
+        sta half_cell::to2+2
+        lda fli_matrix+3,x
+        adc p+1
+        sta half_cell::to3+2
+        lda p
+        adc #<FLI_SOURCE
+        sta half_cell::from0+1
+        lda p+1
+        adc #>FLI_SOURCE
+        sta half_cell::from0+2
         clc
         lda p
-        adc #<(FLI_SOURCE + 840*s)
-        sta q
-        lda n
-        adc #>(FLI_SOURCE + 840*s)
-        sta q+1
-        lda fli_matrix+s,x              ; (carry clear)
-        adc n
-        sta p+1
-        lda (q),y
-        sta (p),y
-        .endrepeat
+        adc #<(FLI_SOURCE + 840)
+        sta half_cell::from1+1
+        lda p+1
+        adc #>(FLI_SOURCE + 840)
+        sta half_cell::from1+2
+        clc
+        lda p
+        adc #<(FLI_SOURCE + 1680)
+        sta half_cell::from2+1
+        lda p+1
+        adc #>(FLI_SOURCE + 1680)
+        sta half_cell::from2+2
+        clc
+        lda p
+        adc #<(FLI_SOURCE + 2520)
+        sta half_cell::from3+1
+        lda p+1
+        adc #>(FLI_SOURCE + 2520)
+        sta half_cell::from3+2
         rts
 .endproc
-.proc sprite_row                        ; the colours of the sprites behind "row"
+when_open: .byte 18 + SOFT, 12 + SOFT, 6 + SOFT, 7 + SOFT, 13 + SOFT ; sprite K lies behind the characters 3 + 6 * K to 8 + 6 * K
+        .assert MID_X = 20, error, "when_open"
+.proc sprite_row                        ; the colours of sprite X behind "row"
+        stx n
         lda row
         asl
         asl
         sta w                           ; pair of lines
-        adc #4
-        sta n
-        lda w                           ; * 5
-        asl
+        asl                             ; * 5, and the sprite
         asl
         sta q
         lda #0
         rol
         sta q+1
         lda q
-        clc
-        adc w
-        sta q
+        adc w                           ; (carry clear)
         bcc :+
         inc q+1
-:       clc
-        lda q
-        adc #<under_colours
+        clc
+:       adc n
+        bcc :+
+        inc q+1
+        clc
+:       adc #<under_colours
         sta q
         lda q+1
         adc #>under_colours
         sta q+1
+        ldy #0
 pair:   ldx w
         lda fli_colour_lo,x
         sta p
         lda fli_colour_hi,x
         sta p+1
-        ldx #0
-:       txa
-        tay
         lda (q),y
+        sty p1
+        ldx n
         ldy times5,x
         sta (p),y
-        inx
-        cpx #5
-        bne :-
+        inc w
+        lda p1
         clc
-        lda q
         adc #5
-        sta q
-        bcc :+
-        inc q+1
-:       inc w
-        lda w
-        cmp n
+        tay
+        cpy #20
         bne pair
         rts
 .endproc

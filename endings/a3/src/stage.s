@@ -14,6 +14,7 @@
 .import unpack, no_work, music_step, sid_out, sfx, tune, rnd, leave, nmi
 .import text_lo, text_hi, slim_tail, slim_head, slim_turn, hole_row20_lo, hole_row20_hi, hole_map
 .import squares_lo, squares_hi, row40_lo, row40_hi
+.import iris_path, iris_rows, iris_dots
 .export stage, scene_late
 CRUMBS   = 12
 STARS    = 20                   ; half of them move in every frame
@@ -122,11 +123,10 @@ last_c:   .res 1
 last_r:   .res 1
 cloud_n:  .res 1                ; rows still to come
 cloud_x:  .res 1                ; <> 0: away with it
-iris:     .res 1                ; <> 0: closing
-iris_r:   .res 1
-iris_hold: .res 1
-iris_row: .res 1
-iris_w:   .res 25
+iris:     .res 1                ; <> 0: closing, frames + 1
+iris_r:   .res 1                ; radius + IRIS_BIAS
+iris_n:   .res 1                ; which step comes next
+iris_t:   .res 1                ; frames since the last one
 star_xl:  .res STARS
 star_xh:  .res STARS
 star_m:   .res STARS
@@ -647,6 +647,7 @@ next:   lda n_ptr+4,x                   ; body: two rows of three, head: eight
         jsr sid_out
         jsr look_at_fire
         inc frames
+        inc iris_t
         lda #$80
         sta due
         next_irq 26, irq_top
@@ -1896,119 +1897,296 @@ CLOUD_R = 2
 .endproc
 
 ; ================================================================ the iris closes
-IRIS_X = 18                     ; his face
-IRIS_Y = 8
+; A soft circle round his face. Its edge is IRIS_EDGE dots wide, a pattern of dots that grows denser: every byte of the bitmap (8 x 1 dots) takes one of
+; the lines of "iris_dots" by its distance from the middle. Lit dots are black and hide the sprites. The distances of the characters round him are
+; calculated once (IRIS_FAR, a half of them: it is the same on both sides), a column in each frame. Then the radius follows "iris_path"
+; (tools/assets.js): it goes past its goal and swings back, like rubber, looks at him once more, and shuts.
+IRIS_X = 17                     ; the middle: this character, and
+IRIS_Y = 63                     ; this line
+IRIS_LEFT = 10                  ; the characters that he covers
+IRIS_RIGHT = 22
+IRIS_TOP = 5
+IRIS_ROWS = 12
+IRIS_COLUMNS = 8                ; as far as the left one is away, + 1
+IRIS_FAR = MASK                 ; (the hole is eaten)
+IRIS_LINES = IRIS_ROWS * 8
+IRIS_MID = IRIS_Y - IRIS_TOP * 8
+.assert IRIS_COLUMNS * IRIS_LINES <= $400, error, "too many distances"
+.segment "PICTURECODE"
+eight:  .byte 0, 1, 2, 3, 4, 5, 6, 7
+iris_far_lo: .repeat IRIS_RIGHT - IRIS_LEFT + 1, i
+        .if i < IRIS_X - IRIS_LEFT
+        .byte <(IRIS_FAR + IRIS_LINES * (IRIS_X - IRIS_LEFT - i))
+        .else
+        .byte <(IRIS_FAR + IRIS_LINES * (i - IRIS_X + IRIS_LEFT))
+        .endif
+        .endrepeat
+iris_far_hi: .repeat IRIS_RIGHT - IRIS_LEFT + 1, i
+        .if i < IRIS_X - IRIS_LEFT
+        .byte >(IRIS_FAR + IRIS_LINES * (IRIS_X - IRIS_LEFT - i))
+        .else
+        .byte >(IRIS_FAR + IRIS_LINES * (i - IRIS_X + IRIS_LEFT))
+        .endif
+        .endrepeat
 .proc closing
-        lda #1
-        sta $d01b                       ; (all sprites: see below)
-        lda #$ff
-        sta $d01b                       ; whatever is lit in the bitmap hides him
-        lda #26
-        sta t+2                         ; characters
-next:   ldx iris_row
+        ldx iris
+        dex
+        cpx #IRIS_COLUMNS + 1
+        bcs :+
+        inc iris
+        cpx #IRIS_COLUMNS
+        jcc distances
+        jmp black
+:       lda iris_t                      ; every other picture, however long one step takes
+        cmp #2
+        bcs :+
+        rts
+:       lda #0
+        sta iris_t
+        ldx iris_n
+        inc iris_n
+        lda iris_path,x
+        bne :+
+        inc scene_over
+        rts
+:       ldy iris_r                      ; radius + IRIS_BIAS: as it was, as it will be
+        sta iris_r
+        sty t
+        cmp t
+        bcs :+
+        sta t                           ; the smaller one
+        tya
+:       clc                             ; the larger one: whatever is further away was black and stays black
+        adc #IRIS_EDGE/2 + 1
+        sec
+        sbc #IRIS_BIAS
+        bcs :+
+        lda #0
+:       sta t+1
+        lda t                           ; and what is nearer than this stays open
+        sec
+        sbc #IRIS_EDGE/2 + IRIS_BIAS
+        bcs :+
+        lda #0
+:       sta t
+        sec                             ; where the row of patterns for distance 0 stands in the table
+        lda #<(iris_rows + IRIS_BIAS)
+        sbc iris_r
+        sta at+1
+        lda #>(iris_rows + IRIS_BIAS)
+        sbc #0
+        sta at+2
+        jsr far_stars
+        ldx #IRIS_RIGHT
+column: stx t+2
+        lda #0
+        sta t+3
+        ldy t+2                         ; distances of this column
+        lda iris_far_lo - IRIS_LEFT,y
+        sta s
+        lda iris_far_hi - IRIS_LEFT,y
+        sta s+1
+        tya
+        asl
+        asl
+        asl
+        clc
+        adc #<(BITMAP + IRIS_TOP*320)
+        sta d
+        lda #>(BITMAP + IRIS_TOP*320)
+        adc #0
+        sta d+1
+cell:   ldy #0                          ; the nearest and the furthest line of this character
+        lda (s),y
+        ldy #7
+        cmp (s),y
+        bcc :+
+        cmp t                           ; above the middle: the first one is the furthest
+        bcc skip
+        lda (s),y
+        cmp t+1
+        bcs skip
+        bcc draw
+:       cmp t+1
+        bcs skip
+        lda (s),y
+        cmp t
+        bcc skip
+draw:   lda (s),y
+        tax
+at:     lda $ffff,x
+        ora eight,y
+        tax
+        lda iris_dots,x
+        sta (d),y
+        dey
+        bpl draw
+skip:   clc
+        lda s
+        adc #8
+        sta s
+        bcc :+
+        inc s+1
+        clc
+:       lda d
+        adc #<320
+        sta d
+        lda d+1
+        adc #>320
+        sta d+1
+        inc t+3
+        lda t+3
+        cmp #IRIS_ROWS
+        bne cell
+        ldx t+2
+        dex
+        cpx #IRIS_LEFT
+        bcs column
+        rts
+.endproc
+
+; Column X of the distances: how far (8 * X, dy) is from the middle, line by line, without a root: D grows as long as D * (D + 1) is less than
+; the sum of the squares. What is kept (t) is that sum - D * D + D: with every line 2 * dy + 1 more, with every step of D 2 * D less.
+.proc distances
         txa
+        tay
+        lda #<IRIS_FAR
+        sta s
+        lda #>IRIS_FAR
+        sta s+1
+        bne :++
+:       clc
+        lda s
+        adc #IRIS_LINES
+        sta s
+        bcc :+
+        inc s+1
+:       dey
+        bpl :--
+        txa
+        asl
+        asl
+        asl
+        sta d                           ; D
+        sta t
+        asl
+        sta t+1                         ; 2 * D
+        ldx #0                          ; dy
+line:   txa
+        clc
+        adc #IRIS_MID
+        tay
+        lda d
+        sta (s),y
+        stx t+2
+        lda #IRIS_MID
+        sec
+        sbc t+2
+        bcc :+
+        tay
+        lda d
+        sta (s),y
+:       txa
+        sec
+        rol                             ; 2 * dy + 1
+        adc t                           ; (carry clear)
+more:   bcs further
+        cmp t+1
+        beq enough
+        bcc enough
+further: sbc t+1                        ; (carry set)
+        inc d
+        inc t+1
+        inc t+1
+        clc
+        bcc more
+enough: sta t
+        inx
+        cpx #IRIS_LINES - IRIS_MID
+        bne line
+        rts
+.endproc
+
+.proc black                             ; the characters round him are empty, and what will be lit in them is black
+        lda #IRIS_R0
+        sta iris_r
+        ldx #IRIS_TOP + IRIS_ROWS - 1
+row:    lda row40_lo,x
+        sta s
+        lda row40_hi,x
+        ora #>MATRIX
+        sta s+1
+        txa
+        asl
+        asl
+        asl
+        tay
+        lda LINE_LO + 0,y
+        clc
+        adc #IRIS_LEFT*8
+        sta d
+        lda LINE_HI + 0,y
+        adc #0
+        sta d+1
+        lda #0
+        ldy #IRIS_LEFT
+:       sta (s),y
+        iny
+        cpy #IRIS_RIGHT + 1
+        bne :-
+        ldy #(IRIS_RIGHT - IRIS_LEFT + 1)*8 - 1
+:       sta (d),y
+        dey
+        cpy #$ff
+        bne :-
+        dex
+        cpx #IRIS_TOP
+        bcs row
+        lda #$ff
+        sta $d01b                       ; whatever is lit hides him
+        rts
+.endproc
+
+.proc far_stars                         ; stars outside go out: a square is good enough for them
+        ldx #STARS-1
+next:   lda star_m,x
+        beq skip
+        lda star_xh,x                   ; dots / 2
+        sec
+        sbc #IRIS_X*4 + 2
+        bcs :+
+        eor #$ff
+        adc #1
+:       asl
+        bcs out
+        adc #IRIS_BIAS
+        bcs out
+        cmp iris_r
+        bcs out
+        lda star_y,x
         sec
         sbc #IRIS_Y
         bcs :+
         eor #$ff
         adc #1
-:       tay
-        lda squares_lo,y
-        sta m
-        lda squares_hi,y
-        sta m+1
-more:   ldx iris_row
-        ldy iris_w,x
-        bmi row_done
-        clc
-        lda squares_lo,y
-        adc m
-        sta t
-        lda squares_hi,y
-        adc m+1
-        sta t+1
-        ldy iris_r
-        lda t
-        cmp squares_lo,y
-        lda t+1
-        sbc squares_hi,y
-        bcc row_done
-        ldx iris_row
-        lda #IRIS_X
-        clc
-        adc iris_w,x
-        cmp #40
-        bcs :+
-        jsr dark
-:       ldx iris_row
-        lda #IRIS_X
-        sec
-        sbc iris_w,x
-        bcc :+
-        jsr dark
-:       ldx iris_row
-        dec iris_w,x
-        lda t+2
-        bpl more
-        rts
-row_done:
-        dec iris_row
-        bpl :+
-        lda #24
-        sta iris_row
-        lda iris_r                      ; one more look at him, then it shuts
-        cmp #4
-        bne shut
-        dec iris_hold
-        bmi shut
-        rts
-shut:   dec iris_r
-        bpl :+
-        lda #1
-        sta scene_over
-        rts
-:       dec t+2
-        lda t+2
-        jpl next
-        rts
-dark:   dec t+2                         ; character A of row iris_row
-        dec t+2
-        pha
-        ldx iris_row
-        clc
-        adc row40_lo,x
+:       clc
+        adc #IRIS_BIAS
+        cmp iris_r
+        bcc skip
+out:    lda star_al,x
         sta d
-        lda row40_hi,x
-        adc #>MATRIX
+        lda star_ah,x
         sta d+1
-        lda #0
-        tay
+        lda star_m,x
+        eor #$ff
+        ldy #0
+        and (d),y
         sta (d),y
-        txa
-        asl
-        asl
-        asl
-        tax
-        pla
-        asl
-        asl
-        asl
-        sta d
-        lda #0
-        rol
-        sta d+1
-        clc
-        lda LINE_LO,x
-        adc d
-        sta d
-        lda LINE_HI,x
-        adc d+1
-        sta d+1
-        lda #$ff
-        ldy #7
-:       sta (d),y
-        dey
-        bpl :-
+        tya
+        sta star_m,x
+skip:   dex
+        bpl next
         rts
 .endproc
+.segment "CODE"
 .include "script.s"

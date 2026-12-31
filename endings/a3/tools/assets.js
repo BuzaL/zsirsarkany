@@ -61,6 +61,15 @@ table('hole_map', Array.from({ length: 35 }, (_, k) => Array.from({ length: 8 },
   table('star_small', [...small, ...small.slice(0, 7).reverse(), 0]);
   for (let y = 0; y < 16; y++) { let v = 0; for (let x = 0; x < 16; x++) { const dx = x - 7.5, dy = y - 7.5, a = Math.atan2(dy, dx), r = Math.hypot(dx, dy), k = Math.cos(5 * a - Math.PI / 2) * 0.5 + 0.5; v = v * 2 + (r < 3.1 + 5 * k ** 1.5 ? 1 : 0); } big.push([v >> 8, v & 255]); } table('star_big', [0, 8].flatMap((r) => [0, 1].flatMap((c) => big.slice(r, r + 8).map((b) => b[c])))); }
 
+// ---- the iris that closes on his face (src/stage.s, "closing"): the radius for every second picture + BIAS, 0 = the end; which of the EDGE + 1 patterns belongs to a
+// distance (as distance - radius); and the patterns, 8 lines each, from open to black (Bayer 8 x 8) ---------------------------------
+{ const EDGE = 20, BIAS = 16, R0 = 140, GOAL = 26, DEEP = 11, SHUT = -11, path = [], smooth = (n, f) => { for (let i = 1; i <= n; i++) path.push(f(i / n)); };
+  smooth(8, (t) => R0 + (DEEP - R0) * (1 - (1 - t) ** 1.5)); for (let i = 2; i <= 40; i += 2) path.push(GOAL + (DEEP - GOAL) * Math.exp(-i / 13) * Math.cos(2 * Math.PI * i / 24)); for (let i = 0; i < 8; i++) path.push(GOAL); smooth(5, (t) => GOAL + (SHUT - GOAL) * t * t); // it goes past its goal, swings back, stays a moment, shuts
+  const B = [0]; for (let n = 1; n < 8; n *= 2) { const o = B.slice(); B.length = 0; for (let y = 0; y < 2 * n; y++) for (let x = 0; x < 2 * n; x++) B.push(4 * o[(y % n) * n + x % n] + [0, 2, 3, 1][(y < n ? 0 : 2) + (x < n ? 0 : 1)]); }
+  def('IRIS_EDGE', EDGE); def('IRIS_BIAS', BIAS); def('IRIS_R0', R0 + BIAS); table('iris_path', [...path.map((r) => Math.round(r) + BIAS), 0]);
+  const row = (v) => Math.min(EDGE, Math.max(0, v + EDGE / 2)) * 8; table('iris_row_table', Array.from({ length: 264 }, (_, i) => row(i - R0 - BIAS))); data.push(`iris_rows = iris_row_table + ${R0 + BIAS}`);
+  table('iris_dots', Array.from({ length: (EDGE + 1) * 8 }, (_, i) => { let b = 0; for (let x = 0; x < 8; x++) b = b * 2 + ((i >> 3) / EDGE > (B[(i & 7) * 8 + x] + 0.5) / 64 ? 1 : 0); return b; })); }
+
 // ================================================================ the big picture
 const FLI = 0x6000, CODE = 0xe3e0, FIRST_LINE = 67, PAIRS = 84, c = fs.readFileSync(G + 'calm.bin'), bitmap = Buffer.from(c.subarray(0, 6720)), colours = Buffer.from(c.subarray(6720, 10080)), under = c.subarray(10080, 11360), SC = c.subarray(11360), turning = JSON.parse(fs.readFileSync(G + 'turning.json'));
 const heads = JSON.parse(fs.readFileSync(G + 'heads.json')), empty = (r, x) => { for (let y = 0; y < 8; y++) if (bitmap[r * 320 + x * 8 + y]) return false; return true; }; // the sky: whatever is drawn there is yellow
