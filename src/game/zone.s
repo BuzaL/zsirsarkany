@@ -36,6 +36,7 @@ fill_k:       .byte 0           ; and which fifth of it is next
 thin_ch:      .byte 0
 thin_co:      .byte 0
 spark_n:      .byte 0
+fringe_n:     .byte 0           ; cells of the hole's edge that are red already
 out_col:      .byte 0
 map_row:      .byte 0
 spark_lo:     .res SPARKS_N, 0  ; place on the screen
@@ -60,14 +61,15 @@ sky           = row_colour      ; the colour of the stars in each row
 .proc zone_frame
         lda zone_step                   ; first the characters, one in each frame, as soon as the hole has its last size
         cmp #ZONE_CHARS
-        bcs ready
+        bcs made
         lda hole_shown
         eor #3
         ora load_step
         bne out
+        sta fringe_n                    ; (0. On tape this part is not loaded again)
         jmp zone_shape
 out:    rts
-ready:  lda front_on
+made:   lda front_on                    ; (not "ready": that name hid the variable from "filled" below, which then never saw that time was short)
         bne burns
         lda zone_state
         lsr
@@ -114,10 +116,12 @@ no:
 filled: lda ready
         bne :+
         rts
-:       .repeat ::THIN_EACH
+:       jsr fringe
+        bcc :+                          ; that was enough for this frame
+        .repeat ::THIN_EACH
         jsr thinner
         .endrepeat
-        lda spark_n
+:       lda spark_n
         clc
         adc #SPARKS_EACH
         cmp #SPARKS_N
@@ -290,6 +294,88 @@ no:
 .endproc
 
 .segment "ZONE2"
+; The edge of the hole. A cell has one colour besides black, so the haze cannot come into the cells of the bright ring. But where the
+; hole has only some dots at its edge, the whole cell may be red: then there are no black steps around it. All 90 characters of the
+; hole are used once, so they can be changed where they are, in all four sets; its map of colours, too, for the next step to the left.
+; Nothing has to be put back: the next round unpacks the hole again. One cell in a frame, as soon as the front has passed it.
+FRINGE_HAZE = ZC + 2            ; it stays like that while the haze around gets thinner: something in between
+HOLE_MAP    = MAPS + HOLE3_CHARS*8
+HOLE_TINTS  = HOLE_MAP + $800
+; Places in the map (row * 14 + column), from the right to the left: at most 25 dots in each of the four pictures, 24 or more free ones
+; outside of the ring. They belong to gfx/sheets/hole-14.png: another picture needs another list. No empty cell may be here (it would be
+; character 0, the sky).
+fringe_cells: .byte 97, 111, 125, 68, 82, 53, 67, 52, 136, 37, 149, 36, 148, 35, 34
+              .byte 33, 145, 32, 144, 31, 115, 129, 44, 100, 43, 57, 99, 56, 70, 84
+              .byte 0
+.assert HOLE3_W = 14 && HOLE3_H = 14 && HOLE3_CHARS = 90, error, "another hole: fringe_cells has to be made anew"
+.proc fringe                            ; carry clear: one cell more is red
+        ldy fringe_n
+        lda fringe_cells,y
+        beq none                        ; all of them
+        tay
+        ldx #12 - HOLE3_H/2 - 1         ; X = its row on the screen, A = its column in the hole
+        sec
+:       inx
+        sbc #HOLE3_W
+        bcs :-
+        adc #HOLE3_W                    ; (carry is clear, and then set)
+        clc
+        adc hole_to
+        cmp front_col                   ; only behind the front, not under it: the hole may take a step to the left
+        bcc none
+        beq none
+        sta tmp
+        inc fringe_n
+        lda #2
+        sta HOLE_TINTS,y
+        lda HOLE_MAP,y
+        sta tmp+1
+        asl
+        asl
+        asl
+        sta q
+        lda tmp+1
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #>CHARSET
+        sta q+1
+        lda #<(CHARSET + FRINGE_HAZE*8)
+        sta u
+        lda #>(CHARSET + FRINGE_HAZE*8)
+        sta u+1
+        jsr row_pointers
+        ldy tmp
+        lda (p),y
+        cmp tmp+1
+        bne :+                          ; a shot is there: it will bring the colour itself
+        lda #2
+        sta (r),y
+:       lda #2
+        sta (bc),y
+        ldx #4
+set:    ldy #7
+:       lda (u),y                       ; (the haze of the same set: it rises here, too)
+        ora (q),y
+        sta (q),y
+        dey
+        bpl :-
+        lda q+1
+        clc
+        adc #8
+        sta q+1
+        lda u+1
+        adc #8
+        sta u+1
+        dex
+        bne set
+        rts                             ; carry is clear
+none:   sec
+        rts
+.endproc
+
 .proc burn_out                          ; the front has stopped: from there on it gets dark, two fifths of a column in each frame
         lda zone_state
         cmp #1
@@ -439,6 +525,15 @@ empty:  lda (bk),y
         cmp #ZC
         bcs next
         sty keep+1                      ; the hole was here
+        lda map_row                     ; inside of it (rows 10 and 11, columns 5 to 8 of the hole) it stays dark, see "inside"
+        lsr
+        eor #5
+        bne :+
+        cpy #5
+        bcc :+
+        cpy #9
+        bcc dark
+:
         tya
         clc
         adc at+1
