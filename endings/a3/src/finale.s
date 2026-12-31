@@ -47,11 +47,10 @@ tale:   do S_SFX, SFX_RUMBLE, 28
         do S_GAS, $70, 9
         do S_GAS, $10, 9
         do S_GAS, $d0, 9
-        do S_FACE, FULL, 0
+        do S_FACE, CALM, 0              ; (over the full cheeks, but without a rest there)
         do S_GAS, $50, 7
         do S_GAS, $b0, 7
-        do S_GAS, $00, 0
-        do S_FACE, CALM, 4
+        do S_GAS, $00, 4
         do S_SFX, SFX_TWINKLE, 6
         blink
         do S_BEAT, HALF, 0
