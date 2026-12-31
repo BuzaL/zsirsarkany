@@ -44,10 +44,10 @@ def big(shut=False, low=False):
     tips = [(32, 38), (19, 36), (6, 44), (5, 57), (12, 66)] if low else [(32, 14), (17, 16), (4, 28), (4, 44), (10, 56)]; root = (46, 64); q = lambda t, k: (root[0] + (t[0] - root[0]) * k, root[1] + (t[1] - root[1]) * k)
     part('y', poly(root, *[p for i, t in enumerate(tips) for p in ([t, q(((t[0] + tips[i + 1][0]) / 2, (t[1] + tips[i + 1][1]) / 2), .84)] if i < 4 else [t])], (40, 72)))
     a[m_(*[line(2.2, q(t, .1), q(t, .94)) for t in tips]) & (a == 'y')] = 'o'
-    body = part('g', egg(48, 82, 27, 24), egg(44, 94, 26, 13), poly((48, 62), (66, 38), (86, 48), (74, 72))); a[body & ~m_(egg(55, 78, 28, 26), poly((40, 60), (66, 38), (90, 48), (74, 80)))] = 'd'
-    belly = m_(egg(65, 82, 15, 23)) & body; a[belly] = 'b'; a[belly & ~m_(egg(69, 80, 14, 23))] = 'c'
-    for y in (66, 74, 82, 90, 98): a[m_(line(1.2, (48, y), (62, y + 2), (82, y))) & belly] = 'c'
-    part('g', egg(62, 104, 17, 5.4)); a[m_(line(1.2, (68, 101), (68, 107)), line(1.2, (74, 101), (74, 107)))] = 'k'
+    body = part('g', egg(48, 82, 27, 24), egg(44, 94, 26, 13), poly((40, 66), (52, 58), (62, 40), (88, 46), (84, 58), (80, 78))); a[body & ~m_(egg(55, 78, 28, 26), poly((40, 66), (55, 58), (66, 40), (90, 46), (86, 60), (80, 80)))] = 'd'
+    belly = m_(egg(66, 82, 15, 23), poly((70, 62), (76, 50), (90, 50), (90, 64), (80, 74))) & body; a[belly] = 'b'; a[belly & ~m_(egg(70, 80, 14, 23), poly((74, 62), (79, 50), (90, 50), (90, 64), (80, 74)))] = 'c'
+    for y in (58, 66, 74, 82, 90, 98): a[m_(line(1.2, (48, y), (62, y + 2), (82, y))) & belly] = 'c'
+    part('g', egg(62, 104, 17, 5.4)); a[105:108, [31, 34]] = 'w'; a[104:107, 37] = 'w'
     part('w', poly((66, 24), (49, 8), (56, 8), (76, 17))); part('w', poly((78, 18), (72, 4), (78, 5), (90, 17)))
     head = part('g', egg(78, 34, 20, 17), egg(93, 42, 15, 10.5)); a[head & ~m_(egg(81, 31, 21, 17.5)) & ~m_(egg(95, 38, 17, 11))] = 'd'
     eye = m_(egg(79, 32.5, 7.6, 8.6)); eye[:, :36] = False; lid = m_(poly((60, 0), (100, 0), (100, 28.4), (60, 24))); a[eye | around(eye)] = 'k'; a[eye & ~lid] = 'w'; a[27:39, 40:43] = 'k'; a[29:32, 41] = 'w'; front = (eye | around(eye)) & (np.arange(BW // 2) >= 43); a[front] = 'g'
@@ -56,7 +56,7 @@ def big(shut=False, low=False):
     jaw = m_(poly((72, 44), (78, 48), (92, 48.5), (107, 45), (104, 51), (92, 53), (80, 52))) & head; a[jaw] = 'w'; a[m_(line(1.6, (70, 42), (75, 46), (82, 48), (94, 48.4), (107, 45)))] = 'k'
     a[49:53, [41, 44, 47, 50]] = 'k'; a[36:38, 50] = 'k'; a[35, 51] = 'k'
     part('g', line(8, (60, 70), (78, 76), (100, 72)))
-    lit = lambda m: m & (a == 'g') & ~np.pad(m, ((0, 0), (0, 1)))[:, 1:]; a[lit(head) & (np.arange(BH)[:, None] < 43)] = 'h'; a[belly & (a == 'b') & ~m_(egg(63, 82, 14.5, 23))] = 'w'; return a      # the side of the fire
+    lit = lambda m: m & (a == 'g') & ~np.pad(m, ((0, 0), (0, 1)))[:, 1:]; a[lit(head) & (np.arange(BH)[:, None] < 43)] = 'h'; a[belly & (a == 'b') & ~np.pad(belly, ((0, 0), (0, 1)))[:, 1:] & (np.arange(BH)[:, None] > 56)] = 'w'; return a      # the side of the fire
 EYES = slice(8, 24), slice(12, 20)      # the cells of the eye: always the same bytes, because it blinks
 SOFT = 16                               # the outline where it lies on somebody else: + the colour of the coat's dark side, if the cell has it, else black (place.py)
 def lay(full, a, who, x, y, soft=False, keep=None):
