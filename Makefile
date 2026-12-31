@@ -198,8 +198,8 @@ build/end3.prg: build/film-last-raw.prg tools/film.js tools/pack.js build/film-g
 	node tools/film.js $@ $< music text=3d00,endings/bye/texts
 build/end4.prg: build/film-a2-raw.prg tools/film.js tools/pack.js build/film-game.inc $(wildcard endings/a2/texts/*.txt)
 	node tools/film.js $@ $< music text=5900,endings/a2/texts
-# (their first tracks on side 1; FILM-4 fills its four tracks to the last block)
-FILM_TRACKS = 20 26 30 1
+# (their first tracks on side 1. FILM-3 and FILM-2 leave a little of their last tracks to others)
+FILM_TRACKS = 1 27 24 31
 FILM_FILES = build/film.prg $(FILMS:%=build/end%.prg)
 # --- the disk, two sides. Side 1 has everything but the languages: the first four lie on it ready to use, and there is a place for the last other
 # one that was chosen. Side 2: all the others, one file each, and the program that only plays the music. zsirsarkany-web.d64 holds both sides,
@@ -220,10 +220,12 @@ build/langfile.inc: tools/langfile.js tools/filmtext.js tools/pack.js build/intr
 	node tools/langfile.js
 DISK_FILES = $(FILM_FILES) build/start.prg build/intro.prg build/side.prg build/langfile.inc build/top1.prg build/top2.prg build/loader.prg build/menu.prg build/game.prg build/logo.prg build/hole.prg build/zone.prg build/vort.prg build/mentes.prg tools/zoneat.js tools/d64.js tools/diskid.js src/filetype.inc
 CONTINENTS = n.america s.america europe africa asia oceania
+FLAGS_ORDER = 3 4 2 5 1 6
 SIDE_2 = $(filter-out $(ON_SIDE_1),$(LANGS))
 D64 = node tools/d64.js $@
 # (what is loaded after the choice lies close together, in the order in which it is needed; "logo" is the end of "game"; the languages begin beside
-# the directory, where the head is when they are chosen. The directory shows first what can be started, then the rest in the order of its use)
+# the directory, where the head is when they are chosen. MENU follows the directory, the flags follow MENU, in the order in which the menu loads them:
+# so the head need not run to and fro while the globe turns. The directory shows first what can be started, then the rest in the order of its use)
 ORDER = "zsirsarkany" "fast start" "menu" $(CONTINENTS:%="flags-%") "languages" "language-last" "disk side" "intro" "game" "logo" "black hole" "red zone" "stage-5" \
   "high scores-1" "high scores-2" "film loader" "film-1" "film-2" "film-3" "film-4" "saved"
 build/zsirsarkany.d64: $(DISK_FILES)
@@ -232,12 +234,14 @@ build/zsirsarkany.d64: $(DISK_FILES)
 	$(D64) intro build/intro.prg 6 10
 	$(D64) game build/game.prg 8 pace
 	$(D64) logo build/logo.prg =game
-	$(D64) "film loader" build/film.prg 19 5 2
+	$(D64) menu build/menu.prg 19
+	set -e; for n in $(FLAGS_ORDER); do $(D64) "flags-$$(echo $(CONTINENTS) | cut -d ' ' -f $$n)" build/flag-$$n.prg 21 10 round; done
 	set -e; for n in $(FILMS); do $(D64) film-$$n build/end$$n.prg $$(echo $(FILM_TRACKS) | cut -d ' ' -f $$n) pace; done
+	$(D64) "film loader" build/film.prg 30 5 round
+	$(D64) "high scores-2" build/top2.prg 23 10 round
 	$(D64) "disk side" build/side.prg 5 10 round
 	$(D64) languages build/languages.prg 18 6
-	c1541 -attach $@  -write build/language-last.prg "language-last,s" -write build/menu.prg "menu,s" -write build/mentes.prg "saved,s" -write build/hole.prg "black hole,s" -write build/zone.prg "red zone,s" -write build/vort.prg "stage-5,s" -write build/top1.prg "high scores-1,s" -write build/top2.prg "high scores-2,s" \
-	  $(foreach n,1 2 3 4 5 6,-write build/flag-$(n).prg "flags-$(word $(n),$(CONTINENTS)),s")
+	c1541 -attach $@  -write build/language-last.prg "language-last,s" -write build/mentes.prg "saved,s" -write build/hole.prg "black hole,s" -write build/zone.prg "red zone,s" -write build/vort.prg "stage-5,s" -write build/top1.prg "high scores-1,s"
 	node tools/zoneat.js $@
 	$(D64) --order $(ORDER)
 build/zsirsarkany-2.d64: build/langfile.inc build/zene.prg build/game.prg tools/diskid.js
