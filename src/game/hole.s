@@ -199,8 +199,8 @@ wipe:   jsr row_pointers
 
 .proc zone_there                        ; Z: the program of the red zone is in its place
 .ifdef CART
-        lda zone_here
-        cmp #1
+        lda window_has
+        cmp #WINDOW_ZONE
 .elseif .defined(TAPE)
         lda #0
 .else

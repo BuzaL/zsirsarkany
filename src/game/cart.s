@@ -32,6 +32,10 @@ MENU_VALUES  = set_shot - set_players
 .assert REC_SAVED + SAVE_SIZE <= REC_SHOT && REC_SHOT < REC_SUM, error, "the saved file is too long for RECORD"
 
 .segment "UNLANG"                       ; it runs in the copy of the still picture, which is drawn again afterwards
+WINDOW_HOLE = 0
+WINDOW_ZONE = 1
+WINDOW_SHOW = 2
+WINDOW_ELSE = 3
 CL_WINDOW = $e000                       ; the hole's place: it has to come back afterwards
 CL_MODEL  = $5400                       ; the hole's characters: not in use outside of a round
 CL_STREAM = $5c00
@@ -189,25 +193,39 @@ no:     lda #0                          ; one interrupt of CIA 2 that nobody eve
         jsr unlang::language_unpack
 .endproc                                ; falls through: that was its place, too
 .proc cart_hole                         ; the black hole
-        lda #0
-        sta zone_here
+        lda #WINDOW_HOLE
+        sta window_has
         lda #ITEM_HOLE
         ldx #<CL_WINDOW
         ldy #>CL_WINDOW
         jmp cart_fetch
 .endproc
 .proc cart_zone                         ; and in the place of its smaller sizes the red zone
-        lda #1
-        sta zone_here
+        lda #WINDOW_ZONE
+        sta window_has
         lda #ITEM_ZONE
         ldx #<CL_WINDOW
         ldy #>CL_WINDOW
         jmp cart_fetch
 .endproc
 .segment "PAGE1"                        ; (not cleared, but cart_hole comes first)
-zone_here:    .res 1
+window_has:   .res 1
 .segment "CODE"
+.proc cart_show                         ; the show of the high scores: in the hole's place and in that of the character sets 1 to 3 (play_on repairs both). The menu
+        lda #WINDOW_SHOW                ; brings it, so that F7 does not have to
+        sta window_has
+        lda #ITEM_SHOW1
+        ldx #<SHOW_CODE
+        ldy #>SHOW_CODE
+        jsr cart_fetch
+        lda #ITEM_SHOW2
+        ldx #<SHOW_REST
+        ldy #>SHOW_REST
+        jmp cart_fetch
+.endproc
 .proc cart_picture                      ; the opening picture: bitmap and both kinds of colours
+        lda #WINDOW_ELSE                ; (it lies over the second part of the show)
+        sta window_has
         lda #ITEM_BITMAP
         ldx #<CHARSET
         ldy #>CHARSET

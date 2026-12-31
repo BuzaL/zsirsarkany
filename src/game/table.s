@@ -256,18 +256,13 @@ show_it:
         bne leave
 .endif
 .ifdef CART
-        lda #ITEM_SHOW1
-        ldx #<SHOW_CODE
-        ldy #>SHOW_CODE
-        jsr cart_fetch
-        lda #ITEM_SHOW2
-        ldx #<SHOW_REST
-        ldy #>SHOW_REST
-        jsr cart_fetch
-        lda table_mode
+        lda window_has                  ; it is there since the menu has begun
+        cmp #WINDOW_SHOW
+        beq :+
+        jsr cart_show
+:       lda table_mode
         jsr show_table
-        jsr cart_hole                   ; that was its place
-        beq leave                       ; always (cart_fetch ends with dec, bne)
+        jmp leave                       ; (and there it comes again)
 .elseif .not .defined(TAPE)
         lda disk_have                   ; is the show there?
         eor #FILE_TABLE

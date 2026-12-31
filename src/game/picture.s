@@ -281,6 +281,8 @@ picture_frame = table_frame
 kept:
 .ifndef TAPE
         jsr wish
+.elseif .defined(CART)
+        jsr cart_show
 .endif
         lda #0
         sta $7fff                       ; what the VIC shows in the opened borders

@@ -323,9 +323,11 @@ fire_hit:                               ; Z clear: a button has gone down
 .endproc                                ; falls through
 .proc play_on                           ; the same round, from the beginning of the part back_part of the song
 .ifdef CART
-        jsr zone_there                  ; it lies where the hole is needed again
-        bne :+
+        lda window_has                  ; the show or the red zone lies where the hole is needed again
+        beq :+
         jsr cart_hole
+        ldx #0                          ; and the show's other part in the character sets
+        jsr copy_sets
 :
 .elseif .defined(TAPE)
         lda #0                          ; its characters are made anew in every round
