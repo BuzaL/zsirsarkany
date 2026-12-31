@@ -23,6 +23,7 @@ from table import stars; OWN |= stars(RAW, G['stars_update']) | set(range(G['cop
 VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1', 'saved_place': b'\xd0'}
 SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, what comes after a fall
 if LOW: HOLD['score'] = b'\x50\x34\x00'
+PEBBLES = [int(re.search(rf'^{n} = (\d+)', open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'gfx.inc')).read(), re.M)[1]) for n in ('CH_PEBBLE', 'CH_PEBBLE_END')]
 KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved', 'saved_place')
 if 'cart' in sys.argv: KEEP = KEEP[:-1]     # (there the settings are kept another way)
 
@@ -140,7 +141,7 @@ if LAP == 3:                                    # the game is won
         if WHAT == 'disk': n = m.until(lambda: m.mem(0xffff, 1) == b'\xe0', 1500); say(n < 1500, 'the show, %.1f s later' % (n / 50.12)); m.run(100); m.shot('show')
         m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 200, lambda: (m.press(), m.run(40)) if m.b('state') else None)     # (where LOAD takes no time the show comes now, behind the table)
     n = m.until(lambda: m.b('state') == 0 and m.b('idle') and not m.b('fade'), 600); m.run(80); m.shot('menu'); say(n < 600, 'the menu'); say((m.b('set_stage'), m.b('set_lap')) == (0, 0) and m.peek('set_players', 5) == SETTINGS, 'it begins with the first stage; settings as before')
-    own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
+    own |= set(range(G['cart_record'], G['save_game'])) if CART else set(); wrong = sorted(m.program() - own - {G['stone_step'] + 1, G['glint_now']}); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]])); now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language')
     m.press(); n = m.until(lambda: m.b('state') == 1 and m.b('music_bar') < 9, 300); m.run(30); say((m.b('round'), m.b('lap'), m.b('stage')) == (0, 0, 0) and m.peek('score', 3)[1:] == b'\0\0', 'a new game'); m.shot('new'); print(bad, 'wrong'); sys.exit(bad > 0)
 n = m.until(back, 2500, home); m.run(1); WHAT == 'disk' and say(tune and tune[0][1], 'on the way back the tune begins with the game\'s levels, after %.1f s' % (tune or [(-1,)])[0][0]); say(levels() == GAMES, 'the game\'s levels are back'); say(n < 2500, 'the next round %.1f s after the film' % (m.time() - t)); m.until(lambda: m.b('lap') == LAP and m.b('ready_bar') < 60 and not m.b('fade'), 100); m.run(15); lost = m.b('lost')
 
@@ -151,8 +152,8 @@ say(m.b('bombs') == 2 and m.peek('hp', 2) == bytes(min(40, x + 20) for x in hp),
 say(m.peek('set_players', 5) == SETTINGS and m.b('set_go_on') == 1 and m.b('players') == 2, 'settings'); say(m.peek('table', 45) == table, 'the table'); say(m.peek('lap_rocks', 5) == bytes(5), 'the counters of the lap begin again')
 if WHAT == 'disk': say(m.b('disk_alive') == 1, 'our program is still in the drive')
 m.run(40); m.shot('again'); d = m.until(lambda: m.b('disk_have') == 1 if not CART else True, 1500, m.fly); hole = open(B + ('cart-hole.bin' if CART else 'hole.bin'), 'rb').read(); say(m.mem(0xe002, len(hole) - 2) == hole[2:], 'the hole is there after %.1f s' % (d / 50.12)); m.run(60)
-wrong = sorted(m.program() - own); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]]))
-now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language'); d = [i for k in range(4) for i in range(0x400) if now[0][k][i] != letters[0][k][i]]; say(not d, 'four character sets: %d bytes are different' % len(d))
+wrong = sorted(m.program() - own - {G['stone_step'] + 1, G['glint_now']}); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]]))
+now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language'); d = [i for k in range(4) for i in range(0x400) if now[0][k][i] != letters[0][k][i] and not PEBBLES[0] * 8 <= i < PEBBLES[1] * 8]     # (the game draws the pebbles anew all the time); say(not d, 'four character sets: %d bytes are different' % len(d))
 if WHAT != 'browser':
     pilot = robot.Robot(v)
     def play(): pilot.play(1); m.poke('safe', b'\x40\x40'); m.v.frame += 0

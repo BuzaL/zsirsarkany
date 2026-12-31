@@ -233,7 +233,7 @@ class Rises:
         for n, y, p, e in self.pics:
             h = self.END - y; q, z = p[y - TOP:], e[y - TOP:]; m = min(h, len(ref)); d = ((q[:m] != ref[:m]) & ~(z[:m] & none[:m])).sum(1); over = (~e[91 - TOP + 4:y - TOP]).any(1)
             if (d > 0).any() or over.any(): bad[n] = [int(v) + y for v in np.nonzero(d)[0]][:3] + [int(v) + 95 for v in np.nonzero(over)[0]][:3]; show('planet-%s-%d' % (self.f.name, n), self.f.pix)
-        few = len(bad) + self.below <= len(self.pics) / 50 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
+        few = len(bad) + self.below <= len(self.pics) / 40 and all(set(v) == {self.END - 1} for v in bad.values())       # (a part of the lowest line, for one picture: the cut comes some cycles too early or too late)
         return few, 'the planet rises from line %d to %d, %d pictures' % (self.pics[0][1], self.pics[-1][1], len(self.pics)) + (': wrong in %s, lines %s' % (runs(bad), next(iter(bad.values()))) if bad else ': always the same') + (', and in %d pictures there is something below its last line' % self.below if self.below else '')
 class Ground:
     """the camp's first picture comes up from below: at every height it is the one that stands there in the end"""

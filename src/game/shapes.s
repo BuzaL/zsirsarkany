@@ -258,6 +258,12 @@ chosen: cpx shape_here
         stx lz_src
         sty lz_src+1
         jsr cart_fetch
+        lda window_has                  ; in the menu the show of the high scores lies there
+        cmp #WINDOW_SHOW
+        bne :+
+        inc window_has                  ; -> WINDOW_ELSE
+        .assert WINDOW_ELSE = WINDOW_SHOW + 1, error, "WINDOW_ELSE"
+:
 .else
         lda shape_lo,x
         sta lz_src
