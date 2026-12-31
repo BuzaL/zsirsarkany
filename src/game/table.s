@@ -266,12 +266,7 @@ times_9: .byte 0, 9, 18, 27, 36
         bne :+
         lda table_mode
         jsr show_table
-        lda #NOTHING                    ; it can only be used once
-        sta disk_have
-        sta disk_want                   ; (see wish)
-        lda #0
-        sta table_half
-        beq leave                       ; always
+        jmp leave                       ; (it is there for the next time)
 :       ldx #2                          ; on its way: three dots below
 :       lda disk_state
         beq :+

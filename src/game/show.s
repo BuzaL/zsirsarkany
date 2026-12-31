@@ -3905,7 +3905,7 @@ sprite_at:                              ; angle A of the letter: p = its place, 
 ; Begin: runs where it was loaded, before the turned letters come there
 ; ---------------------------------------------------------------------------
 .import __SHOWB_LOAD__, __SHOWB_RUN__, __SHOWB_SIZE__, __SHOWC_LOAD__, __SHOWC_RUN__, __SHOWC_SIZE__
-.import __SHOWD2_LOAD__, __SHOWD2_RUN__, __SHOWD3_LOAD__, __SHOWD3_RUN__, __SHOWD3_SIZE__
+.import __SHOWD2_LOAD__, __SHOWD2_RUN__, __SHOWD2_SIZE__, __SHOWD3_LOAD__, __SHOWD3_RUN__, __SHOWD3_SIZE__
 .segment "SHOW1"
 .proc show_dragon                       ; both sides of the dragon, 16 pictures as sprites. The place of the unpacked one is free then
         .assert (CHARSET + SPR_LIVE * 64) .mod 256 = 0, error, "SPR_LIVE has to begin a page"
@@ -3949,13 +3949,9 @@ GAME_TIME = 2000                        ; 40 after a game
         jsr stars_speed
         ldx #0                          ; the pieces to their places; first what lies where our characters will be
         .assert __SHOWB_SIZE__ > $700, lderror, "another number of pages, please"
-        move_pages __SHOWB_LOAD__, __SHOWB_RUN__, 7
-:       lda __SHOWB_LOAD__ + $700,x     ; (no further: variables follow)
-        sta __SHOWB_RUN__ + $700,x
-        inx
-        cpx #<(__SHOWB_SIZE__)
-        bne :-
-        ldx #0
+        ldy #>__SHOWB_LOAD__            ; (whole pages both: the low bytes are 0)
+        lda #>__SHOWB_RUN__
+        jsr move_b
         jsr behind
         jsr show_dragon
         .assert __SHOWC_SIZE__ > $100 && __SHOWC_SIZE__ < $200, lderror, "another number of pages, please"
@@ -4335,6 +4331,73 @@ fire_pictures: .incbin "show-fire.bin"
 ; ---------------------------------------------------------------------------
 ; The loop, and the end
 ; ---------------------------------------------------------------------------
+; Piece B, the largest, from page Y to page A: seven pages and what is left (no further: variables follow). X = 0 then
+.proc move_b
+        sta q+1
+        sty p+1
+        ldy #0
+        sty p
+        sty q
+        ldx #7
+:       lda (p),y
+        sta (q),y
+        iny
+        bne :-
+        inc p+1
+        inc q+1
+        dex
+        bne :-
+:       lda (p),y
+        sta (q),y
+        iny
+        cpy #<(__SHOWB_SIZE__)
+        bne :-
+        rts
+.endproc
+.ifndef CART
+.assert <(__SHOWB_LOAD__) = 0 && <(__SHOWB_RUN__) = 0, lderror, "move_b wants whole pages"
+.proc put_back                          ; the show is over (dark): everything back to where it was loaded, and what has a value at the start gets it. X = 0 then
+        ldy #>__SHOWB_RUN__
+        lda #>__SHOWB_LOAD__
+        jsr move_b
+        jsr behind
+:       lda __SHOWC_RUN__,x
+        sta __SHOWC_LOAD__,x
+        lda __SHOWC_RUN__ + $100,x
+        sta __SHOWC_LOAD__ + $100,x
+        inx
+        cpx #<(__SHOWC_SIZE__)
+        bne :-
+:       lda __SHOWC_RUN__,x             ; (the rest of its first page)
+        sta __SHOWC_LOAD__,x
+        inx
+        bne :-
+        jsr front_again
+:       lda __SHOWD2_RUN__,x
+        sta __SHOWD2_LOAD__,x
+        inx
+        cpx #<__SHOWD2_SIZE__
+        bne :-
+        ldx #<__SHOWD3_SIZE__ - 1
+:       lda __SHOWD3_RUN__,x
+        sta __SHOWD3_LOAD__,x
+        dex
+        bpl :-
+        lda #0
+        ldx #sh_now + LINES_ - warmth - 1
+        .assert sh_now + LINES_ - warmth <= 256, error, "one page, please"
+:       sta warmth - __SHOWB_RUN__ + __SHOWB_LOAD__,x
+        dex
+        cpx #$ff
+        bne :-
+        ldx #BIG_MAX
+:       sta big_count,x                 ; (and big_code behind it)
+        dex
+        bpl :-
+        inx
+        rts
+.endproc
+.endif
 .segment "SHOWA"
 .proc show_begins
 loop:   lda ready
@@ -4389,8 +4452,13 @@ over:   jsr blank
         lda ev_line
         sta $d012
         cli
+.ifdef CART
         jsr wipe                        ; the variables are those of the game again
         jsr copy_sets                   ; and the characters
+.else
+        jsr put_back                    ; both pieces are as they have come from the disk: they stay until a round begins, and nothing has to be loaded for the next time
+        jsr wipe                        ; the variables are those of the game again
+.endif
         txa                             ; the live sprites have to be drawn again (menu_open clears those behind them)
 :       sta CHARSET + SPR_LIVE * 64,x
         sta CHARSET + SPR_LIVE * 64 + $100,x
