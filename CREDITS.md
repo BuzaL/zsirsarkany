@@ -54,7 +54,7 @@ A részletek: [`gfx/title/NOTES.md`](gfx/title/NOTES.md), [`gfx/sheets/NOTES.md`
 
 ## Zene
 
-Saját szerzemény. A dallamot kb. 20 900 darabbal vetettük össze (a music21 gyűjteménye, VGMIDI, POP909, Nottingham), és erős egyezés nem volt. A HVSC SID-archívumot nem néztük át, hangfelismerőt nem futtattunk. Ez nem jogi vélemény, és nem bizonyítja az eredetiséget.
+A zene licence CC BY 4.0: [`LICENSE-MUSIC.md`](LICENSE-MUSIC.md). Saját szerzemény. A dallamot kb. 20 900 darabbal vetettük össze (a music21 gyűjteménye, VGMIDI, POP909, Nottingham), és erős egyezés nem volt. A HVSC SID-archívumot nem néztük át, hangfelismerőt nem futtattunk. Ez nem jogi vélemény, és nem bizonyítja az eredetiséget.
 
 ## Eszközök (nem részei a játéknak)
 

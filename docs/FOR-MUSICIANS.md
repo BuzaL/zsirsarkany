@@ -139,9 +139,9 @@ What can be set for an instrument: waveform, narrowest pulse width, speed of the
 
 **How you hear the result:** we send you a `.sid` file and an MP3 from the emulated 6581, and the game's music program as a disk image (it runs in VICE). There you can listen to all the tunes, and on its second page play shots and explosions over them. Let us begin with one tune, the menu or the first field: that shows both of us whether it works.
 
-**Rights.** The game is open source under the MIT licence, and the notes of the music are part of the source. So:
+**Rights.** The game is open source: the program under the MIT licence, the music under CC BY 4.0 (`LICENSE-MUSIC.md`), and the notes are part of the source. So:
 - it has to be your own composition, without anybody else's melody or samples;
-- please agree in writing that it may be distributed and changed freely together with the game. Either under MIT as well, or separately, for example under CC BY 4.0: then we mark that in the source;
+- please agree in writing that it may be distributed and changed freely together with the game. CC BY 4.0, like the other tunes, is the simplest; if you want something else, we mark that in the source;
 - your name goes into `CREDITS.md` and into the author field of the `.sid` files; where it stands in the game itself we agree on together. The music stays yours, you may use it elsewhere too.
 
 This is not legal advice; if you are not sure, let us talk first.

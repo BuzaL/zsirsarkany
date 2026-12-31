@@ -54,7 +54,7 @@ Details (in Hungarian): [`gfx/title/NOTES.md`](gfx/title/NOTES.md), [`gfx/sheets
 
 ## Music
 
-Our own composition. We compared the melody with about 20,900 pieces (the music21 collection, VGMIDI, POP909, Nottingham) and found no strong match. We did not go through the HVSC archive of SID music and ran no music recognition. This is not a legal opinion, and it does not prove originality.
+Our own composition, licence CC BY 4.0: [`LICENSE-MUSIC.md`](LICENSE-MUSIC.md). We compared the melody with about 20,900 pieces (the music21 collection, VGMIDI, POP909, Nottingham) and found no strong match. We did not go through the HVSC archive of SID music and ran no music recognition. This is not a legal opinion, and it does not prove originality.
 
 ## Tools (not part of the game)
 

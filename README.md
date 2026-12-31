@@ -8,6 +8,7 @@ A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, fiv
 - **Music:** `make sid` writes `build/sid-release/` for SID players: all twelve tunes in one file and one by one, with their lengths (`DOCUMENTS/Songlengths.md5`, README in English). `build/zene.prg`, also on side 2 of the disk, plays every tune and every sound of the game; L switches it to English, keys: 0-9 tunes, + and - step, P pause, M music off, F7 the page with the sounds.
 - **The disk:** `LOAD"*",8,1` starts with the choice of a language, `LOAD"FAST START",8,1` (then `RUN`, too) with the language of the last time and no questions. If the disk is taken out or the drive is reset while the game runs, the game goes on, shows a floppy when it needs the disk, and continues by itself when it is back. One drive is enough: a 1541, 1541-II, 1570 or 1571 loads fast, others (1581, SD2IEC) with the slow routines of the KERNAL.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
+- **Licence:** the program is MIT; the music and the sounds are CC BY 4.0 ([`LICENSE-MUSIC.md`](LICENSE-MUSIC.md)); some fonts are OFL: [`CREDITS.en.md`](CREDITS.en.md).
 - **History:** the tags v1, v2 ... are the versions, each with its own disk in `release/`.
 
 The rest of this page is in Hungarian.
@@ -16,7 +17,7 @@ The rest of this page is in Hungarian.
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
 
-**Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a nyitókép 5 másodpercre, aztán újra a menü. A kurzorgombok is jók.
+**Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a toplista-műsor, aztán újra a menü. (A nyitókép lemezről és kazettáról csak induláskor látszik; a cartridge-en és a böngészőben a toplistával váltakozik.) A kurzorgombok is jók.
 
 **Gombok mindenhol:** tűz vagy RETURN = tovább, indítás, rendben. RUN/STOP = vissza, játékot sosem indít. F7 = toplista a menüből és a nyitóképről; onnan a tűz, a RETURN, a szóköz, a RUN/STOP és az F7 is a menübe visz. Ami magától jött elő (nyitókép, toplista), azt bármelyik ilyen gomb vagy a botkormány elküldi. Egy lenyomás csak egy képernyőn számít, és a menü mindig a teljes 15 másodperccel indul.
 
@@ -201,8 +202,9 @@ A C64 ROM-ok helyét a `C64_ROMS` környezeti változó adja meg.
 
 ## Licenc
 
-MIT, lásd [`LICENSE`](LICENSE). Két kivétel:
+MIT, lásd [`LICENSE`](LICENSE). Három kivétel:
 
+- **A zene és a hangok** (kották, hangszerek, `.sid` fájlok, felvételek): CC BY 4.0, vagyis szabadon használható, ha megnevezel minket: [`LICENSE-MUSIC.md`](LICENSE-MUSIC.md).
 - Az idegen betűkből készült fájlok a `gfx/` mappában (egyszerűsített és hagyományos kínai, koreai, japán, thai, grúz, örmény, etióp, dévanágari, bengáli): SIL OFL 1.1, a szöveg és a szerzők sorai: [`gfx/OFL.txt`](gfx/OFL.txt). Önmagukban nem szabad eladni őket.
 - A `wasm2js` segédkódja, amit a böngészős változat fordítása tesz a kimenetbe: Apache 2.0, [`webc64/licenses/Apache-2.0.txt`](webc64/licenses/Apache-2.0.txt).
 

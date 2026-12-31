@@ -139,9 +139,9 @@ Amit egy hangszeren állítani lehet: hullámforma, legkisebb pulzusszélesség,
 
 **Így hallod vissza:** küldünk egy `.sid` fájlt és MP3-at a 6581 emulációjából, meg a játék zeneprogramját lemezképen (VICE-ban indul). Abban végighallgathatod az összes számot, és a másik oldalán lövéseket, robbanásokat is rájátszhatsz. Kezdjük egy számmal, a menüvel vagy az első mezővel: abból mindkettőnknek kiderül, működik-e.
 
-**Jogok.** A játék nyílt forráskódú, MIT licenccel, és a zene kottája a forrás része. Ezért kell:
+**Jogok.** A játék nyílt forráskódú: a program MIT, a zene CC BY 4.0 licencű (`LICENSE-MUSIC.md`), és a kotta a forrás része. Ezért kell:
 - a saját szerzeményed legyen, más dallama vagy hangmintája nélkül;
-- írásban járulj hozzá, hogy a játékkal együtt szabadon terjeszthető és módosítható. Vagy ugyanúgy MIT-tel, vagy külön, például CC BY 4.0-val: akkor azt a forrásban külön jelöljük;
+- írásban járulj hozzá, hogy a játékkal együtt szabadon terjeszthető és módosítható. A legegyszerűbb a CC BY 4.0, mint a többi dalnál; ha mást szeretnél, azt a forrásban külön jelöljük;
 - a neved bekerül a `CREDITS.md`-be és a `.sid` fájlok szerző mezőjébe; hogy a játékban hol álljon, azt megbeszéljük. A zene a tiéd marad, másra is használhatod.
 
 Ez nem jogi tanács; ha bizonytalan vagy, előbb beszéljük meg.
