@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + '/../../'; sys.
 ENTRY = 0xbffd                                     # SOUNDJUMP in cfg/game.cfg
 # Where the sounds go, segment and bytes that are free there on the disk (tape and cartridge have more): SOUNDTAB, the end of LOW, and what it has no room for into the
 # gaps at the end of other places. A sound stays in one piece: 9, 17 or 25 bytes. When the game's code grows, the linker says that one of them overflows: less here, then
-ROOM = [('SOUNDTAB', 225), ('LATE2', 23), ('EXTRA', 22), ('LATE', 12), ('CODE3', 9)]
+ROOM = [('SOUNDTAB', 225), ('LATE2', 23), ('EXTRA', 22), ('LATE', 0), ('CODE3', 9)]
 TABLES = 'inst_wave', 'inst_ad', 'inst_sr', 'inst_pwspeed', 'inst_pwbase'
 def split(size, room):                             # names -> as much as possible into the first place
     best = {0: ()}

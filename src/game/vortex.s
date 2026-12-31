@@ -1049,6 +1049,19 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         rts
 .endproc
 
+.segment "LEVEL"                        ; (some room there)
+.proc vx_mercy                          ; the pull A by the setting "red zone", as in stage 4: half of it from "easy" on, three quarters with "normal".
+        ldy m_front                     ; With all of it nobody gets away again who has gone near the hole for some grease. Changes Y
+        cpy #64
+        bcc out
+        lsr
+        cpy #80
+        bcs out
+        sta tmp+2
+        lsr
+        adc tmp+2                       ; (the bit that has gone rounds it)
+out:    rts
+.endproc
         vx_segment_r "LATE"
 .proc vortex_pull                       ; dragon X; keeps X
         lda hole_shown
@@ -1077,7 +1090,8 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         adc vx_pull,y
         bcc :+
         lda #$ff
-:       sta tmp+2
+:       jsr vx_mercy
+        sta tmp+2
         ldy tmp+1
         plp
         bcs left
