@@ -413,3 +413,31 @@ Javítás: Mindkettő egyszer jön, aztán a kép az egyszerű toplistával vál
 **96. A négy közös nyelv 28 blokkot foglalt, pedig sok a közös szövegük.** *(a játékos, v33)*  
 Ok: Minden nyelv külön volt tömörítve.  
 Javítás: Egy fájl, amelyben a későbbi nyelv a korábbiakra hivatkozhat: 20 blokk, és csak a választott nyelvig kell olvasni.
+
+**97. A nyelvválasztó egy rövid koppintásra kettőt lépett.** *(automata teszt, v33)*  
+Ok: A megszakítás csak annak hisz, amit kétszer látott. Ha a főprogram vette észre előbb a mozdulatot, a megszakítás elengedésnek, majd új lenyomásnak nézte: 60 koppintásból 45 kettőt lépett.  
+Javítás: A főprogram azt is átadja a megszakításnak, amit látott. A teszt 180-szor koppint, a kép minden pillanatában.
+
+**98. Az akkordok és a lövések csúszkáján nem lehetett különbséget hallani.** *(a játékos, v33)*  
+Ok: Csak a kitartott hangerőt vették lejjebb. Ezek a hangok viszont 90 ms alatt véget érnek: a felfutásukból élnek, az pedig mindig a csúcsig megy.  
+Javítás: A felfutás, a lecsengés, a kitöltés és a hullámforma is változik a szinttel. Minden csúszkát a kijövő hangon mérünk, nem a táblázatban.
+
+**99. Az új fegyverhangok magukban jók voltak, zenével nem ültek.** *(a játékos, v33)*  
+Ok: A hosszú hangot a zene többször elvágja, az ütemre várás miatt késik a lövés, a túl hangos lövés pedig elnyomja a dallamot.  
+Javítás: Rövid hangok, a zenében akkorák, mint a régi lézer, mert az az elejétől jó volt. Azonnal indulnak.
+
+**100. A tűzkúp robbanásával lövő sárkány nyomva tartott tűznél elvitte a dobot.** *(mérés, v33)*  
+Ok: Az a robbanás a basszus és a dob szólamán szól: az idő kétharmada az övé lett.  
+Javítás: A fegyverek csak az akkordok szólamán szólnak.
+
+**101. Egy lövés a kör legvégén megállíthatta a játékot, amikor film következett.** *(automata teszt, v33)*  
+Ok: A film programja oda kerül, ahol a fegyverek hangmotorja volt, és egy hívás még úton volt.  
+Javítás: A film betöltése előtt minden várakozó hang törlődik.
+
+**102. Egy bájt megspórolása bizonyítva volt, mégis hibás.** *(átnézés, v33)*  
+Ok: „Itt X = 0”: ez a játék minden hívására igaz volt. A film programja is hívja ugyanazt a rutint, ott viszont X a veremmutató.  
+Javítás: A bizonyításnak minden programot néznie kell, amely ugyanazt a memóriát használja. Ahol egy megspórolt bájt ilyesmin múlik, ott egy sor megmondja.
+
+**103. Egy 100 másodperces befejezésből 22 állt.** *(a játékos, v33)*  
+Ok: Három böfögés, egyesével jövő csillagok, és a dal hosszához igazított szünetek.  
+Javítás: Egyetlen nagy böfögés, egyszerre az összes csillaggal: 56 másodperc, 23 blokkal kevesebb. Minden jelenetre megszámoltuk, mennyi változik a képernyőn.
