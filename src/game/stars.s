@@ -48,7 +48,7 @@ hidden:
 .segment "BOOT3"
 .proc star_table
         ldx #0
-.ifndef TAPE
+.ifndef CART                            ; (that is not TAPE: a cartridge has both)
 .if .definedmacro(move_pages)           ; (not in the other programs that have these stars)
         move_pages __SPARE_LOAD__, __SPARE_RUN__, 1     ; (before the table: more than there is)
 .endif
