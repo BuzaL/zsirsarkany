@@ -45,14 +45,14 @@ A lemezen a nevek: `FILM-1` (A3), `FILM-2` (A1), `FILM-3` (érkezés és búcsú
 
 | Fájl | blokk |
 |---|---|
-| FILM-1 | 78 |
-| FILM-2 | 55 |
-| FILM-3 | 51 |
-| FILM-4 | 85 |
+| FILM-1 | 79 |
+| FILM-2 | 56 |
+| FILM-3 | 53 |
+| FILM-4 | 77 |
 
 A tábortűz három díja kétféle lehet: `make AWARDS=3` jelvények (ez az alap), `AWARDS=1` tárgyak (kettétört szikla, ragtapaszos szív, teli bödön); `endings/a2/awards.s`, a képeik: `awards.py`. (A tárgyak a tábortűz új elejével most nem férnek be: kb. 260 bájt hiányzik a `FLOOR` szakaszban.)
 
-Az 1. oldalon így **23 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
+Az 1. oldalon így **24 blokk szabad**, négy nyelvvel (a magyar és az angol a könyvtár sávján van). A filmek fájljaiban nincs szöveg, az a nyelvvel jön. A böngészőnek a két oldal egymás mögött van egy fájlban (`zsirsarkany-web.d64`).
 
 ### Az 1. film (A3) ideje
 
@@ -77,6 +77,8 @@ Egy játék három kör. Az 1. és a 2. kör utolsó pályája után a FILM-1, i
 Ha a film `film_skip` = `'3'` vagy `'4'` értékkel ugrik a `FILM_OVER`-re, a játék helyett a `FILM-3` vagy `FILM-4` jön, a szokásos csíkkal (kb. 10, illetve 5 s); a tűz (`film_skip` = 1) mindig a játékba visz vissza. Ha a kért film nincs meg, a játék jön. A zárófilm: `FILM-3` (érkezés) -> `FILM-4` (tábortűz) -> `FILM-3` (búcsú). A `FILM-3` két programja külön készül, és a `endings/common/join.py` teszi egybe: a bolygó, a sprite-ok és sok kód közös, ez 19 blokk. Hogy melyik induljon, azt a `film_skip` mondja meg: 0, vagy 2-3, ha egy film kérte.
 
 Ha az értéke 2, a töltő zenéje (`MUSIC_MENU`) szól, és a film továbbviheti: `$d418` = `$1f`, és hívja tovább a `music_play`-t. Így a tábortűz és a búcsú alatt ugyanaz a dallam megy tovább; csend csak az előző film vége és a csík között van (1,1, illetve 0,6 s, amíg a töltő visszajön). 3: nincs zene (böngésző), a film maga indítja el. A tábortűz a dallam következő félütemére kezdődik, hogy a cseppek ütemre essenek.
+
+Az érkezés ugyanezt a dallamot viszi (d-moll, 144 negyed percenként), hogy a két rész összetartozzon. A lyuk az 5. ütem első negyedére jön, innen gyorsul 266-ig; a két nyelés a 9. és a 10. ütem eleje. Utána lassul, a 10-11. ütem (g-moll, d-moll) halkabban megismétlődik, és d-n ér véget. A tempót negyedenként az `arrive.py` `PACE` listája adja, a program a `music_speed` felső bájtját írja. A tábortűz indulója D-dúrban zár, a búcsú megint a d-moll dallam. Az utolsó díj után a tűz már nem kilép, hanem továbbvisz a búcsúra.
 
 Önálló programként: `node tools/film.js --alone KI-raw.prg BE-raw.prg BE.lbl text=CÍM,MAPPA`, utána `tools/pack.js`. Ehhez a filmben kell egy `leave_film: jmp FILM_OVER` és egy `alone:` címke (minta: `endings/a3/src/main.s`).
 
@@ -112,11 +114,13 @@ Kazettán, és olyan meghajtónál, ami nem futtatja a gyorstöltőt (SD2IEC, 15
 
 `python3 test/film.py disk` (igazi 1541), `cart`, `browser`, `gone` (nincs lemez), `disk full mt` (végignézve, máltaiul), `disk twice` (a 2. kör végén újra), `lap2`, `lap3` (a film a 2., 3. kör után; `lap3 full`: a zárófilm mindhárom része). `test/film/demo.sh`: lemez egy apró próbafilmmel. Az utolsó pálya végét a teszt beírja, onnan minden igazi: film, kihagyás, a játék minden bájtja, a következő kör a lyukig.
 
-`python3 test/ends.py`: mind az öt film minden képkockája (másodpercenként 50), szemetet keresve: elszakadt sorok, villanás, fekete kép, eltűnő csillag, hibás betű vagy szín a görgetésben, félbe vágott sprite, elkésett megszakítás. A böngésző magjában futtatja a filmet, ami azt is megmutatja, milyen a kép sprite-ok nélkül. `disk`, `cart`, `browser`: betöltővel, ahogy a játékban van, VICE-ban képpontra ugyanaz-e; `texts all`: a stáblista mind a 72 nyelven a szövegekkel és a betűkkel összevetve; `times`: hány sor kell a 312-ből, és mennyi a tartalék; `starts`: mindegy-e, hol áll a sugár, amikor a film indul. Film változtatása után ezt mindig érdemes futtatni.
+`python3 test/ends.py`: mind az öt film minden képkockája (másodpercenként 50), szemetet keresve: elszakadt sorok, villanás, fekete kép, eltűnő csillag, hibás betű vagy szín a görgetésben, félbe vágott sprite, elkésett megszakítás. A zenét is figyeli: egyenletesen hívják-e, nem kezdődik-e kétszer, és minden hang az-e, amit a lejátszó magában játszana. A böngésző magjában futtatja a filmet, ami azt is megmutatja, milyen a kép sprite-ok nélkül. `disk`, `cart`, `browser`: betöltővel, ahogy a játékban van, VICE-ban képpontra ugyanaz-e; `texts all`: a stáblista mind a 72 nyelven a szövegekkel és a betűkkel összevetve; `times`: hány sor kell a 312-ből, és mennyi a tartalék; `starts`: mindegy-e, hol áll a sugár, amikor a film indul. Film változtatása után ezt mindig érdemes futtatni.
 
 ## Amire az ég alatti filmeknél figyelni kell
 
 - **Rögzített kezdet.** Az ég mindig ugyanazzal a képkockával indul (`SKY_AT`, `sky.s`), akármeddig tartott az előkészítés. Így a csillagok, a sárkányok és a színhatárok mindig ugyanott találkoznak, lemezen és böngészőben is. Ha itt változik valami, a `test/ends.py` mondja meg, jó-e még.
+- **A csillagok a tájjal állnak meg.** Sebességük (`star_go`) a bolygóé (`rise`); ha az áll, ők is. A `STAR_MORE` azért nem 0, hogy olyan helyen álljanak meg, ahol az ég színhatárait nem zavarják.
+- **A lejátszó nem indulhat el önmagában.** Az ég színsávjai és a görgetés a zene második hívását a következő képkockáig is feltarthatják. Ezért a képkocka munkája megvárja (`music_busy`, `logic_due`). Ha egy hívás a másikban kezdődik, a hangok elcsúsznak.
 - **A regiszterek párban járnak.** Ami `v_...` változóba kerül, az a *következő* képkockán látszik, amit közvetlenül a chipbe írunk, az azonnal. A kettőt keverve egy képkockára félkész kép látszik.
 - **A 247. sor az utolsó.** Itt kér a chip utoljára sort, ezért a képpontok mindig itt érnek véget (`do_open`). A keretet a 248-250. sorban kell nyitva tartani; a 251.-ben már késő, és vele tűnnek el a keretben lévő csillagok is.
 - **`COMMON`.** Az érkezés és a búcsú közös rutinjai ugyanazon a címen vannak, így a `FILM-3`-ban csak egyszer foglalnak helyet. Ezek csak olyan címre hivatkozhatnak, ami mindkettőben ugyanaz.
