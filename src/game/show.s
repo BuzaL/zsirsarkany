@@ -4456,8 +4456,17 @@ over:   jsr blank
         jsr wipe                        ; the variables are those of the game again
         jsr copy_sets                   ; and the characters
 .else
+        ldx #0
+        lda last_entry                  ; a name has flown: its letters lie over SHOW1 (from $577b on), put_back and move_b among it.
+        bmi whole                       ; Nothing of that can be used any more: both pieces have to come from the disk again
+        stx table_half
+        dex
+        stx disk_have
+        inx
+        beq gone                        ; always
+whole:
         jsr put_back                    ; both pieces are as they have come from the disk: they stay until a round begins, and nothing has to be loaded for the next time
-        jsr wipe                        ; the variables are those of the game again
+gone:   jsr wipe                        ; the variables are those of the game again
 .endif
         txa                             ; the live sprites have to be drawn again (menu_open clears those behind them)
 :       sta CHARSET + SPR_LIVE * 64,x
