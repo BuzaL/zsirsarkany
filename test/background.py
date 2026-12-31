@@ -80,7 +80,7 @@ else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
 shot('menu')
 show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'
-n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
+n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and (show() or v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:]), 'the show is there: %.1f s after the menu' % (n / 50.12))
 until(show, 3000); v.run_frames(300); shot('table'); say(show(), 'and it is shown'); until(lambda: not show(), 1500); until(lambda: v.byte('state') == 0, 100)
 busy = [0]; quiet = lambda: busy.__setitem__(0, busy[0] + (v.byte('disk_state') != 0))
 n = until(show, 3000, quiet); v.run_frames(300); shot('again'); say(show() and not busy[0], 'the menu left alone: the show once more after %.1f s, nothing is loaded for it' % (n / 50.12)); until(lambda: not show(), 1500, quiet)

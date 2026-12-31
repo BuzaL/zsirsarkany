@@ -95,7 +95,7 @@ A lyuk a 2. és 3. pályán az idő múlásával egyre erősebben húz: a felén
 
 **A pálya vége:** győzelemkor a lyuk megáll és elhalványul, tűzijáték jön (egy másodperc után tűzgombbal átugorható), aztán a statisztika. Soronként egy kőméret (kavics, kicsi, közepes, nagy), az első oszlop az ütközés, a második a találat, legalul a halálok száma. Két játékosnál középre kerül, a jobb érték fényes. Tűzre a tévé kikapcsol, és jön a következő pálya. Az ötödik után újra az első jön, és eggyel nő a kör száma.
 
-**Halál után:** 9-től visszaszámol a „Folytatod?”. A sárkány maga mutatja a választást: a NEM mögött szomorú, az IGEN-hez előre kirepül a képből, és a másik oldalon jön vissza. Tűz (egy másodperc után) vagy Y/N dönt, magától nem. Aki folytatja, annak a szakasz elejéről megy tovább a játék tele zsírral, de a pontjai felével. Egy játékosnál a menü HALÁL UTÁN sorában az ÖRÖK LÁNG módot is lehet választani: ott kérdés nélkül megy tovább, a halálokat a statisztika számolja.
+**Halál után:** 9-től visszaszámol a „Folytatod?”. A sárkány maga mutatja a választást: a NEM mögött szomorú, az IGEN-hez előre kirepül a képből, és a másik oldalon jön vissza. Tűz (egy másodperc után) vagy Y/N dönt, magától nem. Aki folytatja, annak a szakasz elejéről megy tovább a játék tele zsírral, de a szakasz kezdete óta szerzett pontjai a felükre csökkennek. Egy játékosnál a menü HALÁL UTÁN sorában az ÖRÖK LÁNG módot is lehet választani: ott kérdés nélkül megy tovább, a halálokat a statisztika számolja.
 
 | Fájl | Mi ez |
 |---|---|
