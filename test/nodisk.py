@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The disk is taken out while the game goes on, and put back: in VICE with a true 1541 (test/drive). The drive is left alone, reset or switched off meanwhile.
     python3 test/nodisk.py [hole | due | zone | vortex | film | menu | save | other | moments | slow] [plain | reset | off]       default: all of them, all three ways
-hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: show and picture;
+hole: before a round begins; due: just after that, so the hole does not come; zone, vortex, film: before that file is wanted; menu: the show, twice;
 save: a new high score while there is no disk; other: another disk is put in: nothing may be loaded from it or written to it.
 slow: a drive that does not run our program, and the game alone, without a loader or a disk: that one must not wait.
 moments: out for a second or for eight, another disk, or a reset, just while something is loaded or written; then a round with its hole and a new score ("at=save 5": only that).
@@ -95,8 +95,8 @@ def menu(way):
     m = Machine(); v = m.v; m.to_menu(); m.out(way); show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; seen = []
     def look(): s = 'show' if show() else m.b('state'); seen and seen[-1] == s or seen.append(s)
     lost = m.b('lost'); m.until(lambda: False, 3600, look); say({0, 6} >= {s for s in seen if s != 4} and 'show' not in seen and 6 in seen, f'menu, {way}: 72 s without a disk: screens {seen}, late frames {m.b("lost") - lost & 255}')
-    t = v.clock(); m.back(way); m.until(show, 6000); say(show(), f'      the show comes back by itself: {(v.clock() - t) / CPU_HZ:.1f} s'); m.until(lambda: not show(), 3000); n = m.until(lambda: m.b('state') == 4 and not m.b('fade'), 4000); v.run_frames(20); say(m.b('state') == 4, f'      and the opening picture: {(v.clock() - t) / CPU_HZ:.1f} s'); m.shot('menu-' + way)
-    m.fire(); m.until(m.menu, 400); v.run_until(v.sym('title_frame')); v.poke('f7_hit', b'\1'); v.run_frames(3); m.until(show, 3000); say(show(), '      F7: the show'); m.close()
+    t = v.clock(); m.back(way); m.until(show, 6000); say(show(), f'      the show comes back by itself: {(v.clock() - t) / CPU_HZ:.1f} s'); m.until(lambda: not show(), 3000); m.until(show, 6000); say(show(), f'      and again, with nothing to load: {(v.clock() - t) / CPU_HZ:.1f} s'); m.shot('menu-' + way)
+    m.until(m.menu, 4000); v.run_until(v.sym('title_frame')); v.poke('f7_hit', b'\1'); v.run_frames(3); m.until(show, 3000); say(show(), '      F7: the show'); m.close()
 def new_score(m, name): v = m.v; v.poke('table', bytes([L_A + ord(c) - 65 for c in name]) + bytes(6 - len(name)) + b'\x50\x12\x03'); v.poke('unsaved', b'\1')
 def saved(disk, name): d = files(disk)['SAVED'][1]; return bytes([L_A + ord(c) - 65 for c in name]) in d and len(d) == 67
 def leave(m): m.v.run_until(m.v.sym('play_frame')); m.v.poke('stop_key', b'\1'); m.v.run_frames(3); m.until(m.menu, 3000, lambda: (m.fire(), m.v.run_frames(40)) if m.b('state') else None)
