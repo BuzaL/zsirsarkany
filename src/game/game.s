@@ -376,6 +376,11 @@ fire_hit:                               ; Z clear: a button has gone down
         jsr rocks_clear
         jsr beams_clear
         jsr ships_reset
+        ldx #2
+:       lda score,x
+        sta score_from,x
+        dex
+        bpl :-
 .ifndef TAPE
         jsr hole_wanted
 .endif

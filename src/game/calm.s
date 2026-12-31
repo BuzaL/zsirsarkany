@@ -34,7 +34,10 @@ ask:    lda #SCENE_ASK                  ; (after a silent bar the sad tune begin
         bne calm_start                  ; always
 .endproc
 
-.proc go_on                             ; once more from the beginning of the part, with half of the points
+.proc go_on                             ; once more from the beginning of the part, with half of the points that have come since then
+        lda #HP_NEXT_ROUND              ; play_on adds as much again: full
+        sta hp
+        sta hp+1
         jsr behind
         jsr half_score
         jsr front_again
@@ -230,9 +233,19 @@ next:   inc round
 .endproc
 
 .segment "BEHIND2"
-.proc half_score
-        ldx #2
+.proc half_score                        ; (score + score_from) / 2
+        sed
         clc
+        ldx #0
+        ldy #3
+:       lda score,x
+        adc score_from,x
+        sta score,x
+        inx
+        dey
+        bne :-
+        cld
+        ldx #2                          ; the carry goes on into the highest digit
 half:   lda score,x                     ; decimal digits: what comes from the higher one is worth 5, not 8
         ror
         php
