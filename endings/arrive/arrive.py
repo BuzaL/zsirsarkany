@@ -33,7 +33,7 @@ assert hy.min() > 54; out('hole-x.bin', [int(v) for v in hx] + [0]); out('hole-y
 cx, cy = lambda f: H[int(np.clip(f - HOLE, 0, len(H) - 1)), 0] + 36, lambda f: H[int(np.clip(f - HOLE, 0, len(H) - 1)), 1] + 21
 # ---- the dragons: places of their middles ----
 A = [(0, -60, 130), (30, -60, 130), (104, 96, 96), (176, 196, 78), (240, 264, 92), (290, 236, 150), (335, 150, 176), (375, 74, 130), (410, 80, 90), (450, 96, 92), (490, 84, 98), (530, 70, 96), (565, 48, 92), (595, 50, 94), (HOLE + 200, 104, 104)]
-B = [(0, -60, 160), (56, -60, 160), (134, 64, 128), (210, 164, 108), (285, 262, 128), (330, 252, 72), (375, 176, 70), (415, 130, 124), (450, 142, 130), (490, 128, 128), (530, 112, 124), (565, 66, 128), (600, 52, 130), (640, 60, 130), (HOLE + 258, 110, 132)]
+B = [(0, -60, 160), (56, -60, 160), (134, 64, 128), (210, 164, 108), (285, 262, 128), (330, 252, 77), (375, 176, 75), (415, 130, 124), (450, 142, 130), (490, 128, 128), (530, 112, 124), (565, 66, 128), (600, 52, 130), (640, 60, 130), (HOLE + 258, 110, 132)]
 LOOK = [[(462, 'T3'), (468, 'T2'), (474, 'T1'), (480, 'R'), (506, 'O'), (540, 'T1'), (546, 'T2'), (552, 'T3'), (558, 'L')], [(456, 'T3'), (462, 'T2'), (468, 'T1'), (474, 'R'), (498, 'O'), (534, 'T1'), (540, 'T2'), (546, 'T3'), (552, 'L')]]
 TUMBLE = ['T3', 'T2', 'T1', 'Ra0', 'Ra1', 'Rb0', 'Rb1', 'Rc0', 'Rc1', 'Rd0', 'Rd0', 'Re0']
 places, names = [], []
@@ -56,7 +56,8 @@ for d, keys in enumerate((A, B)):
     q = p.copy()
     for i in range(n + 1):              # the place of the first sprite; a small dragon has only one
         one = i < n and w[i] and pose[POSES[w[i]]][1] == 0; q[i * E:(i + 1) * E, 0] -= 12 if one else 24
-    q[:, 1] -= 10; places.append(q); names.append(w)
+    q[:, 1] -= 10; seen = q[SUN:n * E]; seen = seen[(seen[:, 0] > -48) & (seen[:, 0] < 344)]; assert seen[:, 1].min() >= 56, (d, seen[:, 1].min())      # (the chip begins a sprite above line 52 once more 256 lines further down, in the upper border)
+    places.append(q); names.append(w)
 data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); out('arrive-flight.bin', data);
 ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(t, 'speed', v) for t, v in tempo[1:]] + [(ECHO - 40, 'part', 1), (ECHO + 20, 'part', 2), (ECHO, 'words', 0x1b), (HOLE, 'logo', 0), (498, 'sound', 7)]
 for i, s in enumerate(SWALLOW): ev += [(s, 'boom', 4 + 4 * i), (s, 'sea', 1), (s + 5, 'sea', 7), (s + 16, 'sea', 0), (s + 8, 'sound', 10)]

@@ -9,7 +9,7 @@ for _ in range(3): B8 = np.block([[4 * B8, 4 * B8 + 2], [4 * B8 + 3, 4 * B8 + 1]
 B8 = np.tile((B8 + .5) / 64, (H // 8 + 1, W // 8)); LIN = linear(PAL); Y = np.array([.2126, .7152, .0722]); EYE = np.array([Y, [.35, -.35, 0], [.12, .12, -.24]])
 def light():
     with tempfile.TemporaryDirectory() as t:
-        subprocess.run(['cc', '-O3', '-ffast-math', '-o', t + '/render', ROOT + '/tools/render/render.c', '-lm'], check=True); subprocess.run([t + '/render', 'hole', str(SIZE), str(PHASES), t + '/h.f'], check=True)
+        subprocess.run(['cc', '-O3', '-ffast-math', '-o', t + '/render', ROOT + '/tools/render/render.c', '-lm'], check=True); subprocess.run([t + '/render', 'hole', str(SIZE), str(PHASES), t + '/h.f', '11'], check=True)
         n = int(np.ceil(SIZE)) * 8; P = np.fromfile(t + '/h.f', np.float32).reshape(PHASES, n, n, 3)
     ys, xs = np.where(P.max((0, 3)) > .03); x, y = (xs.min() + xs.max() + 1) // 2 + W - W // 2, (ys.min() + ys.max() + 1) // 2 + H - H // 2; return np.pad(P, ((0, 0), (H, H), (W, W), (0, 0)))[:, y:y + H, x:x + W]
 def ink(T):                             # the colour of one sprite, in all pictures: as tools/render/reduce.py chooses that of a character
