@@ -107,6 +107,7 @@ def intro():
     for steps, l in ((0, 'hu'), (2, None)):
         v = start(); v.labels = MENU; [(v.joy(DOWN), v.run_frames(3), v.joy(0), v.run_frames(12)) for _ in range(steps)]; v.run_frames(30); v.joy(FIRE); t = v.clock(); v.run_until(I['poll']); t = (v.clock() - t) / CPU_HZ; v.joy(0); v.run_frames(20); l = LANGS[v.byte(RECORD + 2, 'io')]; shot(v, 'intro-' + l); page = lambda: v.byte(I['page'], 'ram')
         say(page() == 0 and v.byte(0xd011) & 0x10, f'{l}: the first page {t:.2f} s after the choice')
+        clock = MENU['t_clock'] - 0xc600 + 0xe200; first = v.byte(clock, 'ram'); v.run_frames(50); say((v.byte(clock, 'ram') - first) & 255 in (49, 50, 51), 'the tune of the language menu goes on')
         for d, want in ((8, 1), (FIRE, 2), (4, 1), (4, 0), (4, 0), (8, 1), (8, 2), (8, 3)): tap(v, d); v.run_frames(10); say(page() == want, f'page {want + 1}') if page() != want else None; shot(v, f'intro-{l}-{page() + 1}')
         v.joy(FIRE); v.run_until(BOOT['play']); v.joy(0); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); to_menu(v); say(not differs(v, l) and there(v), f'then the game, in {l} {differs(v, l)}')
         v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(90); v.joy(FIRE); v.run_until(BOOT['play']); n = v.byte(0xfc09, 'ram'); v.joy(0); v.labels = GAME; v.run_until('fade_start'); say(True, 'after F1 the game comes at once'); v.close()
