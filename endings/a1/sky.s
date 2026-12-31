@@ -2376,9 +2376,12 @@ rows_of: .byte 256 - 4, 21
 e_t_first:   .byte 0, 26, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .elseif .defined(WORDS)
 .ifndef MUSIC_AT
-MUSIC_AT = 22                   ; (as far as possible from the zones and the scrolling below, which hold the player up: test/ends.py)
+MUSIC_AT = 24                   ; (as far as possible from the zones and the scrolling below, which hold the player up: test/ends.py)
 .endif
-e_t_first:   .byte 0, MUSIC_AT, MUSIC_AT + 78, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
+.ifndef MUSIC_2
+MUSIC_2 = 107
+.endif
+e_t_first:   .byte 0, MUSIC_AT, MUSIC_2, 141, 13, 91, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff     ; (91: between the logo and the letters, gap_row = 11; one row further down a zone on its way could push it into the letters)
 .else
 e_t_first:   .byte 0, 30, 108, 141, 13, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
 .endif
