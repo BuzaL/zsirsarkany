@@ -2,4 +2,5 @@ intro        = "MUSTA AUKKO GARGANTUA SÖI KAIKKI RASVAMME PURKKEINEEN. MEILLÄ 
 intro_grease = "RASVA: ANTAA VOIMAA"
 intro_shield = "KILPI: MIKÄÄN EI SATU"
 intro_bomb   = "POMMI: MURSKAA KAIKEN"
+intro_two    = "KAKSIN: TUOVAT MYÖS / KAVERIN TAKAISIN"
 intro_hole   = "MUSTA AUKKO: NIELAISEE!"

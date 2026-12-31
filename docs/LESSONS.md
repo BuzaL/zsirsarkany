@@ -454,10 +454,30 @@ Fix: The screen is empty and points to the right place before it is switched on.
 Cause: Around the black hole there was a frame of black squares. When it was gone, one lonely square could be seen that had been there all the time.  
 Fix: After a repair in a picture, look at the whole of it again, not only at the place that was repaired.
 
-**107. The show of the high scores froze when it was started again, but only behind a new name.** *(the player, v34)*  
+**107. The show of the high scores froze when it was started again, but only behind a new name.** *(the player, v33)*  
 Cause: The letters of a new name fly, and their pictures were written over the show's own program. That did not matter as long as it was loaded again every time. Then we let it stay, to be quicker. It was tried twelve times in a row, but without a new name.  
 Fix: Behind a new name it comes from the disk again. Whoever keeps something that used to be loaded every time has to look at what writes over it while it is in use.
 
-**108. Fallen in the red zone, played on, and no black hole came.** *(the player, v34)*  
+**108. Fallen in the red zone, played on, and no black hole came.** *(the player, v33)*  
 Cause: The zone's program is loaded to the place of the hole, which will never be needed there again. But the round goes on from the bar of the hole.  
 Fix: It is asked for at the very moment of the fall, and only the 7 blocks that were written over: 3.6 seconds instead of 10. Behind every "never again" there is a question: not even if the player makes a mistake?
+
+**109. The film's music hit every gulp, until it was to go on without a break.** *(the player, v33)*  
+Cause: The tune began with the first picture, so the gulps were exactly on the beat. When it had to go on from the loading, the film began somewhere else in it every time.  
+Fix: The tune's phrases of eight bars all end with the same chord, and there it can go anywhere. The film works out from where as many bars are left as it needs until the gulp. All 24 bars to begin with were tried.
+
+**110. The high scores froze on tape, and only a machine had tried it.** *(a test, v33)*  
+Cause: A routine moved to a new place, and copying it there was written as "if this is not the tape". For the compiler the cartridge is a tape, too. We wanted to leave out the cartridge and left out the tape as well.  
+Fix: A condition names the one it is about. Every version has to be tried again, also the one that "has not been touched".
+
+**111. We said of the wrong version that it was broken.** *(review, v33)*  
+Cause: An old state was checked with the files of the new build copied beside it. The build saw that everything was there, and the new one was tried under the old one's name.  
+Fix: An old state is measured only from an empty folder, with a clean build.
+
+**112. Now and then a key press got lost, said the machine.** *(two tests, v33)*  
+Cause: The menu was still being made and the screen was black, but its variables already looked like a finished menu. The tests pressed a key right then; no human does.  
+Fix: The test waits until the menu can be seen. Before looking for a rare fault in the game, look at what the test was doing.
+
+**113. Ninety bytes more, and the tape could not be read.** *(a test, v33)*  
+Cause: With every byte the loader looks at the keys for the language, and once a page it makes the bar longer. Both of them with the same byte hardly fitted between two pulses. A slightly longer text moved the bar's steps, and there it did not fit any more.  
+Fix: With the byte that makes the bar grow it does not look at the keys. Where time matters the worst case has to be measured, not the one that happens to come.

@@ -2,4 +2,5 @@ intro        = "GARGÂNTUA, O BURACO NEGRO, COMEU TODA A NOSSA BANHA, COM POTE E
 intro_grease = "BANHA: DÁ FORÇA"
 intro_shield = "ESCUDO: NADA MACHUCA VOCÊ"
 intro_bomb   = "BOMBA: ARREBENTA TUDO"
+intro_two    = "EM DUPLA: TRAZEM DE / VOLTA O PARCEIRO"
 intro_hole   = "BURACO NEGRO: ENGOLE VOCÊ!"

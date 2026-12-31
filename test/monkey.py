@@ -133,7 +133,7 @@ if MODE == 'core':                                                       # a fil
         film = lambda: [b(0x200), b(0x203), b(0x204)] == [0x4c, 0x78, 0x8e] and b(0xfffe) + 256 * b(0xffff) != FILM and b(0xffff) != AT['irq'] >> 8
         FILM = labels('film')['irq']; m.poke('set_stage', 1); m.poke('set_lap', 0); m.key('fire', 1); m.c.run_frames(6); m.key('fire', 0); n = 0
         while b('state') != 3 and n < 6000: m.poke('safe', 60); m.poke('hp', 40); m.poke('ship_xh', min(b('ship_xh'), 60) if b('music_bar') > 40 else b('ship_xh')); m.frame(); n += 1
-        m.poke('stage', 4); m.poke('round', 4); n = 0                    # as if it had been the last stage of the lap
+        m.poke('stage', 4); m.poke('round', 4); m.poke('vx_draw', 0); n = 0                    # as if it had been the last stage of the lap
         while not film() and n < 2500: m.key('fire', n % 40 < 4); m.frame(); n += 1
         m.key('fire', 0); here = film(); m.c.run_frames(120); m.key(k, 1); m.c.run_frames(8); m.key(k, 0); m.c.run_frames(20); say(here and not film(), f'{k} leaves the film'); n = 0
         while (b(0xffff) != AT['irq'] >> 8 or b('state') != 1) and n < 2000: m.frame(); n += 1

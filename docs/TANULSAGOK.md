@@ -454,10 +454,30 @@ Javítás: Bekapcsolás előtt üres a képernyő, és jó helyre mutat. Ahol eg
 Ok: A fekete lyuk körül fekete kockákból állt a keret. Amikor eltűnt, látszani kezdett egy magányos kocka, amely addig is ott volt.  
 Javítás: Egy kép javítása után az egészet kell újra megnézni, nem csak a javított helyet.
 
-**107. Másodszor indítva lefagyott a toplista-műsor, de csak új név után.** *(a játékos, v34)*  
+**107. Másodszor indítva lefagyott a toplista-műsor, de csak új név után.** *(a játékos, v33)*  
 Ok: Az új név betűi repülnek, és a képeik a műsor saját programjára íródtak. Amíg minden alkalommal újra betöltődött, ez nem számított. Aztán a helyén hagytuk, hogy gyorsabb legyen. Tizenkétszer kipróbáltuk egymás után, de új név nélkül.  
 Javítás: Új név után újra a lemezről jön. Aki megtart valamit, amit addig mindig újratöltött, annak azt is meg kell néznie, mi írja felül használat közben.
 
-**108. A vörös zónában elesett, folytatta, és nem jött a fekete lyuk.** *(a játékos, v34)*  
+**108. A vörös zónában elesett, folytatta, és nem jött a fekete lyuk.** *(a játékos, v33)*  
 Ok: A zóna programja a lyuk helyére töltődik, mert ott már soha többé nem kell. A folytatás viszont a lyuk ütemétől indul.  
 Javítás: Már az esés pillanatában visszakéri, és csak azt a 7 blokkot, amelyet felülírt: 10 másodperc helyett 3,6. A „soha többé” után érdemes megkérdezni: akkor sem, ha a játékos hibázik?
+
+**109. A film zenéje mindig jókor nyelt, amíg folyamatos nem lett.** *(a játékos, v33)*  
+Ok: A dallam a film első képével indult, így a nyelések pontosan ütemre estek. Amikor a zenének a töltéstől kellett folytatódnia, a film mindig máshol kezdődött benne.  
+Javítás: A dallam nyolcütemes részei ugyanazzal az akkorddal érnek véget, ott bárhová ugorhat. A film kiszámolja, honnan kell annyi ütem, amennyi a nyelésig hátravan. Mind a 24 kezdőütemmel végigpróbáltuk.
+
+**110. A kazettás toplista lefagyott, és csak a gép próbálta ki.** *(próba, v33)*  
+Ok: Egy rutin új helyre került, és a másolását „ha nem kazetta” feltétellel írtuk. A cartridge is kazettának számít a fordításban, őt akartuk kihagyni, de a kazettát is kihagytuk.  
+Javítás: A feltétel azt nevezi meg, akire vonatkozik. Minden változatot újra végig kell próbálni, azt is, amelyikhez „nem nyúltunk”.
+
+**111. Rossz változatra mondtuk, hogy hibás.** *(átnézés, v33)*  
+Ok: Egy régi állapotot úgy ellenőriztünk, hogy mellé másoltuk az új fordítás fájljait. A fordító mindent késznek látott, és az újat próbáltuk ki a régi nevén.  
+Javítás: Régi állapotot csak üres mappából, tiszta fordítással szabad mérni.
+
+**112. A gép szerint néha elveszett egy gombnyomás.** *(két külön próba, v33)*  
+Ok: A menü még épült, a képernyő fekete volt, de a változói már a kész menüt mutatták. A tesztek ekkor nyomtak gombot; ember ilyenkor nem nyom.  
+Javítás: A teszt megvárja, amíg a menü látszik is. Mielőtt egy ritka hibát a játékban keresünk, meg kell nézni, mit csinált közben a próba.
+
+**113. A kazetta 90 bájttól lett olvashatatlan.** *(próba, v33)*  
+Ok: A betöltő minden bájtnál a nyelvválasztó gombokat is nézi, és laponként egyszer a csíkot is növeli. A kettő együtt, ugyanannál a bájtnál, alig fért bele két impulzus közé. Egy kicsit hosszabb szöveg máshová tolta a csík lépéseit, és ott már nem fért bele.  
+Javítás: Annál a bájtnál, ahol a csík nő, a gombokat nem nézi. Ahol az idő számít, ott a legrosszabb esetet kell megmérni, nem azt, amelyik éppen előjön.

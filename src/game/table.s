@@ -301,6 +301,7 @@ show_it:
         bne leave
 .endif
 .ifdef CART
+        jsr take_shape                  ; another dragon (after the last film, with easy or hard) comes by way of CL_STREAM, where the show lies: first
         lda window_has                  ; it is there since the menu has begun
         cmp #WINDOW_SHOW
         beq :+

@@ -2,4 +2,5 @@ intro        = "GARGANTUA, SVARTHOLIÐ, ÁT ALLA FITUNA OKKAR, MEÐ KRUKKU OG Ö
 intro_grease = "FITA: GERIR ÞIG STERKAN"
 intro_shield = "SKJÖLDUR: EKKERT MEIÐIR ÞIG"
 intro_bomb   = "BOMBA: MÖLVAR ALLT"
+intro_two    = "TVEIR: KOMA FÉLAGANUM / LÍKA AFTUR Í LEIKINN"
 intro_hole   = "SVARTHOL: GLEYPIR ÞIG!"

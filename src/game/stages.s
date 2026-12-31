@@ -14,6 +14,7 @@ WAVE_BAR    = 4                 ; first bar with waves
 EARLY_BARS  = 2                 ; stage 3: rocks begin to fall that long before the hole can be seen
 HOLE_PACE   = 15                ; stage 3: frames for one column of the hole's way (with 13 it took 15 or 16, because it was held up)
 HOLE_PULL   = <320              ; stage 3: the higher, the stronger it pulls: this - 3 * m_front
+HOLE_LARGE  = $60               ; hole_pull from the bar on with which the hole has its last size
 HOLE_TOP    = 2                 ; stage 3: empty rows above the picture of the largest hole
 HOLE_FULL   = 9                 ; so many of its 14 rows have something in them
 HOLE_ROWS   = 3                 ; so many of them are drawn in one frame, in the still picture
@@ -463,6 +464,45 @@ up:     sbc tmp+2
         rts
 .endproc
 
+pull_up_down := pull_around::up_down
+.ifdef CART
+.segment "EXTRA"                         ; (room)
+.else
+.segment "CODE"
+.endif
+.proc hole_draws                        ; the hole at the right edge: the largest one (HOLE_LARGE) draws dragon X to its height, too, if it is near
+        lda tmp+3                       ; hole_pull of this bar. Four times this + 160 - 2 * m_front is the way for each frame, in 1/256 lines: who
+        cmp #HOLE_LARGE                 ; only flies up or down against it (SHIP_SPEED_Y) loses, with "easy" in the last bars, with "hard" soon:
+        bcc small                       ; one has to get away to the left
+        sbc m_front
+        sbc m_front
+        adc #HOLE_LARGE
+        jmp hole_lifts
+small:                                  ; the smaller ones: always as much as a planet that is near
+.ifdef CART
+        jmp hole_small
+.endproc
+.segment "CODE"
+.proc hole_small
+.endif
+        jsr hole_side
+        sta tmp
+        lda #2 * PLANET_PULL_Y - $40    ; (pull_up_down adds the other $40)
+        sta tmp+2
+        jmp pull_up_down
+.endproc
+.segment "CODE3"
+.proc hole_lifts
+        sta tmp+3
+        jsr hole_side
+        sta tmp
+        jsr once
+        jsr once
+        jsr once
+once:   lda tmp+3
+        sta tmp+2
+        jmp pull_up_down                ; (adds the other 64)
+.endproc
 .segment "CODE2"
 .proc hole_side                         ; how far is dragon X from the hole's middle, to the side? Carry: it is on the right of it
         lda ship_xh,x

@@ -389,9 +389,10 @@ out:    lda #M_HIDDEN
         bcs :+
 no_hole: jmp planet_pull
 :       cmp #SWALLOW_BAR - HOLE_BAR
-        bcs no
+        bcs done
         tay
         lda hole_pull,y
+        sta tmp+3
         ldy stage                       ; in the first round one can hold out without turning round
         bne :+
         cmp #FIRST_PULL
@@ -405,7 +406,8 @@ no_hole: jmp planet_pull
         sta ship_xl,x
         bcc no
         inc ship_xh,x
-no:     rts
+no:     jmp hole_draws
+done:   rts
 .endproc
 
 .proc fall_in                           ; an eighth of the way home every frame; keeps X
@@ -941,26 +943,18 @@ alive:  sta hp,y
         jsr draw_bombs
         pla
         tax
-:       rts
+:       jmp bring_back
 protect:
         ldy player
         lda #SHIELD_TIME
         sta shield,y
-        rts
-heal:   lda m_heal
-        sta tmp
-        ldy player
-        adc hp,y                        ; carry is clear
-        cmp #HP_MAX
-        bcc :+
-        lda #HP_MAX
-:       sta hp,y
+bring_back:                             ; whatever is taken brings the other dragon back. Y = the other one, if there are two
+        lda player
+        eor #1
+        tay
         lda players
         cmp #2
         bne show
-        tya                             ; grease brings the other dragon back
-        eor #1
-        tay
         lda ship_mode,y
         cmp #M_HIDDEN
         bne show
@@ -968,7 +962,7 @@ heal:   lda m_heal
         sta ship_mode,y
         sta speed_lo,y
         sta speed_hi,y
-        lda tmp
+        lda #HP_BACK
         sta hp,y
         inc flying
         lda #SHIP_MIN_X
@@ -976,6 +970,28 @@ heal:   lda m_heal
         lda #SAFE_FRAMES
         sta safe,y
 show:   rts
+heal:   lda m_heal
+        ldy player
+        adc hp,y                        ; carry is clear
+        sta tmp
+        cmp #HP_MAX
+        bcc :+
+        lda #HP_MAX
+:       sta hp,y
+        jsr bring_back
+        lda ship_mode,y                 ; what one of them has no room for is for the other one (alone: that one is not there)
+        bne show
+        lda tmp
+        sec
+        sbc #HP_MAX
+        bcc show
+        clc
+        adc hp,y
+        cmp #HP_MAX
+        bcc :+
+        lda #HP_MAX
+:       sta hp,y
+        rts
 .endproc
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed
@@ -990,9 +1006,8 @@ show:   rts
         jsr around_hole
         bcc eat
         rts
-:       lda hole_shown
+:       ldy hole_shown
         bmi no
-        ldy hole_shown
         lda ship_xh,x
         clc
         adc #24                         ; the nose

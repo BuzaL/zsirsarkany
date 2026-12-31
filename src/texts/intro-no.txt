@@ -2,4 +2,5 @@ intro        = "GARGANTUA, DET SVARTE HULLET, HAR SPIST OPP ALT FETTET VÅRT, ME
 intro_grease = "FETT: GJØR DEG STERK"
 intro_shield = "SKJOLD: INGENTING GJØR VONDT"
 intro_bomb   = "BOMBE: KNUSER ALT"
+intro_two    = "TO SPILLERE: HENTER / OGSÅ MAKKEREN TILBAKE"
 intro_hole   = "SVART HULL: SLUKER DEG!"

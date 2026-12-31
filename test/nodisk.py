@@ -46,7 +46,7 @@ class Machine:
         k = [0]
         def press(): k[0] += 1; self.v.joy(16 if k[0] % 40 < 4 else 0)
         self.until(lambda: self.b('state') in (1, 7), limit, press); self.v.joy(0)
-    def menu(self): return self.b('state') == 0 and self.b('idle') and not self.b('fade')
+    def menu(self): return self.b('state') == 0 and self.b('idle') and not self.b('fade') and not self.b('closed')
     def to_menu(self): self.v.joy(0, 1); self.v.joy(0, 2); self.until(lambda: self.b('state') == 4 and not self.b('fade'), 2000); self.v.run_frames(30); self.fire(); self.until(self.menu, 500); self.v.run_frames(20)
     def play(self): self.pilot.play(1); self.v.poke('safe', b'\x40\x40'); self.v.poke('hp', b'\x28\x28'); self.b('music_bar') > 40 and self.v.poke('ship_xh', bytes([min(self.b('ship_xh'), 60)]))
     def begin(self, stage, lap=0): self.v.poke('set_stage', bytes([stage])); self.v.poke('set_lap', bytes([lap])); self.fire(); self.until(lambda: self.b('state') in (1, 7), 60)
@@ -142,7 +142,7 @@ def moments(way):
         if what == 'reset': m.m.do('reset 8')
         else: m.m.do('detach 8'); what == 'side 2' and m.m.do('attach "%s" 8' % side2); m.until(lambda: False, 50 if what == 'out 1' else 400, play); m.back('plain')
         if where.startswith('save'): n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      the score is on the disk after {n / 50:.0f} s'); m.back('plain')
-        if m.b('state') != 1: m.until(lambda: not m.b('fade'), 300); m.b('state') and m.fire(); m.until(m.menu, 600); m.v.run_frames(10); m.begin(1); assert m.b('state') in (1, 7), 'no round has begun'
+        if m.b('state') != 1: m.until(lambda: not m.b('fade'), 300); m.b('state') and m.fire(); [(m.until(m.menu, 1200), m.v.run_frames(10), m.begin(1)) for _ in range(3) if m.b('state') not in (1, 7)]; assert m.b('state') in (1, 7), 'no round has begun'         # (the button may just have ended the show, which had begun by itself)
         n = m.until(lambda: m.b('state') == 1 and m.b('disk_have') == 1, 3000, play); say(n < 3000 and m.there('BLACK HOLE'), f'      the hole is there after {n / 50:.0f} s, in bar {m.b("music_bar")}')
         new_score(m, 'NEU'); leave(m); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'NEU') and [n for n in files(m.disk) if files(m.disk)[n] != F[n]] == ['SAVED'], f'      a new score is on the disk after {n / 50:.0f} s, nothing else has changed; the longest stop {last[1]} frames'); m.close()
 if __name__ == '__main__':

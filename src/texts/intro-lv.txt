@@ -2,4 +2,5 @@ intro        = "GARGANTUA, MELNAIS CAURUMS, APĒDA VISUS MŪSU TAUKUS AR VISU PO
 intro_grease = "TAUKI: DOD SPĒKU"
 intro_shield = "VAIROGS: NEKAS NESĀP"
 intro_bomb   = "BUMBA: SADRAGĀ VISU"
+intro_two    = "DIVATĀ: ATGRIEŽ ARĪ / TAVU BIEDRU"
 intro_hole   = "MELNAIS CAURUMS: APRIJ TEVI!"

@@ -116,9 +116,16 @@ build/intro-cart.prg: build/langfile.inc build/tune-fix.inc src/intro.s src/lang
 build/zsirsarkany.crt: build/langfile.inc build/intro-cart.prg build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
 	node tools/cart.js $(subst $(space),$(comma),$(FILMS))
 cart: build/zsirsarkany.crt
-# for looking at the films: F1, F3, F5 in the game's menu show them (in a build of its own, or say touch src/game/cart.s before and after)
-filmkeys:
+# for looking at the films: a cartridge of its own, build/zsirsarkany-films.crt, in whose menu F1, F3, F5 show the three films. The usual one stays as it is
+filmkeys: cart
+	cp build/zsirsarkany.crt build/usual.crt
+	touch src/game/cart.s
 	$(MAKE) cart FILM_KEYS='-D FILM_KEYS'
+	mv build/zsirsarkany.crt build/zsirsarkany-films.crt
+	touch src/game/cart.s
+	$(MAKE) cart
+	cmp build/zsirsarkany.crt build/usual.crt && rm build/usual.crt
+.PHONY: filmkeys
 
 # --- the music ---
 src/music/data.s: $(SONG) tools/song2sid.js

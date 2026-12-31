@@ -2,4 +2,5 @@ intro        = "KUA KAI A GARGANTUA, TE RUA PANGO, I TĀ TĀTOU HINU KATOA, ME T
 intro_grease = "HINU: KA KAHA KOE"
 intro_shield = "PĀKAI: KĀORE KOE E WHARA"
 intro_bomb   = "POMA: KA PĀKARU NGĀ MEA KATOA"
+intro_two    = "TOKORUA: KA WHAKAHOKI / MAI HOKI I TŌ HOA"
 intro_hole   = "RUA PANGO: KA HOROMIA KOE!"

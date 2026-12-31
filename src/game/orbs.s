@@ -68,8 +68,12 @@ sh_plasma:       .byte 4 + 1, EMBER + 14, DENSE + 4, EMBER + 14, 0
 sh_pellet:       .byte 8 + 0, BALL + 1, EMBER + 15, 0, 0, STOP
 sh_seeker:       .byte 8 + 0, BALL + 1, DENSE + 3, THIN + 14, EMBER + 6, 0, 0, STOP
 sh_tap:          .byte 8 + 0, BALL + 1, THIN + 10, 0, 0, STOP
-sh_mine:         .byte 8 + 1, EMBER + 5, BALL + 13, EMBER + 5, 0, 0, STOP
-sh_alarm:        .byte 8 + 1, EMBER + 2, BALL + 2, EMBER + 2, 0, 0, STOP
+sh_mine:         .byte 4 + 1, EMBER + 5, EMBER + 5, EMBER + 5, 0, 0      ; three rows high: so many pebbles it sweeps away
+                 .byte ROW + 8 + 1, EMBER + 5, BALL + 13, EMBER + 5, 0, 0
+                 .byte ROW + 12 + 1, EMBER + 5, EMBER + 5, EMBER + 5, 0, 0, STOP
+sh_alarm:        .byte 4 + 1, EMBER + 2, EMBER + 2, EMBER + 2, 0, 0
+                 .byte ROW + 8 + 1, EMBER + 2, BALL + 2, EMBER + 2, 0, 0
+                 .byte ROW + 12 + 1, EMBER + 2, EMBER + 2, EMBER + 2, 0, 0, STOP
 sh_big:          .byte 0 + 1, EMBER + 10, THIN + 10, EMBER + 10, 0, 0
                  .byte ROW + 4 + 2, EMBER + 10, DENSE + 10, FULL + 10, DENSE + 10, EMBER + 10, 0, 0
                  .byte ROW + 8 + 2, THIN + 10, FULL + 10, FULL + 1, FULL + 10, THIN + 10, 0, 0
@@ -165,6 +169,7 @@ fan_lo: .lobytes 0, -$b0, $b0
 fan_hi: .hibytes 0, -$b0, $b0
 .endproc
 
+.segment "CODE"
 .proc orbs_clear
         lda #0
         ldx #NUM_ORBS-1
@@ -173,6 +178,7 @@ fan_hi: .hibytes 0, -$b0, $b0
         bpl :-
         rts
 .endproc
+.segment "LATE2"
 
 .proc orbs_move                         ; the same, but when time is short they may wait: not twice in a row
         lda ready
@@ -201,6 +207,7 @@ next:   lda ob_on,x
         rts
 .endproc
 
+.segment "CODE"
 .proc orbs_end                          ; all of them go at once, with their pictures
         ldx #NUM_ORBS-1
 :       stx save_x
@@ -211,6 +218,7 @@ next:   lda ob_on,x
         bpl :--
         rts
 .endproc
+.segment "LATE2"
 .proc orb_end                           ; X = save_x = orb
         jsr orb_wipe
 .endproc                                ; falls through

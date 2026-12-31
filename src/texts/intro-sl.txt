@@ -2,4 +2,5 @@ intro        = "GARGANTUA, ČRNA LUKNJA, JE POJEDLA VSO NAŠO MAST, S PISKROM VR
 intro_grease = "MAST: TI DA MOČ"
 intro_shield = "ŠČIT: NIČ TE NE RANI"
 intro_bomb   = "BOMBA: RAZBIJE VSE"
+intro_two    = "V DVOJE: VRNEJO TUDI / SOIGRALCA"
 intro_hole   = "ČRNA LUKNJA: TE POGOLTNE!"

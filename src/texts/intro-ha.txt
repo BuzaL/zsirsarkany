@@ -2,4 +2,5 @@ intro        = "GARGANTUA, BAƘIN RAMI, YA CINYE DUK KITSENMU TARE DA TUKUNYAR. 
 intro_grease = "KITSE: YANA BA KA ƘARFI"
 intro_shield = "GARKUWA: BA ABIN DA ZAI CUTAR DA KAI"
 intro_bomb   = "BOM: YANA FASA KOMAI"
+intro_two    = "MUTUM BIYU: YANA DAWO / DA ABOKINKA KUMA"
 intro_hole   = "BAƘIN RAMI: YANA HAƊIYE KA!"

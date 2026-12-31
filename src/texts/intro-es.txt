@@ -2,4 +2,5 @@ intro        = "GARGANTÚA, EL AGUJERO NEGRO, SE HA COMIDO TODA NUESTRA GRASA, C
 intro_grease = "GRASA: TE DA FUERZA"
 intro_shield = "ESCUDO: NADA TE HACE DAÑO"
 intro_bomb   = "BOMBA: LO DESTROZA TODO"
+intro_two    = "EN PAREJA: TAMBIÉN / REVIVEN AL COMPAÑERO"
 intro_hole   = "AGUJERO NEGRO: ¡TE TRAGA!"

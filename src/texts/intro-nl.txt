@@ -2,4 +2,5 @@ intro        = "GARGANTUA, HET ZWARTE GAT, HEEFT AL ONS VET OPGEGETEN, MET POT E
 intro_grease = "VET: MAAKT JE STERK"
 intro_shield = "SCHILD: NIETS DOET JE PIJN"
 intro_bomb   = "BOM: SLAAT ALLES STUK"
+intro_two    = "MET Z'N TWEEËN: HALEN / OOK JE MAAT TERUG"
 intro_hole   = "ZWART GAT: SLOKT JE OP!"

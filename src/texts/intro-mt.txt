@@ -2,4 +2,5 @@ intro        = "GARGANTUA, IT-TOQBA SEWDA, KIELET IX-XAĦAM KOLLU TAGĦNA BIL-BO
 intro_grease = "XAĦAM: JAGĦTIK IS-SAĦĦA"
 intro_shield = "TARKA: XEJN MA JWEĠĠGĦEK"
 intro_bomb   = "BOMBA: TFARRAK KOLLOX"
+intro_two    = "FI TNEJN: IĠIBU LURA / LIL SIEĦBEK UKOLL"
 intro_hole   = "TOQBA SEWDA: TIBILGĦEK!"

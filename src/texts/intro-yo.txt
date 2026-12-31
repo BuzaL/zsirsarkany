@@ -2,4 +2,5 @@ intro        = "GARGANTUA, IHÒ DÚDÚ, TI JẸ GBOGBO Ọ̀RÁ WA TÌKÒKÒTÌK
 intro_grease = "Ọ̀RÁ: Ó Ń FÚN Ọ LÁGBÁRA"
 intro_shield = "APATA: KÒ SÍ OHUN TÓ LÈ PA Ọ́ LÁRA"
 intro_bomb   = "BỌ́MBÙ: Ó Ń FỌ́ OHUN GBOGBO"
+intro_two    = "ẸNI MÉJÌ: Ó TÚN Ń DÁ / ẸNÌKEJÌ RẸ PADÀ"
 intro_hole   = "IHÒ DÚDÚ: Ó Ń GBÉ Ọ MÌ!"

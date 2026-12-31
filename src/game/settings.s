@@ -473,7 +473,11 @@ set:    jsr amount
         bpl :-
         lda #CUSTOM
         sta set_level
+.ifdef CART
+        jsr cart_changed
+.else
         sta unsaved
+.endif
         lda #SFX_MENU
         bne redraw
 up:     dec set_line

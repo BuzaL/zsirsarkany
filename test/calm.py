@@ -25,6 +25,6 @@ for kind in kinds:
             f = NAMES[b('disk_file')]; t = n
             if not loads or loads[-1] != f: loads.append(f)
         motor += drive_mem(v, 0x1c00)[0] >> 2 & 1
-    say(sorted(loads) == ([] if kind == 'kernal' else ['HIGH SCORES-1', 'HIGH SCORES-2']), f'{kind}: {seconds} s in the menu; loaded: {", ".join(loads) or "nothing"}; the last block after {t * 4 / 50.12:.0f} s, the motor ran for {motor * 4 / 50.12:.0f} s')
+    say(sorted(set(loads)) == ([] if kind == 'kernal' else ['HIGH SCORES-1', 'HIGH SCORES-2']) and loads.count('HIGH SCORES-1') < 2 and motor * 4 < 50 * 50, f'{kind}: {seconds} s in the menu; loaded: {", ".join(loads) or "nothing"}; the last block after {t * 4 / 50.12:.0f} s, the motor ran for {motor * 4 / 50.12:.0f} s')
     say(not drive_mem(v, 0x1c00)[0] & 4, '      the motor is off'); say((shown.count('show') == 0 and shown.count('picture') > 1 if kind == 'kernal' else shown.count('show') > 2 and shown.count('picture') == 1) and 'table' in shown, f'      shown: {", ".join(str(x) for x in shown)}'); l.close()
 print(bad, 'wrong'); sys.exit(bad > 0)

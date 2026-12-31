@@ -2,4 +2,5 @@ intro        = "MUST AUK GARGANTUA SÕI ÄRA KOGU MEIE RASVA KOOS POTIGA. MEIL O
 intro_grease = "RASV: ANNAB JÕUDU"
 intro_shield = "KILP: MISKI EI TEE HAIGET"
 intro_bomb   = "POMM: PURUSTAB KÕIK"
+intro_two    = "KAHEKESI: TOOVAD KA / KAASLASE TAGASI"
 intro_hole   = "MUST AUK: NEELAB ALLA!"

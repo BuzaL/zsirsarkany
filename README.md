@@ -56,7 +56,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Két játékos:** két joystick, a másodiké az 1-es portban. Az 1. játékos bombája Q, megfordulása a bal Shift; a 2. játékosé K és @. Azért mások, mert a jobb Shift, a B és a szóköz ugyanazon a vonalon van, mint az 1-es joystick tűzgombja. Ketten egy C64 billentyűzetén nem lehet játszani.
 
- Ha az egyik sárkány kiesik, a társa egy zsírcseppel visszahozhatja.
+ Ha az egyik sárkány kiesik, a társa visszahozhatja: elég, ha zsírt, pajzsot vagy bombát vesz fel (ezt ő is megkapja). Félig teli zsírral jön vissza. Ami zsír az egyiknek már nem fér, az a másiké.
 
 **Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: Shift, vagy csak joystickkal: gyors előre-hátra és tűz (ha jobbra néz: jobb, bal, tűz; ha balra: bal, jobb, tűz; 1 másodpercen belül, vízszintesen). A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 
@@ -70,14 +70,14 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | piros | Tűzkúp: 45 fokos, rövid robbanás előre |
 | kék | Jégsugár: negyedére lassítja, amit nem tör össze; a közepes kő másodjára törik |
 | sárga | Géppuska: hármas sorozatok, kicsit szór |
-| fehér | Lézer: négyszer olyan gyors és hosszabb, a kicsi köveken átmegy, a közepesben és a nagyban elakad; a közepes kőből nem marad szilánk, de melegít |
+| fehér | Lézer: négyszer olyan gyors és hosszabb, mindenen átmegy; a közepes kőből nem marad szilánk, a nagynak egy lövés kettőt számít, de melegít |
 | narancs | Zsírrakéta: 2-3 sáv szélesen talál, a gyűrűje a szomszédokat is viszi |
 | türkiz | Hullám: fel-le kígyózik |
 | lila | Plazmagolyó: lassú, és kb. fél képernyőnyit repül. A kicsi köveken átmegy; egy közepes elveszi az ereje felét (kisebb golyó lesz), a második megállítja; a nagyot teljes erővel egyszerre szétrobbantja, de ott véget ér |
 | ezüst | Sörét: három golyó legyezőben, rövid hatótávval |
 | égkék | Célkövető: a legközelebbi, előtte lévő kő felé fordul, legfeljebb 45 fokban |
 | rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy golyót lő, ami úgy veszti az erejét, mint a plazma |
-| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban (a menüben 1 másodperc után magától) |
+| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban; három sor magasan közben elsöpri a kavicsokat (a menüben 1 másodperc után magától) |
 
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető.  A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
@@ -164,6 +164,7 @@ A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Z
     make sid      # zenék SID-lejátszóba: build/sid-release/
     make test-music   # a .sid fájlok és a zeneprogram a játékhoz mérve
     make cart     # cartridge: build/zsirsarkany.crt
+    make filmkeys # filmnéző cartridge: build/zsirsarkany-films.crt, a menüjében F1, F3, F5 = az 1., 2., 3. film
     make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
     python3 tools/variants.py        # a robbanások változatai: out/*.sid és .mp3
     python3 tools/verify_tunes.py    # minden dal ellenőrzése hangról hangra, folytatás minden szakasztól

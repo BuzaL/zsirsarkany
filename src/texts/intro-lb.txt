@@ -2,4 +2,5 @@ intro        = "GARGANTUA, DAT SCHWAARZT LACH, HUET EIST GANZT FETT GIESS, MAT D
 intro_grease = "FETT: MÉCHT STAARK"
 intro_shield = "SCHËLD: NÄISCHT DEET WÉI"
 intro_bomb   = "BOMM: SCHLÉIT ALLES FUTTI"
+intro_two    = "ZU ZWEE: BRÉNGEN OCH / DE PARTNER ZRÉCK"
 intro_hole   = "SCHWAARZT LACH: SCHLÉCKT DECH!"

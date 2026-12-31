@@ -2,4 +2,5 @@ intro        = "GARGANTUA, VRIMA E ZEZË, NA HËNGRI GJITHË YNDYRËN, BASHKË M
 intro_grease = "YNDYRA: TË JEP FORCË"
 intro_shield = "MBUROJA: ASGJË S'TË DHEMB"
 intro_bomb   = "BOMBA: THYEN GJITHÇKA"
+intro_two    = "NË DY: KTHEJNË EDHE / SHOKUN TËND"
 intro_hole   = "VRIMA E ZEZË: TË GËLLTIT!"

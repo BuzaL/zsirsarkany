@@ -2,4 +2,5 @@ intro        = "HỐ ĐEN GARGANTUA ĐÃ ĂN HẾT MỠ CỦA NHÀ MÌNH, CẢ H
 intro_grease = "MỠ: CHO BẠN SỨC MẠNH"
 intro_shield = "KHIÊN: KHÔNG GÌ LÀM ĐAU"
 intro_bomb   = "BOM: ĐẬP NÁT TẤT CẢ"
+intro_two    = "HAI NGƯỜI: ĐƯA CẢ / BẠN CÙNG CHƠI TRỞ LẠI"
 intro_hole   = "HỐ ĐEN: NUỐT CHỬNG BẠN!"

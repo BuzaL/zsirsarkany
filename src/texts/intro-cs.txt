@@ -2,4 +2,5 @@ intro        = "GARGANTUA, ČERNÁ DÍRA, SNĚDLA VŠECHEN NÁŠ TUK I S HRNCEM.
 intro_grease = "TUK: DODÁ TI SÍLU"
 intro_shield = "ŠTÍT: NIC TĚ NEZRANÍ"
 intro_bomb   = "BOMBA: ROZTŘÍŠTÍ VŠECHNO"
+intro_two    = "VE DVOU: VRÁTÍ DO HRY / I PARŤÁKA"
 intro_hole   = "ČERNÁ DÍRA: POHLTÍ TĚ!"
