@@ -179,7 +179,6 @@ t_clock: .res 1
 .import __TUNE_LOAD__
 .segment "FAR"
 .include "countries.inc"
-.include "heading.inc"
 .import __FAR_LOAD__
 .segment "EDGE"
 .include "edge.inc"
@@ -734,11 +733,51 @@ still_picture:
         inx
         cpx #8
         bne :-
-        ldx #111
-:       lda title,x
-        sta BITMAP + 320 + GLOBE_COL*8,x
+        ldx #87                         ; the heading, twice as big: one dot becomes one wide pixel, two lines high
+@heading: txa                           ; (character * 8 + line)
+        and #4
+        beq :+
+        lda #<320                       ; the lower half of the letters: a row further down
+:       clc
+        adc #<(BITMAP + 320)
+        sta p
+        lda #>(BITMAP + 320)
+        adc #0
+        sta p+1
+        txa
+        and #4
+        beq :+
+        inc p+1
+:       txa
+        and #$78
+        asl
+        sta tmp
+        txa
+        and #3
+        asl
+        ora tmp
+        tay
+        stx tmp
+        lda title,x
+        pha
+        tax
+        lda left_half,x
+        sta (p),y
+        iny
+        sta (p),y
+        tya
+        clc
+        adc #7
+        tay
+        pla
+        tax
+        lda right_half,x
+        sta (p),y
+        iny
+        sta (p),y
+        ldx tmp
         dex
-        bpl :-
+        bpl @heading
         jmp upper_half
 .segment "CODE"
 upper_half:                             ; (also when the picture comes back after a pause)
@@ -748,11 +787,13 @@ upper_half:                             ; (also when the picture comes back afte
         sta SCREEN + $e0,x
         inx
         bne :-
-        ldx #13
+        ldx #21
 :       lda #$55
-        sta SCREEN + 40 + GLOBE_COL,x
+        sta SCREEN + 40,x
+        sta SCREEN + 80,x
         lda #5
-        sta COLOURS + 40 + GLOBE_COL,x
+        sta COLOURS + 40,x
+        sta COLOURS + 80,x
         dex
         bpl :-
         ldx #13
@@ -3460,11 +3501,6 @@ freeze:                                 ; everything becomes characters, so that
         sta CHARS + C_TITLE*8,x
         dex
         bpl :-
-        ldx #23                         ; the last three characters: instead of the arrows
-:       lda title + 88,x
-        sta CHARS + C_ARROW*8,x
-        dex
-        bpl :-
         ldx #0
         txa
 :       sta SCREEN,x                    ; the upper half empty, and the lists of names
@@ -3488,18 +3524,15 @@ freeze:                                 ; everything becomes characters, so that
         sta SCREEN + 19*40 + 38
         sta SCREEN + 20*40 + 7
         sta SCREEN + 20*40 + 10
-        ldx #13
+        ldx #10                         ; (the heading as small as the name now)
 :       txa
-        cmp #11
-        bcc :+
-        adc #C_ARROW - 11 - C_TITLE - 1
         clc
-:       adc #C_TITLE
-        sta SCREEN + 40 + GLOBE_COL,x
-        lda #13
-        sta COLOURS + 40 + GLOBE_COL,x
+        adc #C_TITLE
+        sta SCREEN + 44,x
+        lda #5
+        sta COLOURS + 44,x
         dex
-        bpl :--
+        bpl :-
         ldx #13
 :       txa
         clc
