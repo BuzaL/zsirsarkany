@@ -445,6 +445,27 @@ fire_hit:                               ; Z clear: a button has gone down
         print_last t_ready, 11, 16, 13
 .endproc
 
+; The fuse of the vacuum bomb spits sparks: three lines in the top right corner of its sprite, four pictures
+BOMB_DATA = $4000 + SPR_BOMB * 64
+fuse_top:       .byte $30, $cc, $30, $00
+fuse_middle:    .byte $fc, $30, $fc, $3c
+fuse_low:       .byte $30, $cc, $30, $30
+
+.proc fuse_burns
+        lda frame
+        lsr
+        lsr
+        and #3
+        tay
+        lda fuse_top,y
+        sta BOMB_DATA + 2
+        lda fuse_middle,y
+        sta BOMB_DATA + 5
+        lda fuse_low,y
+        sta BOMB_DATA + 8
+        rts
+.endproc
+
 .proc bomb_keys
         ldx players
 next:   dex
@@ -537,6 +558,7 @@ done:   rts
         jsr rocks_hits
         jsr orbs_hits
         jsr bomb_keys
+        jsr fuse_burns
         jsr blast_update
         lda flying
         beq :+

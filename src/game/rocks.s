@@ -1556,11 +1556,7 @@ shot:   sta shot_beam
         tay
         lda bm_weapon,y
         sta shot_weapon
-        cmp #W_LASER
-        bne :+
-        jsr laser_meets
-        bcs unhurt
-:       txa
+        txa
         pha
         ldy r_kind,x
         cpy #K_BIG
@@ -1572,7 +1568,7 @@ shot:   sta shot_beam
         jsr rock_shot
         pla
         tax
-unhurt: jmp skip
+        jmp skip
 
 ; Rock X against dragon Y. A = the rock's left edge, already left of the dragon's right one.
 ; tmp+3 = 1 if they met.
@@ -1688,7 +1684,12 @@ big:    jsr slot_pair
         tax
         dec big_hp,x
         beq :+
-        lda #1
+        lda shot_weapon                 ; the laser counts twice
+        cmp #W_LASER
+        bne @once
+        dec big_hp,x
+        beq :+
+@once:  lda #1
         jsr paint_big
         lda #SFX_CLANK
         sta sound
