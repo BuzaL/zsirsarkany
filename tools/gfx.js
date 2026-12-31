@@ -90,11 +90,9 @@ const chars = [new Array(8).fill(0)]; const put = (c) => chars.push(c) - 1; cons
 def('CH_STAR', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 3 && x === p));
 def('CH_STREAK', chars.length); for (let p = 0; p < 8; p++) put(rows((x, y) => y === 4 && (x === p || x === p + 1 || (p === 7 && x === 6))));
 def('CH_STAR_END', chars.length);
-{ // pebbles: 6 x 6 pixels, 8 places one pixel apart. The same stone in all of them: when every place had its own turn, it went round 3 to 9 times a second, and that looks like a disc
-  const STONE = ['.##...', '#####.', '######', '.#####', '.####.', '..##..'], peb = (x, y) => STONE[y][x] === '#';
-  def('CH_PEBBLE', chars.length); const cells = [[], []];
-  for (let ph = 0; ph < 8; ph++) for (let cx = 0; cx < 2; cx++) { const c = rows((x, y) => { const X = cx * 8 + x - ph, Y = y - 1; return X >= 0 && X < 6 && Y >= 0 && Y < 6 && peb(X, Y); }); cells[cx].push(c.some((v) => v) ? put(c) : 0); }
-  def('CH_PEBBLE_END', chars.length); low.push(`.export pebble_left, pebble_right\npebble_left:\n${bytes(cells[0].reverse())}pebble_right:\n${bytes(cells[1].reverse())}`); globals.push('pebble_left, pebble_right'); }
+{ // pebbles: 6 x 6 pixels, a splinter and a wedge, each at four places two pixels apart; first what the last two of them have in the next character. The game draws them anew as they turn (stone_row in pebbles.s). A thirteenth place stays empty: the numbers behind it have to stay (cart.s)
+  const KINDS = [['......', '###...', '#####.', '.#####', '...##.', '......'], ['...#..', '..##..', '.####.', '#####.', '..####', '....##']];
+  def('CH_PEBBLE', chars.length); for (let at = -4; at < 8; at += 2) for (const kind of KINDS) put(rows((x, y) => (kind[y - 1] || '')[x - at] === '#')); put(new Array(8).fill(0)); def('CH_PEBBLE_END', chars.length); }
 const beam = (x, y, w) => y >= 0 && y < 4 && (y === 1 || y === 2 || (((x >> 1) + w + (y === 3 ? 1 : 0)) & 1) === 0);
 def('CH_BEAM', chars.length); for (let o = 0; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y - o, w)));
 def('CH_BEAM_LOW', chars.length); for (let o = 5; o < 8; o++) for (let w = 0; w < 2; w++) put(rows((x, y) => beam(x, y + 8 - o, w)));

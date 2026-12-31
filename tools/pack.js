@@ -516,6 +516,7 @@ function pack(input, entry, name, tailFile) {
     const early = INTRO ? EARLY : 0, behind = (start + at + bytes.length + 255) & 0xff00;
     if (early && start + at & 255) throw new Error('the tail must begin with a page');
     tail = { file: tailFile, at: start + at, early, behind, aside: behind + 0x100 };
+    for (const page = (a) => a >> 8; early && [0, 1, 2].some((i) => ((page(tail.at) + i) ^ (page(tail.aside) + i)) !== (page(tail.at) ^ page(tail.aside)));) tail.aside += 0x100;  // (unpack.s changes the one into the other with one EOR)
     data.fill(0, at, at + bytes.length);
   }
   const end = start + data.length;

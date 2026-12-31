@@ -11,7 +11,7 @@ lv_small:       .byte 128, 90 , 110, 140, 200, 220     ; chance of a small one, 
 lv_aim:         .byte 0  , 60 , 90 , 70 , 40 , 40     ; chance to come at the dragon's height
 lv_speed_lo:    .byte $b0, $b0, $d0, $e0, $20, $30     ; slowest rock (2 pixels / 256)
 lv_speed_rand:  .byte $3f, $7f, $7f, $9f, $3f, $3f     ; random extra, and-mask
-lv_pebbles:     .byte 18 , 10 , 7  , 4  , 5  , 5     ; 32nd notes between new pebbles, 0 = none
+lv_pebbles:     .byte 18 , 10 , 7  , 4  , 0  , 0     ; 32nd notes between new pebbles, 0 = none: near the hole there is enough to do
 lv_stars:       .byte 1,     1,     2,     2,     3,    4,      0,      0,      3,      0,     3   ; star speed
 lv_end:
 .assert lv_end - lv_stars = SECTION_KINDS && lv_big - lv_step = S_VOID, error, "one column per kind of section, please"

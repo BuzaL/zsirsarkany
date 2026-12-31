@@ -239,7 +239,7 @@ dust:   ldx #1                          ; three pebbles
 @one:   ldy dust_col,x
         lda #15
         sta plain
-        lda #CH_PEBBLE
+        lda #CH_PEBBLE + 4
         jsr put_both
         ldx count
         dex

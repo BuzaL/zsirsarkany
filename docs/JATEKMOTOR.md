@@ -47,7 +47,7 @@ A számolás egy része kétfelé van osztva, és csak minden második képkock�
 - A bolygó előtt a lövés a bolygó karaktereinek másolatába rajzolódik (`beam_on_planet`), lövésenként 19 karakter jut rá a bolygó gyűrűje mögött. A bolygó egy cellájához mindig ugyanaz a másolat tartozik, ezért semmi sem ugrál. A cella a lövés színét kapja, a színezés pedig egyetlen menetben megy végig az egész lövésen.
 - Vákuumbomba és tűzijáték (`blast.s`): szikrakarakterekből rajzolt gyűrű az állókép fölött. Egy lépés 4 képkocka, mindegyikben minden negyedik sor. Közben a csillagok és a kavicsok lassabban mozognak, így jut rá idő.
 - Ami a lövés és a vonal mögött van, arról másolat él `$C000`-tól, onnan áll vissza a kép.
-- Kavicsok (`pebbles.s`): 6x6 képpont, 1 képpontos lépés; minden helyzetnek saját rajza van, ettől forognak is. Ha kevés az idő, egy képkockára megállnak (`no_time_then`). A sugár hegye összetöri azt, amelyiknek a karakterét felülírná (`pebble_shot`).
+- Kavicsok (`pebbles.s`): 6x6 képpont, 2 képpontos lépés, két fajta: szilánk és ék. A karaktereiket a `stone_row` rajzolja újra folyamatosan, képkockánként két sort; ettől forognak, egymással szemben. Ha kevés az idő, egy képkockára megállnak (`no_time_then`). A sugár hegye összetöri azt, amelyiknek a karakterét felülírná (`pebble_shot`).
 - Vonzás (`attract` a `rocks.s`-ben): egyszerre egy tárgyat húz a közeli sárkányhoz; távolság és sebesség: `MAGNET_X`, `MAGNET_Y`, `MAGNET_SPEED`.
 - Ha kevés az idő, a csillagok is megállnak egy képkockára (`no_time_then`).
 - Bolygó (`planet.s`): tíz karakteroszlop gyűrűben, a program képkockánként tíz sorát tolja el egy képponttal.

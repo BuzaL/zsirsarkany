@@ -74,7 +74,7 @@ until(lambda: v.byte('state') == 3, 4000, die); say(v.byte('state') == 3 and not
 count = [0]
 def press(): count[0] += 1; v.joy(16 if count[0] % 40 < 4 else 0)
 # back to the menu with a new high score: it is saved in the meantime. The disk is a copy: what is on it afterwards?
-v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); until(lambda: v.byte('state') == 0, 1500, press); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
+v.poke('table', bytes([L_A + ord(c) - 65 for c in 'PROBA']) + bytes(1) + b'\x50\x12\x03'); v.poke('unsaved', b'\1'); f0 = v.clock(); until(lambda: v.byte('state') == 0, 1500, press); v.joy(0); say(v.byte('state') == 0, 'the menu: %.2f s' % ((v.clock() - f0) / CPU_HZ))
 if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
 else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
