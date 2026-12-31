@@ -75,8 +75,8 @@ until:        .res 1
 .endmacro
 
 .segment "CODE2"
-.proc cart_fetch                        ; piece A to X + 256 * Y, in slices that fit between two interrupts: nothing on the
-        stx cart_to                     ; screen or in the music notices
+.proc cart_find                         ; where piece A begins in the ROM, and its length: from now on cart_slice brings it to X + 256 * Y
+        stx cart_to
         sty cart_to+1
         ldx #0                          ; the directory: 4 bytes for each piece, from the first byte of the ROM on
         stx cart_bank
@@ -104,6 +104,10 @@ until:        .res 1
         pla
         sta cart_left                   ; slices
         rom_off
+        rts
+.endproc
+.proc cart_fetch                        ; piece A to X + 256 * Y, in slices that fit between two interrupts: nothing on the
+        jsr cart_find                   ; screen or in the music notices
 next:   lda $d01a                       ; (at the start there are no interrupts yet)
         beq go
         ldx event
@@ -112,7 +116,12 @@ next:   lda $d01a                       ; (at the start there are no interrupts 
         sbc $d012
         cmp #SLICE_LINES
         bcc next
-go:     rom_on
+go:     jsr cart_slice
+        bne next
+        rts
+.endproc
+.proc cart_slice                        ; the next 64 bytes. Z: that was the last one. Keeps X
+        rom_on
         ldy #0
 :       .repeat 4
         lda (cart_from),y
@@ -141,7 +150,6 @@ go:     rom_on
         sta cart_from+1
         inc cart_bank
 :       dec cart_left
-        bne next
         rts
 .endproc
 
@@ -219,13 +227,9 @@ no:     lda #0                          ; one interrupt of CIA 2 that nobody eve
 .segment "PAGE1"                        ; (not cleared, but cart_hole comes first)
 window_has:   .res 1
 .segment "CODE"
-.proc cart_show                         ; the show of the high scores: in the hole's place and in that of the character sets 1 to 3 (play_on repairs both). The menu
-        lda #WINDOW_SHOW                ; brings it, so that F7 does not have to
+.proc cart_show                         ; the show of the high scores: the part with which it begins, in the place of the character sets 1 to 3 (play_on repairs them). The
+        lda #WINDOW_SHOW                ; menu brings it, so that F7 does not have to. The other part comes into the hole's place while the show goes on: late_ in show.s
         sta window_has
-        lda #ITEM_SHOW1
-        ldx #<SHOW_CODE
-        ldy #>SHOW_CODE
-        jsr cart_fetch
         lda #ITEM_SHOW2
         ldx #<SHOW_REST
         ldy #>SHOW_REST

@@ -28,7 +28,7 @@
         beq done
         ldx part
         lda lv_pebbles,x
-        beq done
+        beq away                        ; near the hole: no new ones, and those that are there leave
         dec until_pebble
         bne done
         clc
@@ -40,6 +40,7 @@
         dex
         bpl :-
 done:   rts
+away:   jmp pebbles_leave
 free:   jsr random
         and #31
         cmp #25
@@ -217,12 +218,28 @@ stones:                                 ; for each turn a long splinter, then a 
 .endproc
 pebbles_update := pebbles_move::start    ; (:= so that test/bench finds it among the labels)
 
+.ifdef TAPE
+.segment "EXTRA"
+.else
+.segment "LATE"
+.endif
+.proc pebbles_leave                     ; faster and faster, up to a character in each frame: the last ones are gone in about two seconds
+        ldx pebble_last
+:       lda pb_v,x
+        adc #16                         ; (carry set or not does not matter)
+        bcs :+
+        sta pb_v,x
+:       dex
+        bpl :--
+        rts
+.endproc
 .proc drop_pebble                       ; pebble X is gone; keeps X, leaves its row in p and r
         jsr wipe_pebble
         lda #0
         sta pb_on,x
         rts
 .endproc
+.segment "CODE"
 .segment "CODE2"                        ; (there is room)
 .proc pebble_row                        ; the row of pebble X in p and r
         lda pb_lo,x

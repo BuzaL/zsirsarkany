@@ -203,7 +203,7 @@ def lost(look):
 def names(look, page): t = look.t['best']; look.page(page, [('best', 5, 8)], limit=60) if t.pics.count('') == 0 and len(t.g) == 24 else look.page(page, [('best', 5, 8 + (24 - len(t.g)) // 2)], limit=60)
 def show(look):
     g = look.g; _, t = look.t['best'].rest(); d = t.dots(2, 2); h, w = d.shape
-    if not g.until(lambda: g.ram[0xffff] == 0xe0, 1500): return look.wrong('the show', 'it does not come')
+    if not g.until(lambda: g.ram[0xffff] == 0xc8, 1500): return look.wrong('the show', 'it does not come')
     best, whole = 0, np.zeros(len(t.g))
     for n in range(150):                                  # the letters fall into their places, then they nod now and then
         g.run_frames(4)

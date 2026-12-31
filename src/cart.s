@@ -31,9 +31,14 @@ again:  sei
         lda #$35
         sta $01
         jmp ENTRY                       ; the language menu
-intro:  sec
+intro:  cpx RECORD + REC_CONTINENT      ; in another language nobody has seen it yet
+        bne :+
+        cpy RECORD + REC_LINE
+        bne :+
         bit intro_seen
-        bpl go                          ; (keeps A and the carry)
+        bmi play
+:       sec
+        bcs go                          ; always
 play:   clc
 go:     sei
         php

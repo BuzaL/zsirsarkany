@@ -15,7 +15,7 @@ def say(ok, text):
 if RETURN: import shutil; drive.DISK = shutil.copy(drive.DISK, '/tmp/namefly.d64')
 l = Load(disk=drive.DISK, wait=170, rw=RETURN, extra=('-controlport1device', '0', '-controlport2device', '0') if RETURN else ()); v = l.v         # (VICE's joysticks hold down half of the keyboard)
 if RETURN: v.joy = lambda j=0, p=2: v.key('return', bool(j))
-l.choose(); l.finish(20); v.labels = load_labels(BUILD + '/game.lbl'); v.frame = 0; b = v.byte; show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; menu = lambda: b('state') == 0 and b('idle') and not b('fade') and not b('closed')
+l.choose(); l.finish(20); v.labels = load_labels(BUILD + '/game.lbl'); v.frame = 0; b = v.byte; show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; menu = lambda: b('state') == 0 and b('idle') and not b('fade') and not b('closed')
 def until(cond, limit):
     n = 0
     while not cond() and n < limit: v.run_frames(1); n += 1

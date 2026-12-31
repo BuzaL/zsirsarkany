@@ -169,7 +169,7 @@ def lang():                                     # the language is there after sw
         until(v, lambda: steady(v, TITLE), 300); l = now(v); m = off(v); say(m == n + 1 and l != old, f'{key}: {l}, {m} records'); n = m; on(l, key)
 
 def table():                                    # the show of the high scores
-    v = start(); choose(v); to_menu(v); put_scores(v); there_ = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; late = v.byte('lost')
+    v = start(); choose(v); to_menu(v); put_scores(v); there_ = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; late = v.byte('lost')
     until(v, there_, 3000); v.run_frames(20); late = v.byte('lost'); v.run_frames(400); shot(v, 'show'); say(there_(), f"by itself, late pictures: {v.byte('lost') - late & 255}"); n = until(v, lambda: not there_(), 1000); until(v, lambda: steady(v, TITLE), 200)
     say(steady(v, TITLE) and there(v), f'then the menu, after {(n + 420) / 50.12:.1f} s, and the hole is in memory again'); until(v, there_, 6000); v.run_frames(50); v.key('f5'); v.run_until('cart_switch'); v.key('f5', False); until(v, lambda: steady(v, TITLE), 400)
     say(there(v) and not differs(v, 'ur'), f"F5 in the show: the next language {differs(v, 'ur')}"); v.close()

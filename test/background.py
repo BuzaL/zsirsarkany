@@ -45,7 +45,7 @@ if 'vortex' in sys.argv:                        # the dragon with its bar until 
     a = load_labels(BUILD + '/loader.lbl')['sync'] + 5; assert drive_mem(v, a, 3) == b'\x2c\x00\x1c'; [drive_poke(v, a + i, x) for i, x in enumerate(b'\xa9\x80\xea')]
     v.run_frames(20); v.poke('disk_have', b'\0'); choose(); v.run_frames(1500); shot('missing'); say(waits() and v.byte('disk_missing'), 'no disk: it waits, and shows that (test/nodisk.py)'); [drive_poke(v, a + i, x) for i, x in enumerate(b'\x2c\x00\x1c')]; t = v.clock(); n = until(lambda: not waits(), 1500); say(n < 1500 and v.byte('state') == 1, 'the disk again: the round begins after %.1f s' % ((v.clock() - t) / CPU_HZ)); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)
 if 'f7' in sys.argv:                            # the show is not thrown away while it is on its way
-    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; dots = lambda: v.mem(0x6000 + 20 * 40 + 18, 3) == bytes([102]) * 3   # (CH_DOT)
+    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; dots = lambda: v.mem(0x6000 + 20 * 40 + 18, 3) == bytes([102]) * 3   # (CH_DOT)
    
     def f7(at): v.run_until(v.sym(at)); v.poke('f7_hit', b'\1'); v.run_frames(3); until(lambda: v.byte('state') == 6, 30); say(v.byte('state') == 6, 'F7: the table')
     def fire(): v.joy(16); v.run_frames(5); v.joy(0); v.run_frames(40)
@@ -79,7 +79,7 @@ if DOS: say(v.byte('disk_alive') == 0, 'saved by the KERNAL')
 else:
     lost = v.byte('lost'); n = until(lambda: not v.byte('disk_save'), 1500); say(v.byte('disk_alive') == 1 and n < 1500, 'saved in the background: %.1f s, late frames %d' % (n / 50.12, v.byte('lost') - lost & 255))
 shot('menu')
-show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'
+show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'
 n = until(lambda: v.byte('disk_have') == 2 and not v.byte('disk_state'), 1500); say(there('HIGH SCORES-1') and v.mem(0x4f00, len(F['HIGH SCORES-2'][1]) - 2, 'ram') == F['HIGH SCORES-2'][1][2:], 'the show is there: %.1f s after the menu' % (n / 50.12))
 until(show, 3000); v.run_frames(300); shot('table'); say(show(), 'and it is shown'); until(lambda: not show(), 1500); until(lambda: v.byte('state') == 0, 100)
 busy = [0]; quiet = lambda: busy.__setitem__(0, busy[0] + (v.byte('disk_state') != 0))

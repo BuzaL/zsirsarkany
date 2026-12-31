@@ -16,7 +16,7 @@ for kind in kinds:
     if kind == '1571': kw = dict(extra=['-dos1571', stub(True), '-drive8type', '1571'])
     if kind == 'kernal': b = open(stub(), 'rb').read(); deaf = WORK + '/deaf.bin'; open(deaf, 'wb').write(b.replace(b'\x6c\x52\x00', b'\x60\xea\xea')); kw = dict(stubrom=deaf)
     l = Load(wait=170, **kw); v = l.v; l.choose(); assert l.finish(400 if kind == 'kernal' else 25); v.labels = load_labels(BUILD + '/game.lbl'); b = v.byte; loads, shown, motor, lost, t = [], [], 0, None, 0
-    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'
+    show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'
     for n in range(seconds * 50 // 4):
         v.run_frames(4); s = 'show' if show() else {0: 'menu', 4: 'picture', 6: 'table'}.get(b('state'), b('state'))
         if n < 200 and s in (0, 'menu') and not shown: continue

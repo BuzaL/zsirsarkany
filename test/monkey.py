@@ -68,7 +68,7 @@ else:
         def close(self): (self.l if MODE == 'vice' else self.v).close()
 m = Machine(); b = m.byte
 def screen():                                                            # -> what is on the screen, and does it stand still?
-    if b(0xffff) == 0xe0: return 'table %d' % b('mode'), True                                           # the show has the interrupts
+    if b(0xffff) == 0xc8: return 'table %d' % b('mode'), True                                           # the show has the interrupts
     s = b('state')
     if s == 0: return 'menu', not b('fade') and not b('page_slide') and not b('closed') and b('idle') + 256 * b('idle', 1) > 0      # (closed: a black screen, the menu is being made)
     if s == 4: return 'picture', not b('fade')
@@ -102,8 +102,8 @@ while len(steps) < STEPS:
     where, still = last; k = r.choice(list(KEYS) + list(STICK) + ['f7', 'stop', 'space', 'return']); hold = r.choice((2, 4, 8, 8, 20, 60, 120)); hold = max(hold, 2 * m.jump)
     if where == 'game' and r.random() < .5: k = 'stop'
     if where == 'result' and r.random() < .3: m.poke('score', 0x50, 0x40, r.choice((0, 9)))
-    time_ = b('idle') + 256 * b('idle', 1) if where in ('picture', 'menu') else 0; short = where in ('table 0', 'table 2') and b(0xffff) == 0xe0 and b('time_left') + 256 * b('time_left', 1) < hold + 60
-    if where == 'table 0' and b(0xffff) != 0xe0: short = b('idle', 1) > 1 or MODE == 'vice'
+    time_ = b('idle') + 256 * b('idle', 1) if where in ('picture', 'menu') else 0; short = where in ('table 0', 'table 2') and b(0xffff) == 0xc8 and b('time_left') + 256 * b('time_left', 1) < hold + 60
+    if where == 'table 0' and b(0xffff) != 0xc8: short = b('idle', 1) > 1 or MODE == 'vice'
     old = settings(); steps.append((where, k, hold, calm)); m.key(k, 1)
     for _ in range(hold // m.jump): frame(k not in IDLE)
     m.key(k, 0)

@@ -155,6 +155,38 @@ table_fetch:
 .endproc
 .segment "EXTRA"
 
+.ifndef CART
+.ifdef TAPE
+.segment "SPARE"
+.else
+.segment "LATE"
+.endif
+.proc table_cell                        ; for table_draw: a figure or a character, and its colour. Keeps X
+digit:  clc
+        adc #CH_0
+cell:   sta (p),y
+        tya                             ; the light: white in the middle, yellow or orange on both sides
+        sec
+        sbc tmp+3
+        cmp #3
+        bcs plain
+        lsr                             ; (0, 1, 2: carry only for 1)
+        bcc edge
+        lda #1
+        bne put                         ; always
+edge:   lda tmp+1                       ; yellow; orange on the yellow and the silver line (7 and 15), where it would hardly be seen
+        and #7
+        cmp #7
+        lda #7
+        adc #0
+        bne put                         ; always
+plain:  lda tmp+1
+put:    sta (r),y
+        iny
+        rts
+.endproc
+.segment "EXTRA"
+.endif
 place_colour: .byte 7, 15, 8, 13, 5     ; gold, silver, bronze, light green, dark green, as in the show (show.s)
 .proc table_draw                        ; every frame
         lda #<best_text
@@ -171,6 +203,14 @@ place_colour: .byte 7, 15, 8, 13, 5     ; gold, silver, bronze, light green, dar
         sta tmp+2
         ldx #TABLE_LINES-1
 row_:   stx count
+.ifndef CART                            ; (there the show comes at once)
+        lda frame                       ; a light runs along the lines, leaning: the column where it begins. Once in 128 frames
+        lsr
+        sec
+        sbc count
+        and #63
+        sta tmp+3
+.endif
         txa
         asl
         adc #TABLE_ROW
@@ -225,6 +265,7 @@ points: lda table,x
         dex
         bpl row_
         rts
+.ifdef CART
 digit:  clc
         adc #CH_0
 cell:   sta (p),y
@@ -232,6 +273,10 @@ cell:   sta (p),y
         sta (r),y
         iny
         rts
+.else
+digit   = table_cell::digit
+cell    = table_cell::cell
+.endif
 times_9: .byte 0, 9, 18, 27, 36
 .endproc
 
@@ -264,10 +309,10 @@ show_it:
         jsr show_table
         jmp leave                       ; (and there it comes again)
 .elseif .not .defined(TAPE)
-        lda disk_have                   ; is the show there?
-        eor #FILE_TABLE
-        ora disk_state
-        ora disk_save
+        lda table_half                  ; is the show there, the part that begins?
+        and #1
+        eor #1
+        ora disk_save                   ; (show_irq cannot write)
         bne :+
         lda table_mode
         jsr show_table

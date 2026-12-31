@@ -23,7 +23,7 @@ class Game(Core):
         n = 0
         while not f() and n < limit: each(); self.run_frames(1); n += 1
         return n
-    def show(self): return self.ram[0xffff] == 0xe0
+    def show(self): return self.ram[0xffff] == 0xc8
     def in_menu(self): return self.b('state') == 0 and self.b('idle') > 0 and not self.b('fade')
     def menu(self): self.until(lambda: self.b('state') == 4 and not self.b('fade') and self.frame > 60); self.run_frames(30); self.tap(FIRE); self.until(self.in_menu); self.run_frames(30)
     def code(self):                                         # what differs from the file; the player changes some of its own instructions, always the same
@@ -91,7 +91,7 @@ def pictures(out):
     for l in langs:
         g = Raw(l); g.L.set_key(*F7, 1); g.run_frames(5); g.L.set_key(*F7, 0); g.run_frames(30)
         for n, a in (('top1', 0xe000), ('top2', 0x4f00)): d = file(n + '.prg')[2:]; g.ram[a:a + len(d)] = list(d)
-        g.poke('table_mode', 0); g.poke('disk_have', 2); g.until(lambda: g.ram[0xffff] == 0xe0, 100); g.pics = []; g.run_frames(150); g.shot(); g.run_frames(85); g.shot(); all_.append(g.pics); print(l, end=' ', flush=True)
+        g.poke('table_mode', 0); g.poke('disk_have', 2); g.poke('table_half', 1); g.until(lambda: g.ram[0xffff] == 0xc8, 100); g.pics = []; g.run_frames(150); g.shot(); g.run_frames(85); g.shot(); all_.append(g.pics); print(l, end=' ', flush=True)
     for k in range(0, len(all_), 24):
         part = [p for t in all_[k:k + 24] for p in t]; w, h = part[0].size; sheet = Image.new('RGB', (w * 6, h * -(-len(part) // 6)))
         for i, p in enumerate(part): sheet.paste(p, (i % 6 * w, i // 6 * h))

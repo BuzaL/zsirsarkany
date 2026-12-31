@@ -12,7 +12,8 @@
 ; cycles for each frame, and only while something is being loaded.
 ;
 ; The show of the high scores (show.s) is the third one to come there; it has a second part, which comes first and lies in the
-; character sets 1 to 3: only a round and the picture on the screen use those (table_half; copy_sets repairs them).
+; character sets 1 to 3: only a round and the picture on the screen use those (table_half; copy_sets repairs them). With that part
+; the show begins, and its interrupt calls disk_frame as the game's does: the other part comes while it goes on.
 ;
 ; disk_want  what should be there: FILE_LOGO, FILE_HOLE or FILE_TABLE. Anybody can change it at any time
 ; disk_have  what is there, complete; NOTHING while it changes
@@ -71,7 +72,7 @@ disk_alive: .res 1              ; 1: our program is in the drive, LOST: it has b
 disk_pause: .res 1              ; until the next try, in steps of 4 frames
 disk_rest:  .res 1              ; and how long it was the last time
 disk_missing: .res 1            ; <> 0: nothing comes any more, or not from our disk
-table_half: .res 1              ; 1 = the second part of FILE_TABLE is there
+table_half: .res 1              ; bit 0: the second part of FILE_TABLE is there; bit 7: the first one is there, only the second has to come again
 disk_known: .res FILE_COUNT * 2 + 1 ; from HANDOVER
 disk_file_t: .res 1             ; the place of the saved file
 disk_file_s: .res 1
@@ -132,7 +133,8 @@ out:    rts
 :       cpx #FILE_TABLE                 ; (X = disk_want, and that is not disk_have)
         bne :+
         lda table_half
-        bne :+
+        lsr
+        bcs :+
         inx
 :       ldy disk_known + FILE_COUNT,x
         lda disk_known,x
@@ -240,7 +242,8 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
 done:   cpx #FILE_TABLE + 1
         bne :+
         inc table_half                  ; that was the first half of the show, the other one follows
-        bne rests                       ; always
+        bpl rests
+        dex                             ; or it has been there all the time
 :       stx disk_have
         jmp finish
 damaged: lda disk_missing               ; it has not found anything at all
@@ -795,6 +798,7 @@ out:    rts
         rts
 .endproc
 
+.segment "CODE3"
 .proc disk_delay                        ; X times 10 ms (lines 0 and 256)
         lda $d012
         bne disk_delay
@@ -804,6 +808,7 @@ out:    rts
         bne disk_delay
         rts
 .endproc
+.segment "CODE2"
 
 .proc disk_wait_dos                     ; a 1541 needs up to two seconds
         lda disk_left
@@ -893,10 +898,14 @@ out:    rts
         sta $dd0e
         txa
         jsr K_LOAD
-        bcs :+                          ; not there: it is tried again
+        bcs :++                         ; not there: it is tried again
         lda disk_want
         sta disk_have
-        lda $dd0e
+        eor #FILE_TABLE
+        bne :+
+        lda #1                          ; (both parts: table_fetch)
+        sta table_half
+:       lda $dd0e
         and #1                          ; still running?
         sta disk_fast
 :       lda no_loader                   ; (then a round begins without its hole)

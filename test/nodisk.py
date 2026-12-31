@@ -92,7 +92,7 @@ def film(way):
     m = Machine(); v = m.v; m.to_menu(); m.begin(4); m.until(lambda: m.b('disk_have') == 4 and m.b('state') == 1, 2500); v.run_frames(60); m.out(way); v.poke('round', b'\4'); m.win(); v.run_frames(300); m.onward(); m.until(lambda: sign(m), 900); v.run_frames(30); m.shot('film-' + way)
     say(m.b('round') in (5, 6) and waits(m), f'film, {way}: no film; stage 2 of round 2 waits for the hole'); s, ok = comes_back(m, way, lambda: m.b('state') == 1); say(ok and m.b('lap') == 1 and m.b('stage') == 1, f'      it begins {s:.1f} s after the disk is back'); m.close()
 def menu(way):
-    m = Machine(); v = m.v; m.to_menu(); m.out(way); show = lambda: v.mem(0xffff, 1, 'ram') == b'\xe0'; seen = []
+    m = Machine(); v = m.v; m.to_menu(); m.out(way); show = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; seen = []
     def look(): s = 'show' if show() else m.b('state'); seen and seen[-1] == s or seen.append(s)
     lost = m.b('lost'); m.until(lambda: False, 3600, look); say({0, 6} >= {s for s in seen if s != 4} and 'show' not in seen and 6 in seen, f'menu, {way}: 72 s without a disk: screens {seen}, late frames {m.b("lost") - lost & 255}')
     t = v.clock(); m.back(way); m.until(show, 6000); say(show(), f'      the show comes back by itself: {(v.clock() - t) / CPU_HZ:.1f} s'); m.until(lambda: not show(), 3000); m.until(show, 6000); say(show(), f'      and again, with nothing to load: {(v.clock() - t) / CPU_HZ:.1f} s'); m.shot('menu-' + way)

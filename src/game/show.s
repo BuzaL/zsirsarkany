@@ -4,11 +4,13 @@
 ; off the lines, and the last name that was entered goes for a walk. It first was a program of its own (endings/best).
 ; Nothing of it is in the game's file. It comes from the disk while the menu or the table of a round is on the screen (disk.s),
 ; or from the cartridge's ROM (cart.s), in two pieces:
-;   1  code, to where the opening picture and the black hole take turns ($E000)
-;   2  everything else, into the character sets 1 to 3 ($4F00-$5FFF), which only a round and the opening picture use. "begin"
-;      runs there and moves the rest to the copy of the still picture, behind the I/O chips and into the first set.
-; Its variables are those of a round: rocks, beams, the dragons, and what goes to the disk. So it has to be loaded again for
-; every show; "over" makes everything usable again for the menu.
+;   SHOW_REST  the heading, the lines, the dragons that write them, into the character sets 1 to 3 ($4F00-$5FFF), which only a
+;      round and the opening picture use. It comes first, and the show begins as soon as it is there. show_table runs there and
+;      moves what goes on to the copy of the still picture, behind the I/O chips and into the first set.
+;   SHOW_CODE  rocks, blows, letters that nod and that fly, to where the opening picture and the black hole take turns ($E000).
+;      It runs there, and it may come while the show goes on (late_ in show_irq): "rest" says that it is there.
+; Its variables are those of a round: rocks, beams, the dragons. "over" makes everything usable again for the menu; when a name
+; has flown, its letters lie where the first piece has been, and only that one has to be loaded again.
 ;
 ; show_table: A = 0: nobody has asked for it. The table is there at once; it ends after 15 seconds, or when somebody
 ;                   touches something
@@ -27,8 +29,15 @@
 .include "show.inc"
 SHOW_CODE = $e000               ; the two pieces, see cfg/game.cfg
 SHOW_REST = $4f00
-SHOW_TAIL = $cf37               ; behind SHOWB, up to GAP
-.assert SHOW_TAIL >= __SHOWB_RUN__ + __SHOWB_SIZE__, lderror, "SHOWB is longer now"
+LAST_ROOM = SHOW_CODE + $1300 - 330 ; behind the first piece
+.import __SHOWA_SIZE__
+.assert SHOW_CODE + __SHOWA_SIZE__ <= LAST_ROOM, lderror, "no room for the variables"
+
+LATE_LINE = 280                 ; DISK_LINE; a cartridge has none
+.ifndef CART
+.assert LATE_LINE = DISK_LINE, error, "one line, please"
+.endif
+CART_SLICES = 3                 ; of 64 bytes for each picture: from LATE_LINE to line 18 or so, before the first sprite
 
 LINES_   = 6                    ; heading and five entries
 PER_LINE = 13                   ; letters: place, six of the name, six digits
@@ -192,9 +201,8 @@ m_msb    = b_msb
         room letters_in, LINES_
         room fl_r, LINES_       ; the light that runs along a line: how far it is, 0 = none
         room fl_c, LINES_       ; and where it has begun
-        from_here bm_path, LINES_ * 40  ; beams, and the first pebbles
+        from_here LAST_ROOM, 330
         room map, LINES_ * 40   ; upper character of every cell, 0 = blank
-        from_here SHOW_TAIL, $cfe8 - SHOW_TAIL
         room letter_ch, 5 * PER_LINE + HEAD_LETTERS
         room knock, 1           ; wanted: line + 1
         room roar, 1            ; 1 = fire
@@ -202,7 +210,12 @@ m_msb    = b_msb
         room head_col, 1        ; where the heading begins
         room head_left, 1       ; the same as a place for rocks
         room time_left, 2       ; frames until it ends, 0 = it does not end by itself
+        from_here bm_path, 160          ; beams
 ; letters that nod
+        room rest, 1            ; 1 = the second piece is there
+        room screen_, 1         ; $d011 in the picture
+        room own_ink, 1         ; the name that flies: its colour
+        room own_glow, 1        ; and that of its glimmer
         room nd_line, NODS      ; $ff = free
         room nd_lt, NODS
         room nd_wait, NODS
@@ -267,7 +280,7 @@ DR_SIZE = 9
         room rock_count, 1
         room gold_at, 1
         room wave_now, 1
-        room far, 1             ; 1 = a rock takes 128 frames to its goal, else 64
+        room far, 1             ; 5 = a rock takes 128 frames to its goal, 4 = 64
         room l_home, 1          ; a letter that has just sat down
         room nm_rest, 1         ; until the name may leave again, in steps of 4 frames
         room nm_wait, 1         ; ... and until somebody sees to it
@@ -275,10 +288,9 @@ DR_SIZE = 9
         room kn_note, 1
         room roar_at, 1
         .assert used_ <= limit_, error, "the variables of the show do not fit"
-.segment "SHOWD1"
-        show_tables                     ; (the end of its file: with the next three tables it would need one more block on the disk)
 .segment "SHOWA"
-        show_tables_2
+        show_tables
+.segment "SHOWB"
 line_row:     .byte TOP_ROW
               .repeat LINES_ - 1, i
               .byte FIRST_ROW + 4 * i
@@ -299,8 +311,9 @@ place_low:    .byte 8, 8, 15, 8, 5, 5
 ; Fixed events of a picture: raster line, what. $80 = music, $c0 = the next picture, else twice the line of the table:
 ; its own fine scroll from here on; + 1 = back to normal behind it.
 ; (the text of line i begins at raster line 91 + 32 * i, the heading at 59)
-sp_line:      .byte PLAY_LINE_A, 51, 77, 83, 109, 115, 141, 147, 173, 179, PLAY_LINE_B, 205, 211, 237, 251
-sp_what:      .byte $80, 0, 1, 2, 3, 4, 5, 6, 7, 8, $80, 9, 10, 11, $c0
+; $a0 = the disk or the cartridge, at LATE_LINE, which is beyond 255: the first event after the next picture has been shown
+sp_line:      .byte <LATE_LINE, PLAY_LINE_A, 51, 77, 83, 109, 115, 141, 147, 173, 179, PLAY_LINE_B, 205, 211, 237, 251
+sp_what:      .byte $a0, $80, 0, 1, 2, 3, 4, 5, 6, 7, 8, $80, 9, 10, 11, $c0
 .assert * - sp_what = sp_what - sp_line, error, "one event for each line_l, please"
 EVENTS_ = * - sp_what
 .assert PLAY_LINE_B > 181 && PLAY_LINE_B < 205, error, "the events must be in order"
@@ -310,8 +323,8 @@ heat_colours:
               .byte 0, 7, 1, 1, 1, 7, 7, 10, 8, 8, 2, 9
 HEAT_END = * - heat_colours
 BLAZES   = 2                    ; so many steps are flames
-blaze_top:    .byte CH_BLAZE, CH_BLAZE + 1
-blaze_low:    .byte CH_BLAZE + 1, CH_BLAZE
+blaze_top:    .byte CH_BLAZE
+blaze_low:    .byte CH_BLAZE + 1, CH_BLAZE ; (its first one is the second one of blaze_top)
 
 .segment "SHOWD2"
 ; sparks: colours from the end to the beginning, 4 frames each
@@ -319,13 +332,14 @@ ramps:        .byte 9, 9, 2, 8, 8, 7, 7, 1      ; from a rock
               .byte 11, 11, 11, 12, 12, 11, 12, 15 ; smoke
               .byte 9, 2, 8, 8, 10, 7, 7, 1     ; embers
               .byte 6, 14, 14, 3, 3, 13, 1, 1   ; a letter comes home
-.segment "SHOWD3"
 R_ROCK = 0
 R_SMOKE = 8
 R_EMBER = 16
 R_HOME = 24
+.segment "SHOWD3"
 dots:         .byte $c0, $60, $30, $18, $0c, $06, $03, $03
 
+.segment "SHOWA"
 ; rocks: small, medium, the other medium
 k_sprite:     .byte SPR_SMALL, SPR_MEDIUM1, SPR_MEDIUM2, SPR_SMALL
 k_frames:     .byte SMALL_FRAMES, MEDIUM1_FRAMES, MEDIUM2_FRAMES, SMALL_FRAMES
@@ -333,10 +347,10 @@ k_radius:     .byte 5, 8, 8, 5
 k_middle:     .byte 5, 1, 1, 5          ; 10 - line of the picture's middle
 rock_ink:     .byte 12, 15, 8, 12, 10, 15, 12, 9
 
-.segment "SHOWA"
 ; ---------------------------------------------------------------------------
 ; Interrupts
 ; ---------------------------------------------------------------------------
+.segment "SHOWB"
 show_irq:
         pha
         txa
@@ -409,6 +423,7 @@ fixed:  ldx s_at
         bpl shake
         asl
         bmi new_picture
+        bne late_
         jsr next_fixed                  ; the music; sprites may interrupt it
         jsr earlier
         sta $d012
@@ -430,7 +445,7 @@ shake:  lsr
         lda sh_now,y
 :       sta $d016
         jsr next_fixed
-        jmp irq_next
+        bne irq_next                    ; always
 
 next_fixed:                             ; lines that stand still need nothing
         ldx s_at
@@ -446,6 +461,28 @@ next_fixed:                             ; lines that stand still need nothing
         lda sp_line,x
         sta s_line
         rts
+
+late_:  lda screen_                     ; the other lines are below 256
+        sta $d011
+.ifdef CART
+        lda rest
+        bne have_it
+        ldx #CART_SLICES
+:       jsr cart_slice
+        beq :+
+        dex
+        bne :-
+        beq have_it                     ; always
+:       inc rest                        ; that was the last one
+have_it:
+.else
+        jsr disk_frame
+.endif
+        lda #$ff
+        sta $d015
+        jsr next_fixed
+        jsr earlier
+        jmp irq_set                     ; (still in front of the first line, whatever $d012 says)
 
 new_picture:
         lda ready
@@ -492,6 +529,10 @@ same_l: ldx front                       ; the first eight sprites
         sta $d016
         ldx #0
         stx s_at
+        stx $d015                       ; no sprites from LATE_LINE on: they match these lines, too. (Those that have begun go on)
+        lda screen_
+        ora #$80
+        sta $d011
         lda sp_line
         sta s_line
         inc frame
@@ -503,6 +544,7 @@ same_l: ldx front                       ; the first eight sprites
 ; (attack, decay and release alike), the loudness is moved by the sustain level. (100 calls a second)
 ; ---------------------------------------------------------------------------
 KNOCK_CALLS = 13
+.segment "SHOWD1"
 .proc hs_sound
         lda burst_
         beq :+
@@ -570,7 +612,6 @@ fire:   lda roar
         sta $d40c
 out:    rts
 .endproc
-.segment "SHOWD2"
 knock_loud: .byte $01, $11, $21, $31, $41, $51, $61, $71, $91, $a1, $c1, $e1, $f1
 .assert * - knock_loud = KNOCK_CALLS, error, "one loudness for each call"
 ; heading and lines ring like a marimba: A5, D5, A4, G4, E4, D4 (an octave higher); they fit both tunes
@@ -580,14 +621,11 @@ note_hi:    .hibytes KNOCK_NOTES
 roar_pitch: .byte $13, $1c, 0, $10, $19, 0, $16, $11, 0, $1a, $14, 0, $0f, $18, 0, $12, $1e, 0, $15, $10, 0
 ROAR_LEN = * - roar_pitch
 
-.segment "SHOWA"
 ; ---------------------------------------------------------------------------
 ; Letters twice as large
 ; ---------------------------------------------------------------------------
-; A = character of the game's font -> A = the first of its four large ones (0 for a blank, or when there is no room)
 .segment "SHOW1"
-big_count:    .byte 0           ; large letters that have been made
-big_code:     .res BIG_MAX
+; A = character of the game's font -> A = the first of its four large ones (0 for a blank, or when there is no room)
 .proc big_letter
         cmp #0
         beq out
@@ -606,32 +644,17 @@ new:    ldx big_count
         bcs none
         sta big_code,x
         inc big_count
-        sta gl                          ; its eight bytes in the font
-        lda #0
-        sta gl+1
-        txa
+        ldx #gl                         ; its eight bytes in the font
+        ldy #>CHARSET
+        jsr by8
+        lda big_count                   ; (one more already)
         asl
         asl
-        adc #CH_BIG
+        adc #CH_BIG - 4                 ; carry is clear
         pha
-        sta p
-        lda #0
-        sta p+1
-        ldx #3
-:       asl gl
-        rol gl+1
-        asl p
-        rol p+1
-        dex
-        bne :-
-        lda gl+1
-        clc
-        adc #>CHARSET
-        sta gl+1
-        lda p+1
-        clc
-        adc #>OUR_SET
-        sta p+1
+        ldx #p
+        ldy #>OUR_SET
+        jsr by8
         ldy #0
         sty tmp                         ; the row above
 row:    sty save
@@ -708,15 +731,10 @@ weave:  ldx #4
 .endproc
 
 ; A = character of the font, ln, lt = its place in the table
-.segment "SHOW1"
 .proc set_letter
         jsr big_letter
         sta save
-        ldx ln
-        lda times_13,x
-        clc
-        adc lt
-        tay
+        jsr letter_at
         lda save
         sta letter_ch,y
         jsr letter_column                      ; A = column
@@ -732,7 +750,16 @@ weave:  ldx #4
         sta map+1,y
 :       rts
 .endproc
-.segment "SHOWA"
+.segment "SHOWB"
+.proc letter_at                         ; A = first character of letter lt in line ln, Y = its place in letter_ch
+        ldx ln
+        lda times_13,x
+        clc
+        adc lt
+        tay
+        lda letter_ch,y
+        rts
+.endproc
 .proc letter_column                     ; of letter lt in line ln: A, Y
         lda lt
         ldy ln
@@ -761,6 +788,11 @@ weave:  ldx #4
         rts
 .endproc
 
+.proc own_paint                         ; letter lt of line ln gets the line's own colours. pc is set
+        ldx ln
+        jsr own_colours
+        jsr letter_column
+.endproc                                ; falls through
 ; The four cells of a letter get the colours ct, cb. A = column, pc is set
 .proc paint
         tay
@@ -789,6 +821,7 @@ weave:  ldx #4
 ; ---------------------------------------------------------------------------
 ; Letters that nod: each has 2 x 4 characters of its own meanwhile, one row more above and below
 ; ---------------------------------------------------------------------------
+.segment "SHOWA"
 ; ln, lt = the letter, A = strength (0-4), Y = frames to wait, sy = $ff from above, else from below
 .proc nod
         sta tmp
@@ -803,11 +836,7 @@ weave:  ldx #4
         lda l_shown-1,y                 ; not at home
         ora l_away-1,y
         bne out
-:       lda times_13,x
-        clc
-        adc lt
-        tay
-        lda letter_ch,y
+:       jsr letter_at
         beq out                         ; a blank
         ldy #$ff
         ldx #NODS-1
@@ -880,19 +909,11 @@ out:    rts
         lda fl_r,y                      ; colours only change while the light runs along the line
         beq skip
         jsr nod_ink
-        jmp skip
-begin:  sta nd_off,x
-        jsr nod_begin
-        lda nd_off,x
-        jsr nod_picture
-        jsr nod_ink
-        jmp skip
+        bcs skip                        ; always
 end:    jsr nod_end
         ldx save
-        jmp skip
-.endproc
-
-.proc nod_begin                         ; X = which: put its characters on the screen
+        bpl skip                        ; always
+begin:  sta nd_off,x                    ; put its characters on the screen
         inc nd_shown,x
         lda nd_lt,x
         sta lt
@@ -901,17 +922,14 @@ end:    jsr nod_end
         clc
         adc times_13,y
         tay
-        lda #0                          ; where the letter comes from
+        lda letter_ch,y                 ; where the letter comes from
+        ldx #q
+        ldy #>OUR_SET
+        jsr by8
+        ldx save
         sta nd_from_hi,x
-        lda letter_ch,y
-        .repeat 3
-        asl
-        rol nd_from_hi,x
-        .endrepeat
+        lda q
         sta nd_from_lo,x
-        lda nd_from_hi,x
-        adc #>OUR_SET
-        sta nd_from_hi,x
         jsr line_pointers
         jsr letter_column                      ; the row above
         ldx save
@@ -941,8 +959,12 @@ end:    jsr nod_end
         dex
         bpl :-
         ldx save
-        rts
+        lda nd_off,x
+        jsr nod_picture
+        jsr nod_ink
+        jmp skip
 .endproc
+
 .proc nod_picture                       ; X = which, A = lines downwards, -6 to 6
         clc
         adc #8                          ; (never negative)
@@ -987,7 +1009,6 @@ two:    sta (q),y
         sta (q),y
         rts
 .endproc
-.segment "SHOWD2"
 nod_cell:     .byte 0, 40, 80, 120, 1, 41, 81, 121
 nod_lo:       .repeat NODS, i
               .byte <(NOD_DATA + i * 64)
@@ -995,34 +1016,27 @@ nod_lo:       .repeat NODS, i
 nod_hi:       .repeat NODS, i
               .byte >(NOD_DATA + i * 64)
               .endrepeat
-.segment "SHOWA"
 .proc nod_ink                           ; X = which: the rows above and below follow the letter's colours
         lda nd_cl,x
         sta pc
         lda nd_ch,x
         eor #TO_COLOURS
         sta pc+1
-        sec
         ldy #41
-        jsr :+
-        ldy #40
-:       lda (pc),y
-        pha
-        tya
-        sbc #40                         ; (carry is set)
-        tay
-        pla
-        sta (pc),y
-        tya
-        adc #79                         ; carry is set
-        tay
         lda (pc),y
-        pha
-        tya
-        clc
-        adc #40
-        tay
-        pla
+        ldy #1
+        sta (pc),y
+        ldy #40
+        lda (pc),y
+        ldy #0
+        sta (pc),y
+        ldy #81
+        lda (pc),y
+        ldy #121
+        sta (pc),y
+        ldy #80
+        lda (pc),y
+        ldy #120
         sta (pc),y
         sec
         rts
@@ -1046,46 +1060,34 @@ nod_hi:       .repeat NODS, i
         sta pc+1
         ldx ln
         ldy line_row,x
+        lda row_colour+2,y
+        pha
         lda row_colour-1,y              ; stars again, above ...
-        sta tmp
-        lda row_colour+2,y              ; ... and below
-        sta tmp+1
-        lda #0
-        tay
-        sta (p),y
-        iny
-        sta (p),y
-        ldy #120
-        sta (p),y
-        iny
-        sta (p),y
-        lda tmp+1
-        sta (pc),y
-        dey
-        sta (pc),y
-        lda tmp
         ldy #0
-        sta (pc),y
+        jsr stars_
+        pla                             ; ... and below
+        ldy #120
+        jsr stars_
+        jmp letter_show
+stars_: sta tmp                         ; two cells: blank, colour A
+        jsr :+
         iny
+:       lda tmp
         sta (pc),y
-        jsr letter_show
+        lda #0
+        sta (p),y
 out:    rts
 .endproc
 
+.segment "SHOWB"
 ; the characters of letter lt in line ln
 .proc letter_show
-        ldx ln
-        lda times_13,x
-        clc
-        adc lt
-        tay
-        lda letter_ch,y
+        jsr letter_at
 .endproc
 .proc letter_put                        ; A = first of its characters, or 0 to hide it
         sta tmp+3
         jsr line_pointers
         jsr letter_column
-        ldx #0
         lda tmp+3
         sta (p),y
         beq :+
@@ -1099,17 +1101,16 @@ out:    rts
         tay
         lda tmp+3
         beq :+
-        clc
-        adc #1
+        adc #1                          ; carry is clear, here and below
 :       sta (p),y
         iny
         lda tmp+3
         beq :+
-        clc
         adc #3
 :       sta (p),y
         rts
 .endproc
+.segment "SHOWA"
 .proc nod_stop                          ; letter lt of line ln stops nodding at once
         ldx #NODS-1
 next:   lda nd_line,x
@@ -1153,6 +1154,7 @@ other:  dex
         sta q_force,x
 :       rts
 .endproc
+.assert q_force - q_ln = 3 * (QUEUE + 1), error, "the four lists must follow each other"
 .proc hits
         lda q_n
         beq :++
@@ -1168,14 +1170,8 @@ other:  dex
         ldx #0
 :       lda q_ln+1,x
         sta q_ln,x
-        lda q_lt+1,x
-        sta q_lt,x
-        lda q_sy+1,x
-        sta q_sy,x
-        lda q_force+1,x
-        sta q_force,x
         inx
-        cpx #QUEUE - 1
+        cpx #4 * (QUEUE + 1) - 1
         bcc :-
         jmp hit_line
 :       rts
@@ -1194,17 +1190,15 @@ other:  dex
         sta fl_r,x
         lda lt
         sta fl_c,x
-lit:    lda sy
-        bne :+
-        lda #1                          ; from the side: a full tremble
-        sta sh_t,x
-        lda force
-        sta sh_soft,x
-        jmp nods
-:       lda sh_t,x
+lit:    ldy force                       ; from the side: a full tremble
+        lda sy
+        beq :+
+        lda sh_t,x
         bne nods
-        lda #1
+        ldy #1
+:       lda #1
         sta sh_t,x
+        tya
         sta sh_soft,x
 nods:   lda lt                          ; the letter and its neighbours nod, one after the other
         pha
@@ -1236,32 +1230,6 @@ around: stx count
 .endproc
 beside:       .byte <-2, 2, <-1, 1, 4, 4, 2, 2
 
-; Trembling: the fine scroll of the next picture
-.proc tremble
-        ldx #LINES_ - 1
-next:   lda #0
-        ldy sh_t,x
-        beq still
-        inc sh_t,x
-        lda sh_soft,x
-        cmp #1                          ; carry: only half as much
-        lda trembles-1,y
-        bcc :+
-        cmp #$80
-        ror
-:       cpy #TREMBLES
-        bcc still
-        pha
-        lda #0
-        sta sh_t,x
-        pla
-still:  clc
-        adc #SCROLL + 8
-        sta sh_next,x
-        dex
-        bpl next
-        rts
-.endproc
 TREMBLES = 19
 
 ; The light that runs along a line from the place that was hit
@@ -1284,8 +1252,7 @@ next:   lda fl_r,x
         lda #7
         cpx own
         bne :+
-own_light:
-        lda #13
+        lda own_ink
 :       sta ct
         lda #15
         sta cb
@@ -1328,10 +1295,7 @@ both:   sta tmp                         ; the letters that are so much behind th
 one:    sta lt
         lda ct
         bpl :+
-        ldx ln
-        jsr own_colours
-        jsr letter_column
-        jsr paint
+        jsr own_paint
         lda #$80
         sta ct
         rts
@@ -1340,51 +1304,14 @@ one:    sta lt
 done_l:   rts
 .endproc
 
-; The first name in running gold
-.proc gold_draw
-        lda line_ready + 1
-        beq out
-        lda fl_r + 1                    ; the light of a blow goes first
-        bne out
-        lda frame
-        lsr
-        bcc out
-        dec gold_at
-        ldx #1
-        stx ln
-        jsr line_pointers
-        ldy #7                          ; the name's columns
-next:   lda map + 40,y
-        beq skip
-        tya
-        clc
-        adc gold_at
-        and #15
-        tax
-        lda gold_top,x
-        sta (pc),y
-        tya
-        clc
-        adc #40
-        tay
-        lda gold_low,x
-        sta (pc),y
-        tya
-        sbc #39                         ; carry is clear
-        tay
-skip:   iny
-        cpy #7 + 2 * NAME
-        bcc next
-out:    rts
-.endproc
-.segment "SHOWD2"
+; The first name in running gold (hs_frame)
 gold_top:     .byte 7, 7, 7, 1, 1, 1, 7, 7, 7, 7, 8, 8, 8, 7, 7, 7
 gold_low:     .byte 8, 8, 7, 7, 1, 7, 7, 8, 8, 8, 9, 9, 9, 8, 8, 8
-.segment "SHOWA"
 
 ; ---------------------------------------------------------------------------
 ; Lines appear: burn_col goes along the line burn_line up to burn_to, and what it has passed cools down.
 ; ---------------------------------------------------------------------------
+.segment "SHOWC"
 .proc burn_begin                        ; X = line
         stx burn_line
         ldy warm_of,x
@@ -1438,6 +1365,7 @@ whole:  ldx burn_line
 out:    rts
 .endproc
 
+.segment "SHOWD2"
 .proc ember                             ; something falls from the letter that has just been lit, or smoke goes up
         jsr random
         cmp #150
@@ -1467,10 +1395,7 @@ out:    rts
         lda #1
         sta sp_g,x
         lda #4
-        sta sp_vy,x
-        lda #31
-        sta sp_t,x
-out:    rts
+        bne last                        ; always
 smoke:  sbc #1
         sta sp_yh,x
         lda #$e0
@@ -1480,12 +1405,13 @@ smoke:  sbc #1
         lda #0
         sta sp_g,x
         lda #<-9
-        sta sp_vy,x
+last:   sta sp_vy,x
         lda #31
         sta sp_t,x
-        rts
+out:    rts
 .endproc
 
+.segment "SHOWB"
 .proc warm_draw                         ; every column every third frame
         ldx warm_turn
         inx
@@ -1493,11 +1419,11 @@ smoke:  sbc #1
         bcc :+
         ldx #0
 :       stx warm_turn
-        ldx #0
-        jsr third
-        ldx #1
-        jsr third
-        ldx #2
+        ldx #WARM - 1
+:       jsr third
+        dex
+        bpl :-
+        rts
 third:  lda warm_left,x
         beq empty_l
         stx save2
@@ -1553,7 +1479,12 @@ step_l:   stx save                        ; A = how far this column has cooled
         bne low                         ; always
 :       cpx #BLAZES + 2
         bcs colour                      ; the letter is there already
-        jsr cell_l
+        ldx ln                          ; the character in the upper row, column Y
+        tya
+        clc
+        adc times_40,x
+        tax
+        lda map,x
         sta (p),y
         adc #1                          ; carry is clear
 low:    pha
@@ -1590,18 +1521,12 @@ last:   lda #0
         jsr own_colours
         ldy tmp+2
         jmp colour
-cell_l:   ldx ln                          ; A = character in the upper row, column Y
-        tya
-        clc
-        adc times_40,x
-        tax
-        lda map,x
-        rts
 .endproc
 
 ; ---------------------------------------------------------------------------
 ; Sparks
 ; ---------------------------------------------------------------------------
+.segment "SHOWD2"
 .proc spark_new                         ; X = a place for one
         ldx sp_next
         inx
@@ -1615,6 +1540,7 @@ cell_l:   ldx ln                          ; A = character in the upper row, colu
         rts                             ; (if it was still flying, its old picture goes with the next step: sp_cl stays)
 .endproc
 
+.segment "SHOWA"
 ; A = how many, Y = colours; cx, tmp+3 = place (as that of a rock); dy pixels lower
 .proc sparks
         sta save
@@ -1679,6 +1605,19 @@ out:    rts
 .endproc
 
 .segment "SHOWB"
+.proc by8                               ; A = character, Y = page of its set, X = place in the zero page: there comes its address. A = high byte then, carry clear
+        sta 0,x
+        lda #0
+        .repeat 3
+        asl 0,x
+        rol
+        .endrepeat
+        sta 1,x
+        tya
+        adc 1,x
+        sta 1,x
+        rts
+.endproc
 .proc sparks_draw                       ; each one has a character of its own
         ldx #NSP-1
 next:   lda sp_t,x
@@ -1704,10 +1643,8 @@ out:    rts
         lda p+1
         eor #TO_COLOURS
         sta p+1
-        stx save
         ldy sp_row,x
         lda row_colour,y
-        ldx save
         ldy #0
         sta (p),y
 :       ldy sp_at,x
@@ -1783,7 +1720,12 @@ on:     tay
         rol
         rol
         asl
-        adc spark_byte,x                ; carry is clear
+        sta tmp
+        txa                             ; and 8 bytes for each of them
+        asl
+        asl
+        asl
+        adc tmp                         ; carry is clear
         sta sp_at,x
         sta tmp
         lda sp_xl,x
@@ -1798,22 +1740,16 @@ on:     tay
         sta SPARK_DATA,y
         lda sp_t,x                      ; two lines high at first
         cmp #9
-        bcs :+
-        jmp skip
-:       lda SPARK_DATA,y
+        bcc :+
+        lda SPARK_DATA,y
         sta SPARK_DATA+1,y
-        jmp skip
+:       jmp skip
 .endproc
-.segment "SHOWA"
-.segment "SHOWD2"
-spark_byte:   .repeat NSP, i
-              .byte i * 8
-              .endrepeat
-.segment "SHOWA"
 
 ; ---------------------------------------------------------------------------
 ; Rocks
 ; ---------------------------------------------------------------------------
+.segment "SHOWA"
 .proc rock_new                          ; one more; X = its number, or carry set: there is no place
         ldx #NR-1
 :       lda ro_on,x
@@ -1881,27 +1817,13 @@ part_l:   ldy #0                          ; A, tmp = difference / 64, or / 128
         ror                             ; the carry is the sign
         eor #$80
         ror tmp
-        cmp #$80
-        ror
-        ror tmp
-        cmp #$80
-        ror
-        ror tmp
-        cmp #$80
-        ror
-        ror tmp
-        cmp #$80
-        ror
-        ror tmp
-        cmp #$80
-        ror
-        ror tmp
         ldy far
-        beq :+
-        cmp #$80
+halves: cmp #$80                        ; A, tmp halved Y + 1 times
         ror
         ror tmp
-:       rts
+        dey
+        bpl halves
+        rts
 .endproc
 
 .proc rock_spawn                        ; from any edge towards the table
@@ -1910,6 +1832,7 @@ part_l:   ldy #0                          ; A, tmp = difference / 64, or / 128
         jsr random
         sta tmp+1
         and #1
+        ora #4
         sta far
         lda tmp+1
         and #6
@@ -1925,13 +1848,12 @@ part_l:   ldy #0                          ; A, tmp = difference / 64, or / 128
         adc #30
         sta cx
         lda #130
-        sta tmp+3
-        jmp rock_aim
+        bne aims                        ; always
 side:   jsr side_in
         jsr random
         and #127
         adc #60
-        sta tmp+3
+aims:   sta tmp+3
         jmp rock_aim
 out:    rts
 .endproc
@@ -1994,10 +1916,10 @@ fly:    clc
         bcs leave
         cmp #24
         bcs stays
-leave:  lda #0
+leave:  dec rock_count
+        lda #0
         sta ro_on,x
-        dec rock_count
-        jmp none
+        beq none                        ; always
 stays:  dec ro_tick,x                    ; it turns
         bpl :+
         lda ro_step,x
@@ -2076,14 +1998,17 @@ breaks: inc ro_on,x                      ; the fire has got it
         sta ro_vxh,x
         rts
 .endproc
+
 .proc turn_vy
+        txa
+        clc
+        adc #ro_vyl - ro_vxl
+        tax
+        jsr turn_vx
+        txa
         sec
-        lda #0
-        sbc ro_vyl,x
-        sta ro_vyl,x
-        lda #0
-        sbc ro_vyh,x
-        sta ro_vyh,x
+        sbc #ro_vyl - ro_vxl
+        tax
         rts
 .endproc
 
@@ -2184,7 +2109,7 @@ ver:    sty sy
         lsr
         clc
         adc dy
-        jmp :++
+        bne :++                         ; always: dy is more than dx
 :       lda dy
         lsr
         clc
@@ -2212,25 +2137,15 @@ vertical:
         jsr speed_y
         jsr turn_vy
         lda ro_vyh,x                     ; a little slower every time: so it does not rattle for ever between two lines
-        cmp #$80
-        ror
+        ldy ro_vyl,x
+        sty tmp
+        ldy #2
+        jsr rock_aim::halves
         sta tmp+1
-        lda ro_vyl,x
-        ror
-        lsr tmp+1
-        ror
-        lsr tmp+1
-        ror
-        sta tmp
-        lda ro_vyl,x
         sec
+        lda ro_vyl,x
         sbc tmp
         sta ro_vyl,x
-        lda tmp+1
-        ldy ro_vyh,x
-        bpl :+
-        ora #$f0
-:       sta tmp+1
         lda ro_vyh,x
         sbc tmp+1
         sta ro_vyh,x
@@ -2287,11 +2202,7 @@ corner: lda sx                          ; does it come nearer? (both speeds in p
         lda sy
         eor ro_vyh,x
         bpl away
-:       lda ro_vxl,x                     ; the speeds change places: 2 * x and y
-        asl
-        sta tmp
-        lda ro_vxh,x
-        rol
+:       jsr twice                       ; the speeds change places: 2 * x and y
         sta tmp+1
         lda ro_vyh,x
         cmp #$80
@@ -2339,7 +2250,7 @@ strike: ldy sx                          ; where they touch
         beq @set
         bmi :+
         sbc rad
-        jmp @set
+        bcs @set                        ; always
 :       clc
         adc rad
 @set:   sta tmp+3
@@ -2382,14 +2293,6 @@ quiet:  rts
         iny
 :       sty force
         rts
-.endproc
-.proc speed_x
-        lda ro_vxl,x
-        asl
-        sta tmp
-        lda ro_vxh,x
-        rol
-        jmp speed_of
 .endproc
 
 .proc nearest                           ; lt = the letter of line ln that is nearest to cx
@@ -2459,17 +2362,42 @@ entry:  sec
         bmi out
 :       dex
         bpl :--
-        jsr name_leaves
+; It is told to go: by a rock (cx, tmp+3 = where it has hit) or because it is time
+        lda #1
+        sta nm_state
+        ldx #NAME - 1
+:       lda l_away,x
+        bne :+
+        lda #1
+        sta l_way,x
+        lda l_first,x
+        sta l_t,x
+:       dex
+        bpl :--
+        lda #WAVE_FROM
+        sta wave_now
 out:    rts
+.endproc
+
+.proc speed_x
+        jsr twice
+        jmp speed_of
+.endproc
+.proc twice                             ; A, tmp = 2 * the speed to the side
+        lda ro_vxl,x
+        asl
+        sta tmp
+        lda ro_vxh,x
+        rol
+        rts
 .endproc
 
 ; Two rocks that touch: neighbours in "order"
 .proc rocks_meet
         lda frame
         lsr
-        bcc go
-        rts
-go:     ldy #0
+        bcs out
+        ldy #0
 next:   ldx order,y
         lda d_y,x
         cmp #$ff
@@ -2605,23 +2533,6 @@ OUT_TIME  = 180
 BACK_STEP = 13
 LEAVE_STEP = 6
 
-; It is told to go: by a rock (cx, tmp+3 = where it has hit) or because it is time
-.proc name_leaves
-        lda #1
-        sta nm_state
-        ldx #NAME - 1
-:       lda l_away,x
-        bne :+
-        lda #1
-        sta l_way,x
-        lda l_first,x
-        sta l_t,x
-:       dex
-        bpl :--
-        lda #WAVE_FROM
-        sta wave_now
-        rts
-.endproc
 
 .proc smul                              ; A (signed) * mf / 256: A = result, mq = fraction
         ldy #0
@@ -2655,7 +2566,6 @@ LEAVE_STEP = 6
 :       rts
 .endproc
 
-.segment "SHOWB"
 .proc letters_move
         lda nm_state
         beq resting
@@ -2681,9 +2591,8 @@ next:   ldy l_way,x                     ; 0 at home, 1 about to leave, 2 on the 
         lda ease,y
         jmp mixed_
 skip:   dex
-        bmi :+
-        jmp next
-:       lda nm_state                    ; are all at home again?
+        bpl next
+        lda nm_state                    ; are all at home again?
         cmp #2
         bne out
         ldx #NAME-1
@@ -2728,11 +2637,9 @@ full:   jsr wave_place
         adc wave_now
         and #31
         cmp #3
-ink_calm:
-        lda #13
+        lda own_ink
         bcs :+
-ink_glow:
-        lda #7
+        lda own_glow
 :
 ink:    sta d_col + O_LETTER,x
         jmp skip
@@ -2770,8 +2677,7 @@ mixed_: sta mf                          ; how far from home, 0-255
         lda #1
         bne :++
 :
-ink_home:
-        lda #13
+        lda own_ink
 :       sta d_col + O_LETTER,x
         jmp skip
 
@@ -2792,20 +2698,15 @@ next_way:                               ; the time is over: what comes now?
 :       sta l_t,x
         cpy #2
         bne :+
-        jmp takes_off
-:       rts
-
-takes_off:
-        lda #1
+        lda #1                          ; it takes off
         sta l_away,x
         lda #14
         sta l_flash,x
         lda #2
         sta nm_state
-        rts
+:       rts
 
-lands:  lda #0
-        sta l_away,x
+lands:  sta l_away,x                    ; (A = 0)
         lda #$ff
         sta d_y + O_LETTER,x
         stx save_x
@@ -2824,19 +2725,16 @@ lands:  lda #0
         jsr sparks
         lda own
         sta ln
-        lda save_x
-        clc
-        adc #1
-        sta l_home                      ; hs_frame lets the letter nod when its characters are there
         ldx save_x
+        inx
+        stx l_home                      ; hs_frame lets the letter nod when its characters are there
+        dex
         rts
 .endproc
-.segment "SHOWA"
 WAVE_FROM = 92                          ; the place on the wave that is near the name
 PAUSE = 6                               ; the line trembles, then they go
 REST_TIME  = 12                              ; steps of 4 frames at home at least
 WAIT  = 6                               ; then the director waits so long for a rock, before he sends one
-.segment "SHOWD2"
 l_first:      .repeat NAME, i
               .byte PAUSE + LEAVE_STEP * i
               .endrepeat
@@ -2850,7 +2748,6 @@ letter_base:  .repeat NAME - 1, i
 l_out:        .repeat NAME, i           ; frames out there
               .byte OUT_TIME + (BACK_STEP - LEAVE_STEP) * i
               .endrepeat
-.segment "SHOWA"
 
 ; ... or one after the other on the wave
 .proc wave_place
@@ -2916,53 +2813,9 @@ sinus:  tay                             ; A = angle, 256 = once round -> 128 + 1
         adc tmp
         rts
 .endproc
-.segment "SHOWD2"
 wave_lag:     .byte 0, 11, 22, 33, 44, 55
 .assert * - wave_lag = NAME, error, "one for each letter"
-.segment "SHOWA"
 
-; characters <-> sprites, at the moment at which the sprites of the last turn are shown
-.proc letters_swap
-        ldx #NAME-1
-next:   lda l_away,x
-        cmp #2
-        beq skip
-        cmp l_shown,x
-        beq skip
-        sta l_shown,x
-        stx save_x
-        ldy own
-        sty ln
-        inx
-        stx lt
-        cmp #0
-        beq comes
-        jsr nod_stop
-        lda #0
-        jsr letter_put
-        jmp :+
-comes:  jsr letter_show
-        ldx own
-        jsr own_colours
-        jsr letter_column
-        jsr paint
-:       ldx save_x
-skip:   dex
-        bpl next
-        lda l_home                      ; one has just sat down: it nods, and so do its neighbours
-        beq out
-        sta lt
-        lda #0
-        sta l_home
-        lda own
-        sta ln
-        lda #$ff
-        sta sy
-        lda #1
-        sta force
-        jsr hit_later
-out:    rts
-.endproc
 
 ; ---------------------------------------------------------------------------
 ; The dragons that write. Their x is D_BIAS more than other places, so that they can come from outside.
@@ -2974,26 +2827,13 @@ D_GONE   = D_BIAS + 178
 D_HALF   = (D_FIRST + D_GONE) / 2       ; here the next one comes
 .segment "SHOWD2"
 flap_pic:     .byte 0, 1, 2, 1
-bob:          .byte 0, 1, 1, 2, 2, 1, 1, 0
 fire_near:    .byte 7, 7, 1, 7
 fire_far:     .byte 8, 7, 8, 10
 dragon_ink:   .byte 5, 10, 14, 7, 3
-.segment "SHOWA"
 
-.proc dragon_comes
-        ldx #1
-        stx dr_line
-        stx dr_go
-        dex
-        stx dr_state
-        stx dr_other
-        lda #LINES_ - 1
-        sta dr_left
-        rts
-.endproc
 LINE_Y = 55                             ; its height is that + 32 * line
 
-.segment "SHOWB"
+.segment "SHOWZ"
 warmth:       .res WARM * 40            ; 0 = cold, 1.. = how far a column has cooled
 dr_other:     .res DR_SIZE              ; the other dragon, see dr_state
 dr_obj:       .res 1                    ; the first object of the one whose turn it is: 0 or 4
@@ -3005,6 +2845,10 @@ sh_t:         .res LINES_               ; trembling: place in "trembles" + 1
 sh_soft:      .res LINES_
 sh_next:      .res LINES_
 sh_now:       .res LINES_
+big_count:    .res 1            ; large letters that have been made
+big_code:     .res BIG_MAX
+.assert big_count - warmth < 160, error, "wipe does not reach big_count"
+.segment "SHOWB"
 .proc dragon_move
         lda #$ff
         ldx #7
@@ -3086,8 +2930,21 @@ flies:  lda dr_xl
         beq shows_l
         lda #0
         sta dr_fire
-        jsr puff_mouth
-        jmp shows_l
+        ldx pf_next
+        inx
+        cpx #PUFFS
+        bcc :+
+        ldx #0
+:       stx pf_next
+        lda #1
+        sta pf_t,x
+        lda dr_xh
+        clc
+        adc #19
+        sta pf_x,x
+        lda dr_y
+        sta pf_y,x
+        bne shows_l                     ; always
 burns:  lda dr_fire
         cmp #20
         bcs :+
@@ -3107,6 +2964,8 @@ burns:  lda dr_fire
         lsr
         sta burn_to
         jsr burn
+        lda rest
+        beq shows_l
         jsr rocks_burn
 shows_l: lda dr_xh
         sta cx
@@ -3119,10 +2978,8 @@ shows_l: lda dr_xh
         clc
         adc bob,x
         sta tmp+3
-        lda dr_t                        ; the wings
-        clc
-        adc #1
-        sta dr_t
+        inc dr_t                        ; the wings
+        lda dr_t
         lsr
         lsr
         and #3
@@ -3220,8 +3077,8 @@ in:     lda tmp+3
 :       clc
         rts
 .endproc
-.segment "SHOWA"
 
+.segment "SHOWD2"
 .proc reach                             ; tmp = length of the fire in 2-pixel units
         lda dr_fire
         asl
@@ -3232,7 +3089,7 @@ in:     lda tmp+3
         rts
 .endproc
 
-.segment "SHOWB"
+.segment "SHOWA"
 .proc rocks_burn                        ; what flies through the fire, breaks
         jsr reach
         lda dr_xh
@@ -3279,32 +3136,12 @@ no:     dex
         bpl next
         rts
 .endproc
-.segment "SHOWA"
-.segment "SHOWD2"
 k_boom:       .byte 1, 2, 2, 1
-.segment "SHOWA"
 
 ; ---------------------------------------------------------------------------
 ; Clouds of smoke: the explosion of the game in grey
 ; ---------------------------------------------------------------------------
-.proc puff_mouth
-        ldx pf_next
-        inx
-        cpx #PUFFS
-        bcc :+
-        ldx #0
-:       stx pf_next
-        lda #1
-        sta pf_t,x
-        lda dr_xh
-        clc
-        adc #19
-        sta pf_x,x
-        lda dr_y
-        sta pf_y,x
-        rts
-.endproc
-.segment "SHOWB"
+.segment "SHOWC"
 .proc puffs_move
         ldx #PUFFS - 1
 next:   lda #$ff
@@ -3352,7 +3189,6 @@ skip:   dex
         bpl next
         rts
 .endproc
-.segment "SHOWA"
 
 ; ---------------------------------------------------------------------------
 ; Who comes when
@@ -3379,16 +3215,27 @@ ROCKS_AWAY = 6
         inc act
         lda #0
         sta act_t
-        jmp dragon_comes
+        ldx #1
+        stx dr_line
+        stx dr_go
+        dex
+        stx dr_state
+        stx dr_other
+        lda #LINES_ - 1
+        sta dr_left
 out:    rts
 
-lines:  cmp #2
+lines:  ldx rest
+        cmp #2
         bcc :+
+        txa
+        beq out                         ; nothing but the table for the time being
         jmp goes_on
-:
-        lda dr_left                     ; the dragons do it
+:       lda dr_left                     ; the dragons do it
         beq :+
-        lda rock_count                  ; and gets something to shoot at
+        txa
+        beq out
+        lda rock_count                  ; and get something to shoot at
         cmp #3
         bcs out
         lda act_t
@@ -3399,7 +3246,9 @@ lines:  cmp #2
         jmp rock_spawn
 :
         inc act
-.endproc                                ; falls through
+        jmp no_dragon
+.endproc
+.segment "SHOWB"
 .proc no_dragon                         ; it and its smoke are gone: fewer objects to sort
         ldx #O_DRAGON
         stx objects
@@ -3414,9 +3263,8 @@ lines:  cmp #2
         sta nm_rest
 gone:   rts
 .endproc
+.segment "SHOWA"
 .proc goes_on
-enough = no_dragon::gone
-
         dec next_rock
         bne name
         jsr random
@@ -3434,13 +3282,13 @@ few:    cmp #ROCKS_AWAY
         bcs name
         jsr rock_spawn
 name:   lda nm_state
-        bne enough
+        bne that_is_all
         lda own
-        bmi enough                      ; nobody has a name to be proud of
+        bmi that_is_all                      ; nobody has a name to be proud of
         sta ln
         lda frame                       ; at home the letters of the own line hop, one after the other: place, name, first digit
         and #7
-        bne enough                      ; (everything from here on: every eighth picture)
+        bne that_is_all                      ; (everything from here on: every eighth picture)
         lda frame
         lsr
         lsr
@@ -3452,17 +3300,17 @@ name:   lda nm_state
         tay
         jsr nod
         lda nm_rest
-        bne enough
+        bne that_is_all
         lda job_ready
-        beq enough
+        beq that_is_all
         dec nm_wait
         lda nm_wait
         asl
-        bne enough
+        bne that_is_all
         bcc :+
         jsr own_hit                     ; the rock has missed it: it goes all the same, if there is room (ln = own)
         lda nm_state
-        bne enough
+        bne that_is_all
 :       lda #$80 + 7                    ; a rock flies there
         sta nm_wait
 .endproc                                ; falls through
@@ -3471,6 +3319,7 @@ name:   lda nm_state
         bcs out
         lda #0
         sta ro_kind,x
+        lda #4
         sta far
         jsr random
         sta tmp+1
@@ -3490,6 +3339,7 @@ name:   lda nm_state
         jmp rock_aim
 out:    rts
 .endproc
+that_is_all := rock_at_own::out
 FIRST_REST = 1
 
 ; ---------------------------------------------------------------------------
@@ -3497,7 +3347,7 @@ FIRST_REST = 1
 ; ---------------------------------------------------------------------------
 GAP = 26                                ; lines from one picture of a sprite to its next: 21 and the time for the change
 NEAR = 37                               ; so near they are kept apart already
-.segment "SHOWC"                        ; (jsr behind first; it lies where the dragon was unpacked, take_shape brings that back)
+.segment "SHOWC"
 .proc hs_build
         ldx #1                          ; nearly sorted already
 sort:   lda order,x
@@ -3658,21 +3508,20 @@ letter_l:
 ; Six letters in 12 angles, made from the large characters while there is time: three angles are calculated dot by
 ; dot, the others are the same a quarter further round. One call: one line of a picture, less than 2100 cycles.
 ; ---------------------------------------------------------------------------
-.segment "SHOWB"
-.segment "SHOWA"
-.define COSINE 256, 222, 128            ; 0, 30, 60 degrees
-.define SINE   0, 128, 222
-cosine:       .word COSINE
-sine:         .word SINE
 ; where the upper left dot of the sprite comes from: turned around (12, 10) in the sprite = (6, 9) in the letter
-.macro corners c0, c1, c2, s0, s1, s2
-u_first:      .word .loword($600 - (23 * c0 + 19 * s0) / 2), .loword($600 - (23 * c1 + 19 * s1) / 2), .loword($600 - (23 * c2 + 19 * s2) / 2)
-v_first:      .word .loword($900 + (23 * s0 - 19 * c0) / 2), .loword($900 + (23 * s1 - 19 * c1) / 2), .loword($900 + (23 * s2 - 19 * c2) / 2)
+.macro turned cs, sn                    ; cosine and sine * 256: what job_u, job_v, ucos and usin begin with
+        .word .loword($600 - (23 * cs + 19 * sn) / 2), .loword($900 + (23 * sn - 19 * cs) / 2), cs, sn
 .endmacro
-              corners COSINE, SINE
+.segment "SHOWA"
+turns:                                  ; 0, 30, 60 degrees
+        turned 256, 0
+        turned 222, 128
+        turned 128, 222
+.assert usin + 2 - job_u = 8, error, "job_u, job_v, ucos and usin must follow each other"
+.segment "SHOWD2"
+bob:          .byte 0, 1, 1, 2, 2, 1, 1, 0      ; the dragons, up and down
+.segment "SHOWA"
 sample:       .byte 128, 64, 32, 16, 8, 4, 2, 1, 128, 64, 32, 16, 8, 4, 2, 1
-.segment "SHOWB"
-.segment "SHOWB"
 .proc hs_idle
         lda job_ready
         beq :+
@@ -3692,10 +3541,8 @@ sample:       .byte 128, 64, 32, 16, 8, 4, 2, 1, 128, 64, 32, 16, 8, 4, 2, 1
         jsr start_l
 line_l: lda job_angle
         cmp #ANGLES / 4
-        bcs quarter
-        jmp dots_
+        bcc dots_
 ; the picture before that a quarter further
-quarter:
         sbc #ANGLES / 4                 ; carry is set
         jsr sprite_at
         lda job_row                     ; its line j becomes column 21 - j
@@ -3703,11 +3550,13 @@ quarter:
         asl
         adc tmp
         tay
-        .repeat 3, i
-        lda (p),y
-        sta jb+i
+        ldx #0
+:       lda (p),y
+        sta jb,x
         iny
-        .endrepeat
+        inx
+        cpx #3
+        bne :-
         lda #21
         sec
         sbc tmp
@@ -3834,50 +3683,34 @@ next_picture:
         cmp #NAME
         bcc :+
         inc job_ready
-:       clc
-        rts
+:       rts
 
-start_l:  ldx job_angle                   ; a new picture
-        cpx #ANGLES / 4
-        bcs :+
-        txa
+start_l: lda job_angle                  ; a new picture
+        cmp #ANGLES / 4
+        bcs kept
+        asl
+        asl
         asl
         tax
-        lda cosine,x
-        sta ucos
-        lda cosine+1,x
-        sta ucos+1
-        lda sine,x
-        sta usin
-        lda sine+1,x
-        sta usin+1
-        lda u_first,x
-        sta job_u
-        lda u_first+1,x
-        sta job_u+1
-        lda v_first,x
-        sta job_v
-        lda v_first+1,x
-        sta job_v+1
+        ldy #0
+:       lda turns,x
+        sta job_u,y
+        inx
+        iny
+        cpy #8
+        bne :-
         jsr own_letter                  ; the letter: left half, right half
-        sta gl
-        lda #0
-        asl gl
-        rol
-        asl gl
-        rol
-        asl gl
-        rol
-        adc #>OUR_SET
-        sta gl+1
+        ldx #gl
+        ldy #>OUR_SET
+        jsr by8
         sta gr+1
         lda gl
         clc
         adc #16
         sta gr
-        bcc :+
+        bcc kept
         inc gr+1
-:       rts
+kept:   rts
 
 sprite_at:                              ; angle A of the letter: p = its place, A = high byte
         ldx job_letter
@@ -3893,8 +3726,7 @@ sprite_at:                              ; angle A of the letter: p = its place, 
         sta p+1
         rts
 .endproc
-.segment "SHOWC"
-.segment "SHOWA"
+.segment "SHOWB"
 .proc own_letter                        ; A = character of letter job_letter of the own name
         ldx own
         lda times_13,x
@@ -3911,7 +3743,45 @@ sprite_at:                              ; angle A of the letter: p = its place, 
 .import __SHOWB_LOAD__, __SHOWB_RUN__, __SHOWB_SIZE__, __SHOWC_LOAD__, __SHOWC_RUN__, __SHOWC_SIZE__
 .import __SHOWD2_LOAD__, __SHOWD2_RUN__, __SHOWD2_SIZE__, __SHOWD3_LOAD__, __SHOWD3_RUN__, __SHOWD3_SIZE__
 .segment "SHOW1"
-.proc show_dragon                       ; both sides of the dragon, 16 pictures as sprites. The place of the unpacked one is free then
+dragon_pics:  .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_HEAD, DR_HEAD + 1
+              .byte DR_TAIL0 | MIRRORED, DR_TAIL1 | MIRRORED, DR_TAIL2 | MIRRORED, DR_HEAD | MIRRORED, (DR_HEAD + 1) | MIRRORED
+              .byte DR_HALF_L, DR_HALF_R, DR_FRONT, DR_FRONT | MIRRORED, DR_HALF_R | MIRRORED, DR_HALF_L | MIRRORED
+blaze:        .byte %01000101, %10110110, %01111011, %11011110, %01111101, %11110110, %10111101, %01101010
+              .byte %00100010, %01010100, %10101011, %01011010, %11010110, %00111001, %01010100, %00100100
+IDLE_TIME = MENU_FRAMES                 ; 15 seconds
+GAME_TIME = 2000                        ; 40 after a game
+.proc show_table
+        pha
+        jsr take_shape
+        jsr blank                       ; dark; the game's interrupts go on with the music
+        jsr clear_field                 ; (into the copy of the still picture, too)
+        lda #1
+        jsr stars_speed
+        ldx #0                          ; the pieces to their places; first what lies where our characters will be
+        .assert <(__SHOWB_SIZE__) <> 0, lderror, "one byte more or less, please"
+        lda #>__SHOWB_LOAD__            ; (whole pages both: the low bytes are 0)
+        sta p+1
+        lda #>__SHOWB_RUN__
+        sta q+1
+        ldy #0                          ; the largest: whole pages and what is left
+        sty p
+        sty q
+        ldx #>(__SHOWB_SIZE__)
+:       lda (p),y
+        sta (q),y
+        iny
+        bne :-
+        inc p+1
+        inc q+1
+        dex
+        bne :-
+:       lda (p),y
+        sta (q),y
+        iny
+        cpy #<(__SHOWB_SIZE__)
+        bne :-
+        jsr behind
+; both sides of the dragon, 16 pictures as sprites. The place of the unpacked one is free then
         .assert (CHARSET + SPR_LIVE * 64) .mod 256 = 0, error, "SPR_LIVE has to begin a page"
         ldx #0
 :       stx shape_here
@@ -3935,35 +3805,14 @@ sprite_at:                              ; angle A of the letter: p = its place, 
         cpx #16
         bne :-
         stx shape_here                  ; (none)
-        rts
-dragon_pics:  .byte DR_TAIL0, DR_TAIL1, DR_TAIL2, DR_HEAD, DR_HEAD + 1
-              .byte DR_TAIL0 | MIRRORED, DR_TAIL1 | MIRRORED, DR_TAIL2 | MIRRORED, DR_HEAD | MIRRORED, (DR_HEAD + 1) | MIRRORED
-              .byte DR_HALF_L, DR_HALF_R, DR_FRONT, DR_FRONT | MIRRORED, DR_HALF_R | MIRRORED, DR_HALF_L | MIRRORED
-.endproc
-blaze:        .byte %01000101, %10110110, %01111011, %11011110, %01111101, %11110110, %10111101, %01101010
-              .byte %00100010, %01010100, %10101011, %01011010, %11010110, %00111001, %01010100, %00100100
-IDLE_TIME = MENU_FRAMES                 ; 15 seconds
-GAME_TIME = 2000                        ; 40 after a game
-.proc show_table
-        pha
-        jsr take_shape
-        jsr blank                       ; dark; the game's interrupts go on with the music
-        jsr clear_field                 ; (into the copy of the still picture, too)
-        lda #1
-        jsr stars_speed
-        ldx #0                          ; the pieces to their places; first what lies where our characters will be
-        .assert __SHOWB_SIZE__ > $700, lderror, "another number of pages, please"
-        ldy #>__SHOWB_LOAD__            ; (whole pages both: the low bytes are 0)
-        lda #>__SHOWB_RUN__
-        jsr move_b
-        jsr behind
-        jsr show_dragon
-        .assert __SHOWC_SIZE__ > $100 && __SHOWC_SIZE__ < $200, lderror, "another number of pages, please"
+        .assert __SHOWC_SIZE__ > $200 && __SHOWC_SIZE__ <= $2c0, lderror, "another number of pages, please"
         ldx #0
 :       lda __SHOWC_LOAD__,x
         sta __SHOWC_RUN__,x
-        lda __SHOWC_LOAD__ + $100,x     ; (a little more than there is)
+        lda __SHOWC_LOAD__ + $100,x
         sta __SHOWC_RUN__ + $100,x
+        lda __SHOWC_LOAD__ + __SHOWC_SIZE__ - $100,x ; (some of it twice)
+        sta __SHOWC_RUN__ + __SHOWC_SIZE__ - $100,x
         inx
         bne :-
         jsr front_again
@@ -3972,7 +3821,7 @@ GAME_TIME = 2000                        ; 40 after a game
         sta __SHOWD3_RUN__,x
         dex
         bpl :-
-        ldx #0
+        inx
         jsr wipe
         pla
         sta mode
@@ -4037,9 +3886,7 @@ GAME_TIME = 2000                        ; 40 after a game
 entry:  sta ln
         ldy #0
         sty lt
-        clc                             ; the place
-        adc #CH_0
-        jsr letter_
+        jsr digit_                      ; the place
         ldx ln
         lda table_draw::times_9 - 1,x
         tax
@@ -4072,15 +3919,11 @@ entry:  sta ln
         lsr
         lsr
         lsr
-        clc
-        adc #CH_0
-        jsr letter_
+        jsr digit_
         ldx save_x
         lda table,x
         and #15
-        clc
-        adc #CH_0
-        jsr letter_
+        jsr digit_
         dec save_x
         dec count
         bne :-
@@ -4111,15 +3954,15 @@ entry:  sta ln
         asl
         adc #57
         sta home_y
+        ldx #13
+        ldy #7
         dec own
         bne :+
-        lda #7                          ; the first of all: gold, with a white glimmer
-        sta letters_move::ink_calm + 1
-        sta letters_move::ink_home + 1
-        sta flash_draw::own_light + 1
-        lda #1
-        sta letters_move::ink_glow + 1
+        ldx #7                          ; the first of all: gold, with a white glimmer
+        ldy #1
 :       inc own
+        stx own_ink
+        sty own_glow
         ldx #NAME-1                     ; blanks in it
 :       stx job_letter
         jsr own_letter
@@ -4173,12 +4016,8 @@ all:    stx ln
         sta lt
 :       dec lt
         bmi :+
-        ldx ln
-        jsr own_colours
-        jsr line_pointers
-        jsr letter_column
-        jsr paint
         jsr letter_show
+        jsr own_paint
         jmp :-
 :       ldx ln
         dex
@@ -4195,6 +4034,13 @@ time:   stx time_left
         sta $ffff
         lda #$0b                        ; (dark; DISK_LINE may have left the ninth bit of the next line there)
         sta $d011
+        sta screen_
+.ifdef CART
+        lda #ITEM_SHOW1                 ; late_ brings it. (Not before take_shape, which may need the ROM, too)
+        ldx #<SHOW_CODE
+        ldy #>SHOW_CODE
+        jsr cart_find
+.endif
         ldx #EVENTS_ - 1                ; the first event is "the next picture"
         stx s_at
         lda #251
@@ -4209,6 +4055,8 @@ time:   stx time_left
         stx $d019
         cli
         jmp show_begins
+digit_: clc                             ; A = 0 to 9
+        adc #CH_0
 letter_: jsr set_letter                 ; A = character
         inc lt
         rts
@@ -4273,31 +4121,17 @@ tiny:   ldx #39                         ; so the heading stays small and nobody 
         adc #20 + 2 * 40
         sta place
 next:   jsr code
-        ldx #0
-        stx q+1
-        .repeat 3
-        asl
-        rol q+1
-        .endrepeat
-        sta q
-        lda q+1
-        adc #>CHARSET
-        sta q+1
+        ldx #q
+        ldy #>CHARSET
+        jsr by8
         lda lt                          ; characters 255, 254 ... : the entries do not need so many
         eor #$ff
         ldx place
         sta SCREEN,x
         inc place
-        ldx #0
-        stx p+1
-        .repeat 3
-        asl
-        rol p+1
-        .endrepeat
-        sta p
-        lda p+1
-        adc #>OUR_SET
-        sta p+1
+        ldx #p
+        ldy #>OUR_SET
+        jsr by8
         ldy #7
 :       lda (q),y
         sta (p),y
@@ -4335,77 +4169,24 @@ fire_pictures: .incbin "show-fire.bin"
 ; ---------------------------------------------------------------------------
 ; The loop, and the end
 ; ---------------------------------------------------------------------------
-; Piece B, the largest, from page Y to page A: seven pages and what is left (no further: variables follow). X = 0 then
-.proc move_b
-        sta q+1
-        sty p+1
-        ldy #0
-        sty p
-        sty q
-        ldx #7
-:       lda (p),y
-        sta (q),y
-        iny
-        bne :-
-        inc p+1
-        inc q+1
-        dex
-        bne :-
-:       lda (p),y
-        sta (q),y
-        iny
-        cpy #<(__SHOWB_SIZE__)
-        bne :-
-        rts
-.endproc
+.assert <(__SHOWB_LOAD__) = 0 && <(__SHOWB_RUN__) = 0, lderror, "whole pages, please"
 .ifndef CART
-.assert <(__SHOWB_LOAD__) = 0 && <(__SHOWB_RUN__) = 0, lderror, "move_b wants whole pages"
-.proc put_back                          ; the show is over (dark): everything back to where it was loaded, and what has a value at the start gets it. X = 0 then
-        ldy #>__SHOWB_RUN__
-        lda #>__SHOWB_LOAD__
-        jsr move_b
-        jsr behind
-:       lda __SHOWC_RUN__,x
-        sta __SHOWC_LOAD__,x
-        lda __SHOWC_RUN__ + $100,x
-        sta __SHOWC_LOAD__ + $100,x
-        inx
-        cpx #<(__SHOWC_SIZE__)
-        bne :-
-:       lda __SHOWC_RUN__,x             ; (the rest of its first page)
-        sta __SHOWC_LOAD__,x
+.proc put_back                          ; the show is over (dark). Nobody's name has flown: only the first page of piece B has been written over (OUR_SET ends there). X = 0 then
+        .assert __SHOWB_LOAD__ + $100 = OUR_SET + $800, lderror, "more than one page to put back"
+        ldx #0
+:       lda __SHOWB_RUN__,x
+        sta __SHOWB_LOAD__,x
         inx
         bne :-
-        jsr front_again
-:       lda __SHOWD2_RUN__,x
-        sta __SHOWD2_LOAD__,x
-        inx
-        cpx #<__SHOWD2_SIZE__
-        bne :-
-        ldx #<__SHOWD3_SIZE__ - 1
-:       lda __SHOWD3_RUN__,x
-        sta __SHOWD3_LOAD__,x
-        dex
-        bpl :-
-        lda #0
-        ldx #sh_now + LINES_ - warmth - 1
-        .assert sh_now + LINES_ - warmth <= 256, error, "one page, please"
-:       sta warmth - __SHOWB_RUN__ + __SHOWB_LOAD__,x
-        dex
-        cpx #$ff
-        bne :-
-        ldx #BIG_MAX
-:       sta big_count,x                 ; (and big_code behind it)
-        dex
-        bpl :-
-        inx
         rts
 .endproc
 .endif
-.segment "SHOWA"
+.segment "SHOWB"
 .proc show_begins
 loop:   lda ready
         beq now
+        lda rest
+        beq loop
         jsr hs_idle
         jmp loop
 now:
@@ -4439,13 +4220,11 @@ time:   lda time_left+1
 :
         jsr hs_frame
         lda #$1b                        ; (dark until the first picture is complete)
-        sta $d011
-        lda #$ff
-        sta $d015
+        sta screen_                     ; ($d011 and $d015 belong to the interrupts: see new_picture)
         bne loop                        ; always
 
-over:   jsr blank
-        sei
+over:   sei
+        jsr blank
         lda #<irq
         sta $fffe
         lda #>irq
@@ -4461,15 +4240,17 @@ over:   jsr blank
         jsr copy_sets                   ; and the characters
 .else
         ldx #0
-        lda last_entry                  ; a name has flown: its letters lie over SHOW1 (from $577b on), put_back and move_b among it.
-        bmi whole                       ; Nothing of that can be used any more: both pieces have to come from the disk again
-        stx table_half
-        dex
-        stx disk_have
-        inx
-        beq gone                        ; always
+        lda last_entry                  ; a name has flown: its letters lie over the first piece, put_back among it.
+        bmi whole
+        lda rest
+        beq whole                       ; (it could not yet: its letters come with the second piece)
+        lda #$80                        ; only that one has to come from the disk again: see table_half in disk.s
+        sta table_half
+        lda #NOTHING
+        sta disk_have
+        bne gone                        ; always
 whole:
-        jsr put_back                    ; both pieces are as they have come from the disk: they stay until a round begins, and nothing has to be loaded for the next time
+        jsr put_back                    ; what is there is as it has come from the disk: it stays until a round begins. The second piece may still be on its way
 gone:   jsr wipe                        ; the variables are those of the game again
 .endif
         txa                             ; the live sprites have to be drawn again (menu_open clears those behind them)
@@ -4499,12 +4280,14 @@ gone:   jsr wipe                        ; the variables are those of the game ag
 :       sta r_kind,x
         sta r_kind + $100,x
         sta r_kind + 20 * ROCKS - $100,x
-        sta bm_path,x
+        sta LAST_ROOM,x
+        sta LAST_ROOM + 330 - $100,x
         inx
         bne :-
-:       sta SHOW_TAIL,x
+:       sta bm_path,x
+        sta warmth,x
         inx
-        cpx #$cfe8 - SHOW_TAIL
+        cpx #160
         bcc :-
         ldx #0
 :       sta hud_shown,x
@@ -4524,21 +4307,31 @@ gone:   jsr wipe                        ; the variables are those of the game ag
 .endproc
 
 .proc hs_frame
-        jsr letters_swap                ; belongs to the picture that has just begun
-        jsr director                    ; the next one: first the sprites, they have to be ready in time
-        jsr rocks_move
-        lda $d012                       ; (not when time is short: in the next frame but one they still touch)
-        cmp #90
-        bcc :+
-        cmp #251
-        bcc :++
-:       jsr rocks_meet
-:       jsr letters_move
+        lda rest
+.ifdef CART
+        beq :+
+.else
+        bne all
+        lda disk_have                   ; has it come?
+        cmp #FILE_TABLE
+        bne :+
+        inc rest
+.endif
+all:    jmp hs_full
+:       lda #$34                        ; no: the first piece alone
+        sta $01
+        jsr director
         jsr dragon_move
         jsr puffs_move
-        jsr tremble
-        lda #$34                        ; (not "behind": show_irq looks after itself)
-        sta $01
+        jsr sprites_done
+        jsr sparks_draw
+        jsr warm_draw
+        lda ready
+        beq :+
+        jmp stars_update
+:       rts
+.endproc
+.proc sprites_done
         jsr hs_build
         lda #$35
         sta $01
@@ -4547,14 +4340,129 @@ gone:   jsr wipe                        ; the variables are those of the game ag
         lda $d011
         sta busy+1
         inc ready                       ; from here on only characters: they may take some of the next picture's time
+        rts
+.endproc
+.segment "SHOWA"
+.proc hs_full                           ; one picture with everything
+; characters <-> sprites: belongs to the picture that has just begun
+        ldx #NAME-1
+swap:   lda l_away,x
+        cmp #2
+        beq swapped
+        cmp l_shown,x
+        beq swapped
+        sta l_shown,x
+        stx save_x
+        ldy own
+        sty ln
+        inx
+        stx lt
+        cmp #0
+        beq swap_in
+        jsr nod_stop
+        lda #0
+        jsr letter_put
+        jmp :+
+swap_in:  jsr letter_show
+        jsr own_paint
+:       ldx save_x
+swapped:   dex
+        bpl swap
+        lda l_home                      ; one has just sat down: it nods, and so do its neighbours
+        beq hs_next
+        sta lt
+        lda #0
+        sta l_home
+        lda own
+        sta ln
+        lda #$ff
+        sta sy
+        lda #1
+        sta force
+        jsr hit_later
+hs_next:
+        lda #$34                        ; (not "behind": show_irq looks after itself)
+        sta $01
+        jsr director                    ; the next one: first the sprites, they have to be ready in time
+        jsr rocks_move
+        lda #$35
+        sta $01
+        lda $d012                       ; (not when time is short: in the next frame but one they still touch)
+        cmp #90
+        bcc :+
+        cmp #251
+        bcc :++
+:       jsr rocks_meet
+:       lda #$34                        ; (not "behind": show_irq looks after itself)
+        sta $01
+        jsr letters_move
+        jsr dragon_move
+        jsr puffs_move
+; trembling: the fine scroll of the next picture
+        ldx #LINES_ - 1
+shakes:   lda #0
+        ldy sh_t,x
+        beq no_shake
+        inc sh_t,x
+        lda sh_soft,x
+        cmp #1                          ; carry: only half as much
+        lda trembles-1,y
+        bcc :+
+        cmp #$80
+        ror
+:       cpy #TREMBLES
+        bcc no_shake
+        pha
+        lda #0
+        sta sh_t,x
+        pla
+no_shake:  clc
+        adc #SCROLL + 8
+        sta sh_next,x
+        dex
+        bpl shakes
+        jsr sprites_done
         jsr hits
         jsr sparks_draw
         jsr flash_draw
         jsr nods_draw
         jsr warm_draw
         lda ready
-        beq :+
-        jsr gold_draw
-        jmp stars_update
-:       rts
+        beq hs_done
+; the first name in running gold
+        lda line_ready + 1
+        beq gold_done
+        lda fl_r + 1                    ; the light of a blow goes first
+        bne gold_done
+        lda frame
+        lsr
+        bcc gold_done
+        dec gold_at
+        ldx #1
+        stx ln
+        jsr line_pointers
+        ldy #7                          ; the name's columns
+gold:   lda map + 40,y
+        beq no_gold
+        tya
+        clc
+        adc gold_at
+        and #15
+        tax
+        lda gold_top,x
+        sta (pc),y
+        tya
+        clc
+        adc #40
+        tay
+        lda gold_low,x
+        sta (pc),y
+        tya
+        sbc #39                         ; carry is clear
+        tay
+no_gold:   iny
+        cpy #7 + 2 * NAME
+        bcc gold
+gold_done: jmp stars_update
+hs_done: rts
 .endproc
