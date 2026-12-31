@@ -2,6 +2,8 @@
 
 `make cart`, kimenet: `build/zsirsarkany.crt`. VICE-ban: `x64sc -cartcrt build/zsirsarkany.crt`. Bekapcsolás után azonnal a nyelvválasztó jön, meghajtó nem kell. Ha indításkor a C= gomb le van nyomva, a cartridge kikapcsol, és a C64 a szokásos módon indul.
 
+**Filmnéző cartridge:** `make filmkeys`, kimenet: `build/zsirsarkany-films.crt`. Ugyanez a játék, de a menüben az F1, az F3 és az F5 a nyelvek helyett az 1., a 2. és a 3. filmet indítja; a film után a menü jön vissza. A rendes `build/zsirsarkany.crt` közben változatlan marad.
+
 **Gombok** a menüben, a nyitóképen és a toplistán (játék közben nem): F1 a nyelvválasztó, F3 a kilenc gyors nyelv listája (1-9, vagy botkormány és tűz; F3 vagy RUN/STOP kilép), F5 a következő, F6 (SHIFT + F5) az előző ebből a sorból: magyar, urdu, angol, német, francia, spanyol, lengyel, kínai, orosz. A lista: `Makefile` `QUICK` és a `tools/langpack.js` `SHORT` sora. A nyelvválasztó után jön a bevezető, F1 után nem.
 
 ## Miért EasyFlash

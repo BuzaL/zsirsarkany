@@ -164,6 +164,7 @@ A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Z
     make sid      # zenék SID-lejátszóba: build/sid-release/
     make test-music   # a .sid fájlok és a zeneprogram a játékhoz mérve
     make cart     # cartridge: build/zsirsarkany.crt
+    make filmkeys # filmnéző cartridge: build/zsirsarkany-films.crt, a menüjében F1, F3, F5 = az 1., 2., 3. film
     make undoc    # ugyanez nem dokumentált utasításokkal: build/undoc/build/, a források nem változnak
     python3 tools/variants.py        # a robbanások változatai: out/*.sid és .mp3
     python3 tools/verify_tunes.py    # minden dal ellenőrzése hangról hangra, folytatás minden szakasztól
