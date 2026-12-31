@@ -155,6 +155,7 @@ SPRITE_DATA: .incbin "film-dragon.bin"  ; the dragon's pictures, until open_scre
         sta SERIAL
 @out:
 .endif
+        jsr below                       ; (a dragon that is just being drawn would go on with other dots)
         sei
         lda #0
         sta $d01a

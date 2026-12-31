@@ -1056,16 +1056,19 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
 .endproc
 
 .segment "LEVEL"                        ; (some room there)
-.proc vx_mercy                          ; the pull A by the setting "red zone", as in stage 4: half of it from "easy" on, three quarters with "normal".
-        ldy m_front                     ; With all of it nobody gets away again who has gone near the hole for some grease. Changes Y
-        cpy #64
+.proc vx_mercy                          ; the pull A by the setting "red zone", as in stage 4: half of it from "easy" on, five eighths with "normal",
+        ldy m_front                     ; three quarters with "hard". With all of it nobody gets away again who has gone near the hole for some grease. Changes Y
+        cpy #48
         bcc out
         lsr
         cpy #80
         bcs out
-        sta tmp+2
-        lsr
-        adc tmp+2                       ; (the bit that has gone rounds it)
+        sta tmp+2                       ; a half
+        lsr                             ; and a quarter
+        cpy #64
+        bcc :+
+        lsr                             ; or an eighth
+:       adc tmp+2                       ; (the bit that has gone rounds it)
 out:    rts
 .endproc
         vx_segment "LATE"
