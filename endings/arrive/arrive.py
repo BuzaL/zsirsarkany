@@ -5,10 +5,10 @@ import numpy as np, sky, story, hole
 from paths import *
 sky.GEN = GEN = HERE + '/gen'; out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b)); EV = story.EV
 new, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
-# ---- the music: the menu's tune, with which the loader and the campfire go on. It begins with the film. When the hole comes, on the first beat of bar 5, it gets
-# faster and faster; both gulps are first beats (bars 9 and 10). Then it calms down, G minor to D minor (bars 10 and 11), says
-# that once more, softer and slower, and rests on the D with which it begins again behind that. Its speed, beat by beat: the program sets the upper byte (of the player's music_speed) shortly before each one
-MENU_SPEED = round(.9 * 160 * 256 / 2.9375); PACE = [1] * 20 + [1 + .85 * i / 15 for i in range(16)] + [1.75, 1.55, 1.35, 1.2] + [1.1, 1.05, 1, 1] + [1, .97, .95, .93] + [.95, .95, .92, .9] + [.85, .8, .75, .7]
+# ---- the music: the menu's tune, which the loader plays already; the film goes on with its next bar, and the loader and the campfire go on behind the film (ev_part in
+# ../a1/a1.s). When the hole comes, on the first beat of the film's bar 5, it gets faster and faster; both gulps are first beats (bars 9 and 10). Then it calms down. From
+# bar 8 on it is always the tune's own bar 8 and so on; what comes before depends on where the loader was. Its speed, beat by beat: the program sets the upper byte (of the player's music_speed) shortly before each one
+MENU_SPEED = round(.9 * 160 * 256 / 2.9375); PACE = [1] * 20 + [1 + .85 * i / 15 for i in range(16)] + [1.75, 1.55, 1.35, 1.2] + [1.1, 1.05, 1, 1] + [1] * 12
 beats, tempo = [0], [(0, MENU_SPEED >> 8)]
 for v in PACE:
     hi = round((MENU_SPEED >> 8) * v)
@@ -18,7 +18,7 @@ bar = lambda b: round(beats[4 * b]); print('bars of the tune', [bar(b) for b in 
 SUN, RISE, HOLE = 28, 100, bar(5)       # the sky gets light, the planet comes, the hole comes
 SWALLOW = [bar(9), bar(10)]
 LEAVES, DARK = HOLE + 400, HOLE + 480   # it takes them away; where it spits them out: ../a2/story2.py
-ECHO = bar(12); REST = round(beats[54]); END = (REST + 72) // 4 * 4; E = 4; n = END // E       # REST: the last note, the D, begins
+END = 1096; E = 4; n = END // E
 # ---- the planet: 255 to 91 lines, slower and slower ----
 tail = [(v, 14) for v in (12, 10, 8, 6, 5, 4, 3)]; way = (255 - 91) * 16; fast = (way - sum(v * k for v, k in tail) + 20) // 14; rises, t = [(RISE, 'rise', 14)], RISE + fast
 for v, k in tail: rises.append((t, 'rise', v)); t += k
@@ -59,9 +59,9 @@ for d, keys in enumerate((A, B)):
     q[:, 1] -= 10; seen = q[SUN:n * E]; seen = seen[(seen[:, 0] > -48) & (seen[:, 0] < 344)]; assert seen[:, 1].min() >= 56, (d, seen[:, 1].min())      # (the chip begins a sprite above line 52 once more 256 lines further down, in the upper border)
     places.append(q); names.append(w)
 data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); out('arrive-flight.bin', data);
-ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(t, 'speed', v) for t, v in tempo[1:]] + [(ECHO - 40, 'part', 1), (ECHO + 20, 'part', 2), (ECHO, 'words', 0x1b), (HOLE, 'logo', 0), (498, 'sound', 7)]
+ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(t, 'speed', v) for t, v in tempo[1:]] + [(HOLE, 'logo', 0), (498, 'sound', 7)]
 for i, s in enumerate(SWALLOW): ev += [(s, 'boom', 4 + 4 * i), (s, 'sea', 1), (s + 5, 'sea', 7), (s + 16, 'sea', 0), (s + 8, 'sound', 10)]
-ev += [(DARK, 'dusk', 0), (REST + 8, 'fade', 47), (END, 'over', 0)]
+ev += [(DARK, 'dusk', 0), (END, 'over', 0)] + [(round((bar(b) + bar(b + 1)) / 2), 'part', 1 if b < 7 else b - 5) for b in range(9)]
 out('arrive-events.bin', events([(a, EV[b], v) for a, b, v in ev])); print('end', END)
 # ---- what the next film needs of all this and does not bring along: the hole and the dragons on their way out of it. It lies behind the chips, at
 # HANDOVER, where the loader does not come (a1.s: leave; ../a2/stray.s takes it). As a file: for the campfire without the arrival

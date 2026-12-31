@@ -450,6 +450,8 @@ out:    clc
         stx ptr
         lda chain                       ; on the way home the music has to wait for the game's own, "from_disk"
         beq screen
+        cmp #'4'                        ; the arrival's tune is still being played, by an interrupt of its own (hand_over, endings/a1/a1.s): it goes on
+        beq goes_on
         lda #>FILM_MUSIC + 1            ; has the film left the music alone? (Its first page holds two bytes that the player changes)
         sta ptr + 1
         txa
@@ -475,7 +477,8 @@ add:    clc
         bne screen
         lda #MUSIC_MENU
         jsr G_music_part
-        inc tune_on
+goes_on: inc tune_on
+        cli
 screen: jsr open_screen
         lda chain
         beq home
@@ -574,7 +577,6 @@ home:   jmp over                        ; (the next film is always there)
         sta shown
         sta acc
         sta acc + 1
-        sta which
         ldx #0
 :       lda SPRITE_DATA,x               ; (their place becomes the screen)
         sta SPRITES,x
@@ -675,18 +677,17 @@ star:   lda star_first,x
         lda places - 1,x
         sta $d015
         jsr below
-        lda #$1b
-        sta $d011
 .endproc                                ; falls through
 .proc irq_on
+        sei                             ; (the arrival's interrupt may still be at work)
         lda #<irq
         sta $fffe
-        lda #>irq
-        sta $ffff
         lda #<nothing
         sta $fffa
-        lda #>nothing
+        lda #>irq
+        sta $ffff
         sta $fffb
+        .assert >irq = >nothing, lderror, "irq and nothing: not in one page"
         lda #$7f
         sta $dc0d
         lda $dc0d
@@ -694,8 +695,7 @@ star:   lda star_first,x
         sta which
         lda #<LINE_A
         sta $d012
-        lda $d011
-        ora #$80
+        lda #$9b                        ; (and here the screen is on)
         sta $d011
         lda #1
         sta $d01a
@@ -721,9 +721,7 @@ nothing: rti
         pha
         lda #$35
         sta $01
-        lda #1
-        sta $d019
-        lda which
+        lda which                       ; (next_line tells the VIC that we have come)
         eor #1
         sta which
         beq second
@@ -800,9 +798,8 @@ next:   lda row_lo,x
         sbc #8
         dec star_col,x
         bpl :+
-        ldy #39
         pha
-        tya
+        lda #39
         sta star_col,x
         pla
 :       sta star_dot,x
@@ -972,7 +969,20 @@ HALF_END:
         stx homeward
         inx
         stx tune_on
-        jmp film_in_2
+.ifndef CART
+        lda fast
+        beq @other
+.endif
+        lda G_lap                       ; the last film: from here on the menu's tune. The arrival goes on with it ("wait_bar", ev_part in endings/a1/a1.s)
+:       cmp #3
+        bcc :+
+        sbc #3
+        bcs :-
+:       cmp #2
+        bne @other
+        lda #MUSIC_MENU
+        jsr G_music_part
+@other: jmp film_in_2
 .endproc
 .segment "ONCE"
         .assert __ONCE_LOAD__ + __ONCE_SIZE__ <= SCREEN, lderror, "too long: the screen comes there while it is still needed"
@@ -1291,15 +1301,35 @@ done:   lda #<FILM_ENTRY
         lda #>FILM_ENTRY
         sta entry + 1
         lda film_skip                   ; 2 = our music may go on in this film; 3 if there is none
-        beq :+
+        beq from_game
         lda tune_on
-        bne :+
+        bne go
         inc film_skip
-:
+from_game: lda digit
+        cmp #'3'                        ; the arrival begins with a new bar of the tune
+        bne go
+        jsr wait_bar
+go:
         jsr leave
         jmp FILM_ENTRY
 .endproc
 
+; --- the bar of the tune that is being played goes to its end ---
+.ifdef CART
+.segment "CODE"
+.else
+.segment "OVER"
+.endif
+.proc wait_bar
+        lda tune_on
+        beq out
+:       lda G_music_tick
+        beq :-
+:       lda G_music_tick
+        bne :-
+out:    rts
+.endproc
+.segment "ONCE"
 .ifndef CART
 ; --- the language's file (tools/langfile.js): its texts for the films, unpacked to TEXT_RAW. The first languages lie together in LANGUAGES; of the
 ; others the last one that was chosen is on this side (LANGUAGE-LAST). If it is another one: English.
@@ -1718,8 +1748,14 @@ kernel_copy: lda $8000,y                     ; (what is written there goes to th
         sta FILM_KERNEL,y
         iny
         bne kernel_copy
+        lda #$35                        ; (behind the arrival the tune goes on)
+        sta $01
+        cli
         inc kernel_copy + 2
         inc kernel_copy + 5
+        sei
+        lda #$37
+        sta $01
         dex
         bne kernel_copy
         lda #$35
@@ -1942,13 +1978,13 @@ over:   lda #$35
         lda #0
         sta $d01a
         sta $d015
-        sta $d418
         sta SERIAL
         lda way_back + 3
         sta trk
         lda way_back + 4
         sta sct
-fetch:  lda #THIS_ONE
+fetch:  cli                             ; (behind the arrival the tune goes on)
+        lda #THIS_ONE
         jsr ask
         jsr receive
         bcs fetch

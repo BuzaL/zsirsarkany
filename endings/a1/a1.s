@@ -304,7 +304,11 @@ leave:  sei
         sta $d011
         sta $d015
         sta $d020
+        .ifdef ARRIVE
+        sta $d021               ; (its music: hand_over)
+        .else
         sta $d418
+        .endif
         sta $dd0e
         lda #$ff
         sta $d019
@@ -542,22 +546,60 @@ ev_part: tax                    ; 0: the vortex (its melody at half speed, it ge
         .endif
         .endif
         .ifdef ARRIVE
-        bne again               ; 1: when bar 11 is over, bars 10 and 11 come once more, 2: and when that is over, nothing
+        bne later
+        lda #BAR_MENU           ; the loader plays the tune already, up to the end of a bar (wait_bar, src/film/kernel.s): go on with the next one
+        sta l_t
+        lda part_now
+        cmp #MUSIC_MENU
+        bne :+
+        ldy music_bar
+        iny
+        cpy #BAR_MENU_END
+        bcs :+
+        sty l_t
+:       ldx #0
         .endif
         lda tunes,x
         sei
         jsr music_part
+        .ifdef ARRIVE
+        lda l_t
+        sta next_bar
         cli
-        rts
-.ifdef ARRIVE
-.import loop_end, loop_to
-again:  lda where-1,x
+; The gulps want bars 8 and 9 of the tune, whatever bar it has begun with. Its phrases are eight bars long and all end with A major, so there it can go anywhere:
+; to where as many bars are left as are still wanted, and from there to bar 8
+        sec
+        sbc #BAR_MENU
+        and #7
+        tax
+        lda where,x
         sta loop_to
-        lda #BAR_MENU + 12
+        lda l_t
+        jmp phrase
+later:  cmp #2                  ; 1: once in every bar, the end of the phrase that is being played now; 2: the same, and then bar 8; 3: round and round again
+        bcc :+
+        lda #BAR_MENU + 8
+        sta loop_to
+        cpx #3
+        bcs round
+:       lda music_bar
+phrase: sec
+        sbc #BAR_MENU
+        ora #7
+        adc #BAR_MENU           ; (and the carry: one more)
         sta loop_end
         rts
-where:  .byte BAR_MENU + 10, BAR_SILENT
-.endif
+round:  lda #BAR_MENU_LOOP
+        sta loop_to
+        lda #BAR_MENU_END
+        sta loop_end
+        rts
+.import loop_end, loop_to, next_bar, music_bar, part_now
+where:  .byte BAR_MENU + 8, BAR_MENU + 15, BAR_MENU + 6, BAR_MENU + 13, BAR_MENU + 4, BAR_MENU + 11, BAR_MENU + 2, BAR_MENU + 1
+        .else
+        cli
+        rts
+        .endif
 .ifdef FAREWELL
 tunes:  .byte MUSIC_MENU        ; (once, at the very beginning; in the arrival it gets faster and slower on the way, ev_speed)
 .else
@@ -1120,10 +1162,46 @@ each:   lda #0                  ; its picture
         bne each
         lda #$35
         sta $01
+        ldx film_skip
+        dex
+        bne :+
+        stx $d418               ; fire: the game follows
+        jmp FILM_OVER
+:       lda #<tune_goes_on      ; The tune is played on, by an interrupt of its own: the way back leaves room for it, and the film loader takes over (chain)
+        sta $fffe
+        lda #>tune_goes_on
+        sta $ffff
+        lda #<(312 * 63 / 2 - 1)
+        sta $dc04
+        lda #>(312 * 63 / 2 - 1)
+        sta $dc05
+        lda #$81
+        sta $dc0d
+        lda #$11
+        sta $dc0e
         jmp FILM_OVER
 list:   handover_list
 list_end:
 .endproc
+tune_goes_on: pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $dc0d
+        jsr music_play
+        pla
+        sta $01
+        pla
+        tay
+        pla
+        tax
+        pla
+        rti
 .endif
 
 ; --- the texts, one language: tools/film.js puts them here. How many pictures of letters, the pictures, then the lines

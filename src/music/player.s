@@ -43,7 +43,7 @@
 .include "weapon-vars.inc"
 .endif
 .export music_init, music_play, sfx_play, music_part, music_continue, music_boom, shot_mode
-.export music_bar, music_tick, music_section, music_note, music_scale, music_again, music_speed, rate, loop_end, loop_to
+.export music_bar, music_tick, music_section, music_note, music_scale, music_again, music_speed, rate, loop_end, loop_to, next_bar, part_now
 .import inst_wave, inst_ad, inst_sr, inst_vib, inst_pwspeed, inst_pwbase
 .import filt_base, filt_env, prog_lo, prog_hi, prog_waves
 .importzp WAVES
