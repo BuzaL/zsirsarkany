@@ -1166,6 +1166,8 @@ none:   inc homeward
         sei
         lda #0
         sta $d01a
+        sta tune_on                     ; (the KERNAL loads with the interrupt off: the last note would go on and on)
+        sta $d418
         lda G_save_device
         sta slow_device + 1
         lda #1
@@ -1195,9 +1197,7 @@ here:   lda $cffe                       ; its last two bytes: where it begins
         sta from_at + 1
         lda #(29000 / 254)
         sta total
-        lda #0                          ; (the file lies over the music's variables)
-        sta tune_on
-        jsr irq_on
+        jsr irq_on                      ; (without music: the file lies over its variables)
         lda #2
         sta place
         jsr memory_block

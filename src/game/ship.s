@@ -157,7 +157,12 @@ flying_one:
         beq :+
         lda part
         cmp #HOLE_PART
-        bcs near_hole
+        bcc :+
+        lda stage                       ; the hole that flies has gone: there is none any more
+        cmp #3
+        bne near_hole
+        lda hole_wait
+        bne near_hole
 :       lda input,x                     ; left 4, right 8
         lsr
         lsr
@@ -376,13 +381,13 @@ out:    lda #M_HIDDEN
 :       cmp #3
         bne :+
         lda hole_wait
-        beq :+
+        beq no_hole                     ; before it comes, and when it has gone: there is none on the right
         jmp pull_around
 :       lda bar
         sec
         sbc #HOLE_BAR
         bcs :+
-        jmp planet_pull
+no_hole: jmp planet_pull
 :       cmp #SWALLOW_BAR - HOLE_BAR
         bcs no
         tay

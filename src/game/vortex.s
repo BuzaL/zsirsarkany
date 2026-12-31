@@ -656,7 +656,13 @@ fly:    lda r_dir,x                     ; a new one (the rest of a medium rock, 
         eor frame
         and #3
         bne :+
-        jsr vortex_falls
+        lda r_kind,x                    ; what can be picked up only half as much: there has to be a chance to get it
+        cmp #K_GREASE
+        lda frame
+        and #4
+        beq @falls
+        bcs :+
+@falls: jsr vortex_falls
         lda r_kind,x
         beq skip
 :       lda r_xl,x                      ; the camera
