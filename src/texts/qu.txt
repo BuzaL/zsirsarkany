@@ -84,7 +84,7 @@ stage2   = "3. RUMI LLUQLLA"
 stage3   = "4. YANA T'UQUP SAYWAN"
 stage4   = "5. MUYUQ WAYRA"
 # A round: the five stages, each time harder (at most 10 letters). Below them on the page of settings, and with its number over the name of the stage
-round    = "ROUND"
+round    = "MUYU"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "WIRA AMARU"
 # Over the table of the five best scores (at most 24 letters)
