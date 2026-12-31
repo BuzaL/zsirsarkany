@@ -458,11 +458,12 @@ class Vice:
         """Hold these lines of the joystick port until the next call."""
         port, bits = port or self.joyport, joy_bits(bits)
         if port == 1 and self.joyport != 1:         # simulated only while it is held
-            if bool(bits) != getattr(self, "_port1", False):
-                self._port1 = bool(bits)
+            on = bool(bits) or getattr(self, "keep_port1", False)    # (keep_port1: it stays. Plugged in while the game looks at the keys it is like RUN/STOP)
+            if on != getattr(self, "_port1", False):
+                self._port1 = on
                 name = b"JoyPort1Device"
-                self._cmd(C_RES_SET, struct.pack("<BB", 1, len(name)) + name + struct.pack("<BI", 4, 37 if bits else 1))
-            if not bits:
+                self._cmd(C_RES_SET, struct.pack("<BB", 1, len(name)) + name + struct.pack("<BI", 4, 37 if on else 1))
+            if not on:
                 return
         self._cmd(C_JOY, struct.pack("<HH", port - 1, 0xFF ^ bits))
 

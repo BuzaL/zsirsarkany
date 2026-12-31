@@ -7,7 +7,7 @@ it would have been without one.
     python3 test/film.py cart [full]       the cartridge
     python3 test/film.py browser           the browser version's emulator core, where LOAD takes no time
 Another word: "lap2", "lap3": the film behind that lap (default: the first). After the third the game is won: a name in the high scores, then
-the menu; "low": with too few points for that.
+the menu; "low": with too few points for that; "easy", "normal", "hard": with that level (another dragon), not with the player's own settings.
 DISK=file: another disk. Pictures: /tmp/film-*.png"""
 import json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); B = ROOT + '/build/'
@@ -22,6 +22,7 @@ OWN = {int(l.split()[1], 16) + 1 for l in open(B + ('game-cart.lbl' if CART else
 from table import stars; OWN |= stars(RAW, G['stars_update']) | set(range(G['copy_dragon'], G['copy_dragon_end']))     # and the places of the stars, and of the dragons (test/shapes.py looks at what comes out)
 VORTEX, HOLD = 4, {'score': b'\x50\x34\x12', 'bombs': b'\2\1', 'last_name': b'ABCDE\0', 'custom': bytes([1, 3] * 6), 'unsaved': b'\1', 'saved_place': b'\xd0'}
 SETTINGS = b'\1\3\6\3\1'                       # two players, their colours, level, what comes after a fall
+for i, n in enumerate(('easy', 'normal', 'hard')): SETTINGS = SETTINGS[:3] + bytes([i]) + SETTINGS[4:] if n in sys.argv else SETTINGS
 if LOW: HOLD['score'] = b'\x50\x34\x00'
 PEBBLES = [int(re.search(rf'^{n} = (\d+)', open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'gfx.inc')).read(), re.M)[1]) for n in ('CH_PEBBLE', 'CH_PEBBLE_END')]
 KEEP = ('score', 'bombs', 'last_name', 'custom', 'unsaved', 'saved_place')
@@ -155,11 +156,11 @@ m.run(40); m.shot('again'); d = m.until(lambda: m.b('disk_have') == 1 if not CAR
 wrong = sorted(m.program() - own - {G['stone_step'] + 1, G['glint_now']}); say(not wrong, 'the program: %d places are different %s' % (len(wrong), [hex(x) for x in wrong[:6]]))
 now = m.fixed(); say(now[1:] == letters[1:], 'letters and texts of the language'); d = [i for k in range(4) for i in range(0x400) if now[0][k][i] != letters[0][k][i] and not PEBBLES[0] * 8 <= i < PEBBLES[1] * 8]     # (the game draws the pebbles anew all the time); say(not d, 'four character sets: %d bytes are different' % len(d))
 if WHAT != 'browser':
-    pilot = robot.Robot(v)
+    pilot = robot.Robot(v); v.keep_port1 = True
     def play(): pilot.play(1); m.poke('safe', b'\x40\x40'); m.v.frame += 0
     b0 = m.b('music_bar'); n = 0
     while m.b('music_bar') < robot.HOLE + 8 and m.b('state') == 1 and n < 5000: play(); n += 1
-    v.joy(0, 1); v.joy(0, 2)
+    v.keep_port1 = False; v.joy(0, 1); v.joy(0, 2)
     m.shot('hole'); say(m.b('state') == 1 and m.b('hole_shown') < 4, 'played to bar %d, state %d, the hole is on the screen: size %d, late frames %d' % (m.b('music_bar'), m.b('state'), m.b('hole_shown'), m.b('lost') - lost & 255)); 
     if TWICE:                     # the second lap ends: the same again (without a film of its own the first one comes)
         if not CART: v.run_until(v.sym('play_frame')); m.poke('disk_want', b'\4'); m.until(lambda: m.b('disk_have') == 4 and not m.b('disk_state'), 900, m.fly)          # (its program, which the end of the last stage needs, and it says where the film loader is)
