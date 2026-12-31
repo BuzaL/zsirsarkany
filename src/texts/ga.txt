@@ -83,6 +83,8 @@ stage1   = "2. CLOICHSHNEACHTA"
 stage2   = "3. TUILE CHLOCH"
 stage3   = "4. LÉASLÍNE THEAGMHAIS"
 stage4   = "5. GUAIRNEÁN"
+# A round: the five stages, each time harder (at most 10 letters). Below them on the page of settings, and with its number over the name of the stage
+round    = "BABHTA"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "DRAGAN GEIRE"
 # Over the table of the five best scores (at most 24 letters)

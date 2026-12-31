@@ -16,7 +16,7 @@ COLOUR_COUNT = 12
 dragon_colours: .byte 5, 2, 6, 7, 1, 4, 8, 3, 10, 13, 14, 15
 .segment "RODATA"
 ; What can be chosen: the lines of the menu, then those on top of the page of settings (settings.s)
-item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, 0, t_shot          ; 0: the word over the name of a stage
+item_text:    .byte t_players, t_dragon1, t_dragon2, t_mode, t_go_on, t_stage, t_round, t_shot    
 value_text:   .byte 0, t_colour0, t_colour0, t_mode0, t_go_on0, t_stage0, 0, t_shot0            ; + value; 0: a number
 item_count:   .byte 2, COLOUR_COUNT, COLOUR_COUNT, 4, 2, STAGES, LAPS, 2
 .assert set_shot - set_players = 7 && set_go_on - set_players = 4, error, "vars.s: the same order, please"
@@ -256,17 +256,10 @@ out:    rts
 .proc draw_item                         ; X = its place in the tables, A = colour
         stx count
         sta offset
-        ldy item_text,x
-        beq @round
-        tya
+        lda item_text,x
         tax
         jsr text_from
-        jmp @label
-@round: lda #<round_word
-        sta q
-        lda #>round_word
-        sta q+1
-@label: ldx count
+        ldx count
         cpx #PAGE_ITEM
         lda #MENU_COLUMN
         adc #0                          ; (one column further on the page of settings)
@@ -374,7 +367,6 @@ out:    rts
         rts
 .endproc
 .segment "RODATA"
-round_word:   .byte CH_R, CH_O, CH_U, CH_N, CH_D | $80
 .segment "EXTRA"
 arrow_colour: .byte 5, 2
 digit_text:   .byte 0

@@ -76,13 +76,15 @@ weapon9  = "HOMING SHOT"
 weapon10 = "CHARGE SHOT"
 weapon11 = "MINE"
 cpu      = "CPU"
-# The stages: their line on the page of settings (at most 10 letters; ROUND stands below it in every language), and their names; at most 25 letters with the number
+# The stages: their line on the page of settings (at most 10 letters), and their names; at most 25 letters with the number
 stage    = "LEVEL"
 stage0   = "1. STARDUST"
 stage1   = "2. ROCK STORM"
 stage2   = "3. ROCK FLOOD"
 stage3   = "4. EVENT HORIZON"
 stage4   = "5. VORTEX"
+# A round: the five stages, each time harder (at most 10 letters). Below them on the page of settings, and with its number over the name of the stage
+round    = "ROUND"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "GREASE DRAGON"
 # Over the table of the five best scores (at most 24 letters)

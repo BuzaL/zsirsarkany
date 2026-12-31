@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), letters = require('./letters.js'); let bad = 0; const { BASE, SLOTS, EXTRA, ROOM, CENTRED, BLANKS } = letters;
 const read = (f) => fs.readFileSync(f, 'utf8').split('\n').map((x) => x.match(/^(\w+)\s*=\s"(.*)"/)).filter((m) => m).map((m) => [m[1], m[2]]);
 const model = read(__dirname + '/../src/texts/en.txt').map((t) => t[0]);
-const most = (n) => n === 'name' || n === 'best' ? 24 : /^(players|dragon\d|mode|shot|stage|go_on)$/.test(n) ? 12 : /^colour/.test(n) ? 9 : /^(weapon|mode\d|cpu)/.test(n) ? 15 : /^shot\d/.test(n) ? 15 : /^set/.test(n) ? 21 : /^stage\d/.test(n) ? 25 : /^(ready|hole)$/.test(n) ? 24 : /^yes$/.test(n) ? 9 : /^no$/.test(n) ? 12 : n === 'mainmenu' ? 20 : /^go_on\d/.test(n) ? 20 : CENTRED.includes(n) || BLANKS.includes(n) ? 40 : 36;
+const most = (n) => n === 'name' || n === 'best' ? 24 : /^(players|dragon\d|mode|shot|stage|round|go_on)$/.test(n) ? 12 : /^colour/.test(n) ? 9 : /^(weapon|mode\d|cpu)/.test(n) ? 15 : /^shot\d/.test(n) ? 15 : /^set/.test(n) ? 21 : /^stage\d/.test(n) ? 25 : /^(ready|hole)$/.test(n) ? 24 : /^yes$/.test(n) ? 9 : /^no$/.test(n) ? 12 : n === 'mainmenu' ? 20 : /^go_on\d/.test(n) ? 20 : CENTRED.includes(n) || BLANKS.includes(n) ? 40 : 36;
 const common = { [letters.picture('en', ' ')]: 1 }; for (const c of BASE) common[letters.glyph(c).join()] = 1;
 for (const f of process.argv.slice(2)) { const lang = path.basename(f, '.txt'), T = read(f), H = Object.fromEntries(T), e = [], S = {}, N = {};
   for (const n of model) if (!(n in H)) e.push('missing: ' + n); for (const n in H) if (!model.includes(n)) e.push('unknown: ' + n);

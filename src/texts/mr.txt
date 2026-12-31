@@ -70,10 +70,10 @@ weapon3  = "मशीन गन"
 weapon4  = "लेझर"
 weapon5  = "लाट"
 weapon6  = "तूप रॉकेट"
-weapon7  = "प्लाझ्मा गोळा"
+weapon7  = "प्लाझ्मा"
 weapon8  = "शॉटगन"
-weapon9  = "शोधक गोळी"
-weapon10 = "चार्ज गोळी"
+weapon9  = "शोधक"
+weapon10 = "चार्ज"
 weapon11 = "सुरुंग"
 cpu      = "CPU"
 # The rounds: their line in the menu, and their names; at most 15 letters after the number
@@ -83,6 +83,8 @@ stage1   = "2. दगडांचा मारा"
 stage2   = "3. दगडांचा पूर"
 stage3   = "4. घटना क्षितिज"
 stage4   = "5. भोवरा"
+# A round: the five stages, each time harder (at most 10 letters). Below them on the page of settings, and with its number over the name of the stage
+round    = "फेरी"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "तूप ड्रॅगन"
 # Over the table of the five best scores (at most 24 letters)

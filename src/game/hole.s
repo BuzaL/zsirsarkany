@@ -16,9 +16,9 @@ h_size:    .byte HOLE0_W, HOLE1_W, HOLE2_W, HOLE3_W
 SCREEN_BITS = ((SCREEN & $3c00) >> 6)
 set_bits:  .byte SCREEN_BITS, SCREEN_BITS | 2, SCREEN_BITS | 4, SCREEN_BITS | 6
 
-.segment "NEAR"
-hole_time: .res 1               ; when it took its last step (stages 3 and 4), see step_due
-hole_edge: .res 1               ; the first column on its right that it has never covered
+.segment "LATE"                         ; (NEAR is full)
+hole_time: .res 1, 0             ; when it took its last step (stages 3 and 4), see step_due
+hole_edge: .res 1, 0             ; the first column on its right that it has never covered
 .segment "BSS"
 
 .segment "CODE2"

@@ -70,7 +70,7 @@ weapon3  = "मशीन गन"
 weapon4  = "लेजर"
 weapon5  = "लहर"
 weapon6  = "घी रॉकेट"
-weapon7  = "प्लाज्मा गोला"
+weapon7  = "प्लाज्मा"
 weapon8  = "शॉटगन"
 weapon9  = "खोजी गोली"
 weapon10 = "चार्ज गोली"
@@ -83,6 +83,8 @@ stage1   = "2. शिला बरसात"
 stage2   = "3. शिला सैलाब"
 stage3   = "4. घटना क्षितिज"
 stage4   = "5. भँवर"
+# A round: the five stages, each time harder (at most 10 letters). Below them on the page of settings, and with its number over the name of the stage
+round    = "दौर"
 # The name of the game, below the opening picture (at most 24 letters); empty in Hungarian: there the logo says it
 name     = "घी ड्रैगन"
 # Over the table of the five best scores (at most 24 letters)

@@ -557,34 +557,35 @@ topline: .repeat 6
 midline: .byte CH_R, CH_DOT, CH_0, 0, CH_L, CH_DOT, CH_0, 0, CH_0, CH_0, CH_0, CH_B, CH_P, CH_M, $80
 
 .segment "CODE3"
-.proc print_round                       ; over the name of the stage
-        jsr behind
-        jsr round_digits
-        jsr front_again
-        lda #<round_text
-        sta q
-        lda #>round_text
-        sta q+1
+.proc print_round                       ; over the name of the stage: the word and its number, 1 to 3, in the middle
+        ldx #t_round
+        jsr text_from
+        ldy #$ff
+:       iny
+        lda (q),y
+        bpl :-
+        tya                             ; its length - 1; with a blank and the number (37 - Y) / 2 columns are free on the left
+        lsr
+        eor #$ff
+        sec
+        adc #18
+        tay
         lda #13
         ldx #7
-        ldy #16
-        jmp print_at
-round_text: .byte CH_R, CH_O, CH_U, CH_N, CH_D, 0, 0, 0
-.endproc
-.segment "BEHIND2"
-.proc round_digits
+        jsr print_at
+        iny                             ; (Y = its last letter, all the pointers are still there)
+        iny
         lda lap
-        jsr tens
-        ldx #1
-        cpy #0
-        beq :+
-        pha
-        tya
-        adc #CH_0 - 1                   ; (carry is set)
-        sta print_round::round_text + 6
-        pla
-        inx
-:       ora #$80
-        sta print_round::round_text + 5,x
-        rts
+        clc
+        adc #CH_0 + 1
+        .assert LAPS < 10, error, "one digit"
+        jmp put_yellow
 .endproc
+.segment "CODE"
+put_yellow:
+        sta (p),y
+        sta (bk),y
+        lda #13
+        sta (r),y
+        sta (bc),y
+        rts
