@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
 ; Ending A2, the picture part (its other half is place.py, which makes gen/rock and gen/sand): the first picture, how the star grows with every
-; drop of grease, the family around it, the fire and the eyes. What a2.s expects:
+; drop of grease, the small ones who blink, the family around it, the fire and the eyes. What a2.s expects:
 ;   place_first     before the film begins: the first picture's colours (dots and screen are loaded to where they are shown)
 ;   place_live      main program, for ever. drops_down says how many drops have reached the star; when "cue" gets 1 the star flares up and nothing
 ;                   is to be seen: bring the second picture, then "inc cue"
@@ -89,6 +89,24 @@ seen  = p_t + 19
 wait:   jsr sand_glow
         lda cue
         bne flares
+        lda pictures            ; now and then the small ones blink, first one, then the other
+        and #$7f
+        ldx #EYES + 2
+        cmp #20
+        beq blink
+        inx
+        cmp #90
+        bne :+
+blink:  stx g_who
+        txa
+        ldy #0
+        jsr piece
+        lda #6
+        jsr pause
+        lda g_who
+        ldy #1                  ; (their open eyes are the same in the big picture: place.py)
+        jsr piece
+:
         lda drops_down          ; a drop: the star flickers, every fourth one lets it grow
         cmp seen
         beq wait
@@ -203,6 +221,7 @@ g_col:        .res 32           ; colours of the rings: sand, and red sand
 g_wave:       .res 1
 g_low:        .res 1            ; the first places are not used when the family is there
 g_last:       .res 1
+g_who:        .res 1
 g_t:          .res 1
 .segment "CODE2"
 WAVE_LEN = 6
