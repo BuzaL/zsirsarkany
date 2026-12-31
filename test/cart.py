@@ -170,17 +170,19 @@ def lang():                                     # the language is there after sw
         until(v, lambda: steady(v, TITLE), 300); l = now(v); m = off(v); say(m == n + 1 and l != old, f'{key}: {l}, {m} records'); n = m; on(l, key)
 
 def settings():                                 # whatever has been changed in the menu or on the page of the settings stays, over a reset and, once a game has begun, switched off
-    w = ('-easyflashcrtwrite',); RIGHT, all_ = 8, lambda v: v.mem('set_players', 7, 'ram') + v.mem('custom', 12, 'ram')
-    def page(v): v.key('space'); v.run_frames(6); v.key('space', False); until(v, lambda: v.byte('state') == 5 and not v.byte('page_slide'), 300); v.run_frames(10)
+    w = ('-easyflashcrtwrite', '-controlport2device', '0'); all_ = lambda v: v.mem('set_players', 7, 'ram') + v.mem('custom', 12, 'ram')
+    def k(v, n): v.key(n); v.run_frames(6); v.key(n, False); v.run_frames(8)            # (keys only: VICE's joystick holds down half of them)
+    def menu_(v): v.labels = MENU; v.run_frames(30); v.poke(BOOT['intro'], b'\x4c' + BOOT['play'].to_bytes(2, 'little')); v.key('return'); v.run_until(BOOT['play']); v.key('return', False); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); until(v, lambda: steady(v, PICTURE), 200); k(v, 'return'); until(v, lambda: steady(v, TITLE) and v.byte('idle') and not v.byte('closed'), 300)
+    def page(v): k(v, 'space'); until(v, lambda: v.byte('state') == 5 and not v.byte('page_slide'), 300); v.run_frames(10)
     for own in (0, 1):
         for off in (0, 1):
-            copy = '/tmp/cart-set.crt'; shutil.copy(CRT, copy); v = start(w, copy); choose(v); to_menu(v); old = all_(v); n = len(records(copy))
-            if own: page(v); [tap(v, DOWN) for _ in range(3)]
-            tap(v, RIGHT); v.run_frames(20); new = all_(v); what = 'a setting of his own' if own else 'the menu'
+            copy = '/tmp/cart-set.crt'; shutil.copy(CRT, copy); v = start(w, copy); menu_(v); old = all_(v); n = len(records(copy))
+            if own: page(v); [k(v, 'crsr_down') for _ in range(3)]
+            k(v, 'crsr_right'); v.run_frames(20); new = all_(v); what = 'a setting of his own' if own else 'the menu'
             if off:
-                tap(v, FIRE); until(v, lambda: v.byte('state') == 1, 600); v.run_frames(120); v.close(); m = len(records(copy)); v = start(w, copy)
+                k(v, 'return'); until(v, lambda: v.byte('state') == 1, 600); v.run_frames(120); v.close(); m = len(records(copy)); v = start(w, copy)
             else: v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); v.run_frames(60)
-            choose(v); to_menu(v); say(new != old and all_(v) == new, f"{what}, {'a game, off and on' if off else 'reset'}: {'it is as he has left it' if all_(v) == new else [old.hex(), new.hex(), all_(v).hex()]}")
+            menu_(v); say(new != old and all_(v) == new, f"{what}, {'a game, off and on' if off else 'reset'}: {'it is as he has left it' if all_(v) == new else [old.hex(), new.hex(), all_(v).hex()]}")
             if off: say(m == n + 1, f'      {m - n} record more')
             v.close()
 
