@@ -497,6 +497,7 @@ SEGMENTS {
     return parseInt(/^al ([0-9A-F]+) \.__CODE_SIZE__$/m.exec(fs.readFileSync(file('lbl'), 'utf8'))[1], 16);
   };
   const size = make(LOADER_ROOM, 0), alone = fs.statSync(file('prg')).size - tailSize;
+  if (tail) console.log(`${name}: ${alone} bytes without the tail, ${alone / BLOCK} blocks`);
   const padding = tail ? (BLOCK - alone % BLOCK) % BLOCK : 0;
   if (make(size, padding) !== size) throw new Error('internal error: the size of the decruncher changes');
   return { prg: fs.readFileSync(file('prg')), top: PACKED_TOP - tailSize + early - size };

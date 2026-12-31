@@ -237,9 +237,20 @@ times_9: .byte 0, 9, 18, 27, 36
 
 .proc table_frame
         jsr hide_all
+.ifdef CART
+        lda table_place                 ; the show comes at once: until it has been copied the screen stays black, not this table
+        bpl :+
+        lda #0
+        sta $d015
+        beq show_it                     ; always
+:       jsr table_draw
+        jmp edit
+show_it:
+.else
         jsr table_draw
         lda table_place
         bpl edit
+.endif
 .ifdef WITH_PICTURE
         lda f7_hit                      ; not after all? The show would not notice it any more
         bne leave

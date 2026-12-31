@@ -56,7 +56,8 @@ REST      = $ff                 ; command: switch the motor off and wait
 disk_to    = unpack::src        ; 2 bytes: where the current block goes
 eight      = disk_to + 2        ; 8 bytes: what a burst brought
 bits_left  = eight + 8
-out_at     = eight              ; 2 bytes: what goes out next (the drive sends nothing at that time)
+gcr_full   = eight              ; <> 0: five bytes are ready to go out (the drive sends nothing at that time)
+gcr_group  = eight + 1          ; the next four bytes to be encoded, 0 to 65
 .assert unpack::class - unpack::src >= 10, error, "too few bytes in zero page"
 .segment "BSS"
 disk_end:   .res 1              ; <> 0: from this page on the file is still there (BLACK HOLE behind RED ZONE, see zone.s)
@@ -266,38 +267,25 @@ store:  lda #WRITE
         jsr disk_send
         lda disk_file_t
         jsr disk_send
-        lda #<DISK_OUT
-        sta out_at
-        lda #>DISK_OUT
-        sta out_at+1
+        lda #0
+        sta gcr_full
+        sta gcr_group
         lda #4
         sta disk_state
         bne freed
 more:   dex
         bne written
-        ldx #4                          ; from now on five bytes a frame
-:       txa
-        tay
-        lda (out_at),y
-        sta eight+2,x
-        dex
-        bpl :-
+        lda gcr_full                    ; not ready: in the next frame
+        beq freed
         ldx #0
 :       lda eight+2,x
         jsr disk_send
         inx
         cpx #5
         bne :-
-        lda out_at
-        clc
-        adc #5
-        sta out_at
-        bcc :+
-        inc out_at+1
-:       cmp #<(DISK_OUT + OUT_SIZE)
-        bne freed
-        lda out_at+1
-        sbc #>(DISK_OUT + OUT_SIZE)     ; carry is set or not: it is the same page only at the end
+        dec gcr_full
+        lda gcr_group
+        cmp #66
         bne freed
         inc disk_state
         lda #PATIENCE
@@ -922,65 +910,48 @@ out:    rts
 ; block: 7, the 256 bytes of the sector (0 and the index of the last byte in use, the address, the file, nothing), their
 ; check byte, 0, 0. Behind it the 5 bytes with which the header of its sector begins, to find the place. Every 4 bits become 5.
 ; ---------------------------------------------------------------------------
-.segment "DISKOUT"
-OUT_SIZE = 325 + 5
-DISK_OUT: .res OUT_SIZE
 .segment "RODATA"
 gcr_codes: .byte 10, 11, 18, 19, 14, 15, 22, 23, 9, 25, 26, 27, 13, 29, 30, 21
 .segment "BEHIND3"
 .proc disk_store                        ; the file is in SAVE_OUT
-        lda #<DISK_OUT
-        sta p
-        lda #>DISK_OUT
-        sta p+1
-        lda #8
-        sta tmp+1                       ; bits to go in the current byte
-        lda #7
-        jsr put
-        lda #0
-        sta tmp+2                       ; the check byte
-        jsr put
-        lda #SAVE_SIZE + 3              ; two for the address, and it counts from 0 with these two
-        jsr put
-        lda #<SAVED
-        jsr put
-        lda #>SAVED
-        jsr put
-        ldx #0
-:       lda SAVE_OUT,x
-        jsr put
-        inx
-        cpx #SAVE_SIZE
-        bne :-
-        ldx #256 - 4 - SAVE_SIZE
-:       lda #0
-        jsr put
-        dex
-        bne :-
-        lda tmp+2
-        jsr put
-        lda #0
-        jsr put
-        lda #0
-        jsr put
-        lda #8                          ; header: 8, check byte, sector, track. All four together give the disk's ID
-        jsr put
-        lda disk_known + FILE_COUNT * 2
-        eor #8
-        eor disk_file_t
-        eor disk_file_s
-        jsr put
-        lda disk_file_s
-        jsr put
         lda disk_file_t
-        jsr put
+        sta OUT+83
+        eor disk_file_s
+        eor #8
+        eor disk_known + FILE_COUNT * 2
+        sta OUT+81
+        lda disk_file_s
+        sta OUT+82
+        ldx #SAVE_SIZE + 3
+        lda #0
+:       eor OUT+1,x
+        dex
+        bpl :-
+        sta OUT+77
         inc disk_save                   ; the interrupt does the rest
         rts
-put:    stx save_x
-        pha
-        eor tmp+2
+.endproc
+.proc gcr_four                          ; the next four bytes: 0-17 the data, 18-63 nothing but 0, 64 and 65 the check byte and the header
+        lda gcr_group
+        cmp #18
+        bcc small
+        sbc #45
+        cmp #21
+        bcs zero
+        cmp #19
+        bcs small
+zero:   lda #18
+small:  asl
+        asl
+        tax
+        ldy #0
+        lda #8
+        sta tmp+1
+        lda #4
         sta tmp+2
-        pla
+next:   lda OUT,x
+        inx
+        stx save_x
         pha
         lsr
         lsr
@@ -991,6 +962,10 @@ put:    stx save_x
         and #15
         jsr code
         ldx save_x
+        dec tmp+2
+        bne next
+        inc gcr_group
+        inc gcr_full
         rts
 code:   tax
         lda gcr_codes,x
@@ -1004,15 +979,24 @@ bit_:   asl
         bne :+
         pha
         lda tmp
-        ldy #0
-        sta (p),y
+        sta eight+2,y
+        iny
         lda #8
         sta tmp+1
         pla
-        inc p
-        bne :+
-        inc p+1
 :       dex
         bne bit_
         rts
+.endproc
+.segment "SPARE"
+.proc save_step                         ; once per frame while something is being written
+        lda disk_state
+        cmp #4
+        bne :+
+        lda gcr_full
+        bne :+
+        jsr behind
+        jsr gcr_four
+        jmp front_again
+:       rts
 .endproc

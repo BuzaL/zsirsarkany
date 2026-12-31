@@ -556,25 +556,32 @@ topline: .repeat 6
         .byte CH_0, CH_COLON, CH_0, CH_0            ; and the time. hud_draw goes on with the lower line
 midline: .byte CH_R, CH_DOT, CH_0, 0, CH_L, CH_DOT, CH_0, 0, CH_0, CH_0, CH_0, CH_B, CH_P, CH_M, $80
 
+.ifdef TAPE                             ; (room)
 .segment "CODE3"
-.proc print_round                       ; over the name of the stage: the word and its number, 1 to 3, in the middle
+.else
+.segment "CODE2"
+.endif
+.proc print_round                       ; over the name of the stage: the word and its number, 1 to 3, in the middle. The text has two blanks for
+                                        ; the number, at its end or, from right to left, at its beginning (tools/letters.js)
         ldx #t_round
         jsr text_from
         ldy #$ff
 :       iny
         lda (q),y
         bpl :-
-        tya                             ; its length - 1; with a blank and the number (37 - Y) / 2 columns are free on the left
+        tya                             ; its length - 1: (39 - Y) / 2 columns are free on the left
         lsr
         eor #$ff
         sec
-        adc #18
+        adc #19
         tay
         lda #13
         ldx #7
         jsr print_at
-        iny                             ; (Y = its last letter, all the pointers are still there)
-        iny
+        lda (p),y                       ; (Y = its last letter, all the pointers are still there)
+        beq :+
+        ldy #0                          ; from right to left
+:
         lda lap
         clc
         adc #CH_0 + 1

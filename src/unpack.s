@@ -128,8 +128,10 @@ start:  sei
 REST    = PACKED_SIZE + __CODE_SIZE__   ; in front of the tail
 IN_FILE = __PACKED_LOAD__ + REST        ; the tail, with the two bytes of its address
 UP      = TOP - __TAIL_SIZE__ + EARLY   ; where the rest will end
-HIGH_   = (UP - IN_FILE - EARLY - 2) / 256      ; pages
-WAIT    = (IN_FILE - HIGH_ * 256 + 255) & $ff00
+MOST_   = (UP - IN_FILE - EARLY - 2) / 256      ; pages
+ROOM_   = (IN_FILE - TAIL_AT - EARLY) / 256     ; (it comes back from behind its place, and the two must not overlap)
+HIGH_   = MOST_ - (MOST_ > ROOM_) * (MOST_ - ROOM_)
+WAIT    = IN_FILE - HIGH_ * 256
         lda #<(__PACKED_LOAD__ + REST + __TAIL_SIZE__)
         ldx #>(__PACKED_LOAD__ + REST + __TAIL_SIZE__)
         jsr move_from
@@ -183,7 +185,7 @@ moved_up: ldx #0
         stx dst
         lda #>IMAGE_START
         sta dst + 1
-        .assert WAIT + EARLY <= TOP - MOVED - 255 && WAIT >= TAIL_AT, lderror, "no room for the first part of the tail"
+        .assert WAIT + EARLY <= TOP - MOVED - 255 && WAIT >= TAIL_AT + EARLY, lderror, "no room for the first part of the tail"
         .assert UP - HIGH_ * 256 >= IN_FILE + EARLY + 2, lderror, "the first part of the tail is written over"
 .else
         ldx #>(MOVED + 1023) / 4

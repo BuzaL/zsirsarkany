@@ -69,7 +69,7 @@ vx_dy:        .res 1
 vx_drift_x:   .res 2            ; how fast the picture moves under the camera: 2 pixels / 256, to the right
 vx_drift_y:   .res 2            ; 1 pixel / 256, down
 
-.segment "BEHIND"
+        vx_segment "BEHIND"
 ; The way of the hole: a sine for the columns, another one for the rows. Each move: speed and start of both; speed 0 = middle
 vx_kx:        .byte 1, 0,  1,  1,  1,  1, 1, 1
 vx_px:        .byte 0, 0,  0,  0,  8,  8, 0, 0
@@ -1068,7 +1068,7 @@ aim:    sta r_xh,x                      ; --- towards the hole: the distance / 1
         adc tmp+2                       ; (the bit that has gone rounds it)
 out:    rts
 .endproc
-        vx_segment_r "LATE"
+        vx_segment "LATE"
 .proc vortex_pull                       ; dragon X; keeps X
         lda hole_shown
         bpl :+
@@ -1152,7 +1152,7 @@ out:    rts
         lda tmp
 :       rts
 .endproc
-        vx_segment_r "CODE2"
+        vx_segment "CODE2"
 .proc vortex_eats                       ; is dragon X in the hole? Carry set: no. Keeps X
         lda hole_shown
         bmi no
@@ -1166,7 +1166,11 @@ no:     sec
         rts
 .endproc
 
+.ifdef TAPE                             ; (room)
 .segment "LATE2"
+.else
+.segment "LATE"
+.endif
 .proc magnet_range                      ; in the vortex the hole is stronger: a dragon has to come nearer to things
         ldx #MAGNET_X
         ldy #MAGNET_Y

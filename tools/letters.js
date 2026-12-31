@@ -5,7 +5,7 @@
 // gfx/font*.txt hold drawn letters; gfx/font-*.hex those of the scripts with very many ones ("4E00:" and 8 bytes a line).
 const fs = require('fs'), dir = __dirname + '/../gfx/';
 const BASE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.,:!?*-/', SLOTS = 19, EXTRA = 62, ROOM = 1020, SPARE = 'VFG,TWH'; // SPARE: what a language without the Latin letters may replace, in this order (not those of ROUND, L. and R., which every language shows)
-const CENTRED = ['set_back', 'start', 'control1', 'control2', 'open', 'saving', 'turn', 'over', 'survived', 'newhigh', 'mainmenu', 'continue']; // print_at puts the blanks in front of these,
+const CENTRED = ['set_back', 'start', 'control1', 'control2', 'open', 'saving', 'turn', 'over', 'survived', 'continue']; // print_at puts the blanks in front of these,
 const BLANKS = [];                                                                       // (these would bring their own)
 const G = {}, order = [];
 for (const f of ['font.txt', ...fs.readdirSync(dir).filter((n) => /^font-.*\.txt$/.test(n)).sort()]) {
@@ -56,7 +56,7 @@ const base = (lang) => lang === 'zh-tw' ? lang : lang.split('-')[0], TONES = { '
 const names = (lang, key, text) => { const l = base(lang); if (JOINED[l]) return visual(key, text.split(/( )/).map((w) => shape(w).join('')).join('')); // shape in reading order first
   if (RTL[l]) return visual(key, text); if (l === 'th') return thai(text); if (HANGING[l]) return hanging(l, text); if (l === 'yo') text = text.normalize('NFC').replace(/[ẸỌ][\u0300\u0301]/g, (x) => TONES[x]); return [...text]; };
 const picture = (lang, n) => n === ' ' ? '0,0,0,0,0,0,0,0' : ([...n].length > 1 ? (HANGING[base(lang)] ? hangingGlyph(base(lang), n) : thaiGlyph(n)) : glyph(n, base(lang))).join();
-const compose = (lang, key, text) => names(lang, key, text).map((n) => picture(lang, n));
+const compose = (lang, key, text) => { const l = names(lang, key, text).map((n) => picture(lang, n)); return key !== 'round' ? l : RTL[lang] ? ['', ''].map(() => picture('en', ' ')).concat(l) : l.concat([1, 2].map(() => picture('en', ' '))); }; // (room for its number, see print_round in hud.s)
 
 // ---- codes --------------------------------------------------------------------------------------
 // common: picture -> code of the letters that every language has. A language brings SLOTS more, which are always there, and up to

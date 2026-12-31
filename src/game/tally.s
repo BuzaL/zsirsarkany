@@ -139,26 +139,14 @@ text:   lda frame                       ; the last line: what has happened, what
         bne button
         ldx #24
         jsr clear_row
-        lda frame
-        asl
-        rol
-        rol
-        and #3
-        tay
-        cpy #2
-        bne :+
-        jsr place_of_score
-        txa
-        beq high_
-        ldy #2
-:       tya
-        ldx saved_count
+        ldx #t_over
+        lda saved_count
         beq :+
-        ora #4
-:       tay
-        ldx tally_texts,y
-        .byte $2c                       ; skips the next instruction
-high_:  ldx #t_newhigh
+        ldx #t_survived                 ; in turn with what the button does
+        bit frame
+        bvc :+
+        ldx #t_start
+:
         jsr text_from
         lda #7
         ldx #24
@@ -183,10 +171,6 @@ button: lda calm_time
         jmp table_open                  ; which goes on to the menu
 :       jmp to_menu
 .endproc
-.segment "RODATA"
-tally_texts: .byte t_over, t_mainmenu, t_over, t_mainmenu
-             .byte t_survived, t_start, t_survived, t_start
-
 .segment "CODE3"
 .proc tally_line                        ; row X of the table appears
         txa

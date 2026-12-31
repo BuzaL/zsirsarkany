@@ -85,8 +85,15 @@ no:     rts
 .endproc
 
 .ifndef TAPE
+.ifndef CART
+.segment "SPARE"
+OUT:          .byte 7, 0, SAVE_SIZE + 3, <SAVED, >SAVED
+SAVE_OUT:     .res 65, 0        ; the file: its own place is full of variables
+              .byte 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  8, 0, 0, 0
+.else
 .segment "SAVEOUT"
-SAVE_OUT:     .res 65           ; the file: its own place is full of variables
+SAVE_OUT:     .res 65
+.endif
 .assert SAVE_SIZE = 65, error, "SAVE_OUT has another size than the file"
 .segment "CODE2"
 .proc new_sum                           ; the same as save_sum for SAVE_OUT
@@ -99,7 +106,7 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         rts
 .endproc
 .endif
-.segment "CODE2"
+.segment "BOOT3"
 .proc save_sum                          ; A = the check byte of what is there up to X
         lda #$a5
         clc
@@ -110,6 +117,7 @@ SAVE_OUT:     .res 65           ; the file: its own place is full of variables
         rts
 .endproc
 
+.segment "CODE2"
 .ifdef CART                             ; save_game: cart.s
 .elseif .defined(TAPE)
 .proc save_game                         ; there is no disk
@@ -196,7 +204,8 @@ out:    rts
 :       lda save_device
         cmp #8
         bcc out
-@wait:  lda disk_state                  ; the last one is still on its way: it needs the same place
+@wait:  jsr save_step
+        lda disk_state                  ; the last one is still on its way: it needs the same place
         and #6
         eor #4
         bne :+

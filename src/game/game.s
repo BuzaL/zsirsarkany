@@ -19,7 +19,7 @@ WITH_PICTURE = 1                ; from tape it comes before the game
 .ifndef CART
 .import __SHAPE_B2_LOAD__, __SHAPE_B2_RUN__, __SHAPE_B2_SIZE__, __SHAPE_C1_LOAD__, __SHAPE_C1_RUN__, __SHAPE_C1_SIZE__, __SHAPE_C2_SIZE__
 .endif
-.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
+.import __BSS_RUN__, __BSS_SIZE__, __PACKED_LOAD__, __PACKED_RUN__, __LATE_LOAD__, __LATE_RUN__, __LATE2_LOAD__, __LATE2_RUN__, __SPARE_LOAD__, __SPARE_RUN__, __EXTRA_LOAD__, __EXTRA_RUN__
 .include "vars.s"
 
 .segment "LOADADDR"
@@ -53,6 +53,9 @@ turn_done:
         jmp main
 .segment "CODE3"
 to_state:
+.ifndef TAPE
+        jsr save_step
+.endif
         ldx state
         lda state_hi,x
         pha
@@ -729,7 +732,7 @@ done:   rts
         bne @who
         print t_turn, 24, 0, 7
 no:     rts
-off:    lda STILL_COLOURS + 24*40 + 16  ; only if it is there: else the row belongs to the stars, or to the embers
+off:    lda STILL_COLOURS + 24*40 + 19  ; only if it is there: else the row belongs to the stars, or to the embers
         cmp #7
         bne no
         ldx #24

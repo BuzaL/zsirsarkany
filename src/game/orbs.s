@@ -228,9 +228,14 @@ next:   lda ob_on,x
         beq orb_end
         cpy #O_MINE
         bne not_mine
-        lda ob_on,x                     ; a mine soon stays where it is and blinks
+        lda ob_col,x                    ; a mine soon stays where it is and blinks, and at once at the edge of the
+        sbc #2                          ; screen, or it would wait outside (carry is set)
+        cmp #40 - 4
+        lda ob_on,x
+        bcs :+
         cmp #MINE_STAYS
         bcs flies
+:
         ldy state                       ; in the menu it does not wait for long: it shows its ring
         bne :+
         cmp #MINE_STAYS - 18
@@ -270,12 +275,11 @@ flies:  jsr orb_bend
         bcs gone
 :       ldy ob_kind,x
         lda o_step,y
-        ldy ob_dir,x
-        bpl :+
+        ldy ob_dir,x                    ; (the carry is set or not before that, by the row)
+        cpy #$80
+        bcc :+                          ; to the right
         eor #$ff
-        adc #1                          ; carry is clear
-:       clc
-        adc ob_col,x
+:       adc ob_col,x                    ; to the left: minus, with the carry
         sta ob_col,x
         clc
         adc #6                          ; so far outside that its tail has gone, too

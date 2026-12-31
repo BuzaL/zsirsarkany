@@ -620,6 +620,8 @@ COMMON "CODE"
         tax
         ora #15
         sta z_x                 ; its end in the tables
+        cpy #48                 ; above and below the picture no line fetches: there it must not follow the scrolling, or it trembles while the planet comes up
+        bcc :+
         lda D011
         eor z_t
         lsr

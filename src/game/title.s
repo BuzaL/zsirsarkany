@@ -191,7 +191,6 @@ next:   stx height
         ldx height
         dex
         bpl next
-        jsr cpu_warning
         print t_open, OPEN_LINE, 0, 14
         ldx #CONTROL_LINE
         jsr clear_row
@@ -203,19 +202,6 @@ next:   stx height
 two:    print_last t_control2, CONTROL_LINE, 0, 14
 .endproc
 
-.segment "EXTRA"
-.proc cpu_warning                       ; two dragons and a rocket: the computer has too much to do now and then
-        ldx set_players                 ; behind the number of players
-        beq out
-look:   ldy set_colour,x
-        lda colour_weapon,y
-        cmp #W_ROCKET
-        beq hit
-        dex
-        bpl look
-out:    rts
-hit:    print_last t_cpu, 8, VALUE + 4, 2
-.endproc
 
 .segment "CODE"
 .proc blinks                            ; text A in row X blinks with the music. Z: nothing new, else a 32nd note has begun

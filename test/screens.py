@@ -185,7 +185,7 @@ def saving(look):                                         # it stands there only
 
 def play(look, stage):
     g, b = look.g, look.g.b; g.poke('set_stage', stage); g.poke('set_players', 0); g.poke('set_go_on', 0); g.poke('set_level', 1); g.tap(FIRE, 4); g.until(lambda: b('state') == 1 and not b('fade'), 900); g.run_frames(8)
-    look.border('beginning', 'lowline', False, 3); return look.page(f'stage {stage + 1}', [('round', 7, (38 - len(look.exp['game']['round']['pics'])) // 2), (f'stage{stage}', 9, 13), ('ready', 11, 16)], picture=stage != 0, limit=60)
+    look.border('beginning', 'lowline', False, 3); return look.page(f'stage {stage + 1}', [('round', 7, (40 - len(look.exp['game']['round']['pics'])) // 2), (f'stage{stage}', 9, 13), ('ready', 11, 16)], picture=stage != 0, limit=60)
 def whole(look):                                          # the first stage to its end, then the question and the table; -> the machine in the round (for the film)
     g, b = look.g, look.g.b; play(look, 0); look.shot('stage 1')
     def alive(): g.poke('safe', 9); g.poke('hp', 40); g.poke('ship_xh', 20)
@@ -194,7 +194,7 @@ def lost(look):
     g, b = look.g, look.g.b; g.poke('score', 0x50, 0x34, 0x32); g.until(lambda: b('state') == 3, 600, lambda: (g.poke('safe', 0), g.poke('hp', 1), g.poke('ship_xh', min(b('ship_xh') + 1, b('hole_x'))), g.poke('ship_y', 141)) if b('flying') else None)     # (into the hole: a stone may not come in time)
     g.until(lambda: b('scene') == 1, 900); g.run_frames(60)
     look.page('the question', [('continue', 5, 'c'), ('yes', 17, 9), ('no', 17, 25)], strict=True); g.key(KEY_N); g.until(lambda: b('scene') == 2, 900); g.run_frames(130)
-    for k in ('over', 'mainmenu', 'newhigh'): look.page('table of the round' + {'over': '', 'mainmenu': ', button', 'newhigh': ', record'}[k], [(k, 24, 'c')], limit=300, strict=k == 'over')
+    look.page('table of the round', [('over', 24, 'c')], limit=300, strict=True)
     g.poke('saved_count', 1); look.page('survived', [('survived', 24, 'c')], limit=300); look.page('survived, button', [('start', 24, 'c')], limit=300, picture=False); g.poke('saved_count', 0)
     g.until(lambda: b('naming') == 1, 300, lambda: g.frame % 40 or g.tap(FIRE, 4)); g.run_frames(20); names(look, 'a name')
     for k in ((1, 2), (3, 4)): g.key(k)

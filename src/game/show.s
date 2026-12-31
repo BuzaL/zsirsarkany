@@ -27,10 +27,8 @@
 .include "show.inc"
 SHOW_CODE = $e000               ; the two pieces, see cfg/game.cfg
 SHOW_REST = $4f00
-LAST_ROOM = $fd60               ; DISK_OUT; a cartridge has nothing there
-.ifndef TAPE
-.assert LAST_ROOM = DISK_OUT && OUT_SIZE = 330, error, "DISK_OUT has moved"
-.endif
+SHOW_TAIL = $cf37               ; behind SHOWB, up to GAP
+.assert SHOW_TAIL >= __SHOWB_RUN__ + __SHOWB_SIZE__, lderror, "SHOWB is longer now"
 
 LINES_   = 6                    ; heading and five entries
 PER_LINE = 13                   ; letters: place, six of the name, six digits
@@ -194,8 +192,9 @@ m_msb    = b_msb
         room letters_in, LINES_
         room fl_r, LINES_       ; the light that runs along a line: how far it is, 0 = none
         room fl_c, LINES_       ; and where it has begun
-        from_here LAST_ROOM, 330        ; what goes to the disk has gone
+        from_here bm_path, LINES_ * 40  ; beams, and the first pebbles
         room map, LINES_ * 40   ; upper character of every cell, 0 = blank
+        from_here SHOW_TAIL, $cfe8 - SHOW_TAIL
         room letter_ch, 5 * PER_LINE + HEAD_LETTERS
         room knock, 1           ; wanted: line + 1
         room roar, 1            ; 1 = fire
@@ -203,7 +202,6 @@ m_msb    = b_msb
         room head_col, 1        ; where the heading begins
         room head_left, 1       ; the same as a place for rocks
         room time_left, 2       ; frames until it ends, 0 = it does not end by itself
-        from_here bm_path, 160          ; beams
 ; letters that nod
         room nd_line, NODS      ; $ff = free
         room nd_lt, NODS
@@ -4501,13 +4499,12 @@ gone:   jsr wipe                        ; the variables are those of the game ag
 :       sta r_kind,x
         sta r_kind + $100,x
         sta r_kind + 20 * ROCKS - $100,x
-        sta LAST_ROOM,x
-        sta LAST_ROOM + 330 - $100,x
+        sta bm_path,x
         inx
         bne :-
-:       sta bm_path,x
+:       sta SHOW_TAIL,x
         inx
-        cpx #160
+        cpx #$cfe8 - SHOW_TAIL
         bcc :-
         ldx #0
 :       sta hud_shown,x
