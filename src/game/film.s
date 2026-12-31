@@ -183,6 +183,10 @@ list:   kept_list
         ldx #0
         jsr copy_sets
         stx $7fff
+        txa                             ; what the film has left there must not be seen when the screen is switched on,
+        jsr fill_screen                 ; nor the characters themselves: $d018 is 0 until the first frame is complete
+        lda #((SCREEN & $3c00) >> 6)
+        sta $d018
         lda #$c8
         sta $d016
         jsr hud_clear

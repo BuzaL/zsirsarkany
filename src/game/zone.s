@@ -543,7 +543,7 @@ empty:  lda (bk),y
         sec                             ; in the zone?
         sbc front_col
         bcc dark
-        beq dark
+        beq under
         tax
         lda haze_colour - 1,x
         sta thin_co
@@ -559,6 +559,12 @@ keep:   ldy #0
         sta (bk),y
         lda thin_co
         sta (r),y
+        sta (bc),y
+        jmp next
+under:  ldy keep+1                      ; the front is just there: the line stays, but what is behind it must be the haze, for this
+        lda #ZC                         ; column has had its turn ("fill_col") while the hole was still here
+        sta (bk),y
+        lda #2
         sta (bc),y
         jmp next
 .endproc
