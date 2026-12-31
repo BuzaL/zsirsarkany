@@ -398,7 +398,7 @@ all_loaded:
         lda first_s + F_SAVE
         sta HANDOVER + PICTURES * 2 + 4
 leave:  ldx #47                         ; two texts of the language: the stack page is the only place that is left for them
-:       lda $c800,x                     ; (langload.s)
+:       lda LEFT_TITLES_AT,x            ; (langplace.inc)
         sta $01b0,x
         dex
         bpl :-
@@ -758,6 +758,7 @@ own_end:
 own_at:     .byte 0, own_save - own_names, own_game - own_names, own_intro - own_names
 own_length: .byte own_save - own_menu, own_game - own_save, own_intro - own_game, own_end - own_intro
         .assert F_MENU = 0 && F_SAVE = 1 && F_GAME = 2 && F_INTRO = 3, error, "own_names"
+LEFT_TITLES_AT = $c500
 HANDOVER = $0324                ; the KERNAL's vectors, not needed any more
 dots:   .byte CH_DOT
 from_lo: .lobytes $0801 - 3, $0334 - 3, $0801 - 3  ; their addresses, two bytes and a borrow lower

@@ -12,6 +12,9 @@
 ;   INTRO                     1: the introduction may be there. TOP has to leave room for it
 ;   TAIL_SIZE, TAIL_AT        a part of the image that does not get smaller may lie as it is at the end of the file, where
 ;                             it can be a file of its own as well (tools/d64.js): its length or 0, its address in the image
+;   EARLY, ASIDE              the first EARLY bytes of the tail go to their place at once, so that everything needs that much less room below TOP (the
+;                             tune of the introduction is there). While the image passes that place (zeros, as pack.js sees to it that nobody
+;                             reads anything else there later) they wait at ASIDE, between what is written and what is read. EARLY: whole pages, or 0
 ;   RAW_LONG, RAW_SHORT       the first offset class with a raw byte: matches of 3 or more bytes, of 2 bytes
 ;   offset_tables (macro)     offset_bits, minus_lo, minus_hi: 8 classes for 3 or more bytes, then 8 for 2 bytes
 ;   class_tables (macro)      the same as offset_width, offset_lo, offset_hi for src/decrunch.inc; not used here
@@ -81,7 +84,11 @@ base:    .res 2                 ; from the table
         .byte $9e, "2061", 0            ; SYS 2061
 @next:  .word 0
 
+.if EARLY
+MOVED = PACKED_SIZE + __CODE_SIZE__ + __TAIL_SIZE__ - EARLY
+.else
 MOVED = PACKED_SIZE + __CODE_SIZE__ + __TAIL_SIZE__
+.endif
         .assert start = 2061, lderror, "SYS address is wrong"
 start:  sei
         cld
@@ -115,6 +122,70 @@ start:  sei
         ; carry along up to 1023 bytes of what lies before, which land in RAM not yet in use.
         lda #ALL_RAM
         sta BANK
+.if EARLY
+; The end of the tail goes up first; then as much of the rest as has room behind the tail's first part; that one now can go where the rest has been; the
+; rest; and it comes to its place
+REST    = PACKED_SIZE + __CODE_SIZE__   ; in front of the tail
+IN_FILE = __PACKED_LOAD__ + REST        ; the tail, with the two bytes of its address
+UP      = TOP - __TAIL_SIZE__ + EARLY   ; where the rest will end
+HIGH_   = (UP - IN_FILE - EARLY - 2) / 256      ; pages
+WAIT    = (IN_FILE - HIGH_ * 256 + 255) & $ff00
+        lda #<(__PACKED_LOAD__ + REST + __TAIL_SIZE__)
+        ldx #>(__PACKED_LOAD__ + REST + __TAIL_SIZE__)
+        jsr move_from
+        lda #<TOP
+        ldx #>TOP
+        ldy #>(__TAIL_SIZE__ - EARLY + 255)
+        jsr move_to
+        lda #<IN_FILE
+        ldx #>IN_FILE
+        jsr move_from
+        lda #<UP
+        ldx #>UP
+        ldy #<HIGH_
+        jsr move_to
+        ldy #0
+:       .repeat >EARLY, i
+        lda IN_FILE + 2 + i * 256,y
+        sta WAIT + i * 256,y
+        .endrepeat
+        iny
+        bne :-
+        ldy #<(>(REST + 255) - HIGH_)
+        jsr move_pages
+        ldy #0
+:       .repeat >EARLY, i
+        lda WAIT + i * 256,y
+        sta TAIL_AT + i * 256,y
+        .endrepeat
+        iny
+        bne :-
+        jmp moved_up
+move_from: sta from                     ; from its end down
+        stx from + 1
+        rts
+move_to: sta dst
+        stx dst + 1
+move_pages: sty count                   ; Y pages, from "from" down to "dst" down
+@page:  dec from + 1
+        dec dst + 1
+        ldy #0
+:       .repeat 4
+        lda (from),y
+        sta (dst),y
+        iny
+        .endrepeat
+        bne :-
+        dec count
+        bne @page
+        rts
+moved_up: ldx #0
+        stx dst
+        lda #>IMAGE_START
+        sta dst + 1
+        .assert WAIT + EARLY <= TOP - MOVED - 255 && WAIT >= TAIL_AT, lderror, "no room for the first part of the tail"
+        .assert UP - HIGH_ * 256 >= IN_FILE + EARLY + 2, lderror, "the first part of the tail is written over"
+.else
         ldx #>(MOVED + 1023) / 4
 @move:  dey
         .repeat 4, i
@@ -137,10 +208,13 @@ start:  sei
         iny
         dex
         bne @move
+.endif
         ldx #<(TOP - MOVED)
         ldy #<IMAGE_START
         jmp after_match
+.if .not EARLY
         .assert TOP - __PACKED_LOAD__ - MOVED >= 1024, lderror, "packed data too long"
+.endif
         .segment "SUBS"
         class_tables
         .segment "HEADER"
@@ -197,10 +271,18 @@ read_page:
         jsr next_page
         bne write                       ; (always)
 write_page:
+.if EARLY
+        jsr next_place
+.else
         inc dst + 1
+.endif
         bne next                        ; (always)
 copy_page:
+.if EARLY
+        jsr next_place
+.else
         inc dst + 1
+.endif
         inc from + 1
         bne copied                      ; (always)
 more_copies:
@@ -320,16 +402,44 @@ next_page:                              ; keeps A and carry; Z = 0
         inc bits + 2
         rts
 
+.if EARLY
+next_place:                             ; the next page to write to; Z = 0. Y is 0, keeps X
+        inc dst + 1
+        lda dst + 1
+@at:    cmp #>TAIL_AT
+        beq @tail
+        rts
+@tail:  .repeat >EARLY, i               ; the image comes to the first part of the tail: aside with it. Then the image is behind the tail: back
+        lda TAIL_AT + i * 256,y
+        sta ASIDE + i * 256,y
+        .endrepeat
+        iny
+        bne @tail
+        ldy #6 * >EARLY - 3
+:       lda @tail + 2,y
+        eor #>ASIDE ^ >TAIL_AT
+        sta @tail + 2,y
+        dey
+        dey
+        dey
+        bpl :-
+        ldy #0
+        lda @at + 1
+        eor #>TAIL_AT ^ (>ASIDE - 1)
+        sta @at + 1
+        rts                             ; (not 0)
+        .assert ((>TAIL_AT + >EARLY - 1) ^ (>ASIDE + >EARLY - 1)) = (>TAIL_AT ^ >ASIDE) && ((>TAIL_AT + 1) ^ (>ASIDE + 1)) = (>TAIL_AT ^ >ASIDE), error, "ASIDE: another page, please"
+.endif
 ; --- end of data ---
 finish: pla                             ; (called by "gamma")
         pla
 .if TAIL_SIZE
         .assert <TAIL_SIZE, error, "the tail must not be whole pages"
         ldy #<TAIL_SIZE
-        ldx #>TAIL_SIZE
+        ldx #>(TAIL_SIZE - EARLY)
 @tail:  dey
 @get:   lda TOP - <TAIL_SIZE,y
-@put:   sta TAIL_AT + (TAIL_SIZE & $ff00),y
+@put:   sta TAIL_AT + (TAIL_SIZE & $ff00),y          ; (with EARLY the last pages of it only)
         tya
         bne @tail
         dec @get + 2

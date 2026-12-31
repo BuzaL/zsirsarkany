@@ -3466,10 +3466,21 @@ at_once:
 :       tya
         ora #$80
         sta place_no
+        ldx #CONTINENTS                 ; its instrument is that of the continent, the last one that does not begin behind the line
+:       dex
+        tya
+        sec
+        sbc cont_first,x
+        bcc :-
+        stx cont
         lda item_language,y
         pha
-        ldx #0                          ; the names and letters of the countries: to their place
+        ldx #0                          ; the names and letters of the countries: to their place, and the tune for the introduction
 :       .repeat 3, i
+        lda __TUNE_LOAD__ + i*$100,x
+        sta $c600 + i*$100,x
+        .endrepeat
+        .repeat 3, i
         lda __FAR_LOAD__ + i*$100,x
         sta $fc00 + i*$100,x
         .endrepeat
@@ -3480,6 +3491,8 @@ at_once:
         lda item_country,y              ; its country stands above the bar
         jsr find_country                ; (land_pos is 0: it has risen)
         jsr draw_country
+        ldx cont
+        jsr tune_lead
         ldx #23
 :       txa
         clc

@@ -27,9 +27,11 @@ const STUB_SOURCE = path.join(ROOT, 'src', 'unpack.s');
 const INTRO = process.argv[8] === 'intro';
 const RAM_START = 0x0801;       // lowest and highest address an image may use
 const RAM_END = 0xd000;
-const LOADER_ROOM = 0x200;      // more than the decruncher needs
+const LOADER_ROOM = 0x280;      // more than the decruncher needs
 const BLOCK = 254;              // bytes of a file in one block of the disk
 const PACKED_TOP = parseInt(process.argv[5] || 'fffa', 16); // everything lies below that while unpacking (TOP)
+
+const EARLY = 0x300;            // with a tail and the introduction: so much of the tail goes to its place before anything is unpacked, see src/unpack.s
 
 const LONG_BITS = 3;            // offset class number, matches of 3+ bytes
 const SHORT_BITS = 3;           // the same for matches of 2 bytes
@@ -155,7 +157,9 @@ function findMatches(data) {
 // ways to get there per state (after a match / after a literal run), all with
 // different last offsets, because a dearer path may own a better one.
 // "longest": of a match, "weight": what a token costs besides its bits. "begin": only from there on, what lies before is known already
-function parse(data, matches, long, short, longest, weight, begin = 0) {
+// avoid: { from, to, since }: tokens that begin at "since" or later must not read [from, to)
+function parse(data, matches, long, short, longest, weight, begin = 0, avoid = null) {
+  const cut = (i, o, max) => { if (!avoid || i < avoid.since) return max; const s = i - o; return s >= avoid.to ? max : s >= avoid.from ? 0 : Math.min(max, avoid.from - s); };
   const n = data.length;
   const K = SLOTS;
   const make = () => ({
@@ -220,7 +224,7 @@ function parse(data, matches, long, short, longest, weight, begin = 0) {
       put(afterLiteral, i + 1, c + 8 + GAMMA_BITS[size + 1] - GAMMA_BITS[size],
         o, afterLiteral.from[s], size + 1, 0);
       if (o) {
-        const max = matchLength(i, o);
+        const max = cut(i, o, matchLength(i, o));
         for (let l = 1; l <= max; l = nextLength(l, max, 0)) {
           put(afterMatch, i + l, c + 1 + GAMMA_BITS[l] + weight, o, ~s, l, 1);
         }
@@ -229,6 +233,8 @@ function parse(data, matches, long, short, longest, weight, begin = 0) {
     if (!i) continue;
     const tryNew = (o, min, max) => {
       if (max > longest) max = longest;
+      max = cut(i, o, max);
+      if (max < 2) return;
       if (min <= 2 && short.cost[o] !== NO_CLASS) {
         put(afterMatch, i + 2, cheapest + 2 + weight + short.cost[o], o, cheapestFrom, 2, 0);
       }
@@ -292,14 +298,14 @@ function crunch(data, options = {}) {
 }
 
 // Parse and fit the offset classes to the result in turn, until it is stable.
-function search(data, { longest = 65535, weight = 0 } = {}) {
+function search(data, { longest = 65535, weight = 0, avoid = null } = {}) {
   const n = data.length;
   const matches = findMatches(data);
   let long = makeClasses(LONG_BITS, FIRST_LONG);
   let short = makeClasses(SHORT_BITS, FIRST_SHORT);
   let best = null;
   for (let pass = 0; pass < PASSES; pass++) {
-    const { bits, tokens } = parse(data, matches, long, short, longest, weight);
+    const { bits, tokens } = parse(data, matches, long, short, longest, weight, 0, avoid);
     if (best && bits >= best.bits) break;
     best = { bits, tokens, long, short };
     const longSeen = new Float64Array(n + 1), shortSeen = new Float64Array(n + 1);
@@ -362,7 +368,7 @@ function encode(data, { tokens, long, short }, out = new Writer()) {
 // packed data and image overlapping. Throws if the result differs or if a
 // write would hit packed data not yet read. Returns the smallest distance
 // between the two pointers.
-function verify(data, start, packed, { long, short }, TOP) {
+function verify(data, start, packed, { long, short }, TOP, tail) {
   const ram = new Uint8Array(65536);
   ram.set(packed, TOP - packed.length);
   let src = TOP - packed.length, dst = start, buffer = 0, left = 0, offset = 0;
@@ -377,8 +383,12 @@ function verify(data, start, packed, { long, short }, TOP) {
     while (bit()) if ((v = v * 2 + bit()) > most) return 0;
     return v;
   };
+  // the first part of the tail: it lies in its place until the image comes there, then aside until the image is behind it (src/unpack.s)
+  if (tail && TOP - packed.length < tail.at + tail.early) throw new Error('the packed data lies over the tail');
   const write = (value) => {
     ram[dst++] = value;
+    if (tail && dst === tail.at && src < tail.aside + tail.early) throw new Error('no room to put the tail aside');
+    if (tail && dst === tail.behind) ram.fill(0x55, tail.at, tail.at + tail.early); // it comes back
     if (src - dst < margin) margin = src - dst;
     if (src < dst) {
       throw new Error(`cannot unpack in place: the image would overwrite packed data at ${hex(dst - 1)}`);
@@ -405,6 +415,7 @@ function verify(data, start, packed, { long, short }, TOP) {
   }
   for (let k = 0; k < 8; k++) { bit(); bit(); }   // the rest of the end mark is not read
   if (src !== TOP) throw new Error('internal error: packed data not used up');
+  if (tail) ram.fill(0, tail.at, tail.at + tail.early);
   if (dst !== start + data.length || Buffer.compare(Buffer.from(ram.subarray(start, dst)), data)) {
     throw new Error('internal error: unpacked image differs');
   }
@@ -431,7 +442,7 @@ function assemble(name, packed, start, entry, { long, short }, tail) {
   const widths = both.flatMap((c) => c.widths.map((w) => (w >= 8 ? 0x80 | (w - 8) : w)));
   const bases = both.flatMap((c) => c.bases.map((b) => b & 0xffff));    // unused classes may exceed 64 KB
   const raw = (c) => c.widths.filter((w) => w < 8).length;      // widths never decrease
-  const tailSize = tail ? tail.file.length : 0;
+  const tailSize = tail ? tail.file.length : 0, early = tail ? tail.early : 0;
   fs.writeFileSync(file('bin'), packed);
   if (tail) fs.writeFileSync(file('tail'), tail.file);
   // size: of the decruncher, which has to end where the tail begins; only the linker knows it
@@ -446,6 +457,8 @@ RAW_SHORT   = ${raw(short)}
 INTRO       = ${INTRO ? 1 : 0}
 TAIL_SIZE   = ${tail ? tailSize - 2 : 0}
 TAIL_AT     = ${hex(tail ? tail.at : 0)}
+EARLY       = ${early}
+ASIDE       = ${hex(tail ? tail.aside : 0)}
 .macro offset_tables
 offset_bits:  .byte ${markers.join(', ')}
 minus_lo:     .lobytes ${minus.join(', ')}
@@ -467,7 +480,7 @@ ${tail ? `        .incbin "${path.basename(file('tail'))}"` : ''}
     fs.writeFileSync(file('cfg'), `# Generated by tools/pack.js
 MEMORY {
   ZP:   start = $0057, size = $000C;
-  CODE: start = ${hex(PACKED_TOP - tailSize - size)}, size = ${hex(size)};
+  CODE: start = ${hex(PACKED_TOP - tailSize + early - size)}, size = ${hex(size)};
   LOAD: start = $07FF, size = ${hex(RAM_END - 0x07ff)}, file = %O;
 }
 SEGMENTS {
@@ -486,7 +499,7 @@ SEGMENTS {
   const size = make(LOADER_ROOM, 0), alone = fs.statSync(file('prg')).size - tailSize;
   const padding = tail ? (BLOCK - alone % BLOCK) % BLOCK : 0;
   if (make(size, padding) !== size) throw new Error('internal error: the size of the decruncher changes');
-  return { prg: fs.readFileSync(file('prg')), top: PACKED_TOP - tailSize - size };
+  return { prg: fs.readFileSync(file('prg')), top: PACKED_TOP - tailSize + early - size };
 }
 
 // --------------------------------------------------------------------- main
@@ -499,7 +512,9 @@ function pack(input, entry, name, tailFile) {
   if (tailFile) {                               // the image is packed with zeros in its place
     const bytes = tailFile.subarray(2), at = data.indexOf(bytes);
     if (at < 0) throw new Error('the tail is not a part of the image');
-    tail = { file: tailFile, at: start + at };
+    const early = INTRO ? EARLY : 0, behind = (start + at + bytes.length + 255) & 0xff00;
+    if (early && start + at & 255) throw new Error('the tail must begin with a page');
+    tail = { file: tailFile, at: start + at, early, behind, aside: behind + 0x100 };
     data.fill(0, at, at + bytes.length);
   }
   const end = start + data.length;
@@ -508,13 +523,13 @@ function pack(input, entry, name, tailFile) {
   }
   if (!(entry >= start && entry < end)) throw new Error('ENTRY is outside the image');
   if (entry >= 0xa000 && entry < 0xc000) throw new Error('ENTRY is hidden by the BASIC ROM ($A000-$BFFF)');
-  const plan = crunch(data, { longest: LONGEST, weight: WEIGHT });
+  const plan = crunch(data, { longest: LONGEST, weight: WEIGHT, ...(tail && tail.early ? { avoid: { from: tail.at - start, to: tail.at - start + tail.early, since: tail.behind - start } } : {}) });
   const packed = encode(data, plan);
   const { prg, top } = assemble(name, packed, start, entry, plan, tail);
-  const margin = verify(data, start, packed, plan, top);
+  const margin = verify(data, start, packed, plan, top, tail && tail.early ? tail : null);
   if (tail && end > top) throw new Error('the image would overwrite the tail');
   // how far down the whole file may end while it is being unpacked, for tools/film.js
-  fs.writeFileSync(path.join(BUILD, `pack-${name}.margin`), `${PACKED_TOP - margin}\n`);
+  fs.writeFileSync(path.join(BUILD, `pack-${name}.margin`), `${PACKED_TOP + (tail ? tail.early : 0) - margin}\n`);
   return { prg, start, end, packed, margin };
 }
 

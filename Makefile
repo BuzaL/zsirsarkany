@@ -43,7 +43,7 @@ build/game-raw.prg: build/game.o build/pictures.o $(GAME_MUSIC) build/weapons.o 
 	ld65 -C cfg/game.cfg -o $@ -m build/game.map -Ln build/game.lbl build/game.o build/pictures.o $(GAME_MUSIC) build/weapons.o
 # packed: loads faster, unpacks itself in under 4 seconds (entry $080d)
 build/game.prg: build/game-raw.prg build/logo.prg tools/pack.js src/unpack.s src/introdef.inc
-	node tools/pack.js $< $@ 080d e500 1 build/logo.prg intro
+	node tools/pack.js $< $@ 080d e200 1 build/logo.prg intro
 
 # --- the introduction, which is on the screen while the game is loading ---
 INTRO_TEXTS = $(wildcard src/texts/intro-*.txt)
@@ -51,7 +51,7 @@ build/intro.inc: src/game/title.s tools/intro.js tools/letters.js tools/pack.js 
 	node tools/intro.js
 build/langcore.inc: build/globe-raw.prg tools/core.js
 	node tools/core.js side
-build/intro.prg: build/langfile.inc src/intro.s src/remember.s src/ready.inc src/introdef.inc src/decrunch.inc build/intro.inc build/loader.prg build/langcore.inc build/mentes.prg cfg/intro.cfg
+build/intro.prg: build/langfile.inc build/tune-fix.inc src/intro.s src/remember.s src/ready.inc src/introdef.inc src/decrunch.inc build/intro.inc build/loader.prg build/langcore.inc build/mentes.prg cfg/intro.cfg
 	ca65 -g -I src -I build --bin-include-dir build -o build/intro.o src/intro.s
 	ld65 -C cfg/intro.cfg -o $@ -m build/intro.map -Ln build/intro.lbl build/intro.o
 
@@ -67,6 +67,9 @@ build/globe.inc: tools/globe.js tools/flame.js tools/tune.js tools/letters.js to
 build/globe-raw.prg: src/globe.s src/start.inc src/langload.s src/langtake.inc src/langplace.inc src/ready.inc src/filetype.inc src/unlang.s src/tune.s cfg/globe.cfg build/globe.inc build/loader.prg build/langfile.inc
 	ca65 -g -I src -I build --bin-include-dir build -o build/globe.o src/globe.s
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe.map -Ln build/globe.lbl build/globe.o
+# ... and its tune for the introduction
+build/tune-fix.inc: build/globe-raw.prg tools/tunefix.js
+	node tools/tunefix.js
 build/menu.prg: build/globe-raw.prg tools/pack.js src/unpack.s
 	node tools/pack.js $< $@ 080d c000
 
@@ -107,7 +110,7 @@ build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
 	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(GAME_MUSIC) build/weapons.o
-build/intro-cart.prg: build/langfile.inc src/intro.s src/langtake.inc src/langplace.inc src/introdef.inc src/decrunch.inc src/cart.inc build/intro.inc cfg/intro.cfg
+build/intro-cart.prg: build/langfile.inc build/tune-fix.inc src/intro.s src/langtake.inc src/langplace.inc src/introdef.inc src/decrunch.inc src/cart.inc build/intro.inc cfg/intro.cfg
 	ca65 -g -D CART -I src -I build --bin-include-dir build -o build/intro-cart.o src/intro.s
 	ld65 -C cfg/intro.cfg -o $@ -m build/intro-cart.map -Ln build/intro-cart.lbl build/intro-cart.o
 build/zsirsarkany.crt: build/langfile.inc build/intro-cart.prg build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)

@@ -7,7 +7,7 @@ FRONT       = $03fd - LEFT_FRONT
 .if .defined(TAPE) || .defined(CART)
 LEFT_TITLES = $01b0
 .else
-LEFT_TITLES = $c800                     ; the loader puts them into the stack page at the very end, "leave" in fastload.s
+LEFT_TITLES = $c500                     ; (behind the tables of the globe; from $c600 on is the tune) the loader puts them into the stack page at the very end, "leave" in fastload.s
 .endif
 texts       = $0400
 TEXT_PART   = 1020
