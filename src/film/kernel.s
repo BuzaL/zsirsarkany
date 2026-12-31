@@ -450,6 +450,10 @@ out:    clc
         stx ptr
         lda chain                       ; on the way home the music has to wait for the game's own, "from_disk"
         beq screen
+.ifndef CART
+        lda fast                        ; the KERNAL loads with the interrupt off: a tune would be cut off after its first note
+        beq screen
+.endif
         lda #>FILM_MUSIC + 1            ; has the film left the music alone? (Its first page holds two bytes that the player changes)
         sta ptr + 1
         txa
