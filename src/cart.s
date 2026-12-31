@@ -37,7 +37,12 @@ intro:  sec
 play:   clc
 go:     sei
         php
-        sta RECORD + REC_LANGUAGE
+        cpx RECORD + REC_CONTINENT
+        bne :+
+        cpy RECORD + REC_LINE
+        beq :++
+:       inc RECORD + REC_CHANGED        ; the game writes it into the flash ROM as soon as it begins (cart_begin)
+:       sta RECORD + REC_LANGUAGE
         stx RECORD + REC_CONTINENT
         sty RECORD + REC_LINE
         jsr seal

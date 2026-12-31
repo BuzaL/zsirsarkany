@@ -178,8 +178,16 @@ no:     lda #0                          ; one interrupt of CIA 2 that nobody eve
         sta $dd0d
         lda #$19
         sta $dd0e
-        lda RECORD + REC_LANGUAGE
+        lda RECORD + REC_CHANGED        ; another language: it has to be there after switching off, too
+        beq :+
+        jsr save_new
+:       lda RECORD + REC_LANGUAGE
         jmp cart_language
+.endproc
+.segment "CODE"
+.proc save_new                          ; save_game, whatever "unsaved" says
+        inc unsaved
+        jmp save_game
 .endproc
 .segment "CODE2"
 
@@ -419,7 +427,7 @@ found:  stx tmp
         lda short_language,x
         sta RECORD + REC_LANGUAGE
         jsr cart_language
-        jsr cart_record
+        jsr save_new
 :       lda frame                       ; long enough to read it
         sec
         sbc until
@@ -663,6 +671,7 @@ to:     ldx #0
         rts
 :       lda #0
         sta unsaved
+        sta RECORD + REC_CHANGED
         jsr cart_record
         lda #ITEM_EAPI                  ; the driver: some cartridges put their own one in place of ours in the ROM
         ldx #<EAPI
