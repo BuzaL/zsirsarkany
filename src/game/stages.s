@@ -473,12 +473,23 @@ pull_up_down := pull_around::up_down
 .proc hole_draws                        ; the hole at the right edge: the largest one (HOLE_LARGE) draws dragon X to its height, too, if it is near
         lda tmp+3                       ; hole_pull of this bar. Four times this + 160 - 2 * m_front is the way for each frame, in 1/256 lines: who
         cmp #HOLE_LARGE                 ; only flies up or down against it (SHIP_SPEED_Y) loses, with "easy" in the last bars, with "hard" soon:
-        bcc out                         ; one has to get away to the left
+        bcc small                       ; one has to get away to the left
         sbc m_front
         sbc m_front
         adc #HOLE_LARGE
         jmp hole_lifts
-out:    rts
+small:                                  ; the smaller ones: always as much as a planet that is near
+.ifdef CART
+        jmp hole_small
+.endproc
+.segment "CODE"
+.proc hole_small
+.endif
+        jsr hole_side
+        sta tmp
+        lda #2 * PLANET_PULL_Y - $40    ; (pull_up_down adds the other $40)
+        sta tmp+2
+        jmp pull_up_down
 .endproc
 .segment "CODE3"
 .proc hole_lifts
