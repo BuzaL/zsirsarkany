@@ -106,7 +106,7 @@ def save(way):
 def other(way):
     if way != 'plain': return
     # side 2, an empty formatted disk, a disk with other files in our places (every version of the game has another ID: tools/diskid.js)
-    same = WORK + '/same.d64'; subprocess.check_call(['c1541', '-format', 'other,26', 'd64', same] + [x for k in range(40) for x in ('-write', BUILD + '/zene.prg' if k < 4 else BUILD + '/hole.prg', 'x%d' % k)][:3 * 30], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    same = WORK + '/same.d64'; subprocess.check_call(['c1541', '-format', 'other,26', 'd64', same] + [x for k in range(40) for x in ('-write', BUILD + '/zene.prg' if k < 4 else BUILD + '/hole.prg', 'x%d' % k)][:3 * 29], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     empty = WORK + '/empty.d64'; subprocess.check_call(['c1541', '-format', 'empty,26', 'd64', empty], stdout=subprocess.DEVNULL); side2 = WORK + '/side2.d64'; shutil.copy(SIDES[1], side2)
     for name, disk in (('side 2', side2), ('an empty disk', empty), ('other files', same)):
         before = open(disk, 'rb').read(); m = Machine(); v = m.v; m.to_menu(); m.begin(1); v.run_frames(50); m.out(way); new_score(m, 'WEG'); leave(m); m.back(way, disk); v.run_frames(2500); m.m.do('detach 8'); say(open(disk, 'rb').read() == before, f'other: {name}: nothing is written to it')

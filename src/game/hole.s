@@ -82,8 +82,9 @@ start:
 .ifndef TAPE
         cpx #2                          ; the last but one: in rounds with a red front what lies behind it is loaded meanwhile (zone.s). It
         bne to_set                      ; begins to write over this picture after 2.5 seconds, when it has long been unpacked
-        lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
-        cmp #3
+        ldx stage                       ; 1 or 2
+        dex
+        cpx #2
         bcs to_set
         lda #FILE_ZONE
         sta disk_want

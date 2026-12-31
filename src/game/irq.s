@@ -118,6 +118,7 @@ irq_done:
 nmi:    rti
 
 special:
+        cld                             ; (add_score may have been interrupted. The bands do not calculate)
         and #$7f
         sta where+1
 where:  jmp go_special

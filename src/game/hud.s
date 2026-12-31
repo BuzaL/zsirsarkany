@@ -220,8 +220,8 @@ of:     ldy #$ff
 .proc add_score                         ; A = high, tmp = low byte, BCD, a multiple of 10; keeps X and Y
         sta tmp+1                       ; times m_factor / 10: its tens times the points, its ones times a tenth of them
         sty keep+1
-        sei                             ; interrupts do not expect decimal mode
-        sed
+        sed                             ; (no sei: it took up to some lines, and an interrupt that came too late for the next one stopped all of them until
+                                        ; the next frame. "special" in irq.s begins with cld)
         lda m_factor
         lsr
         lsr
@@ -237,7 +237,6 @@ of:     ldy #$ff
         and #15
         jsr times
         cld
-        cli
         inc score_new                   ; drawn once per frame
 keep:   ldy #0
         rts

@@ -87,7 +87,8 @@ n = until(show, 3000, quiet); v.run_frames(300); shot('again'); say(show() and n
 until(lambda: v.byte('state') == 0 and not v.byte('fade') and v.byte('idle'), 400, quiet); say(not busy[0] and v.byte('disk_have') == 2, 'and it stays')
 v.joy(16); v.run_frames(4); v.joy(0); until(lambda: v.byte('state') == 1, 300)
 n = until(lambda: v.byte('disk_have') == 1, 1500, play); say(there('BLACK HOLE'), 'second game: the hole again'); 
+globe_home = lambda: int(__import__('re').search(r'HOME_ITEM *= *(\d+)', open(BUILD + '/menu-languages.inc').read())[1])      # the country, not only the language (src/game/save.s)
 l.close(); d = files(COPY); same = [n for n in d if d[n] != F[n]]; say(same == ['SAVED'] and len(d) == len(F), 'files that have changed on the disk: ' + ', '.join(same)); m = d['SAVED'][1]
-say(len(m) == 67 and m[:5] == bytes([0x34, 3, 0, 0x53, 12]) and m[2 + 19:2 + 64].find(bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03') in range(0, 45, 9), 'and it holds the new score')
+say(len(m) == 67 and m[:2] == b'\x34\3' and m[3:5] == b'\x53\x0c' and m[2] == globe_home() | 128 and m[2 + 19:2 + 64].find(bytes([L_A + ord(c) - 65 for c in 'PROBA']) + b'\0\x50\x12\x03') in range(0, 45, 9), 'and it holds the new score')
 a, b = open(COPY, 'rb').read(), open(drive.DISK, 'rb').read(); t, s = d['SAVED'][0][0]; say(all(a[i] == b[i] for i in range(len(b)) if not AT(t, s) <= i < AT(t, s) + 256), 'nothing else is different')
 l = Load(disk=COPY, wait=170); v = l.v; l.choose(); l.finish(20); v.labels = L; v.run_frames(400); say(v.mem('table', 5) == bytes([L_A + ord(c) - 65 for c in 'PROBA']), 'loaded again: the score is in the table'); l.close(); print(bad, 'wrong'); sys.exit(bad > 0)

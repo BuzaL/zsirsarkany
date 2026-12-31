@@ -46,12 +46,15 @@ VX_FLASH    = 9                 ; frames of the flash in which a rock appears at
 .ifndef TAPE
 .segment "HOLEHEAD"                     ; HOLE begins with the place on the disk where ZONE begins (zone.s), VORTEX with that of FILM: the
 next_file:    .res 2, 0                 ; loader does not know them. tools/zoneat.js writes track and sector into the image
+              rts                       ; zone_frame_ and zone_map_ (zone.s): the first frame in which this comes over the zone's program puts
+              .res 2, 0                 ; these there, and just then somebody may be on his way to them
+              jmp draw_map
 .segment "VORTEXA"
               .res 2, 0
 .assert __PACKED_RUN__ = next_file, lderror, "track and sector must come first"
 .assert hole1_packed = __VORTEXA_RUN__ + VORTEXA_SIZE && hole2_packed = __VORTEXB_RUN__, lderror, "VORTEXA and VORTEXB (cfg/game.cfg) must lie around the picture of the second hole"
 .import __VORTEXA_RUN__, __VORTEXB_RUN__
-VORTEXA_SIZE = $017d
+VORTEXA_SIZE = $0183
 .endif
 .segment "TITLES"                       ; (there is some room; not cleared at the start)
 vx_col:       .res 1            ; the hole's first column and row
@@ -139,12 +142,16 @@ WAIT_LEFT = SHIP_MIN_X / 4 - 2  ; the bar begins in column 2, where the dragon's
         ldx disk_have
         cpx disk_want
         beq out
-        lda stage                       ; there is time until it is due, but not if there is no disk
+        lda stage                       ; there is time until it is due, but not if there is no disk, or in the middle of a round
         eor #VORTEX
-        beq :+
-        lda disk_missing
+        bne :+
+        sta disk_end                    ; (all of this file, whatever has been wanted before)
+        beq wait
+:       lda back_part
+        and disk_alive
+        ora disk_missing
         beq out
-:       pla
+wait:   pla
         pla
         jsr hide_all
         lda #WAIT_Y

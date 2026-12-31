@@ -62,7 +62,26 @@ zone_shapes:                    ; the haze: dots spread evenly, 36, 27, 19, 13, 
 .assert * - zone_shapes = ZONE_CHARS * 8, error, "eight bytes for each character, please"
 sky           = row_colour      ; the colour of the stars in each row
 
+.ifndef TAPE
+ZONE_BLOCKS = 7                         ; what this file has written over in BLACK HOLE
+.assert __ZONE_SIZE__ + __ZONE2_SIZE__ <= ZONE_BLOCKS * 254 - 2, lderror, "ZONE_BLOCKS"
+.endif
+.ifndef TAPE
+hole_again:                             ; the hole is needed again at once, if the round goes on from here. It lies here, and only what we have
+        lda #>(__PACKED_RUN__ - 2 + ZONE_BLOCKS * 254)     ; covered has to come back. (What of ours it covers first: see next_file)
+        sta disk_end
+        lda #FILE_HOLE
+        sta disk_want
+        rts
+.endif
 .proc zone_frame
+.ifndef TAPE
+        lda flying                      ; everybody has fallen (or got away): the front stands still
+        bne :+
+        sta front_on
+        beq hole_again                  ; always
+:
+.endif
         lda zone_step                   ; first the characters, one in each frame, as soon as the hole has its last size but one: in a fast song
         cmp #ZONE_CHARS                 ; the last one comes behind the front, and by then its first columns have to be filled
         bcs made
@@ -304,14 +323,14 @@ no:
 .proc fill                              ; the next fifth of a column gets its haze. One after the other from the right border to the front, and none is left out:
         ldx fill_k                      ; from the disk this program may come when the front is already on its way: then the first
         cpx #5                          ; columns wait here until we have caught up
-        bcc :+
+        bcc go
         lda fill_col
         cmp front_col
         beq out                         ; all of them, the one under the front, too
         dec fill_col
         ldx #0
         stx fill_k
-:       inc fill_k
+go:     inc fill_k
         lda fill_col
         sta tmp
         sec

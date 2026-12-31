@@ -58,6 +58,8 @@ eight      = disk_to + 2        ; 8 bytes: what a burst brought
 bits_left  = eight + 8
 out_at     = eight              ; 2 bytes: what goes out next (the drive sends nothing at that time)
 .assert unpack::class - unpack::src >= 10, error, "too few bytes in zero page"
+.segment "BSS"
+disk_end:   .res 1              ; <> 0: from this page on the file is still there (BLACK HOLE behind RED ZONE, see zone.s)
 .segment "PAGE1"
 disk_state: .res 1              ; 0 nothing to do, 1 ask for the block, 2 wait until it is ready, 3 fetch it
 disk_want:  .res 1
@@ -224,7 +226,9 @@ complete: lda disk_sum                  ; 7 (the first byte of a data block) and
         lda disk_next
         sta disk_track
         beq done                        ; that was the last one
-        lda disk_to+1                   ; ZONE and FILM do not go on in the last page of the hole's place: this is another file
+        lda disk_to+1
+        cmp disk_end
+        beq done                        ; the rest is still there. ZONE and FILM do not go on in the last page of the hole's place: this is another file
         cmp #>(__PACKED_RUN__ + $1200)  ; (somebody has copied the files to another disk, and next_file is wrong there)
         bcc :+
         cpx #FILE_ZONE
@@ -254,6 +258,7 @@ finish: lda #REST
         sta BUS
 rests:  lda #0
         sta disk_state
+        sta disk_end
         rts
 
 ; --- writing: command $fe, the track, then DISK_OUT ---
@@ -734,6 +739,7 @@ burst_there:
         sta disk_save
         sta disk_dying
         sta disk_left
+        sta disk_end
         sta table_half
         ldx #FILE_COUNT * 2             ; (where the KERNAL loads it is something else, for the film loader)
 :       lda HANDOVER,x
