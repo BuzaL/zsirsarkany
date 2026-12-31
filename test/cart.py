@@ -58,7 +58,7 @@ def in_menu(v): v.labels = MENU
 def choose(v, steps=0):                         # a language, without the introduction; returns the time until the opening picture begins to appear
     v.labels = MENU
     for _ in range(abs(steps)): v.joy(DOWN if steps > 0 else 1); v.run_frames(3); v.joy(0); v.run_frames(12)
-    v.run_frames(30); v.poke(BOOT['intro_seen'], b'\x80'); v.joy(FIRE); v.run_until(BOOT['play']); t = v.clock(); v.joy(0); v.labels = GAME; v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.run_frames(5); return t
+    v.run_frames(30); v.poke(BOOT['intro'], b'\x4c' + BOOT['play'].to_bytes(2, 'little')); v.joy(FIRE); v.run_until(BOOT['play']); t = v.clock(); v.joy(0); v.labels = GAME; v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.run_frames(5); return t
 steady = lambda v, s: v.byte('state') == s and not v.byte('fade')
 def tap(v, b): v.joy(b); v.run_frames(6); v.joy(0); v.run_frames(6)
 def to_menu(v):                                 # from the picture
@@ -110,7 +110,8 @@ def intro():
         clock = MENU['t_clock'] - 0xc600 + 0xe200; first = v.byte(clock, 'ram'); v.run_frames(50); say((v.byte(clock, 'ram') - first) & 255 in (49, 50, 51), 'the tune of the language menu goes on')
         for d, want in ((8, 1), (FIRE, 2), (4, 1), (4, 0), (4, 0), (8, 1), (8, 2), (8, 3)): tap(v, d); v.run_frames(10); say(page() == want, f'page {want + 1}') if page() != want else None; shot(v, f'intro-{l}-{page() + 1}')
         v.joy(FIRE); v.run_until(BOOT['play']); v.joy(0); v.labels = GAME; v.run_until('fade_start'); v.run_frames(5); to_menu(v); say(not differs(v, l) and there(v), f'then the game, in {l} {differs(v, l)}')
-        v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(90); v.joy(FIRE); v.run_until(BOOT['play']); n = v.byte(0xfc09, 'ram'); v.joy(0); v.labels = GAME; v.run_until('fade_start'); say(True, 'after F1 the game comes at once'); v.close()
+        v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(90); v.joy(FIRE); v.run_until(BOOT['play']); n = v.byte(0xfc09, 'ram'); v.joy(0); v.labels = GAME; v.run_until('fade_start'); say(True, 'after F1 the game comes at once'); v.run_frames(5); to_menu(v)
+        v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(90); v.joy(DOWN); v.run_frames(3); v.joy(0); v.run_frames(42); v.joy(FIRE); v.run_until(I['poll']); v.joy(0); say(LANGS[v.byte(RECORD + 2, 'io')] != l, 'and in another language the introduction once more'); v.close()
 
 def lists():
     def open_(): v.key('f3'); v.run_until('cart_light'); v.key('f3', False); v.run_frames(8)
