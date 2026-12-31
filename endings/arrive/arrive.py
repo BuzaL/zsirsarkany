@@ -5,10 +5,20 @@ import numpy as np, sky, story, hole
 from paths import *
 sky.GEN = GEN = HERE + '/gen'; out = lambda n, b: open(f'{GEN}/{n}', 'wb').write(bytes(b)); EV = story.EV
 new, pose, star, glints = sky.pictures(); POSES = list(pose); num = {n: i for i, n in enumerate(POSES)}
-SUN, RISE, HOLE = 28, 100, 418           # the sky gets light, the planet comes, the hole comes (with its own tune)
-SWALLOW = [HOLE + 243, HOLE + 301]      # on bars of that tune
+# ---- the music: the menu's tune, with which the loader and the campfire go on. It begins with the film. When the hole comes, on the first beat of bar 5, it gets
+# faster and faster; both gulps are first beats (bars 9 and 10). Then it slows down, G minor to D minor, and rests on the D with which it begins again behind that.
+# Its speed, beat by beat: the program sets the upper byte (of the player's music_speed) shortly before each one
+MENU_SPEED = round(.9 * 160 * 256 / 2.9375); PACE = [1] * 20 + [1 + .85 * i / 15 for i in range(16)] + [1.75, 1.55, 1.35, 1.2] + [1.1, 1, .95, .9] + [.85, .8, .75, .7]
+beats, tempo = [0], [(0, MENU_SPEED >> 8)]
+for v in PACE:
+    hi = round((MENU_SPEED >> 8) * v)
+    if hi != tempo[-1][1]: tempo.append((round(beats[-1]) - 3, hi))
+    beats.append(beats[-1] + 8 * 65536 / 2 / (hi * 256 + (MENU_SPEED & 255)))            # a beat: 8 steps, the player is called twice in a picture
+bar = lambda b: round(beats[4 * b]); print('bars of the tune', [bar(b) for b in range(13)], 'beats a minute', *(round(144 * v) for v in (1, max(PACE), PACE[-1])))
+SUN, RISE, HOLE = 28, 100, bar(5)       # the sky gets light, the planet comes, the hole comes
+SWALLOW = [bar(9), bar(10)]
 LEAVES, DARK = HOLE + 326, HOLE + 400   # it takes them away; where it spits them out: ../a2/story2.py
-END = DARK + 88; E = 4; n = END // E
+REST = round(beats[46]); END = (REST + 72) // 4 * 4; E = 4; n = END // E       # REST: the last note, the D, begins
 # ---- the planet: 255 to 91 lines, slower and slower ----
 tail = [(v, 14) for v in (12, 10, 8, 6, 5, 4, 3)]; way = (255 - 91) * 16; fast = (way - sum(v * k for v, k in tail) + 20) // 14; rises, t = [(RISE, 'rise', 14)], RISE + fast
 for v, k in tail: rises.append((t, 'rise', v)); t += k
@@ -48,9 +58,9 @@ for d, keys in enumerate((A, B)):
         one = i < n and w[i] and pose[POSES[w[i]]][1] == 0; q[i * E:(i + 1) * E, 0] -= 12 if one else 24
     q[:, 1] -= 10; places.append(q); names.append(w)
 data = flight([q[SUN:n * E] for q in places], [w[SUN // E:] for w in names], E); out('arrive-flight.bin', data);
-ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(HOLE, 'part', 1), (HOLE, 'logo', 0), (498, 'sound', 7)]
+ev = [(0, 'colour0', 5), (0, 'colour1', 10), (SUN, 'reveal', 0)] + rises + [(t, 'speed', v) for t, v in tempo[1:]] + [(HOLE, 'logo', 0), (498, 'sound', 7)]
 for i, s in enumerate(SWALLOW): ev += [(s, 'boom', 4 + 4 * i), (s, 'sea', 1), (s + 5, 'sea', 7), (s + 16, 'sea', 0), (s + 8, 'sound', 10)]
-ev += [(DARK, 'dusk', 0), (DARK + 24, 'fade', 0), (END, 'over', 0)]
+ev += [(DARK, 'dusk', 0), (REST + 8, 'fade', 0), (END, 'over', 0)]
 out('arrive-events.bin', events([(a, EV[b], v) for a, b, v in ev])); print('end', END)
 # ---- what the next film needs of all this and does not bring along: the hole and the dragons on their way out of it. It lies behind the chips, at
 # HANDOVER, where the loader does not come (a1.s: leave; ../a2/stray.s takes it). As a file: for the campfire without the arrival

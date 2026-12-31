@@ -12,7 +12,7 @@ MENU_BAR, WIN_BAR = 83.6, 88.6                  # pictures (as the player has th
 FLARE = round(12 * MENU_BAR); beat = lambda bar: round(FLARE + WIN_BAR * bar)   # bars of the victory
 RISE, RISEN = 4, 250                            # the ground comes into the picture
 HOLE, BURP = RISEN + 8, round(4 * MENU_BAR); LEAVES, SETTLED = BURP + 22, BURP + 96     # the hole comes, spits both of them out on the first beat of a bar, leaves
-HIT = 22; MEDAL = [beat(b) - HIT for b in (4, 6, 8)]; END = beat(11) // 4 * 4       # a medal arrives with the first beat of a bar
+HIT = 22; MEDAL = [beat(b) - HIT for b in (4, 6, 8)]; CADENCE = beat(10); END = (CADENCE + 40) // 4 * 4       # the march comes home to D there, and it is over: the farewell begins in D minor; a medal arrives with the first beat of a bar
 FALL = 32; DROPS = [round(MENU_BAR * (6.5 + .5 * i)) for i in range(12)]; assert DROPS[-1] == FLARE   # every second beat a drop reaches the star, with the last one it flares up
 # ---- the hole: it comes from the right, feels sick, and that was it; then it stays where the picture has one (place.py), as far away as that is
 SETTLE = 272, 124
@@ -51,7 +51,7 @@ def way(dots, frames):                  # steps of 1/128 dot per picture; the pr
     u = np.arange(frames + 1) / frames; k = np.where(u < .3, u * u / .6, u - .15); k = k / k[-1]; m = u > .55; e = (u - .55) / .45; k2 = k.copy(); a = np.interp(.55, u, k); k2[m] = a + (1 - a) * (1 - (1 - e[m]) ** 1.8); k = np.maximum.accumulate(k2)
     s = np.diff(np.round(k * dots * 128)).astype(int); assert s.max() < 255, s.max(); return bytes(int(v) for v in s) + bytes([255])
 out('drop.bin', way(178, RISEN - RISE))
-ev = [(0, 'part', 0), (FLARE, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (0, 'stars', 1), (RISE, 'drop', 1), (RISEN - 90, 'stars', 2), (RISEN - 60, 'stars', 3), (RISEN - 30, 'stars', 0), (RISEN + 6, 'still', 0), (FLARE, 'flare', 0), (FLARE, 'boom', 4), (END - 62, 'fade', 0), (END, 'over', 0)]
+ev = [(0, 'part', 0), (FLARE, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (0, 'stars', 1), (RISE, 'drop', 1), (RISEN - 90, 'stars', 2), (RISEN - 60, 'stars', 3), (RISEN - 30, 'stars', 0), (RISEN + 6, 'still', 0), (FLARE, 'flare', 0), (FLARE, 'boom', 4), (CADENCE - 52, 'fade', 0), (END, 'over', 0)]
 ev += [(HOLE, 'stray', 0), (HOLE + 12, 'sound', 7), (BURP - 14, 'ink', 10), (BURP - 9, 'ink', 0), (BURP, 'boom', 12), (BURP, 'ink', 1), (BURP + 6, 'ink', 7), (BURP + 14, 'ink', 0), (BURP + 30, 'sound', 10), (SETTLED - 5, 'ink', 9), (SETTLED, 'settle', 0)]
 ev += [(t - FALL, 'throw', i % 2) for i, t in enumerate(DROPS)] + [(t - FALL, 'sound', 10) for t in DROPS] + [(m, 'medal', i) for i, m in enumerate(MEDAL)] + [(m + HIT, 'sound', 13) for m in MEDAL]
 out('events.bin', events([(a, EV[b], c) for a, b, c in ev]))

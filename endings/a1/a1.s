@@ -529,7 +529,7 @@ ev_nothing:                     ; 1: the end of the list, do not go on
         bcs stay
         dec ev_ptr+1
 stay:   rts
-ev_part: tax                    ; 0: the vortex (its melody at half speed, it gets faster on the way), 1: the tune for a victory
+ev_part: tax                    ; 0: the vortex (its melody at half speed, it gets faster on the way), 1: the tune for a victory. Arrival, farewell: the menu's
         .ifdef FAREWELL
         .ifndef ARRIVE
         lda film_skip           ; behind another film the loader's music goes on, it is the same tune
@@ -547,7 +547,7 @@ ev_part: tax                    ; 0: the vortex (its melody at half speed, it ge
         cli
         rts
 .ifdef ARRIVE
-tunes:  .byte MUSIC_MENU, MUSIC_VORTEX
+tunes:  .byte MUSIC_MENU             ; it begins with the light, on the way it gets faster and slower (ev_speed)
 .elseif .defined(FAREWELL)
 tunes:  .byte MUSIC_MENU, MUSIC_MENU
 .else
@@ -561,7 +561,13 @@ ev_sound: sei
         jsr sfx_play
         cli
         rts
-ev_speed: sta speed
+ev_speed:
+        .ifdef ARRIVE
+        .import music_speed
+        sta music_speed+1       ; from the next beat on the tune is as fast as that (arrive.py)
+        .else
+        sta speed
+        .endif
         rts
 ev_paper: ldx D011              ; below what can be seen
         bpl ev_paper
