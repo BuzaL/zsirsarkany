@@ -125,7 +125,8 @@ name:   .incbin "tape-name.bin"
 picture: .incbin "title.bin"
 routine: .org KEYS
 ; Must be quick: the next pulse comes 224 cycles after the last one. Y = 0 and X have to stay
-keys:   lda start_
+keys:   lda start_                      ; (with the first byte of a page the bar grows: no time for anything else)
+        beq none
         and #8
         bne scan
         lda start_                      ; one of the eight sprites: white or grey
@@ -138,7 +139,7 @@ keys:   lda start_
 :       eor #1
         sta $d027,y
         ldy #0
-        rts
+none:   rts
 scan:   lda #$7f                        ; 1 and 2
         sta $dc00
         lda $dc01

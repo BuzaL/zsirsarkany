@@ -477,3 +477,7 @@ Fix: An old state is measured only from an empty folder, with a clean build.
 **112. Now and then a key press got lost, said the machine.** *(two tests, v33)*  
 Cause: The menu was still being made and the screen was black, but its variables already looked like a finished menu. The tests pressed a key right then; no human does.  
 Fix: The test waits until the menu can be seen. Before looking for a rare fault in the game, look at what the test was doing.
+
+**113. Ninety bytes more, and the tape could not be read.** *(a test, v33)*  
+Cause: With every byte the loader looks at the keys for the language, and once a page it makes the bar longer. Both of them with the same byte hardly fitted between two pulses. A slightly longer text moved the bar's steps, and there it did not fit any more.  
+Fix: With the byte that makes the bar grow it does not look at the keys. Where time matters the worst case has to be measured, not the one that happens to come.

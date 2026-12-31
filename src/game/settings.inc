@@ -5,7 +5,7 @@
 ; a speed of $0080 is 1 pixel per frame, $0100 is 2 pixels per frame (50 frames a second).
 ; ---------------------------------------------------------------------------
 HP_MAX          = 40            ; grease = life; one unit is one pixel of the bar
-HP_BACK         = HP_MAX / 2    ; what a dragon comes back with when the other one takes a shield or a bomb; with grease: HP_MAX
+HP_BACK         = HP_MAX / 2    ; what a dragon comes back with when the other one takes something
 DAMAGE_PEBBLE   = 1             ; the same in every mode
 ; what a rock costs, of HP_MAX. Five steps: nothing at all (to practise), easy, normal, hard, very hard. The three modes are the ones in
 ; the middle, the others are for the player's own settings. All other settings of this kind: level.s

@@ -405,7 +405,7 @@ no_hole: jmp planet_pull
         sta ship_xl,x
         bcc no
         inc ship_xh,x
-no:     rts
+no:     jmp hole_draws
 .endproc
 
 .proc fall_in                           ; an eighth of the way home every frame; keeps X
@@ -941,21 +941,18 @@ alive:  sta hp,y
         jsr draw_bombs
         pla
         tax
-:       lda #HP_BACK
-        bne bring_back                  ; always
+:       jmp bring_back
 protect:
         ldy player
         lda #SHIELD_TIME
         sta shield,y
-        lda #HP_BACK
-bring_back:                             ; whatever is taken brings the other dragon back, with A of its grease. Y = the other one, if there are two
-        sta tmp+1
-        lda players
-        cmp #2
-        bne show
+bring_back:                             ; whatever is taken brings the other dragon back. Y = the other one, if there are two
         lda player
         eor #1
         tay
+        lda players
+        cmp #2
+        bne show
         lda ship_mode,y
         cmp #M_HIDDEN
         bne show
@@ -963,7 +960,7 @@ bring_back:                             ; whatever is taken brings the other dra
         sta ship_mode,y
         sta speed_lo,y
         sta speed_hi,y
-        lda tmp+1
+        lda #HP_BACK
         sta hp,y
         inc flying
         lda #SHIP_MIN_X
@@ -979,12 +976,8 @@ heal:   lda m_heal
         bcc :+
         lda #HP_MAX
 :       sta hp,y
-        lda #HP_MAX
         jsr bring_back
-        lda players
-        cmp #2
-        bne show
-        lda ship_mode,y                 ; what one of them has no room for is for the other one
+        lda ship_mode,y                 ; what one of them has no room for is for the other one (alone: that one is not there)
         bne show
         lda tmp
         sec
@@ -1011,9 +1004,8 @@ heal:   lda m_heal
         jsr around_hole
         bcc eat
         rts
-:       lda hole_shown
+:       ldy hole_shown
         bmi no
-        ldy hole_shown
         lda ship_xh,x
         clc
         adc #24                         ; the nose

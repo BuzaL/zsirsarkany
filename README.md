@@ -56,7 +56,7 @@ Gyakorláshoz a SEBZÉS a legalsó fokozaton 0: a kövek és a kavicsok nem sebe
 
 **Két játékos:** két joystick, a másodiké az 1-es portban. Az 1. játékos bombája Q, megfordulása a bal Shift; a 2. játékosé K és @. Azért mások, mert a jobb Shift, a B és a szóköz ugyanazon a vonalon van, mint az 1-es joystick tűzgombja. Ketten egy C64 billentyűzetén nem lehet játszani.
 
- Ha az egyik sárkány kiesik, a társa visszahozhatja: ha zsírt vesz fel, teli zsírral, ha pajzsot vagy bombát, félig telivel (azt közben ő is megkapja). Ami zsír az egyiknek már nem fér, az a másiké.
+ Ha az egyik sárkány kiesik, a társa visszahozhatja: elég, ha zsírt, pajzsot vagy bombát vesz fel (ezt ő is megkapja). Félig teli zsírral jön vissza. Ami zsír az egyiknek már nem fér, az a másiké.
 
 **Irányítás:** a sárkány arra lő, amerre néz. Megfordulás: Shift, vagy csak joystickkal: gyors előre-hátra és tűz (ha jobbra néz: jobb, bal, tűz; ha balra: bal, jobb, tűz; 1 másodpercen belül, vízszintesen). A tüzet közben végig is lehet nyomni. A fekete lyuknál csak a lyuktól elfelé lehet fordulni.
 

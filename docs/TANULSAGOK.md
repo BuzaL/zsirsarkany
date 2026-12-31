@@ -477,3 +477,7 @@ Javítás: Régi állapotot csak üres mappából, tiszta fordítással szabad m
 **112. A gép szerint néha elveszett egy gombnyomás.** *(két külön próba, v33)*  
 Ok: A menü még épült, a képernyő fekete volt, de a változói már a kész menüt mutatták. A tesztek ekkor nyomtak gombot; ember ilyenkor nem nyom.  
 Javítás: A teszt megvárja, amíg a menü látszik is. Mielőtt egy ritka hibát a játékban keresünk, meg kell nézni, mit csinált közben a próba.
+
+**113. A kazetta 90 bájttól lett olvashatatlan.** *(próba, v33)*  
+Ok: A betöltő minden bájtnál a nyelvválasztó gombokat is nézi, és laponként egyszer a csíkot is növeli. A kettő együtt, ugyanannál a bájtnál, alig fért bele két impulzus közé. Egy kicsit hosszabb szöveg máshová tolta a csík lépéseit, és ott már nem fért bele.  
+Javítás: Annál a bájtnál, ahol a csík nő, a gombokat nem nézi. Ahol az idő számít, ott a legrosszabb esetet kell megmérni, nem azt, amelyik éppen előjön.

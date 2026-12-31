@@ -142,7 +142,7 @@ def moments(way):
         if what == 'reset': m.m.do('reset 8')
         else: m.m.do('detach 8'); what == 'side 2' and m.m.do('attach "%s" 8' % side2); m.until(lambda: False, 50 if what == 'out 1' else 400, play); m.back('plain')
         if where.startswith('save'): n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'WEG'), f'      the score is on the disk after {n / 50:.0f} s'); m.back('plain')
-        if m.b('state') != 1: m.until(lambda: not m.b('fade'), 300); m.b('state') and m.fire(); m.until(m.menu, 600); m.v.run_frames(10); m.begin(1); assert m.b('state') in (1, 7), 'no round has begun'
+        if m.b('state') != 1: m.until(lambda: not m.b('fade'), 300); m.b('state') and m.fire(); [(m.until(m.menu, 1200), m.v.run_frames(10), m.begin(1)) for _ in range(3) if m.b('state') not in (1, 7)]; assert m.b('state') in (1, 7), 'no round has begun'         # (the button may just have ended the show, which had begun by itself)
         n = m.until(lambda: m.b('state') == 1 and m.b('disk_have') == 1, 3000, play); say(n < 3000 and m.there('BLACK HOLE'), f'      the hole is there after {n / 50:.0f} s, in bar {m.b("music_bar")}')
         new_score(m, 'NEU'); leave(m); n = m.until(lambda: not m.b('disk_save') and not m.b('unsaved'), 4000, still); v.run_frames(60); m.m.do('detach 8'); say(n < 4000 and saved(m.disk, 'NEU') and [n for n in files(m.disk) if files(m.disk)[n] != F[n]] == ['SAVED'], f'      a new score is on the disk after {n / 50:.0f} s, nothing else has changed; the longest stop {last[1]} frames'); m.close()
 if __name__ == '__main__':

@@ -49,7 +49,7 @@ def end(g, points):                                         # (while the KERNAL 
     g.poke('score', *points); g.until(lambda: not g.b('flying') and g.b('state') in (1, 3), 9000, g.lose); g.until(lambda: g.b('state') == 3 and g.b('scene') == 1); g.run_frames(80); g.key((4, 7)); g.until(lambda: g.b('scene') == 2, 2000); g.run_frames(200)
 def main():
     ref = Game(ROOT + '/build/zsirsarkany-web.d64'); ref.menu(); before = ref.code(); tunes = [round_of(ref, 0)]
-    ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before | stars(raw, AT['stars_update']) | {AT['glint_now'], AT['stone_step'] + 1, raw.index(b'\xa0\x00\x60', AT['add_score'] - 0x7ff) + 0x800}   # the game writes into some of its own instructions
+    ref.until(lambda: ref.b('hole_shown') < 3, 6000, ref.fly); end(ref, (0, 0, 0)); own = ref.code() - before | stars(raw, AT['stars_update']) | set(range(AT['tally_add'], AT['tally_add'] + 24)) | {AT['glint_now'], AT['stone_step'] + 1, raw.index(b'\xa0\x00\x60', AT['add_score'] - 0x7ff) + 0x800}   # the game writes into some of its own instructions
     g = Game(ROOT + '/build/zsirsarkany-web.d64'); g.menu(); b = g.b; code, sets = g.code(), g.sets(); same = [i for i in range(0x400) if len({x[i] for x in sets}) == 1 and not PEBBLES[0] * 8 <= i < PEBBLES[1] * 8]       # (the game draws the pebbles anew all the time)
     def whole(when):
         g.until(g.in_menu); d = sorted(g.code() - code - own); t = g.sets(); e = [i for i in same if len({x[i] for x in t}) != 1 or t[0][i] != sets[0][i]] if b('disk_have') == 0 else [i for i in same if t[0][i] != sets[0][i]]
