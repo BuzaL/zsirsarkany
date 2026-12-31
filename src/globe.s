@@ -2933,7 +2933,7 @@ stream: lda wire
         bmi @out
         bne @go
         jsr choose_pack
-        bcs @out
+        bcs @none
         jsr ask
         lda wire
         bmi @out
@@ -2950,6 +2950,7 @@ stream: lda wire
         lda #$80                        ; nothing for almost five seconds: no flags then
         sta wire
 @out:   rts
+@none:  jmp drive_rest
 @ready: lda #2
         sta wire
         lda #33
@@ -3052,6 +3053,23 @@ one_burst:
 :       rts
 unused: .byte 0
 .segment "CODE"
+
+drive_rest:                             ; all flags are here: the drive may switch its motor and light off, until the next command
+        lda resting                     ; (once)
+        bne @out
+        ldx #CONTINENTS-1
+:       lda state,x
+        cmp #2
+        bcc @out
+        dex
+        bpl :-
+        lda #$ff
+        jsr send_byte
+        lda #0
+        sta SERIAL
+        inc resting
+@out:   rts
+resting: .byte 0
 
 choose_pack:                            ; X = pack = a continent that should be loaded; carry set: none
         ldx cont
@@ -3271,6 +3289,10 @@ slow_later:
         jsr freeze
         ldx cont
         jsr slow_load
+        lda #$ff                        ; "freeze" has put the globe into the characters of the country's name, too: clear them all, it rises again
+        sta land_is
+        lda #8
+        sta land_pos
         jsr upper_half
         lda #0                          ; the globe's upper half has gone: draw everything
         sta drawn

@@ -14,6 +14,8 @@
 ; ---------------------------------------------------------------------------
 ZC          = 243               ; first character: six of haze, four of sparks
 ZONE_CHARS  = 10
+LINE_CHAR   = ZC + ZONE_CHARS   ; and three for the front with haze behind it: they come together with the last three of the others
+.assert LINE_CHAR + 3 <= 256, error, "no room for the characters of the front"
 SPARKS_N    = 12
 SPARKS_EACH = 2                 ; so many of them take a step in every frame
 THIN_EACH   = 1                 ; five cells each
@@ -76,6 +78,12 @@ made:   lda front_on                    ; (not "ready": that name hid the variab
         bcc out
         jmp burn_out
 burns:  sta zone_state
+        lda #LINE_CHAR
+        sta front_haze
+.if ::FRONT_RED
+        lda #2
+        sta front_glow
+.endif
         lda front_col
         sta pebble_end                  ; pebbles end at the front. Their room gets smaller, so fewer of them come: there are as many
         lda frame                       ; as before in what is left, and the time they do not take is that of the embers
@@ -459,8 +467,43 @@ sparks: lda zone_shapes,y
         dey
         cpy tmp
         bpl sparks
-        rts
+        lda tmp                         ; and the front? (tmp = 8 * the number of the character)
+        sec
+        sbc #(ZONE_CHARS - 3) * 8
+        bcc :+
+        jmp line_shape
+:       rts
 .endproc
+.ifdef TAPE
+.ifndef CART
+.segment "EXTRA"                        ; (room)
+.endif
+.endif
+.proc line_shape                        ; A = 0, 8, 16: the line at 0, 2 or 4 pixels, to its right the haze that begins in the next column, in all
+        ora #7                          ; four sets. No seam, because all the haze has the same phase. The line and the haze share a cell, so
+        tax                             ; they have one colour
+        lsr
+        lsr
+        lsr
+        tay
+        lda right_of,y
+        sta tmp
+        lda front_draw::bits,y
+        sta tmp+1
+        ldy #7
+:       .repeat 4, s
+        lda CHARSET + s*$800 + ZC*8,y
+        and tmp
+        ora tmp+1
+        sta CHARSET + s*$800 + LINE_CHAR*8,x
+        .endrepeat
+        dex
+        dey
+        bpl :-
+        rts
+right_of: .byte %00111111, %00001111, %00000011
+.endproc
+.segment "ZONE2"
 
 ; The hole at its new place: q = characters, u = colours, X = row, Y = column, tmp = width, tmp+1 = height. Unlike draw_map it leaves alone what
 ; is around the hole, and it wipes the cells that the hole has left: one column more than its square.
