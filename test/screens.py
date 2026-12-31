@@ -142,6 +142,7 @@ def to_menu(look):                                        # from the choice of t
             if lost or more: look.wrong(f'introduction {n + 1}', f'{sum(q[2] for q in lost)} letters and {sum(not q[2] for q in lost)} other characters are wrong, {len(more)} too many; the first ones: {(lost + more)[:4]}')
             look.shot(f'introduction {n + 1}')
         g.key(RETURN)
+    g.until(lambda: not g.pix[Y0:Y0 + 176].any(), 600)                                              # (the introduction can have the very bytes looked for below)
     if not g.until(lambda: g.b('state') == 4 and not g.b('fade') and r[0x80d] == RAW[14], 3000): return look.wrong('picture', 'the game does not begin')
     g.run_frames(40); look.border('picture', 'name', False); look.shot('picture'); g.tap(FIRE); g.until(lambda: g.b('state') == 0 and g.b('idle') and not g.b('fade'), 1000); g.run_frames(80); return True
 
