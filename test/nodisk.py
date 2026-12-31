@@ -46,7 +46,7 @@ class Machine:
         k = [0]
         def press(): k[0] += 1; self.v.joy(16 if k[0] % 40 < 4 else 0)
         self.until(lambda: self.b('state') in (1, 7), limit, press); self.v.joy(0)
-    def menu(self): return self.b('state') == 0 and self.b('idle') and not self.b('fade')
+    def menu(self): return self.b('state') == 0 and self.b('idle') and not self.b('fade') and not self.b('closed')
     def to_menu(self): self.v.joy(0, 1); self.v.joy(0, 2); self.until(lambda: self.b('state') == 4 and not self.b('fade'), 2000); self.v.run_frames(30); self.fire(); self.until(self.menu, 500); self.v.run_frames(20)
     def play(self): self.pilot.play(1); self.v.poke('safe', b'\x40\x40'); self.v.poke('hp', b'\x28\x28'); self.b('music_bar') > 40 and self.v.poke('ship_xh', bytes([min(self.b('ship_xh'), 60)]))
     def begin(self, stage, lap=0): self.v.poke('set_stage', bytes([stage])); self.v.poke('set_lap', bytes([lap])); self.fire(); self.until(lambda: self.b('state') in (1, 7), 60)

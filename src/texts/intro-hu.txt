@@ -3,4 +3,5 @@ intro        = "GARGANTUA, A FEKETE LYUK, MEGETTE A ZSÍRUNKAT, BÖDÖNÖSTÜL. 
 intro_grease = "ZSÍR: ERŐT AD"
 intro_shield = "PAJZS: SEMMI SEM SEBEZ"
 intro_bomb   = "BOMBA: MINDENT ÖSSZETÖR"
+intro_two    = "KETTEN: A TÁRSADAT IS / VISSZAHOZZÁK"
 intro_hole   = "FEKETE LYUK: BESZIPPANT!"

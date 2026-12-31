@@ -2,4 +2,5 @@ intro        = "GARGANTUA, DIE SWARTKOLK, HET AL ONS VET OPGEËET, POT EN AL. ON
 intro_grease = "VET: MAAK JOU STERK"
 intro_shield = "SKILD: NIKS MAAK SEER NIE"
 intro_bomb   = "BOM: SLAAN ALLES STUKKEND"
+intro_two    = "TWEE SPELERS: BRING / OOK JOU MAAT TERUG"
 intro_hole   = "SWARTKOLK: SLUK JOU IN!"

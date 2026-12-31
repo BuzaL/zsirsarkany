@@ -941,24 +941,19 @@ alive:  sta hp,y
         jsr draw_bombs
         pla
         tax
-:       rts
+:       lda #HP_BACK
+        bne bring_back                  ; always
 protect:
         ldy player
         lda #SHIELD_TIME
         sta shield,y
-        rts
-heal:   lda m_heal
-        sta tmp
-        ldy player
-        adc hp,y                        ; carry is clear
-        cmp #HP_MAX
-        bcc :+
-        lda #HP_MAX
-:       sta hp,y
+        lda #HP_BACK
+bring_back:                             ; whatever is taken brings the other dragon back, with A of its grease. Y = the other one, if there are two
+        sta tmp+1
         lda players
         cmp #2
         bne show
-        tya                             ; grease brings the other dragon back
+        lda player
         eor #1
         tay
         lda ship_mode,y
@@ -968,7 +963,7 @@ heal:   lda m_heal
         sta ship_mode,y
         sta speed_lo,y
         sta speed_hi,y
-        lda tmp
+        lda tmp+1
         sta hp,y
         inc flying
         lda #SHIP_MIN_X
@@ -976,6 +971,32 @@ heal:   lda m_heal
         lda #SAFE_FRAMES
         sta safe,y
 show:   rts
+heal:   lda m_heal
+        ldy player
+        adc hp,y                        ; carry is clear
+        sta tmp
+        cmp #HP_MAX
+        bcc :+
+        lda #HP_MAX
+:       sta hp,y
+        lda #HP_MAX
+        jsr bring_back
+        lda players
+        cmp #2
+        bne show
+        lda ship_mode,y                 ; what one of them has no room for is for the other one
+        bne show
+        lda tmp
+        sec
+        sbc #HP_MAX
+        bcc show
+        clc
+        adc hp,y
+        cmp #HP_MAX
+        bcc :+
+        lda #HP_MAX
+:       sta hp,y
+        rts
 .endproc
 
 .proc check_hole                        ; X = player: too close, or the last bar: swallowed

@@ -2,4 +2,5 @@ intro        = "黑洞卡冈图雅把我们的油全吃光了, 连罐子也没�
 intro_grease = "油: 给你力量"
 intro_shield = "盾: 什么都伤不了你"
 intro_bomb   = "炸弹: 粉碎一切"
+intro_two    = "双人: 还能让同伴 / 回来"
 intro_hole   = "黑洞: 会把你吸进去!"

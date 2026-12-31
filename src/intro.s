@@ -1008,7 +1008,12 @@ ends_lo: .lobytes INTRO_CHARS, $fffa, $0259
 ends_hi: .hibytes INTRO_CHARS, $fffa, $0259
 begins_lo: .lobytes free, $0200, $02a7
 begins_hi: .hibytes free, $0200, $02a7
-        .assert ROOM_1 + $fffa - free + ROOM_3 + ROOM_4 >= TEXTS_ALL, lderror, "the texts of the introduction are too long"
+.ifdef TAPE
+TEXTS_HERE = TEXTS_TAPE
+.else
+TEXTS_HERE = TEXTS_ALL
+.endif
+        .assert ROOM_1 + $fffa - free + ROOM_3 + ROOM_4 >= TEXTS_HERE, lderror, "the texts of the introduction are too long"
         .assert free < $fffa, lderror, "the introduction's program is too long"
 
 set_source:

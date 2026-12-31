@@ -2,4 +2,5 @@ intro        = "黑洞卡岡圖雅把我們的豬油全吃光了, 連罐子也�
 intro_grease = "豬油: 給你力量"
 intro_shield = "護盾: 什麼都傷不了你"
 intro_bomb   = "炸彈: 粉碎一切"
+intro_two    = "龍 1, 龍 2: / 小傢伙都會回來"
 intro_hole   = "黑洞: 會把你吸進去!"

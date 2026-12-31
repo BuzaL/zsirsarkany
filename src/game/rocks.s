@@ -515,6 +515,8 @@ reach_y = * - 1                         ; (see magnet_range)
 reach_x = * - 1
         bcs near
         stx magnet
+        sty player
+        sta tmp+3
         cmp #4                          ; --- sideways ---
         lda #0
         tay
@@ -543,7 +545,7 @@ speed:  sta r_vl,x
         beq free
         tya                             ; in two bands it can only go on the way it has begun
         cmp r_dir,x
-        bne level
+        bne waits
 free:   lda r_dir,x
         bne :+
         sta r_amp,x                     ; it does not float any more
@@ -551,11 +553,21 @@ free:   lda r_dir,x
         sta r_y,x
 :       tya
         sta r_dir,x
+        sta tmp+2
         lda #$ff
         sta r_wobv,x
         sta r_wob,x
         jsr cross
         jsr cross
+        lda r_dir,x
+        cmp tmp+2
+        beq level                       ; it has turned round: there is no free sprite in the next band, and above or below a dragon that stands
+waits:  lda tmp+3                       ; still it could wait for one for seconds. When it is there sideways it is taken from here
+        cmp #4
+        bcs level
+        pla
+        jsr unlink
+        jmp take_item
 level:  lda #0                          ; nobody else moves it up or down
         sta r_wobv,x
         pla

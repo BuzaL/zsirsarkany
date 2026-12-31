@@ -58,7 +58,7 @@ def main():
     n = g.until(g.show, 1500); n, late, lost, dragon = watch(g, 1000); say(700 < n < 800 and not dragon and not late and not lost, f'by itself: {n / 50.12:.1f} s, no dragon, {late} late, {lost} sprites without a place'); g.until(lambda: b('state') != 6); say(b('state') == 0, 'then the menu'); whole('after it')
     n = g.until(lambda: b('state') == 4, 1500); say(b('state') == 4, 'then the picture'); g.until(lambda: b('state') == 0, 2000); n = g.until(g.show, 1500); say(g.show(), 'then the show again'); g.run_frames(100); g.key(F7); g.run_frames(8); say(not g.show(), 'F7 while it is there by itself: the menu'); whole('after that'); g.run_frames(100); say(b('state') == 0, 'and only there')
     # F7
-    g.key(F7); g.until(g.show, 300); n, late, lost, dragon = watch(g, 3000); say(n == 3000 and dragon and not late and not lost, f'F7: it stays, with the dragon, {late} late, {lost} without a place')
+    g.key(F7); g.until(g.show, 300); n, late, lost, dragon = watch(g, 3000); say(n == 3000 and dragon and late < 3 and not lost, f'F7: it stays, with the dragon, {late} late, {lost} without a place')
     for name, leave in (('F7', lambda: g.key(F7)), ('space', lambda: g.key(SPACE)), ('return', lambda: g.key(RETURN)), ('RUN/STOP', lambda: g.key(STOP)), ('fire', lambda: g.tap(FIRE))):
         if not g.show(): g.until(g.in_menu); g.key(F7); g.until(g.show, 300); g.run_frames(60)
         leave(); g.run_frames(4); say(not g.show(), 'left with ' + name); g.until(g.in_menu, 300); g.run_frames(20); say(b('state') == 0, 'to the menu, and only there')

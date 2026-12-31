@@ -2,4 +2,5 @@ intro        = "QARA DƏLİK QARQANTUA BÜTÜN YAĞIMIZI QAZANI İLƏ BİRLİKD�
 intro_grease = "YAĞ: GÜC VERİR"
 intro_shield = "QALXAN: HEÇ NƏ İNCİTMİR"
 intro_bomb   = "BOMBA: HƏR ŞEYİ DAĞIDIR"
+intro_two    = "İKİ NƏFƏR: YOLDAŞINI / DA GERİ QAYTARIR"
 intro_hole   = "QARA DƏLİK: SƏNİ UDUR!"

@@ -2,4 +2,5 @@ intro        = "GARGANTUA, CRNA RUPA, POJELA JE SVU NAŠU MAST, ZAJEDNO S LONCEM
 intro_grease = "MAST: DAJE TI SNAGU"
 intro_shield = "ŠTIT: NIŠTA TE NE BOLI"
 intro_bomb   = "BOMBA: RAZBIJA SVE"
+intro_two    = "U DVOJE: VRAĆAJU / I SAIGRAČA"
 intro_hole   = "CRNA RUPA: PROGUTA TE!"

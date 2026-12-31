@@ -2,4 +2,5 @@ intro        = "GARGANTUA, LE TROU NOIR, A MANGÉ TOUTE NOTRE GRAISSE, AVEC LE P
 intro_grease = "GRAISSE : REND FORT"
 intro_shield = "BOUCLIER : RIEN NE TE BLESSE"
 intro_bomb   = "BOMBE : BRISE TOUT"
+intro_two    = "À DEUX : ILS RAMÈNENT / AUSSI TON PARTENAIRE"
 intro_hole   = "TROU NOIR : T'AVALE !"

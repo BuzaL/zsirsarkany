@@ -2,4 +2,5 @@ intro        = "GARGANTUA, DAS SCHWARZE LOCH, HAT UNSER GANZES FETT GEFRESSEN, S
 intro_grease = "FETT: MACHT STARK"
 intro_shield = "SCHILD: NICHTS TUT WEH"
 intro_bomb   = "BOMBE: ZERSCHLÄGT ALLES"
+intro_two    = "ZU ZWEIT: HOLEN AUCH / DEN PARTNER ZURÜCK"
 intro_hole   = "SCHWARZES LOCH: SAUGT DICH EIN!"

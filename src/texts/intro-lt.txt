@@ -2,4 +2,5 @@ intro        = "GARGANTIUA, JUODOJI SKYLĖ, SUVALGĖ VISUS MŪSŲ TAUKUS SU VISU
 intro_grease = "TAUKAI: SUTEIKIA JĖGŲ"
 intro_shield = "SKYDAS: NIEKAS NESUŽEIS"
 intro_bomb   = "BOMBA: SUDAUŽO VISKĄ"
+intro_two    = "DVIESE: SUGRĄŽINA / IR TAVO DRAUGĄ"
 intro_hole   = "JUODOJI SKYLĖ: PRARYJA!"

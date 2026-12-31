@@ -2,4 +2,5 @@ intro        = "D'ITH GARGANTUA, AN DÚPHOLL, ÁR GCUID GEIRE GO LÉIR, AGUS AN 
 intro_grease = "GEIR: TUGANN SÍ NEART"
 intro_shield = "SCIATH: NÍ GHORTAÍONN AON RUD THÚ"
 intro_bomb   = "BUAMA: BRISEANN SÉ GACH RUD"
+intro_two    = "BEIRT: TUGANN SIAD DO / CHARA AR AIS FREISIN"
 intro_hole   = "DÚPHOLL: SLOGANN SÉ THÚ!"

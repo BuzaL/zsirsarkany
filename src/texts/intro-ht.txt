@@ -2,4 +2,5 @@ intro        = "GARGANTUA, TWOU NWA A, MANJE TOUT GRÈS NOU, AK BOKIT LA TOU. NO
 intro_grease = "GRÈS: BA W FÒS"
 intro_shield = "BOUKLIYE: ANYEN PA BLESE W"
 intro_bomb   = "BONM: KRAZE TOUT"
+intro_two    = "DE JWÈ: YO FÈ / PATNÈ W TOUNEN TOU"
 intro_hole   = "TWOU NWA: VALE W!"

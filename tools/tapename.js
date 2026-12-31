@@ -5,6 +5,7 @@
 //    tape does not have), build/tape-lang.inc: their numbers and where they begin
 const fs = require('fs'), letters = require('./letters.js'), langs = process.argv.slice(2), n = langs.length;
 if (n < 1 || n > 4) throw new Error('one to four languages');
+const fits = JSON.parse(fs.readFileSync('build/intro-need.json', 'utf8')); for (const l of langs) if (fits.need[l] > fits.room) throw new Error(`${l}: the texts of the introduction (${fits.need[l]} bytes) are too long for the tape (${fits.room})`);
 const own = /^name\s*= "(.*)"/m.exec(fs.readFileSync(`src/texts/${langs[0]}.txt`, 'utf8'))[1], wide = 24 / n;
 const text = n === 1 ? own : langs.map((l, i) => `${i + 1} ${l.toUpperCase()}`.padEnd(wide)).join('');
 const row = letters.compose(n === 1 ? langs[0] : 'en', 'name', text).map((p) => p.split(',').map(Number));

@@ -2,4 +2,5 @@ intro        = "MAE GARGANTUA, Y TWLL DU, WEDI BWYTA EIN SAIM I GYD, POT A CHWBL
 intro_grease = "SAIM: YN RHOI NERTH"
 intro_shield = "TARIAN: DOES DIM YN BRIFO"
 intro_bomb   = "BOM: YN CHWALU POPETH"
+intro_two    = "DAU: MAENT HEFYD YN / DOD Â'TH FFRIND YN ÔL"
 intro_hole   = "TWLL DU: YN DY LYNCU!"
