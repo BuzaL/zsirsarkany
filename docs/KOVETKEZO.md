@@ -1,4 +1,4 @@
-# A következő kiadásra (v34) maradt
+# A következő kiadásra maradt
 
 Amit a v33 közben a későbbi kiadásra tettünk (2026-12-30).
 
@@ -10,5 +10,6 @@ Amit a v33 közben a későbbi kiadásra tettünk (2026-12-30).
 - **Még kisebb lemez:** közös fájl Dél-Amerika és Óceánia zászlóinak (1 blokk), a `RED ZONE` és a toplista-műsor tömörítése (1-7 blokk). Csak számolva van, nincs kipróbálva.
 - **A zenélő közreműködőknek:** `ZENESZNEK.md` (magyar) és `FOR-MUSICIANS.md` (angol): milyen dal kell, és miből tudjuk átírni.
 - **Rajzok, amelyekről a szerző dönt** (a képek átnézéséből, 2026-12-31): a nyitókép és az 1. film böfögő sárkánya a 3. film sárkányainak stílusában; lángnyelvek és két hasáb a tábortűzhöz; az 1. filmben a „KICSIVEL KÉSŐBB…" előtt záródó kör ne álljon meg a sárkány arcánál.
-- **Vörös zóna a 3. pályán:** nagy tempónál a jobb szélen üres oszlopok maradnak, ezeket utólag kellene betölteni.
+- **A filmek sárkányai az oldalsó keretben.** A lyuk és a sárkányok a kép szélén elvágva jönnek be és mennek ki (A1 vége, érkezés). Az oldalkeret nyitásához a gépnek minden sor végén pontosan írnia kell; a képsorok első vonalán, ha ott sprite is van, a chip épp akkor állítja meg. A bolygó képe fölött ezért nem megy. Lehet viszont fentről vagy lentről bejönni: ott a keret már nyitva van.
+- **Az intró zenéje már a betöltés alatt** (lemezen): a gyorstöltőhöz kellene nyúlni.
 - **A bevezető 3. lapja:** az 5. és a 6. sor közel van egymáshoz.

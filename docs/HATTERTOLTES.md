@@ -10,8 +10,10 @@ A tömörített nyitókép, a fekete lyuk négy képe, az 5. pálya programja, a
 | a kör eleje | a lyuk (`BLACK HOLE`), vele a rajzoló programja (`hole_steps`) | kb. 10 s, a lyuk leghamarabb 46 s-nál jön |
 | a 2. és 3. pálya, amikor a lyuk harmadik képe már kibontva a helyén van | a vörös zóna programja (`RED ZONE`), a lyuk már nem kellő képeire | a 46. ütemre ott van, a front a 48.-ban jön |
 | a 4. pálya megnyert körének statisztikája, vagy az 5. pálya indítása a menüből | az 5. pálya programja és képe (`STAGE-5`) | kb. 5,5 s; ha várni kell rá, a csík látszik |
-| egy vesztett kör statisztikája, menü | a toplista-műsor (`HIGH SCORES-2`, `HIGH SCORES-1`) | kb. 19 s; addig az egyszerű toplista látszik |
+| egy vesztett kör statisztikája, menü | a toplista-műsor (`HIGH SCORES-2`, `HIGH SCORES-1`) | kb. 9 s után indul (addig az egyszerű toplista látszik), a második fele kb. 18 s-ra van bent |
 | az 5. pálya megnyert körének statisztikája | a filmtöltő (`FILM LOADER`), lásd `BEFEJEZES.md` | kb. 6,5 s |
+
+**A műsor két részben jön.** Az első (`HIGH SCORES-2`, `$4F00`) a betűk, a sárkányok, a tűz, a hang és a megszakítás: ezzel már elindul. A második (`HIGH SCORES-1`, `$E000`) a kövek, a bólogatás és a repülő név: ez a műsor alatt érkezik, a műsor megszakítása a 280. sornál ugyanúgy hívja a `disk_frame`-et, mint a játéké. A `rest` változó mondja meg, megvan-e. Cartridge-en az elsőt a menü előre betölti, a másodikat a műsor hozza, képkockánként 192 bájtot.
 
 A műsor egyszer töltődik be, és a helyén marad, amíg egy kör el nem kezdődik (2026-12-31 óta). Futás közben szétköltözik és felülírja a saját betöltött példányát; a végén a `show.s` `put_back` mindent visszarak, a változók kezdőértékével együtt, így a következő F7-re azonnal indul. A nyitókép ugyanezt a helyet kérné, ezért lemezen csak induláskor látszik. Ahol a töltés nem kerül időbe (böngésző), és a cartridge-en, ott továbbra is váltakoznak. Az egyszerű toplista alatt három pont jelzi, hogy tölt; utána magától megjelenik.
 
@@ -56,7 +58,7 @@ A gyorstöltő táblájában csak `LOGO`, `BLACK HOLE`, `HIGH SCORES-1`, `HIGH S
 
 Az 1. pályán nincs vörös zóna, ott nem is töltődik be.
 
-**A toplista-műsor** új név után nem maradhat a helyén: a repülő név betűinek képei a saját programjára íródnak. Ilyenkor a végén nem rak vissza semmit, hanem újra kéri a lemezről (kb. 18 s). Próba: `test/namefly.py`.
+**A toplista-műsor** új név után nem maradhat a helyén: a repülő név betűinek képei a saját programjára íródnak. Ilyenkor a végén nem rak vissza semmit, hanem újra kéri a lemezről, de csak az első részt (kb. 9 s; `table_half` 7. bitje). Próba: `test/namefly.py`.
 
 Ahol a KERNAL-betöltés nem kerül időbe (`disk_fast`, a böngészős változat), ott a `RED ZONE` az utolsó előtti lyuk kibontása közben jön; ilyenkor két képkockára eltűnnek a sprite-ok. Lassú meghajtónál, ami nem futtatja a programunkat (SD2IEC, 1581), nincs parázs.
 

@@ -2771,7 +2771,7 @@ l_out:        .repeat NAME, i           ; frames out there
         jsr sinus
         lsr
         clc
-        adc #82
+        adc #89                         ; 89 to 216: never more than 128 above the last line's name, nor 127 below the first one's (smul)
         sta rel
         ldx save_x
         rts

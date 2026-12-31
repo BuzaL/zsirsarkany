@@ -70,14 +70,14 @@ A felszedhető tárgyak (zsír, pajzs, bomba) a közeli sárkány felé repülne
 | piros | Tűzkúp: 45 fokos, rövid robbanás előre |
 | kék | Jégsugár: negyedére lassítja, amit nem tör össze; a közepes kő másodjára törik |
 | sárga | Géppuska: hármas sorozatok, kicsit szór |
-| fehér | Lézer: négyszer olyan gyors és hosszabb, a kicsi köveken átmegy, a közepesben és a nagyban elakad; a közepes kőből nem marad szilánk, de melegít |
+| fehér | Lézer: négyszer olyan gyors és hosszabb, mindenen átmegy; a közepes kőből nem marad szilánk, a nagynak egy lövés kettőt számít, de melegít |
 | narancs | Zsírrakéta: 2-3 sáv szélesen talál, a gyűrűje a szomszédokat is viszi |
 | türkiz | Hullám: fel-le kígyózik |
 | lila | Plazmagolyó: lassú, és kb. fél képernyőnyit repül. A kicsi köveken átmegy; egy közepes elveszi az ereje felét (kisebb golyó lesz), a második megállítja; a nagyot teljes erővel egyszerre szétrobbantja, de ott véget ér |
 | ezüst | Sörét: három golyó legyezőben, rövid hatótávval |
 | égkék | Célkövető: a legközelebbi, előtte lévő kő felé fordul, legfeljebb 45 fokban |
 | rózsaszín | Töltött: koppintásra kis lövés; kb. 0,7 másodpercig nyomva tartva a sárkány fényleni kezd, és elengedéskor nagy golyót lő, ami úgy veszti az erejét, mint a plazma |
-| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban (a menüben 1 másodperc után magától) |
+| almazöld | Akna: kicsit előrerepül, aztán kb. 4 másodpercig kőre vár, és gyűrűvel robban; három sor magasan közben elsöpri a kavicsokat (a menüben 1 másodperc után magától) |
 
 **Vákuumbomba:** akinek 50%-nál több zsírja van, annak a kövekből bomba is eshet, legfeljebb kettő vihető.  A növekvő gyűrű mindent összetör egy kb. fél képernyő széles körben; a kövekből ilyenkor is eshet zsír, pajzs és bomba.
 
