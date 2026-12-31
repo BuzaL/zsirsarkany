@@ -18,7 +18,7 @@ bar = lambda b: round(beats[4 * b]); print('bars of the tune', [bar(b) for b in 
 SUN, RISE, HOLE = 28, 100, bar(5)       # the sky gets light, the planet comes, the hole comes
 SWALLOW = [bar(9), bar(10)]
 LEAVES, DARK = HOLE + 400, HOLE + 480   # it takes them away; where it spits them out: ../a2/story2.py
-END = 1096; E = 4; n = END // E
+END = 996; E = 4; n = END // E
 # ---- the planet: 255 to 91 lines, slower and slower ----
 tail = [(v, 14) for v in (12, 10, 8, 6, 5, 4, 3)]; way = (255 - 91) * 16; fast = (way - sum(v * k for v, k in tail) + 20) // 14; rises, t = [(RISE, 'rise', 14)], RISE + fast
 for v, k in tail: rises.append((t, 'rise', v)); t += k

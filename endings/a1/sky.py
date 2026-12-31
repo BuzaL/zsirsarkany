@@ -7,9 +7,9 @@ GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen'); out = lam
 LOGO_MAX = 152
 BLANK = 128                             # the empty character: its place is free in the planet's picture, too
 F = font(); pack8 = lambda g: bytes(np.packbits(np.asarray(g).astype(np.uint8), axis=1)[:, 0])
-# ---- the name of the game, from the opening picture, without the stars and the hole ----
+# ---- the name of the game, from the opening picture (an earlier one, logo.png), without the stars and the hole ----
 def logo():
-    im = np.asarray(Image.open(ROOT + '/gfx/title/title-c64.png').convert('RGB')).astype(int)[:56]; p = np.abs(im[:, :, None] - PAL[None, None].astype(int)).sum(3).argmin(2)[:, ::2]
+    im = np.asarray(Image.open(os.path.dirname(os.path.abspath(__file__)) + '/logo.png').convert('RGB')).astype(int)[:56]; p = np.abs(im[:, :, None] - PAL[None, None].astype(int)).sum(3).argmin(2)[:, ::2]
     kind = np.zeros(p.shape, int); kind[p == 5] = 3; kind[(p == 13) | (p == 1)] = 1; kind[p == 11] = 2; kind[:, :6] = 0; kind[:, 155:] = 0
     for y in range(36, 56):                                                      # the hole's edge: brown becomes shadow where it touches green
         for x in range(1, 159):
@@ -52,6 +52,7 @@ def show(d, c, sky=6):
         for x in range(d.shape[1]): full[y, x] = sky if d[y, x] == 0 else c[y // 8, x // 4, d[y, x] - 1]
     return PAL[np.repeat(full, 2, 1)]
 def planet_files():
+    from itertools import permutations, product
     d, c = world(); d = d.copy(); flat = np.bincount(c.reshape(-1), minlength=16)
     # equal colours at the same place in neighbouring fields pack better: keep what the field before had
     before = [6, 6, 6]
@@ -62,6 +63,17 @@ def planet_files():
                 if have[i] is not None and have[i] in before and new[before.index(have[i])] is None: new[before.index(have[i])] = have[i]; way[i + 1] = before.index(have[i]) + 1
             for i in range(3):
                 if have[i] is not None and i + 1 not in way: j = new.index(None); new[j] = have[i]; way[i + 1] = j + 1
+            # The arrival has the screen with these colours at $4000, and while the picture comes up from below the chip shows its last row as letters from there (do_open): a field
+            # whose number is 0-$18, $70-$7e or $80-$ff has nothing but zeros there
+            fits = lambda n: not (0x19 <= (n[0] << 4 | n[1]) < 0x70 or (n[0] << 4 | n[1]) == 0x7f)
+            if not fits([b if n is None else n for n, b in zip(new, before)]):
+                ways = []
+                for p in permutations(range(3)):           # slot i goes to p[i]; a slot that is not needed may have any colour
+                    q = [None] * 3
+                    for i in range(3): q[p[i]] = new[i]
+                    for free in product(*[[q[i]] if q[i] is not None else [before[i], 0, 7] for i in range(3)]):
+                        if fits(free): ways.append((sum(u != v for u, v in zip(free, before)), p, free))
+                _, p, new = min(ways); new = list(new); way = {k: p[v - 1] + 1 if v else 0 for k, v in way.items()}
             new = [b if n is None else n for n, b in zip(new, before)]; q = d[s].copy(); d[s] = np.vectorize(lambda v: way.get(v, 0))(q); c[y, x] = new; before = new
     b = (d.reshape(ROWS * 8, 40, 4) * [64, 16, 4, 1]).sum(2).astype(np.uint8).reshape(ROWS, 8, 40).transpose(0, 2, 1).reshape(-1)
     scr = (c[..., 0] << 4 | c[..., 1]).astype(np.uint8); return d, c, b.tobytes(), scr.tobytes(), c[..., 2].astype(np.uint8).tobytes()

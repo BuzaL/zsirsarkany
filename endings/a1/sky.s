@@ -14,7 +14,11 @@ WORDS = 1                       ; the name of the game and the credits
 SKY_LINE = 272                  ; the frame's interrupt, below everything
 SCREEN_A = $6800
 SCREEN_B = $6c00
-SCREEN_P = $6000                ; with the planet
+.ifdef ARRIVE
+SCREEN_P = $4000                ; with the planet: not where the dots of its picture's first rows are, they would be seen when the dark comes
+.else
+SCREEN_P = $6000
+.endif
 CHARS    = $6000
 .ifdef WORDS
 LETTERS  = $7000                ; the credits' letters have characters of their own (the planet's picture comes there later)
@@ -26,7 +30,11 @@ STEP     = 8                    ; a step of the flight, pictures
 .endif
 SHOW_A   = $a8
 SHOW_B   = $b8
+.ifdef ARRIVE
+SHOW_P   = $08
+.else
 SHOW_P   = $88
+.endif
 .ifdef ARRIVE
 LAST_S   = 91                   ; first line of the planet when it has risen: where the chip fetches it by itself
 .else
@@ -1432,8 +1440,17 @@ after:  jmp planet_part
 ; --- the planet -------------------------------------------------------------------
 .proc planet_part               ; the credits have gone, the screen is empty
         ldx #0                  ; one more empty screen, under the characters that are not needed any more
+        .ifdef ARRIVE
+        txa                     ; (character 0 has no dots, neither here nor where do_open looks for it)
+:       sta CHARS,x
+        sta CHARS + $100,x
+        sta CHARS + $200,x
+        sta CHARS + $300,x
+        sta SCREEN_P,x
+        .else
         lda #BLANK
 :       sta SCREEN_P,x
+        .endif
         sta SCREEN_P + $100,x
         sta SCREEN_P + $200,x
         cpx #$f8
@@ -1580,18 +1597,6 @@ last_half: sta row_to
 .proc darken
 :       lda landed
         beq :-
-        ldx #199                ; The planet is where it stays, so all of the picture can be one with dots. The screen lies in the place of the
-        lda #6                  ; dots of its first four rows: nothing of them is seen if all their colours are the sky's
-:       sta $d800,x
-        dex
-        cpx #255
-        bne :-
-        ldx #199
-        lda #$66
-:       sta SCREEN_P,x
-        dex
-        cpx #255
-        bne :-
         inc landed
         ldx #0                  ; the dark comes from above: what lies above its edge is not in the picture any more
 row:    lda dark_row,x          ; line of the row's end * 64 / 256
@@ -2715,7 +2720,7 @@ ev_logo:                        ; the white letters cool down
         inc star_ink
 :       jmp paint_rows
 logo_1: .byte 1, 13, 13, 13, 13
-logo_2: .byte 1, 15, 12, 11, 0
+logo_2: .byte 1, 3, 14, 14, 6             ; (its shadow: at last the sky's colour. In black it looked cut out)
 logo_c: .byte 15, 15, 13, 13, 13
 .else
 ev_logo: tax                    ; 0: the stars begin to twinkle, 1, 2: the question marks come and go
