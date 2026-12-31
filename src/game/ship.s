@@ -389,9 +389,10 @@ out:    lda #M_HIDDEN
         bcs :+
 no_hole: jmp planet_pull
 :       cmp #SWALLOW_BAR - HOLE_BAR
-        bcs no
+        bcs done
         tay
         lda hole_pull,y
+        sta tmp+3
         ldy stage                       ; in the first round one can hold out without turning round
         bne :+
         cmp #FIRST_PULL
@@ -406,6 +407,7 @@ no_hole: jmp planet_pull
         bcc no
         inc ship_xh,x
 no:     jmp hole_draws
+done:   rts
 .endproc
 
 .proc fall_in                           ; an eighth of the way home every frame; keeps X
