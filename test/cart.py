@@ -34,7 +34,7 @@ def language(l):                                # the three parts of a language 
     return parts
 def differs(v, l):                              # does the game have exactly this language?
     front, texts, title = language(l); slot = 0x4000 + INC['CH_SLOT'] * 8; out = []
-    for k in range(4):
+    for k in range(1 if v.byte('state') in (0, 5, 6) else 4):
         if v.mem(slot + k * 0x800, len(front), 'ram') != front: out.append(f'letters {k}')
     if v.mem('texts', len(texts), 'ram') != texts: out.append('texts')
     if v.mem('name_text', len(title), 'ram') != title: out.append('titles')
@@ -68,7 +68,7 @@ def press(v, key):                              # a function key (f6: f5 with sh
     v.key('f5' if key == 'f6' else key); t = v.clock(); v.run_until('cart_switch'); shots = 0
     v.run_until('fade_start'); t = (v.clock() - t) / CPU_HZ; v.key('f5' if key == 'f6' else key, False); v.key('lshift', False); v.run_frames(3); return t
 def shot(v, n): v.screenshot(f'/tmp/cart-{n}.png')
-hole = open(B + 'cart-hole.bin', 'rb').read(); there = lambda v: v.mem(0xe000, len(hole), 'ram') == hole
+hole = open(B + 'cart-hole.bin', 'rb').read(); there = lambda v: v.byte('window_has') in (2, 3) if v.byte('state') in (0, 5) else v.mem(0xe000, len(hole), 'ram') == hole      # (in the menu the show of the high scores lies there and in the character sets 1 to 3, cart_show)
 NAMES = bytes(x for i in range(5) for x in [65 + ord(c) - 65 for c in 'PROBA'] + [0, 0x50 + i, 0x12, 5 - i])
 def put_scores(v): v.poke('table', NAMES); v.poke('unsaved', b'\1')
 scores = lambda v: v.mem('table', 45, 'ram')

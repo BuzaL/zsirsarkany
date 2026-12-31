@@ -326,9 +326,8 @@ fire_hit:                               ; Z clear: a button has gone down
         lda window_has                  ; the show or the red zone lies where the hole is needed again
         beq :+
         jsr cart_hole
-        ldx #0                          ; and the show's other part in the character sets
+:       ldx #0                          ; and the show's other part in the character sets, also when a language has come since then
         jsr copy_sets
-:
 .elseif .defined(TAPE)
         lda #0                          ; its characters are made anew in every round
         sta zone_state

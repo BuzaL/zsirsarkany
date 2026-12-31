@@ -281,8 +281,6 @@ picture_frame = table_frame
 kept:
 .ifndef TAPE
         jsr wish
-.elseif .defined(CART)
-        jsr cart_show
 .endif
         lda #0
         sta $7fff                       ; what the VIC shows in the opened borders
@@ -294,6 +292,9 @@ kept:
         lda #$ff
         sta split_colour
         jsr title_start
+.ifdef CART
+        jsr cart_show                   ; (behind title_start, which may have unpacked another dragon in its place)
+.endif
         ldx #0                          ; keep the colours for the fade, show none yet
         txa
         jsr fill_screen::fill_colours
