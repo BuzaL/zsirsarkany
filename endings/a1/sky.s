@@ -42,6 +42,8 @@ SKY_AT   = 76
 SKY_AT   = 705
 .endif
 .endif
+STAR_GO   = 14                  ; how fast the stars rise in the open sky, and what makes a line: one in five pictures
+STAR_LINE = 5 * STAR_GO
 SEA      = 261                   ; (above it, from line 250 on, the horizon gets brighter)
 
 .segment "ZEROPAGE"
@@ -64,7 +66,8 @@ half:         .res 1
 logo_ink:     .res 1
 star_s:       .res 1            ; how far the stars have moved, 0-51
 star_base:    .res 1            ; first band
-star_wait:    .res 1
+star_wait:    .res 1            ; parts of a line that they still owe
+star_go:      .res 1            ; their speed: that of the planet ("rise"), of which they make a quarter. When it stands, they stand
 star_ink:     .res 1            ; <> 0: they twinkle, else white
 rise:         .res 1            ; speed
 planet_s:     .res 2            ; first line of the planet (part, line)
@@ -1355,6 +1358,10 @@ first:  stx s_t
         .endif
         lda #STEP
         sta mo_every
+        lda #STAR_GO
+        sta star_go
+        lda #STAR_LINE - STAR_GO        ; (the first line at once)
+        sta star_wait
         lda #$0f
         sta $d01c
         lda #$fc                ; the second dragon and the stars are behind the letters
@@ -2390,11 +2397,16 @@ zone:   lda zone_goal,x
 :       dex
         dex
         bpl zone
-        ; --- the stars rise slowly
-        dec star_wait
-        bpl twinkling
-        lda #4
+        ; --- the stars rise slowly, and slower and slower with the planet, until both stand
+        lda star_wait
+        clc
+        adc star_go
         sta star_wait
+        cmp #STAR_LINE
+        bcc twinkling
+        sbc #STAR_LINE
+        sta star_wait
+        lda #1
         sta stale
         inc star_s
         lda star_s
@@ -2499,6 +2511,7 @@ still:  ; --- the planet
         bcs :+
         lda #0
         sta rise
+        sta star_go
         .ifdef ARRIVE
         inc landed
         .endif
@@ -2799,6 +2812,7 @@ zone_away:
 .endif
 .ifdef HAS_FLD
 ev_rise: sta rise
+        sta star_go
         rts
 .endif
 ev_fade: lda #60
@@ -2820,7 +2834,8 @@ ev_words: lda #64               ; (0 = not yet)
         sta words
         rts
 .ifndef WORDS
-ev_rise:
+ev_rise: sta star_go            ; (no planet here, but the dragons stop and look around)
+        rts
 ev_scroll:
 ev_glint: rts
 .else

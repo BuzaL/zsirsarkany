@@ -107,7 +107,8 @@ pull_y:   .res 1
 pull_far: .res 1                ; 1 = the hole draws them, 0 = his mouth
 drip:     .res 1                ; <> 0: he loses drops all the time
 sky_on:   .res 1
-sky_v:    .res 1                ; speed: 0 slow
+sky_v:    .res 1                ; speed: 0 slower and slower until they stand (the hole stands, too)
+sky_ease: .res 1                ; how far that is
 ; --- the story
 pause:    .res 1
 load_want:.res 1                ; piece + 1 to be unpacked in the background
@@ -1642,7 +1643,19 @@ mouth_dy: .byte <(12-50), <(14-50), <(8-50), <(14-50)
         bne :+
         rts
 :       ldx #STARS-1
-        lda clock
+        lda sky_v
+        beq :+
+        lda #0
+        sta sky_ease
+        beq go
+:       lda clock
+        and #7
+        bne go
+        lda sky_ease
+        cmp #8
+        beq go
+        inc sky_ease
+go:     lda clock
         lsr
         bcc next
         dex
@@ -1656,12 +1669,13 @@ next:   lda star_m,x
         eor (d),y
         sta (d),y
 :       lda star_v,x
-        ldy sky_v
-        bne :+
-        lsr
-        lsr
-        lsr
-:       cpy #2                          ; 0 slow, 1 quick, 2 very quick
+        ldy sky_ease
+        beq :++
+:       lsr
+        dey
+        bne :-
+:       ldy sky_v
+        cpy #2                          ; 1 quick, 2 very quick
         bcc :+
         inc star_xh,x
 :       clc
@@ -1669,7 +1683,7 @@ next:   lda star_m,x
         sta star_xl,x
         bcc :+
         inc star_xh,x
-:        lda star_xh,x
+:       lda star_xh,x
         cmp #160
         bcc :+
         lda #0
@@ -1704,8 +1718,9 @@ next:   lda star_m,x
         sta (d),y
         dex
         dex
-        bpl next
-        rts
+        bmi :+
+        jmp next
+:       rts
 .endproc
 
 ; ================================================================ words, the cloud

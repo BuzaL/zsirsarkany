@@ -445,6 +445,12 @@ far:    lda #199
         bne :+
         rts
 :       inc star_t
+        tax                     ; slower and slower with the ground: every picture, every second, every fourth one
+        lda star_t
+        and slowly-1,x
+        beq :+
+        jmp stay
+:
         .repeat 4, i
         .scope
         .if i = 0               ; one layer moves in every second picture
@@ -475,6 +481,7 @@ on:
 over:
         .endscope
         .endrepeat
+stay:
         lda s_msb
         and #$0f
         ora star_h
@@ -503,6 +510,7 @@ over:
         sta s_en
         rts
 .endproc
+slowly: .byte 0, 1, 3
 
 ; --- grease: it flies from a dragon's mouth to the star ------------------------------------------
 STAR_SX = STAR_X + 24 - 12              ; the drop's sprite when it has arrived

@@ -64,6 +64,7 @@ ev += [(LAND + 128, 'boom', 1), (LAND + 142, 'boom', 1), (LAND + 150, 'dusk', 4)
 if LOOK:                                # "logo": 0 the stars begin to twinkle (not before the dragons have left the edges of the sky's colours: with both there is no time for these), 1 and 2 the question marks come and go
     ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0), (REVEAL + 20, 'light', 0), (REVEAL + 120, 'logo', 0)] + [(REVEAL + 100 + i * 8, 'sea', i) for i in range(4)]
     ev += [(248, 'dusk', 1), (268, 'dusk', 2), (228, 'logo', 1), (228, 'sound', 7), (356, 'logo', 2), (364, 'words', 0), (END - 62, 'fade', 0), (END, 'over', 0)]
+    ev += [(150, 'rise', 11), (170, 'rise', 8), (188, 'rise', 5), (204, 'rise', 3), (220, 'rise', 0)]       # the stars slow down and stop as the dragons do (sky.s: star_go)
 z = events([(a, EV[b], c) for a, b, c in ev]); out(NAME + '-events.bin', z); print('events', len(z))
 # ---- sparks: places on the ring and the ball
 c, q = np.cos(sky.ROLL), np.sin(sky.ROLL); spots = []
