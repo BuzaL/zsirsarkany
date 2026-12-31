@@ -703,12 +703,11 @@ stick:  ora #0
         bne back
         lda #$fe
         jsr keys
-        tax
-        and #2                          ; return
-        bne go
-        txa
-        and #4                          ; cursor right, with shift: left
-        beq :+
+        lsr
+        lsr
+        bcs go                          ; return
+        lsr
+        bcc :+                          ; cursor right, with shift: left
         lda #$fd
         jsr keys
         bmi back
@@ -1012,12 +1011,15 @@ irq:    pha
 ; --- the game is there ---
 wait:   lda #$35
         sta $01
-        ldx #5                          ; the dragon is ready ...
-        txa                             ; (5 is green)
+        ldx #5                          ; the dragon is ready ... ($35, too, is green: a colour is only the lower half)
 :       sta COLOURS + 23 * 40 + 34,x
         sta COLOURS + 24 * 40 + 34,x
         dex
         bpl :-
+        lda #1                          ; its eye and its lower jaw are white, as with the others ("low" in tools/intro.js)
+        sta COLOURS + 23 * 40 + 37
+        sta COLOURS + 24 * 40 + 38
+        sta COLOURS + 24 * 40 + 39
 @ready: lda through                     ; ... and the key shines until the reader says go
         bne @go
         lda frame
@@ -1027,17 +1029,15 @@ wait:   lda #$35
         tax
         lda shine,x
         jsr enter
-        jmp @ready
-@go:    sei
-        ldx #0
-        stx $d01a
-        inx
-        stx $d019
-        stx INTRO_MARK                  ; once only
+        bmi @ready                      ; always
+@go:    sei                             ; A = 1
+        sta $d019
+        sta INTRO_MARK                  ; once only
+        lsr
+        sta $d01a
         lda #$0b
         sta $d011
-        lda #$34
-        sta $01
+        dec $01                         ; $35 -> $34
         rts
 shine:  .byte 12, 15, 1, 1, 13, 1, 1, 15
 

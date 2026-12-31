@@ -53,7 +53,7 @@ const S = []; const ship = {}; { let cur; for (const l of fs.readFileSync('gfx/m
 for (const n of ['TAIL0', 'TAIL1', 'TAIL2', 'HEAD0']) { for (const r of ship[n]) for (let c = 0; c < 3; c++) S.push([...r.slice(c * 4, c * 4 + 4)].reduce((v, x) => v * 4 + { '.': 0, k: 1, g: 2, w: 3 }[x], 0)); S.push(0); }
 const hires = (f) => { for (let y = 0; y < 21; y++) for (let c = 0; c < 3; c++) { let v = 0; for (let i = 0; i < 8; i++) v = v * 2 + (f(c * 8 + i, y) ? 1 : 0); S.push(v); } S.push(0); };
 for (let f = 0; f < 2; f++) hires(require('./flame.js')(f));
-for (const side of [0, 1]) hires((x, y) => { const X = side ? 23 - x : x; return y >= 19 || (y > 9 && Math.abs(X - (1.5 + (19 - y) * .95)) < .6); });       // twice as wide on the screen
+for (const side of [0, 1]) hires((x, y) => { const X = side ? 23 - x : x; return y >= 19 || (X > 0 && y === Math.round(18.6 - (X - 1) * .44)); });       // twice as wide on the screen; both meet at the dragon's belly
 bin('sprites', S);
 // ---- movement ----
 const ease = (x) => x * x * (3 - 2 * x), FLY = 22, ROLL = 14, FY = 36, FH = 56; def('FLY', FLY); def('ROLL', ROLL); def('FLAG_Y', FY);
