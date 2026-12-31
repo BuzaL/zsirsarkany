@@ -108,7 +108,7 @@ build/globe-cart-raw.prg: src/globe.s src/tune.s src/cart.inc cfg/globe.cfg buil
 	ld65 -C cfg/globe.cfg -o $@ -m build/globe-cart.map -Ln build/globe-cart.lbl build/globe-cart.o
 build/game-cart-raw.prg: build/languages.bin build/show.inc $(GAME) src/cart.inc src/unlang.s build/pictures.o $(GAME_MUSIC) build/weapons.o cfg/game.cfg tools/cartcfg.js
 	node tools/cartcfg.js cfg/game.cfg build/game-cart.cfg
-	ca65 -g -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
+	ca65 -g $(FILM_KEYS) -D TAPE -D CART -I src -I src/game -I build --bin-include-dir build -o build/game-cart.o src/game/game.s
 	ld65 -C build/game-cart.cfg -o $@ -m build/game-cart.map -Ln build/game-cart.lbl build/game-cart.o build/pictures.o $(GAME_MUSIC) build/weapons.o
 build/intro-cart.prg: build/langfile.inc build/tune-fix.inc src/intro.s src/langtake.inc src/langplace.inc src/introdef.inc src/decrunch.inc src/cart.inc build/intro.inc cfg/intro.cfg
 	ca65 -g -D CART -I src -I build --bin-include-dir build -o build/intro-cart.o src/intro.s
@@ -116,6 +116,9 @@ build/intro-cart.prg: build/langfile.inc build/tune-fix.inc src/intro.s src/lang
 build/zsirsarkany.crt: build/langfile.inc build/intro-cart.prg build/film-cart.prg $(FILMS:%=build/end%.prg) build/game-cart-raw.prg build/globe-cart-raw.prg src/cart.s src/eapi.s cfg/cart.cfg tools/cart.js $(wildcard gfx/title/*.bin)
 	node tools/cart.js $(subst $(space),$(comma),$(FILMS))
 cart: build/zsirsarkany.crt
+# for looking at the films: F1, F3, F5 in the game's menu show them (in a build of its own, or say touch src/game/cart.s before and after)
+filmkeys:
+	$(MAKE) cart FILM_KEYS='-D FILM_KEYS'
 
 # --- the music ---
 src/music/data.s: $(SONG) tools/song2sid.js

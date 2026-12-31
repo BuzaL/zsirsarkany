@@ -46,6 +46,9 @@ lap_grease:   .res 2
 :       inx                             ; (0)
         stx FILM_KEPT_ROM               ; only once
         inx
+.ifdef FILM_KEYS
+        jmp picture_open                ; (no round goes on)
+.endif
         ldy #0
 entry_: lda list,y
         sta p

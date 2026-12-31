@@ -249,6 +249,19 @@ look:   lda #$ff
         stx fkeys
         and fkeys                       ; just gone down
         beq out
+.ifdef FILM_KEYS                        ; a cartridge for looking at the films (make filmkeys): F1, F3, F5 in the menu
+        ldx #0
+        cmp #KEY_F3
+        bcc :+
+        inx
+        cmp #KEY_F5
+        bcc :+
+        inx
+:       stx lap
+        lda #VORTEX
+        sta stage
+        jmp film_go
+.else
         cmp #KEY_F1
         beq home
         cmp #KEY_F3
@@ -273,6 +286,7 @@ back:   dex
         bcc :-
 last:   ldx #SHORT_COUNT-1
         bne :-
+.endif
 none:   lda #$ff                        ; (what is down when the menu opens does not count)
         sta fkeys
 out:    rts
