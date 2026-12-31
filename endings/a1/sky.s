@@ -44,6 +44,13 @@ SKY_AT   = 705
 .endif
 STAR_GO   = 14                  ; how fast the stars rise in the open sky, and what makes a line: one in five pictures
 STAR_LINE = 5 * STAR_GO
+.ifndef STAR_MORE               ; so much quicker than a quarter of the planet: then they come to rest where no edge of the sky's colours gets in their way (test/ends.py)
+.ifdef WORDS
+STAR_MORE = 6
+.else
+STAR_MORE = 2
+.endif
+.endif
 SEA      = 261                   ; (above it, from line 250 on, the horizon gets brighter)
 
 .segment "ZEROPAGE"
@@ -1387,7 +1394,9 @@ first:  stx s_t
         sta iq_hi
         lda #IQ_SKY
         sta iq_do
-        ldx #0
+        ldx #1                  ; the first list that is made goes to the second place: here it would overwrite the music's entry, and the tune would stand still for a picture
+        stx set
+        dex
         stx iq_at
         jsr iq_arm
         cli
@@ -2812,6 +2821,8 @@ zone_away:
 .endif
 .ifdef HAS_FLD
 ev_rise: sta rise
+        clc
+        adc #STAR_MORE
         sta star_go
         rts
 .endif

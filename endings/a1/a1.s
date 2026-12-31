@@ -546,10 +546,8 @@ ev_part: tax                    ; 0: the vortex (its melody at half speed, it ge
         jsr music_part
         cli
         rts
-.ifdef ARRIVE
-tunes:  .byte MUSIC_MENU             ; it begins with the light, on the way it gets faster and slower (ev_speed)
-.elseif .defined(FAREWELL)
-tunes:  .byte MUSIC_MENU, MUSIC_MENU
+.ifdef FAREWELL
+tunes:  .byte MUSIC_MENU        ; (once, at the very beginning; in the arrival it gets faster and slower on the way, ev_speed)
 .else
 tunes:  .byte MUSIC_VORTEX, MUSIC_WIN
 .endif
@@ -670,6 +668,7 @@ tunnel:
         sta v_d011
         lda #1
         sta sub
+        sta iq_strict           ; (the first pictures are much work: an entry that is late must not wait for the next picture, the tune would stand still)
         lda #3
         sta iq_end
         lda #<irq

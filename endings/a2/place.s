@@ -89,7 +89,9 @@ seen  = p_t + 19
 wait:   jsr sand_glow
         lda cue
         bne flares
-        lda pictures            ; now and then the small ones blink, first one, then the other
+        lda still
+        beq :+
+        lda pictures            ; when the ground stands: now and then the small ones blink, first one, then the other
         and #$7f
         ldx #EYES + 2
         cmp #20

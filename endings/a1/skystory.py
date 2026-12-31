@@ -55,7 +55,7 @@ vis = [(places[d][i * E], POSES[names[d][i]]) for d in (0, 1) for i in range(n) 
 data = flight([p[REVEAL:] for p in places], [w[REVEAL // E:] for w in names], E); (out('look-sprites.bin', b''.join(new)), out('look-flight.bin', data)) if LOOK else (out('sky-flight.bin', data), out('sky-sprites.bin', b''.join(new)))
 # ---- the light sinks behind the horizon ----
 GREY = {13: 1}
-ev = [(0, 'part', 1), (0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]
+ev = [(0, 'colour0', 5), (0, 'colour1', 10), (REVEAL, 'reveal', 0)]                         # (the tune has begun with the light already, a1.s: dawn; twice would be a jump back)
 for i in range(5): ev.append((REVEAL + 74 + i * 7, 'logo', i))
 for i in range(4): ev.append((REVEAL + 150 + i * 8, 'sea', i))
 ev += [(SCROLL, 'scroll', 1), (GONE - 230, 'dusk', 0), (GONE - 130, 'dusk', 1), (GONE - 110, 'dusk', 2), (GONE - 10, 'dusk', 3), (GONE, 'scroll', 0), (GONE, 'light', 0), (RISE, 'rise', 12)]

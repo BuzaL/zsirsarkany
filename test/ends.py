@@ -17,6 +17,7 @@ What must be true, whatever the film shows:
     stars   none goes out for a single picture
     blank   no wholly black (or white) picture between two others
     flash   nothing covers a dozen cells for a few pictures and is gone again           round   the tunnel turned by half a circle is the same tunnel
+    music   the player is called twice in every picture, evenly; no tune stands still, none begins twice
     late    no interrupt that sets the sky's colours comes after its line, no picture is left out"""
 import ctypes, collections, json, os, re, shutil, subprocess, sys, tempfile, zlib
 import numpy as np
@@ -270,10 +271,26 @@ class Late:
     def result(self):
         v = [n for k, n in self.values.items() if n > 60][bool(self.after):]; return len(v) <= self.most, 'no picture was left out' + (': late in %s' % runs(v) if v else '')
 
+class Music:
+    """the tune: the player is called twice in every picture, never late, and no tune begins twice"""
+    # places where the program sends notes to the SID, the longest and the shortest time between two of them in lines, how often a tune begins (film 1 has two changes of scene where a picture is lost, one of them before its last tune)
+    PLAN = {'tunnel': ('music_play', 240, 60, 2), 'arrival': ('music_play', 240, 100, 1), 'farewell': ('music_play', 240, 100, 1), 'camp': ('music_play', 260, 50, 2), 'hole': ('sid_out', 500, 100, 3)}
+    def __init__(self, f, music): self.f = f; self.at, self.most, self.least, self.tunes = self.PLAN[f.name]; self.tunes -= bool(music); self.at, self.part = f.labels.at(self.at), f.labels.at('music_part'); f.watch[self.at] = f.watch[self.part] = 1; self.last, self.bad, self.gaps, self.begun = None, {}, [], []
+    def look(self):
+        for e in self.f.events():
+            t = self.f.n * 312 + (e.line - 288) % 312
+            if e.what == self.part: self.begun.append(self.f.n)
+            if e.what != self.at: continue
+            if self.last is not None and self.f.n > 14:
+                self.gaps.append(t - self.last)
+                if not self.least <= t - self.last <= self.most: self.bad[self.f.n] = t - self.last
+            self.last = t
+    def result(self): return not self.bad and len(self.begun) == self.tunes, 'music: from one call of the player to the next %d to %d lines, a tune begins in %s' % (min(self.gaps), max(self.gaps), self.begun) + (', WRONG (%d expected)' % self.tunes if len(self.begun) != self.tunes else '') + (': it stands still or stumbles in %s, e.g. %d lines' % (runs(self.bad), next(iter(self.bad.values()))) if self.bad else '')
+
 CHECKS = {'tunnel': lambda f: [Round(f), Torn(f), Lines(f), Flash(f, 10 ** 6), Sprites(f), Stars(f), Blank(f), Late(f)], 'arrival': lambda f: [Torn(f), Lines(f), Rises(f, 91), Flash(f), Stars(f), Blank(f), Late(f)],
           'farewell': lambda f: [Torn(f), Lines(f), Roll(f), Rises(f, 112), Flash(f, 30), Sprites(f), Stars(f), Blank(f), Late(f)], 'camp': lambda f: [Ground(f), Flash(f, 60), Stars(f), Blank(f), Late(f)], 'hole': lambda f: [Flash(f, 200), Blank(f), Late(f, 'open', 1)]}        # (before it is open the iris only takes a picture longer)
 def check(name, lang='hu', only=None, music=0):
-    f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
+    f = Film(name, lang, music=music); c = [q for q in CHECKS[name](f) + [Music(f, music)] if only is None or type(q).__name__ in only]; print('-- %s, %s%s' % (name, lang, ', %d steps of music before it' % music if music else '')); hashes = []
     while f.n < 9000:
         f.L.up_to(310)
         for q in c: hasattr(q, 'before') and q.before()
