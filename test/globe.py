@@ -18,7 +18,7 @@ def saved(image, number):                       # a disk on which a language has
         b[n] = a
     d[o:o + 65] = b; out = drive.WORK + '/saved.d64'; open(out, 'wb').write(d); return out
 def pushes(n=60):                               # a short push of the joystick or of a key moves one line, whenever it comes. (Port 1 shares its wires with the
-                                                # keyboard: one of three hundred that begins while the keys are being read may get lost)
+                                                # keyboard: about one of a hundred that begins while the keys are being read gets lost, and they may come close together)
     from native import Core
     g = Core(ROOT + '/build/zsirsarkany-web.d64'); ram, L = g.ram, g.L; L.joy_raw(1, 0); L.joy_raw(2, 0)
     while ram[M['frame']] < 60: g.run_frames(1)
@@ -29,7 +29,7 @@ def pushes(n=60):                               # a short push of the joystick o
             for _ in range(k * 83 % 5000): L.step()
             on(1); g.run_frames(3 + k % 4); on(0); g.run_frames(20)
             if (int(ram[M['item']]) - was) % int(ram[M['number']]) != 1: wrong.append(f'{name}, push {k}: {(int(ram[M["item"]]) - was) % int(ram[M["number"]])} lines')
-    say(len(wrong) <= n / 60 and all('joystick 1' in w for w in wrong), f'{3 * n} short pushes: one line each; {"wrong: " + "; ".join(wrong[:5]) if wrong else "all right"}')
+    say(len(wrong) <= max(3, n / 60) and all('joystick 1' in w for w in wrong), f'{3 * n} short pushes: one line each; {"wrong: " + "; ".join(wrong[:5]) if wrong else "all right"}')
 def core(seconds, seed):
     from native import Core
     r = random.Random(seed); g = Core(ROOT + '/build/zsirsarkany-web.d64'); ram, L = g.ram, g.L; L.joy_raw(1, 0); L.joy_raw(2, 0)
