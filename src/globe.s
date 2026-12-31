@@ -477,7 +477,7 @@ show_top:                               ; the eight sprites above
 lens_x: .byte 176, 0, 224, 0, <272, 0, <320
 top_picture: .byte 227, 224, 228, 230, 231, 236, 237, 238
 top_colour:  .byte 5, 5, 7, 8, 8, 0, 0, 0
-top_place:   .byte <256,0, 232,0, 212,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
+top_place:   .byte <256,0, 232,0, 214,0, FLAG_X,0, <(FLAG_X+48),0, 0,0, 0,0, 0,0
 top_msb:     .byte 0
 top_on:      .byte 0
 top_big_x:   .byte $18
