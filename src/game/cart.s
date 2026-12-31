@@ -193,6 +193,17 @@ no:     lda #0                          ; one interrupt of CIA 2 that nobody eve
         jmp cart_language
 .endproc
 .segment "CODE"
+.proc cart_changed                      ; a setting: into the cartridge's RAM at once, so that a reset does not lose it; into the flash ROM as soon
+        txa                             ; as a game begins, or after that reset (cart_begin). Keeps X
+        pha
+        lda #1
+        sta unsaved
+        sta RECORD + REC_CHANGED
+        jsr cart_record
+        pla
+        tax
+        rts
+.endproc
 .proc save_new                          ; save_game, whatever "unsaved" says
         inc unsaved
         jmp save_game

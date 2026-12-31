@@ -169,6 +169,21 @@ def lang():                                     # the language is there after sw
         else: press(v, key)
         until(v, lambda: steady(v, TITLE), 300); l = now(v); m = off(v); say(m == n + 1 and l != old, f'{key}: {l}, {m} records'); n = m; on(l, key)
 
+def settings():                                 # whatever has been changed in the menu or on the page of the settings stays, over a reset and, once a game has begun, switched off
+    w = ('-easyflashcrtwrite',); RIGHT, all_ = 8, lambda v: v.mem('set_players', 7, 'ram') + v.mem('custom', 12, 'ram')
+    def page(v): v.key('space'); v.run_frames(6); v.key('space', False); until(v, lambda: v.byte('state') == 5 and not v.byte('page_slide'), 300); v.run_frames(10)
+    for own in (0, 1):
+        for off in (0, 1):
+            copy = '/tmp/cart-set.crt'; shutil.copy(CRT, copy); v = start(w, copy); choose(v); to_menu(v); old = all_(v); n = len(records(copy))
+            if own: page(v); [tap(v, DOWN) for _ in range(3)]
+            tap(v, RIGHT); v.run_frames(20); new = all_(v); what = 'a setting of his own' if own else 'the menu'
+            if off:
+                tap(v, FIRE); until(v, lambda: v.byte('state') == 1, 600); v.run_frames(120); v.close(); m = len(records(copy)); v = start(w, copy)
+            else: v._cmd(0xcc, b'\0'); v.labels = MENU; v.run_until('begin_picture'); v.run_frames(60)
+            choose(v); to_menu(v); say(new != old and all_(v) == new, f"{what}, {'a game, off and on' if off else 'reset'}: {'it is as he has left it' if all_(v) == new else [old.hex(), new.hex(), all_(v).hex()]}")
+            if off: say(m == n + 1, f'      {m - n} record more')
+            v.close()
+
 def table():                                    # the show of the high scores
     v = start(); choose(v); to_menu(v); put_scores(v); there_ = lambda: v.mem(0xffff, 1, 'ram') == b'\xc8'; late = v.byte('lost')
     until(v, there_, 3000); v.run_frames(20); late = v.byte('lost'); v.run_frames(400); shot(v, 'show'); say(there_(), f"by itself, late pictures: {v.byte('lost') - late & 255}"); n = until(v, lambda: not there_(), 1000); until(v, lambda: steady(v, TITLE), 200)
@@ -181,6 +196,6 @@ def drive():
         v = start(extra); a = v.since; t = choose(v); to_menu(v); say(not differs(v, 'hu'), f'{name}: menu after {a / CPU_HZ:.2f} s, picture {t:.2f} s after the choice'); put_scores(v); v.key('f1'); v.labels = MENU; v.run_until('begin_picture'); v.key('f1', False); v.run_frames(60); choose(v); to_menu(v); say(scores(v) == NAMES, f'{name}: the scores stay'); v.close()
 
 if __name__ == '__main__':
-    todo = {'play': play, 'keys': keys, 'list': lists, 'intro': intro, 'all': every, 'save': save, 'lang': lang, 'drive': drive, 'table': table}
+    todo = {'play': play, 'keys': keys, 'list': lists, 'intro': intro, 'all': every, 'save': save, 'lang': lang, 'settings': settings, 'drive': drive, 'table': table}
     for n in sys.argv[1:] or todo: print(f'--- {n}'); todo[n]()
     print('all is well' if not bad else f'{bad} WRONG'); sys.exit(bad > 0)

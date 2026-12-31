@@ -508,7 +508,11 @@ set:
         ldx #SHOT_ITEM
         lda #$ff
 :       sta sound
+.ifdef CART
+        jmp cart_changed
+.else
         rts
+.endif
 .endproc
 
 .segment "CODE"
@@ -636,6 +640,9 @@ f7_table:                               ; somebody wants to see the table
         jmp open_table
 .segment "CODE"
 .proc new_game                          ; from the menu
+.ifdef CART
+        jsr save_game                   ; (only if something has been changed)
+.endif
         lda set_lap                     ; times STAGES
         asl
         asl

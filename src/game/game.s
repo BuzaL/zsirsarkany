@@ -352,6 +352,7 @@ fire_hit:                               ; Z clear: a button has gone down
         beq :-
 :       ldx #0                          ; it lies where the sets are, also when its other half came or began to come after it
         stx table_half
+        stx disk_end                    ; (and all of it, not only the beginning: see "over" in show.s)
         jsr copy_sets
         txa                             ; (0 again)
 .else
