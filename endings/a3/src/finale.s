@@ -31,9 +31,9 @@ TREMBLE  = $80
         do S_FACE, BLINK, 7
         do S_FACE, CALM, 7
 .endmacro
-tale:   do S_SFX, SFX_RUMBLE, 0
+tale:   do S_SFX, SFX_RUMBLE, 28
         do S_FACE, FULL, 0
-        do S_SHAKE, TREMBLE + 60, 0
+        do S_SHAKE, TREMBLE + 100, 40
         do S_BEAT, BAR, 0
         do S_FACE, BELCH, 0
         do S_SHAKE, 118, 7

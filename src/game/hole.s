@@ -212,12 +212,18 @@ wipe:   jsr row_pointers
 .endif
         rts
 .endproc
+.ifdef TAPE                             ; (CODE is full. On the disk it comes with the hole: nobody needs it without that)
+.segment "CODE2"
+.else
+.segment "HOLECODE"
+.endif
 .proc hole_map
         jsr zone_there
         bne :+
         jmp zone_map_
 :       jmp draw_map
 .endproc
+.segment "CODE"
 
 .proc hole_update                       ; every frame
         lda load_step
@@ -299,7 +305,9 @@ finished:
 .ifdef CART
         bne again
         cmp #2                          ; the last but one is there: only the largest is needed yet, and in rounds with a red
-        bne done                        ; front now comes what lies behind it
+        bcc done                        ; front now comes what lies behind it. Or behind the largest, if that was due before the
+        jsr zone_there                  ; last but one was ready (a fast song and two dragons)
+        beq done
         lda stage                       ; 1 or 2 (0 has none, but there it does no harm)
         cmp #3
         bcs done

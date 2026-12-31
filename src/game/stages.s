@@ -295,9 +295,10 @@ no:     rts
 .endproc
 
 
-.segment "HOLECODE"                     ; (nobody asks for it before the pictures of the hole are there)
-.ifdef TAPE
-.segment "LATE"                         ; (room; the cartridge, too)
+.ifdef CART
+.segment "LATE"                         ; (room)
+.else
+.segment "CODE"
 .endif
 .proc hole_row                          ; one row of the hole in the still picture
         lda hole_rows
@@ -323,7 +324,11 @@ cell:   lda (q),y
         bne cell
 out:    rts
 .endproc
-.segment "CODE"
+.ifdef TAPE
+.segment "CODE2"
+.else
+.segment "HOLECODE"                     ; (CODE is full. Nobody needs it without the hole)
+.endif
 .proc hole_columns                      ; the hole at hole_to: tmp = the column in front of its first one that can be seen, Y = tmp+1 = its last
         ldy hole_to                     ; one or, with the carry clear, the one that it leaves; keeps X
         dey
