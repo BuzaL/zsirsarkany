@@ -691,9 +691,7 @@ keep:   ldx #0
 :       lda hole_mid
         sec
         sbc bm_head,x
-        bcs :+
-        eor #$ff
-        adc #1
+        jsr positive
 :       cmp #40                         ; (it may be outside of the screen)
         bcs free
         tay                             ; distance in columns
@@ -732,9 +730,7 @@ move:   lda bm_yl,x
         lda bm_yh,x
         sec
         sbc hole_y
-        bcs :+
-        eor #$ff
-        adc #1
+        jsr positive
 :       cmp swallow_lines,y
         bcs free
         sec
@@ -755,5 +751,5 @@ free:   clc
 :       sta bm_path-1,x
         dex
         bne :-
-        jmp orbs_clear
+        .assert * = orbs_clear, error, "falls through"
 .endproc

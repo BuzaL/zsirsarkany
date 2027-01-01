@@ -462,9 +462,7 @@ within: sta tmp                         ; column A, row Y: carry clear = inside;
         tya                             ; the row first: that settles most of them
         sec
         sbc blast_row
-        bcs :+
-        eor #$ff
-        adc #1
+        jsr positive
 :       cmp blast_reach
         bcs no
         sta tmp+1

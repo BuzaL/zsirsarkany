@@ -472,9 +472,7 @@ orb:    lda ob_on,y
         lda column
         sec
         sbc ob_col,y
-        bcs :+
-        eor #$ff
-        adc #1
+        jsr positive
 :       ldy tmp+1
         cmp o_wide,y
         bcs :++
@@ -482,9 +480,7 @@ orb:    lda ob_on,y
         lda height
         sec
         sbc ob_line,y
-        bcs :+
-        eor #$ff
-        adc #1
+        jsr positive
 :       ldy tmp+1
         cmp o_high,y
         bcc hit

@@ -96,11 +96,6 @@ out:    rts
 .endproc
 .segment "EXTRA"
 .segment "CODE"
-.proc place_of_score
-        jsr behind
-        jsr find_place
-        jmp front_again
-.endproc
 .segment "EXTRA"
 .proc score_entered
         jsr behind
