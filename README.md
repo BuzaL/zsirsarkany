@@ -154,7 +154,7 @@ Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatá
 
 Források és szerzők, a gyorstöltőé és a böngészős változaté is: [`CREDITS.md`](CREDITS.md), angolul: [`CREDITS.en.md`](CREDITS.en.md).
 
-Claude-dal dolgoznál rajta? [`CLAUDE.md`](CLAUDE.md): fordítás, memória, próbák, kiadás egy lapon. A feladatleírások, amikkel a segítők dolgoztak: [`docs/PROMPTS.md`](docs/PROMPTS.md). Mindkettő angol.
+Claude-dal dolgoznál rajta? [`CLAUDE.md`](CLAUDE.md): fordítás, memória, próbák, kiadás egy lapon. A feladatleírások, amikkel a segítők dolgoztak: [`docs/PROMPTS.md`](docs/PROMPTS.md). Más C64-es játékot írnál Claude-dal? A tapasztalataink egy skillben: [`.claude/skills/c64-game-dev`](.claude/skills/c64-game-dev/SKILL.md); ebben a mappában magától él, máshová a saját `.claude/skills` mappádba másold. Mindhárom angol.
 
 Hibák és tanulságok a készítés közben: [`docs/TANULSAGOK.md`](docs/TANULSAGOK.md), angolul: [`docs/LESSONS.md`](docs/LESSONS.md).
 
