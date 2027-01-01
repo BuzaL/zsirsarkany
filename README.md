@@ -154,6 +154,8 @@ Ha a lyuk részébe új ütemet írsz, a `level.s` négy `hole_...` táblázatá
 
 Források és szerzők, a gyorstöltőé és a böngészős változaté is: [`CREDITS.md`](CREDITS.md), angolul: [`CREDITS.en.md`](CREDITS.en.md).
 
+Claude-dal dolgoznál rajta? [`CLAUDE.md`](CLAUDE.md): fordítás, memória, próbák, kiadás egy lapon. A feladatleírások, amikkel a segítők dolgoztak: [`docs/PROMPTS.md`](docs/PROMPTS.md). Mindkettő angol.
+
 Hibák és tanulságok a készítés közben: [`docs/TANULSAGOK.md`](docs/TANULSAGOK.md), angolul: [`docs/LESSONS.md`](docs/LESSONS.md).
 
 A motor felépítése: `docs/JATEKMOTOR.md`, a zene kezelése: `docs/ZENE.md`. Zenét írnál hozzá? [`docs/ZENESZNEK.md`](docs/ZENESZNEK.md), in English: [`docs/FOR-MUSICIANS.md`](docs/FOR-MUSICIANS.md). Generált, kézzel ne módosítsd: `src/music/data.s` és minden a `build/` mappában.
@@ -178,6 +180,8 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
 
 ## Próbák (Python, numpy, VICE)
 
+    python3 test/all.py              # az egész kör kiadás előtt (kb. 40 perc); all.py quick: a rövid, kis változtatás után
+    python3 tools/free.py            # hány bájt szabad a memória egyes részein: lemez, kazetta, cartridge
     python3 test/leftover.py 30      # marad-e valamelyik lövésből szemét a képen
     python3 test/ends.py             # a filmek minden képkockája: szemét, villanás, elszakadt sor, hibás betű (disk, cart, browser: VICE-szal összevetve)
     python3 test/behind.py           # öt pálya után is bájtra ugyanaz-e a program a memóriában
