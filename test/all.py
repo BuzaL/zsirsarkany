@@ -23,8 +23,9 @@ BAD = re.compile(r'WRONG|Traceback|Error\b')
 
 def run(line):
     log = '%s/%s.txt' % (OUT, re.sub(r'\W+', '-', line.replace('.py', ''))); t = time.time()
+    work = log[:-4] + '.work'; os.makedirs(work, exist_ok=True)      # (every test its own: two of them wrote to the same copy of the disk)
     with open(log, 'w') as f:
-        try: code = subprocess.run([sys.executable] + ('test/' + line).split(), cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=5400).returncode
+        try: code = subprocess.run([sys.executable] + ('test/' + line).split(), cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=5400, env=dict(os.environ, WORK=work)).returncode
         except subprocess.TimeoutExpired: code = 'timeout'
     text = open(log, errors='replace').read().splitlines(); found = [l for l in text if BAD.search(l)]
     return line, code, time.time() - t, found, text[-1] if text else 'no output', log
