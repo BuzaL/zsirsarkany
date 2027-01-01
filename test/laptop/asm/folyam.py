@@ -344,7 +344,7 @@ def analyse(b):
                 o = [n for n, x in zip('AXY', c[:3]) if x == v & 255 and n != op[2].upper()][0]
                 if op == 'lda' or (o == 'A'):
                     res.append(('L', 1, i, f'{o} = {v & 255}: atviheto (t{o.lower()}{op[2]})'))
-        if op in ('cmp', 'cpx', 'cpy') and m == 'imm' and v == 0 and c[6] and op[-1].upper().replace('P', 'A') in c[6]:
+        if op in ('cmp', 'cpx', 'cpy') and m == 'imm' and v == 0 and (i[1] + 1) not in f.smc and c[6] and op[-1].upper().replace('P', 'A') in c[6]:
             res.append(('Z', 2, i, 'a jelzok mar ezt mutatjak'))
     return f, res
 
