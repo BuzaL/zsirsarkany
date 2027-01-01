@@ -1,0 +1,19 @@
+// The browser version in an Edge of its own without a window (DevTools, only on 127.0.0.1): node hajt.js URL NAME -> NAME-01-foldgomb.png ...
+const { spawn } = require('child_process'), fs = require('fs'), URL_ = process.argv[2], ki = process.argv[3], port = 9300 + Math.floor(Math.random() * 400), al = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const p = spawn(process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--user-data-dir=' + require('path').resolve(ki + '-profile'), '--remote-debugging-port=' + port, '--remote-debugging-address=127.0.0.1', '--window-size=1000,800', 'about:blank'], { stdio: 'ignore' });
+  let t; for (let i = 0; i < 60 && !t; i++) { await al(300); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); } catch {} }
+  const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => w.onopen = r); let id = 0; const var_ = new Map(), hib = [];
+  w.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { var_.get(d.id)?.(d.result); var_.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') hib.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') hib.push(d.params.entry.text); };
+  const c = (method, params = {}) => new Promise((r) => { var_.set(++id, r); w.send(JSON.stringify({ id, method, params })); });
+  const K = { Enter: [13, 'Enter', '\r'], ' ': [32, 'Space', ' '], ArrowRight: [39, 'ArrowRight'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], Shift: [16, 'ShiftLeft'], Escape: [27, 'Escape'] };
+  const le = (k) => c('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: K[k][1], windowsVirtualKeyCode: K[k][0], text: K[k][2] }), fel = (k) => c('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: K[k][1], windowsVirtualKeyCode: K[k][0] });
+  const gomb = async (k, ms = 120) => { await le(k); await al(ms); await fel(k); }; let n = 0;
+  const kep = async (s) => { const r = await c('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${ki}-${String(++n).padStart(2, '0')}-${s}.png`, Buffer.from(r.data, 'base64')); };
+  await c('Page.enable'); await c('Runtime.enable'); await c('Log.enable'); await c('Page.navigate', { url: URL_ }); await al(4000);
+  const g = await c('Runtime.evaluate', { expression: `(()=>{const b=[...document.querySelectorAll('button,a,div')].filter(e=>e.textContent.trim()==='Indítás').pop();if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`, returnByValue: true }); console.log('Inditas gomb', g.result.value, 'cim', (await c('Runtime.evaluate', { expression: 'location.href' })).result.value);
+  const [x, y] = g.result.value; for (const type of ['mousePressed', 'mouseReleased']) await c('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await al(6000); await kep('foldgomb');
+  await gomb('Enter'); await al(4000); await kep('intro'); for (let i = 0; i < 4; i++) { await gomb('ArrowRight'); await al(900); } await kep('intro4'); await gomb('Enter'); await al(5000); await kep('utana'); await gomb('Enter'); await al(4000); await kep('menu'); await gomb('Enter'); await al(5000); await kep('palya');
+  await le(' '); for (let i = 0; i < 6; i++) { await gomb(i % 2 ? 'ArrowUp' : 'ArrowDown', 500); } await fel(' '); await kep('jatek'); await gomb('Shift'); await al(700); await kep('fordult'); await al(9000); await kep('kesobb'); await gomb('Escape'); await al(3000); await kep('esc');
+  console.log('hibak:', hib.length ? hib : 'nincs'); await c('Browser.close').catch(() => {}); setTimeout(() => { p.kill(); process.exit(0); }, 1500);
+})().catch((e) => { console.log('HIBA', e); process.exit(1); });
