@@ -13,3 +13,8 @@ Amit a v33 közben a későbbi kiadásra tettünk (2026-12-30).
 - **A filmek sárkányai az oldalsó keretben.** A lyuk és a sárkányok a kép szélén elvágva jönnek be és mennek ki (A1 vége, érkezés). Az oldalkeret nyitásához a gépnek minden sor végén pontosan írnia kell; a képsorok első vonalán, ha ott sprite is van, a chip épp akkor állítja meg. A bolygó képe fölött ezért nem megy. Lehet viszont fentről vagy lentről bejönni: ott a keret már nyitva van.
 - **Az intró zenéje már a betöltés alatt** (lemezen): a gyorstöltőhöz kellene nyúlni.
 - **A bevezető 3. lapja:** az 5. és a 6. sor közel van egymáshoz.
+- **Görgetés a 4. pályán.** A próba működött; a kiadás utánra maradt.
+- **A vonzott tárgy (pajzs, zsír, bomba) kövesse a sárkányt több sprite-sávon át is,** akár átugorva a foglalt sávot. Így két játékosnál át lehetne vinni a társhoz. Most a szomszéd sávban ugyanannak a sprite-nak kell szabadnak lennie.
+- **3. film:** a 2. és a 3. rész között a zene 1,2 mp-re megáll (1541). A „VÉGE" után egyetlen képkockára kék sáv látszik.
+- **A menübe visszaérve** kb. 1 másodpercig nem indít a RETURN.
+- **Böngésző:** ikon a lapfülre (`favicon.ico`).

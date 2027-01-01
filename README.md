@@ -6,6 +6,7 @@ A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, fiv
 
 - **Play in the browser, also on a phone:** <https://buzal.github.io/zsirsarkany/> (the same as a file: `release/zsirsarkany.html`).
 - **Play on a C64 or in an emulator:** `release/zsirsarkany.d64` (side 1 of the disk; `zsirsarkany-2.d64` is side 2, only needed for languages other than Hungarian, English, German and French), `release/zsirsarkany.crt` (EasyFlash cartridge) or `release/zsirsarkany.tap` (tape, in Hungarian and English), in VICE. The music for SID players: `release/zsirsarkany-sid.zip`.
+- **Watch:** [the trailer](https://www.youtube.com/watch?v=Aq2z9Z49IWE); [the whole game with all three films](https://www.youtube.com/watch?v=QSqXusQeSTo) (v33, 22 minutes, played by a robot).
 - **Music:** `make sid` writes `build/sid-release/` for SID players: all twelve tunes in one file and one by one, with their lengths (`DOCUMENTS/Songlengths.md5`, README in English). `build/zene.prg`, also on side 2 of the disk, plays every tune and every sound of the game; L switches it to English, keys: 0-9 tunes, + and - step, P pause, M music off, F7 the page with the sounds.
 - **The disk:** `LOAD"*",8,1` starts with the choice of a language, `LOAD"FAST START",8,1` (then `RUN`, too) with the language of the last time and no questions. If the disk is taken out or the drive is reset while the game runs, the game goes on, shows a floppy when it needs the disk, and continues by itself when it is back. One drive is enough: a 1541, 1541-II, 1570 or 1571 loads fast, others (1581, SD2IEC) with the slow routines of the KERNAL.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
@@ -199,6 +200,8 @@ Kell hozzá: ca65/ld65 (cc65 csomag, zlib licenc), Node.js (MIT), make, és a VI
     python3 test/profile.py 0 2 16   # mennyi idő jut a képkocka egyes részeire (kör, játékosok, ütem)
     python3 test/record.py ki.json 277                                        # robotmenet felvétele
     python3 test/vicetools/film.py build/game-raw.prg ki.json ki.mp4 74 f150  # film hanggal
+
+**A kész lemez, cartridge és kazetta próbái Windowson, VICE-ban:** [`test/laptop`](test/laptop/README.md): véletlen nyüstölés, filmek, mentés, két játékos, végigjátszó robot, videófelvevő, és egy kis fordító `cc65` nélkül. Az egész: `python test/laptop/arzenal.py 4`, kb. 40 perc.
 
 A C64 ROM-ok helyét a `C64_ROMS` környezeti változó adja meg.
 
