@@ -11,6 +11,8 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELY = os.environ.get("MINI_MAPS", ".")               # only for comparing with the maps of ld65
 GEN = "build"       # a generalt .inc fajlok (ugyanaz a build, byte-azonos raw.prg)
+WEAK_ABS = True
+DIRS = []      # tovabbi mappak az .incbin-nek
 VARIANTS = {'disk': ('game', {}), 'tape': ('game-tape', {'TAPE': 1}), 'cart': ('game-cart', {'TAPE': 1, 'CART': 1})}
 
 
@@ -493,6 +495,10 @@ class Asm:
                 assert s.pk() == ')'
                 s.i += 1
                 return ('n', int(s.isdef(nm)))
+            if v in ('.max', '.min'):
+                s.i += 1
+                x = s.e_or(); s.i += 1; y = s.e_or(); s.i += 1
+                return ('n', (max if v == '.max' else min)(s.ev(x), s.ev(y)))
             if v == '.strlen':
                 s.i += 1
                 st = s.t[s.i][1]
@@ -628,6 +634,7 @@ class Asm:
         k = e[0]
         if k == 'sym':
             y = e[1]
+            if WEAK_ABS and y.weak: return False
             while y.kind is None and y.link:
                 y = y.link
             return y.zp
@@ -723,7 +730,30 @@ class Asm:
     linker = None
 
     # ---- one line
+    def ident(s, t, where):
+        for i, x in enumerate(t):
+            if x[:2] == ('dir', '.ident') and t[i + 1][1] == '(':
+                d, j = 0, i + 1
+                while True:
+                    d += {'(': 1, ')': -1}.get(t[j][1], 0) if t[j][0] == 'op' else 0
+                    if not d: break
+                    j += 1
+                q = t[i + 2:j]; assert q[0][1] == '.sprintf', where
+                a = s.split(q[2:-1]); n = a[0][0][1] % tuple(s.const(s.expand(y), where) for y in a[1:])
+                return s.ident(t[:i] + [('id', n, x[2])] + t[j + 1:], where)
+        return t
+
+    LONG = {'jeq': 'bne', 'jne': 'beq', 'jcc': 'bcs', 'jcs': 'bcc', 'jmi': 'bpl', 'jpl': 'bmi', 'jvs': 'bvc', 'jvc': 'bvs'}
+    def long(s, op, t, where, path, stack):
+        # a ca65 longbranch: ha a cel mar ismert es kozel van, rovid ag; kulonben fordított ag + jmp
+        e = s.full(s.expand(t), where); y = e[1] if e[0] == 'sym' else None
+        near = y is not None and y.kind == 'label' and y.seg is s.seg and s.seg.size + 2 - y.off <= 127
+        if near: return s.instr({v: k for k, v in (('bne', 'bne'),)}.get(op) or {'bne': 'beq', 'beq': 'bne', 'bcs': 'bcc', 'bcc': 'bcs', 'bpl': 'bmi', 'bmi': 'bpl', 'bvc': 'bvs', 'bvs': 'bvc'}[s.LONG[op]], s.expand(t), where, stack)
+        f = s.emit(2, 'ins', where, stack); f.op, f.mode, f.expr = s.LONG[op], 'rel', ('b', '+', ('pc', s.seg, s.seg.size - 2), ('n', 5))
+        s.instr('jmp', s.expand(t), where, stack)
+
     def line(s, t, where, path, stack):
+        if any(x[:2] == ('dir', '.ident') for x in t): t = s.ident(t, where)
         # cimke?
         while t:
             if t[0][0] == 'op' and t[0][1] == ':':
@@ -740,6 +770,11 @@ class Asm:
         if not t:
             return
         k, v, _ = t[0]
+        if t[0][:2] == ('op', '::') and len(t) > 2 and t[2][:2] == ('op', ':'):
+            keep, s.scope = s.scope, s.root
+            s.label(t[1][1], where)
+            s.scope = keep
+            return s.line(t[3:], where, path, stack) if len(t) > 3 else None
         if t[0][:2] == ('op', '::') and len(t) > 3 and t[2][:2] == ('op', '='):
             keep, s.scope = s.scope, s.root
             s.root.syms.setdefault(t[1][1], Sym(t[1][1], s.root))
@@ -766,6 +801,7 @@ class Asm:
             return s.directive(v, t[1:], where, path, stack)
         if k == 'id' and v in s.macros and v not in OPS:
             return s.macro(v, t[1:], where, path, stack)
+        if k == 'id' and v in s.LONG and v not in s.macros: return s.long(v, t[1:], where, path, stack)
         if k == 'id' and v.lower() in OPS:
             return s.instr(v.lower(), s.expand(t[1:]), where, stack)
         if k == 'id' and v in s.defs:
@@ -794,7 +830,7 @@ class Asm:
 
     def directive(s, d, t, where, path, stack):
         if d == '.segment':
-            zp = len(t) > 1
+            zp = len(t) > 1 and any(x[1] == 'zeropage' for x in t[1:])
             s.setseg(t[0][1], zp)
             return
         if d == '.pushseg':
@@ -853,6 +889,10 @@ class Asm:
             f = s.emit(n, 'raw', where, stack)
             f.data = bytes([s.const(a[1], where) & 255 if len(a) > 1 else 0]) * n
             return
+        if d == '.align':
+            n = s.const(s.split(t)[0], where); k = -s.seg.size % n
+            if k: f = s.emit(k, 'raw', where, stack); f.data = bytes(k)
+            return
         if d in ('.byte', '.byt', '.lobytes', '.hibytes'):
             for a in s.split(t):
                 if len(a) == 1 and a[0][0] == 'str':
@@ -880,10 +920,12 @@ class Asm:
         if d == '.org':
             s.org = (s.const(t, where), s.seg.size)
             return
+        if d == '.ident_':
+            return
         if d == '.reloc':
             s.org = None
             return
-        if d in ('.charmap', '.feature', '.setcpu', '.p02', '.out', '.warning', '.list', '.linecont', '.autoimport'):
+        if d in ('.macpack', '.charmap', '.feature', '.setcpu', '.p02', '.out', '.warning', '.list', '.linecont', '.autoimport'):
             return
         if d == '.error':
             raise AsmError(f"{where}: .error {t}")
@@ -1084,6 +1126,8 @@ def build(variant, root, defs=(), objs=None, cfg_edit=None, only=None, cfg=None,
             lm, rm = d['load'], d.get('run', d['load'])
             for m in {lm, rm}:
                 cur.setdefault(m, num(mem[m]['start']))
+            if 'start' in d: cur[rm] = num(d['start'])
+            if 'offset' in d: cur[rm] = num(mem[rm]['start']) + num(d['offset'])
             if rm != lm:
                 r = (cur[rm] + al - 1) // al * al
                 run[n] = r
@@ -1104,7 +1148,8 @@ def build(variant, root, defs=(), objs=None, cfg_edit=None, only=None, cfg=None,
 
     def blobs(name, a, path):
         p = os.path.join(GEN, name)
-        if os.path.exists(p): return open(p, 'rb').read()
+        for q in [os.path.join(os.path.dirname(path), name)] + [os.path.join(d, name) for d in DIRS] + [p]:
+            if os.path.exists(q): return open(q, 'rb').read()
         raise AsmError('blob ' + name)
     inc = ([elore] if elore else []) + [src, os.path.join(src, 'game'), GEN]; E = [elore] if elore else []
     if only is not None:                 # [(nev, fajl, defs, include-mappak)]

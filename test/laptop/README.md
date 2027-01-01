@@ -67,6 +67,10 @@ Two more look for bytes, with the same parser: `folyam.py` finds superfluous ins
     python test/laptop/asm/folyam.py . disk
     python test/laptop/asm/ismetles.py . cart 5
 
+`helykereso.py` does both for all 22 programs (the game three times, globe, introduction, loaders, films), and lists the free bytes, labels nobody refers to and long runs of equal bytes.
+
+    python test/laptop/asm/helykereso.py .
+
 ## browser/: the browser version
 
     node test/laptop/browser/hajt.js https://buzal.github.io/zsirsarkany/ web      globe, introduction, menu, a stage: ten pictures
