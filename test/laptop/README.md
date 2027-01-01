@@ -8,11 +8,13 @@ File names, comments and output are mostly Hungarian.
 
 Windows, VICE 3.10, Python 3 with Pillow (tried with 3.14). For some of them also Node.js, Rust (the pilot), ffmpeg (the video), Edge (the browser version).
 
-    set ZS_VICE=C:\path\to\VICE\bin          the folder with x64sc.exe and c1541.exe
+    export ZS_VICE='C:/path/to/VICE/bin'       the folder with x64sc.exe and c1541.exe; cmd: set ZS_VICE=..., PowerShell: $env:ZS_VICE = '...'
     make && make cart && make tape             the tests read the labels in build/
     python test/laptop/pack.py                 release/ and build/ -> the version under test (ZS_PACK)
     python test/laptop/arzenal.py 4            everything, four at once: about 40 minutes, 6-8 hours of C64 time
     python test/laptop/arzenal.py 4 only=ment  only the tests with this in their name
+
+A finished version from elsewhere: a folder with `1-oldal.d64`, `2-oldal.d64`, `jatek.crt`, `jatek.tap` and its own `build/`, and `ZS_PACK` set to it; `pack.py` is not needed then. One `arzenal.py` at a time for each `ZS_WORK`.
 
 Everything is written to `build/laptop` (or `ZS_WORK`): copies of the disks, logs, pictures. Snapshots of VICE hold the C64's ROMs: do not publish them.
 
@@ -49,12 +51,21 @@ It also measured the weapons: `docs/FEGYVEREK.md`.
 
 This is how <https://www.youtube.com/watch?v=QSqXusQeSTo> was made.
 
+    python test/laptop/video/trailer.py                                 the trailer: 17 parts from the game, captions, cut, sound
+
+And this is how <https://www.youtube.com/watch?v=Aq2z9Z49IWE> was made (with the version before v33). `trailer.py --csak-vagas` only cuts again.
+
 ## asm/: the game without cc65
 
 `mini13.py` is an assembler and linker in Python for as much of ca65 and ld65 as this game uses. The programs for disk, tape and cartridge came out byte for byte like those of cc65 for v33; `build.py` makes the whole cartridge. They are for trying a change on a machine without cc65. `build/` has to be there, complete.
 
     python test/laptop/asm/mini13.py . build          all three, compared with build/*-raw.prg, and how many bytes are free
     python test/laptop/asm/build.py COPY_OF_THE_REPOSITORY
+
+Two more look for bytes, with the same parser: `folyam.py` finds superfluous instructions by following flags and registers through the whole program, `ismetles.py` code that stands there more than once. v33 still has candidates.
+
+    python test/laptop/asm/folyam.py . disk
+    python test/laptop/asm/ismetles.py . cart 5
 
 ## browser/: the browser version
 

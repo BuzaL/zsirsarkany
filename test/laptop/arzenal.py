@@ -32,6 +32,7 @@ j('film-1571-2', 'film.py', '1571', 2, 'hu', 'vegig'); j('film-loves', 'film.py'
 for v in ('joy2', 'joy1', 'kurzor'): j('foldgomb-' + v, 'foldgomb.py', 'cart', v, 30, 1)
 for g, k in (('return', 3500), ('f7', 1200)): j('tancolo-' + g, 'tancolo.py', 'x', g, k)
 if os.path.exists(os.environ.get('ZS_PILOT', WORK + '/pilota.dll')): j('vegig-nehez', 'robot/vegigjatszo.py', 'v', 4, 31, 'warp', perc=20)
+else: print('no pilota.dll in %s: without the robot that plays the whole game (robot/, see the README)' % WORK)
 J = [x for x in J if CSAK in x[0]]
 for p in glob.glob(WORK + '/run/ny-menu-*.vsf'): os.remove(p)   # snapshots of another version would test that one
 if any('1581' in x[0] for x in J): subprocess.run([sys.executable, ITT + '/lemez81.py'], stdout=subprocess.DEVNULL, check=True)
