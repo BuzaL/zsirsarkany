@@ -7,6 +7,7 @@ A shooter for the Commodore 64 (PAL, SID 6581): two players, twelve weapons, fiv
 - **Play in the browser, also on a phone:** <https://buzal.github.io/zsirsarkany/> (the same as a file: `release/zsirsarkany.html`).
 - **Play on a C64 or in an emulator:** `release/zsirsarkany.d64` (side 1 of the disk; `zsirsarkany-2.d64` is side 2, only needed for languages other than Hungarian, English, German and French), `release/zsirsarkany.crt` (EasyFlash cartridge) or `release/zsirsarkany.tap` (tape, in Hungarian and English), in VICE. The music for SID players: `release/zsirsarkany-sid.zip`.
 - **Watch:** [the trailer](https://www.youtube.com/watch?v=Aq2z9Z49IWE); [the whole game with all three films](https://www.youtube.com/watch?v=QSqXusQeSTo) (v33, 22 minutes, played by a robot).
+- **Read:** the player's booklet, 12 pages, [in English](https://github.com/BuzaL/zsirsarkany/releases/download/v33/grease-dragon-booklet.pdf) ([to print](https://github.com/BuzaL/zsirsarkany/releases/download/v33/grease-dragon-booklet-print.pdf)), [in Hungarian](https://github.com/BuzaL/zsirsarkany/releases/download/v33/zsirsarkany-konyv.pdf) ([to print](https://github.com/BuzaL/zsirsarkany/releases/download/v33/zsirsarkany-konyv-nyomtathato-fuzet.pdf)). How it was made: [`docs/booklet`](docs/booklet/README.md).
 - **Music:** `make sid` writes `build/sid-release/` for SID players: all twelve tunes in one file and one by one, with their lengths (`DOCUMENTS/Songlengths.md5`, README in English). `build/zene.prg`, also on side 2 of the disk, plays every tune and every sound of the game; L switches it to English, keys: 0-9 tunes, + and - step, P pause, M music off, F7 the page with the sounds.
 - **The disk:** `LOAD"*",8,1` starts with the choice of a language, `LOAD"FAST START",8,1` (then `RUN`, too) with the language of the last time and no questions. If the disk is taken out or the drive is reset while the game runs, the game goes on, shows a floppy when it needs the disk, and continues by itself when it is back. One drive is enough: a 1541, 1541-II, 1570 or 1571 loads fast, others (1581, SD2IEC) with the slow routines of the KERNAL.
 - **Build:** cc65, Node.js, gcc and `c1541` (part of VICE); `make`.
@@ -18,6 +19,8 @@ The rest of this page is in Hungarian.
 ## Zsírsárkány: C64-játék és zene
 
 Írta: BLZ és Claude. PAL Commodore 64, régi SID (6581).
+
+**Játékos könyvecske:** 12 oldal, [olvasáshoz](https://github.com/BuzaL/zsirsarkany/releases/download/v33/zsirsarkany-konyv.pdf) és [nyomtatáshoz](https://github.com/BuzaL/zsirsarkany/releases/download/v33/zsirsarkany-konyv-nyomtathato-fuzet.pdf) (A4, kétoldalas, a rövid él mentén fordítva). A forrása: [`docs/booklet`](docs/booklet/README.md).
 
 **Menü:** fel-le választ sort, jobbra-balra állít. A **tűzgomb** (billentyűzeten a RETURN) mindig indít, a **szóköz** a beállításokat nyitja. 15 másodperc tétlenség után megjelenik a toplista-műsor, aztán újra a menü. (A nyitókép lemezről és kazettáról csak induláskor látszik; a cartridge-en és a böngészőben a toplistával váltakozik.) A kurzorgombok is jók.
 

@@ -1,0 +1,12 @@
+# made by kepek.py, konyv.py, konyv_en.py and pdf.py
+*.pdf
+*.html
+*.txt
+*.raw
+*.obj
+konyv3d
+konyv3d.exe
+v/*
+!v/f[1-5].jpg
+!v/kep.png
+!v/kep_en.png
